@@ -4,7 +4,7 @@
 //
 // Kullanım:
 //   dotnet run -- [baseUrl] [tenantSlug] [serviceId] [başlangıç] [istekSayısı]
-//   dotnet run -- http://localhost:5080 yildiz-halisaha 1 2026-12-08T20:00 50
+//   dotnet run -- http://localhost:5080 yildiz-halisaha 2            (tarih: 40 gün sonra 20:00)
 
 using System.Diagnostics;
 using System.Net;
@@ -14,7 +14,8 @@ using System.Text.Json;
 var baseUrl = args.ElementAtOrDefault(0) ?? "http://localhost:5080";
 var tenant = args.ElementAtOrDefault(1) ?? "yildiz-halisaha";
 var serviceId = int.Parse(args.ElementAtOrDefault(2) ?? "0");
-var start = DateTime.Parse(args.ElementAtOrDefault(3) ?? DateTime.Today.AddDays(3).AddHours(20).ToString("s"));
+// Varsayılan tarih demo verisinin (önümüzdeki 3 hafta) ötesindedir; böylece saat başlangıçta boştur.
+var start = DateTime.Parse(args.ElementAtOrDefault(3) ?? DateTime.Today.AddDays(40).AddHours(20).ToString("s"));
 var count = int.Parse(args.ElementAtOrDefault(4) ?? "50");
 
 using var http = new HttpClient(new SocketsHttpHandler { MaxConnectionsPerServer = 500 })

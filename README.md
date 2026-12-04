@@ -10,11 +10,16 @@ OpenSlot bu problemi tek seferde ve doğru şekilde çözer. Her işletme kod ya
 
 | İşletme | Kaynaklar | Hizmet | Kural |
 |---|---|---|---|
-| Şehir Polikliniği | 2 doktor, 2 oda | Muayene = 1 doktor **+** 1 oda | Oda temizliği 10 dk, doktorların öğle arası var |
-| Yıldız Halı Saha | 2 saha, 30 çift krampon | Maç + 10 çift krampon | Ekipman stoğu kontrolü |
-| FitLife Spor Salonu | 20 kişilik stüdyo | Yoga dersi | Kapasite kontrolü |
+| Şehir Polikliniği | 3 doktor, 3 oda | Muayene / kontrol / check-up = 1 doktor **+** 1 oda | Oda temizliği 10 dk, öğle arası, en az 1 saat önceden, en fazla 30 gün ileri |
+| Yıldız Halı Saha | 2 saha, 30 çift krampon | Maç (60/90 dk), maç + 10 çift krampon | Ekipman stoğu kontrolü, 6 saat öncesine kadar iptal |
+| FitLife Spor Salonu | 20 kişilik yoga, 12 kişilik pilates stüdyosu, 3 eğitmen | Grup dersleri, kişisel antrenman | Kapasite kontrolü, eğitmen seçimi |
 
-Üçü de **aynı kod**, sadece farklı ayar. (Demo verisi olarak otomatik yüklenir.)
+Üçü de **aynı kod**, sadece farklı ayar.
+
+**Demo verisi** ilk açılışta otomatik yüklenir: her işletme için son 8 haftanın rezervasyon geçmişi
+(tamamlandı / gelmedi / iptal) ve önümüzdeki 3 haftanın onaylı rezervasyonları, tekrar gelen müşteriler,
+KVKK onay kayıtları ve kapalı dönemler (izin, bakım, yılbaşı). Toplam ~6.500 rezervasyon; hepsi motorun
+kurallarına uyar (çakışma denetimi 0 döner). Sıfırdan yüklemek için: `docker compose down -v && docker compose up --build`.
 
 ---
 
@@ -145,7 +150,7 @@ Tabloları elle kurmak istersen: `db/schema.sql`
 ```bash
 dotnet test                                          # kural motoru birim testleri
 dotnet run --project tests/OpenSlot.LoadTest -- \
-  http://localhost:5080 yildiz-halisaha 2 2026-12-08T20:00 50   # eşzamanlılık testi
+  http://localhost:5080 yildiz-halisaha 2   # eşzamanlılık testi (varsayılan: 40 gün sonra 20:00, 50 istek)
 ```
 
 ---
