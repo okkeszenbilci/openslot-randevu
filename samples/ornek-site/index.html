@@ -6,44 +6,136 @@
   <title>Şehir Polikliniği — Online Randevu (OpenSlot örnek sitesi)</title>
   <!--
     Bu sayfa OpenSlot widget'ının başka bir siteye gömülmesini gösteren ÖRNEK bir işletme sitesidir (WİD-01).
-    Aşağıdaki stiller bilerek "saldırgan" yazıldı: tüm düğmeleri, girişleri ve yazı tiplerini değiştiriyor.
+    Sitenin genel stilleri bilerek geniş kapsamlı yazıldı (tüm yazı tipleri, düğmeler, girişler !important ile).
     Widget Shadow DOM içinde çalıştığı için bunlardan etkilenmez (WİD-05).
   -->
   <style>
-    * { font-family: Georgia, "Times New Roman", serif !important; }
-    body { margin: 0; background: #fdf6ec; color: #3b2f2f; }
-    header { background: #0f766e; color: #fff; padding: 2rem 1.5rem; text-align: center; }
-    header h1 { margin: 0 0 .4rem; font-size: 2rem; }
-    main { max-width: 960px; margin: 0 auto; padding: 1.5rem; display: grid; gap: 2rem; grid-template-columns: 1fr; }
-    @media (min-width: 860px) { main { grid-template-columns: 1fr 520px; align-items: start; } }
-    section h2 { color: #0f766e; }
-    button, input, textarea { background: hotpink !important; border: 4px dotted purple !important; font-size: 22px !important;
-      text-transform: uppercase !important; border-radius: 0 !important; }
-    h2, h3, p, label { letter-spacing: .08em; }
-    footer { text-align: center; padding: 2rem; color: #7c6f64; font-size: .9rem; }
-    .site-button { padding: .5rem 1rem; }
+    :root {
+      --teal: #0f766e; --teal-dark: #115e59; --coral: #f43f5e; --sun: #f59e0b; --sky: #0ea5e9; --ink: #0f172a; --soft: #f0fdfa;
+    }
+    /* Sitenin "genel" stilleri — widget'a sızmamalı: */
+    * { font-family: "Trebuchet MS", "Gill Sans", "Segoe UI", sans-serif !important; box-sizing: border-box; }
+    button, input, textarea { text-transform: uppercase !important; border-radius: 0 !important; letter-spacing: .12em !important; }
+
+    body { margin: 0; color: var(--ink); background: #fff; line-height: 1.55; }
+    a { color: var(--teal); }
+
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem clamp(1rem, 4vw, 3rem);
+      background: #fff; position: sticky; top: 0; z-index: 5; box-shadow: 0 2px 12px rgb(15 23 42 / 8%); }
+    .logo { display: flex; align-items: center; gap: .6rem; font-weight: 800; font-size: 1.2rem; color: var(--teal-dark); text-decoration: none; }
+    .logo-mark { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-size: 1.3rem;
+      background: linear-gradient(135deg, var(--teal), var(--sky)); }
+    .menu { display: flex; gap: 1.25rem; }
+    .menu a { text-decoration: none; color: var(--ink); font-weight: 600; }
+    .menu a:hover { color: var(--coral); }
+    @media (max-width: 720px) { .menu { display: none; } }
+
+    .hero { position: relative; overflow: hidden; color: #fff; padding: clamp(2.5rem, 7vw, 5rem) clamp(1rem, 4vw, 3rem);
+      background: linear-gradient(120deg, #0f766e 0%, #0891b2 55%, #6366f1 100%); }
+    .hero::before, .hero::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; }
+    .hero::before { width: 520px; height: 520px; right: -140px; top: -200px;
+      background: radial-gradient(circle, rgb(251 113 133 / 85%) 0%, rgb(251 113 133 / 0%) 65%); }
+    .hero::after { width: 420px; height: 420px; right: 18%; bottom: -260px;
+      background: radial-gradient(circle, rgb(253 224 71 / 75%) 0%, rgb(253 224 71 / 0%) 65%); }
+    .hero-inner { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; }
+    .pill { display: inline-block; background: rgb(255 255 255 / 18%); padding: .3rem .85rem; border-radius: 999px; font-weight: 700; font-size: .85rem; }
+    .hero h1 { font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.1; margin: .8rem 0; max-width: 16ch; }
+    .hero p { font-size: 1.15rem; max-width: 46ch; opacity: .95; margin: 0 0 1.5rem; }
+    .cta { display: inline-block; background: #fff; color: var(--teal-dark); font-weight: 800; padding: .85rem 1.6rem; border-radius: 999px;
+      text-decoration: none; box-shadow: 0 10px 25px rgb(15 23 42 / 25%); }
+    .cta:hover { background: #fef3c7; }
+    .stats { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; margin-top: 2rem; }
+    .stats strong { display: block; font-size: 1.8rem; }
+
+    .wrap { max-width: 1100px; margin: 0 auto; padding: clamp(2rem, 5vw, 3.5rem) clamp(1rem, 4vw, 3rem); }
+    .section-title { font-size: 1.8rem; margin: 0 0 .4rem; }
+    .section-sub { color: #475569; margin: 0 0 1.75rem; }
+
+    .services { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+    .service { border-radius: 20px; padding: 1.3rem; color: var(--ink); }
+    .service .ico { font-size: 2rem; }
+    .service h3 { margin: .5rem 0 .3rem; }
+    .service p { margin: 0; color: #334155; }
+    .s1 { background: #ccfbf1; } .s2 { background: #ffe4e6; } .s3 { background: #fef3c7; } .s4 { background: #e0f2fe; }
+
+    .booking { background: linear-gradient(180deg, var(--soft), #fff); }
+    .booking-grid { display: grid; gap: 2rem; grid-template-columns: 1fr; align-items: start; }
+    @media (min-width: 900px) { .booking-grid { grid-template-columns: 1fr 520px; } }
+    .info-card { background: #fff; border-radius: 20px; padding: 1.4rem; box-shadow: 0 6px 24px rgb(15 23 42 / 8%); margin-bottom: 1rem; }
+    .info-card h3 { margin: 0 0 .6rem; display: flex; align-items: center; gap: .5rem; }
+    .hours { list-style: none; padding: 0; margin: 0; }
+    .hours li { display: flex; justify-content: space-between; padding: .35rem 0; border-bottom: 1px dashed #cbd5e1; }
+    .hours li:last-child { border: 0; color: var(--coral); font-weight: 700; }
+    .site-button { background: var(--coral); color: #fff; border: 0; padding: .7rem 1.2rem; font-weight: 800; cursor: pointer; margin-top: .75rem; }
+    .site-button:hover { background: #e11d48; }
+    .isolation { font-size: .85rem; color: #475569; background: #fff; border-left: 4px solid var(--sun); padding: .7rem .9rem; border-radius: 0 12px 12px 0; }
+
+    footer { background: var(--ink); color: #cbd5e1; text-align: center; padding: 2rem 1rem; font-size: .9rem; }
+    footer strong { color: #fff; }
   </style>
 </head>
 <body>
-  <header>
-    <h1>Şehir Polikliniği</h1>
-    <p>Dahiliye · Genel muayene · Hafta içi 09:00–17:00</p>
+  <header class="topbar">
+    <a class="logo" href="#"><span class="logo-mark" aria-hidden="true">✚</span> Şehir Polikliniği</a>
+    <nav class="menu" aria-label="Site menüsü">
+      <a href="#hizmetler">Hizmetler</a>
+      <a href="#randevu">Randevu</a>
+      <a href="#iletisim">İletişim</a>
+    </nav>
   </header>
-  <main>
-    <section>
-      <h2>Hakkımızda</h2>
-      <p>Bu, OpenSlot rezervasyon widget'ının bir işletme sitesine nasıl gömüldüğünü gösteren örnek bir sayfadır.
-         Sağdaki rezervasyon alanı, sitenin geri kalanından tamamen bağımsız çalışır.</p>
-      <p>Sitenin kendi düğmesi (sitenin stilleriyle): <button class="site-button" type="button">Bizi arayın</button></p>
-      <h2>Adres</h2>
-      <p>Örnek Mah. Sağlık Cad. No: 1, İstanbul</p>
-    </section>
-    <section aria-label="Online randevu">
-      <h2>Online randevu</h2>
-      <!-- OpenSlot: tek satır. data-tenant işletmenin kısa adı, data-lang tr veya en. -->
-      <script src="http://localhost:5080/widget/openslot.js" data-tenant="sehir-poliklinigi" data-lang="tr" async></script>
-    </section>
-  </main>
-  <footer>Örnek site · OpenSlot widget'ı http://localhost:5080 adresinden yüklenir.</footer>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <span class="pill">🩺 Dahiliye · Aile hekimliği</span>
+      <h1>Sağlığınız için randevunuz bir dakikada hazır.</h1>
+      <p>Uygun doktoru ve saati seçin, kodunuzu alın. Telefon beklemek yok.</p>
+      <a class="cta" href="#randevu">Hemen randevu al →</a>
+      <div class="stats">
+        <div><strong>12+</strong> yıllık deneyim</div>
+        <div><strong>2</strong> uzman hekim</div>
+        <div><strong>7/24</strong> online randevu</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="hizmetler">
+    <h2 class="section-title">Hizmetlerimiz</h2>
+    <p class="section-sub">Koruyucu sağlıktan kronik hastalık takibine kadar.</p>
+    <div class="services">
+      <div class="service s1"><div class="ico" aria-hidden="true">🩺</div><h3>Genel muayene</h3><p>Şikâyetlerinizin değerlendirilmesi ve yönlendirme.</p></div>
+      <div class="service s2"><div class="ico" aria-hidden="true">❤️</div><h3>Check-up</h3><p>Yaşınıza uygun kapsamlı sağlık taraması.</p></div>
+      <div class="service s3"><div class="ico" aria-hidden="true">💉</div><h3>Aşı uygulamaları</h3><p>Yetişkin ve seyahat aşıları.</p></div>
+      <div class="service s4"><div class="ico" aria-hidden="true">📈</div><h3>Kronik takip</h3><p>Tansiyon, diyabet ve kolesterol izlemi.</p></div>
+    </div>
+  </section>
+
+  <section class="booking" id="randevu">
+    <div class="wrap booking-grid">
+      <div id="iletisim">
+        <h2 class="section-title">Online randevu</h2>
+        <p class="section-sub">Sağdaki alandan doktorunuzu ve saatinizi seçin.</p>
+        <div class="info-card">
+          <h3>🕘 Çalışma saatleri</h3>
+          <ul class="hours">
+            <li><span>Pazartesi – Cuma</span><span>09:00 – 17:00</span></li>
+            <li><span>Cumartesi – Pazar</span><span>Kapalı</span></li>
+          </ul>
+        </div>
+        <div class="info-card">
+          <h3>📍 Adres</h3>
+          <p>Örnek Mah. Sağlık Cad. No: 1, İstanbul<br>0212 555 00 00</p>
+          <button class="site-button" type="button">Bizi arayın</button>
+        </div>
+        <p class="isolation">Bu sitenin genel stilleri tüm yazı tiplerini, düğmeleri ve girişleri değiştiriyor (ör. büyük harf, köşesiz).
+          OpenSlot widget'ı Shadow DOM içinde çalıştığı için bunlardan etkilenmez.</p>
+      </div>
+      <div>
+        <!-- OpenSlot: tek satır. data-tenant işletmenin kısa adı, data-lang tr veya en. -->
+        <script src="http://localhost:5080/widget/openslot.js" data-tenant="sehir-poliklinigi" data-lang="tr" async></script>
+      </div>
+    </div>
+  </section>
+
+  <footer><strong>Şehir Polikliniği</strong> · Örnek site — OpenSlot widget'ı http://localhost:5080 adresinden yüklenir.</footer>
 </body>
 </html>
