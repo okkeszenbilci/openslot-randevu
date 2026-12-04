@@ -1,3 +1,6 @@
+using System.Text.RegularExpressions;
+using OpenSlot.Api.Domain;
+
 namespace OpenSlot.Api.Api;
 
 /// <summary>
@@ -66,6 +69,53 @@ public static class Validation
             return "Kapalı dönemin bitişi başlangıçtan sonra olmalı.";
         if (reason?.Trim().Length > 200)
             return "Açıklama en fazla 200 karakter olabilir.";
+        return null;
+    }
+
+    // ------------------------------------------------------------------ Kullanıcı ve işletme
+
+    private static readonly Regex EmailPattern = new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$");
+    private static readonly Regex SlugPattern = new(@"^[a-z0-9]+(-[a-z0-9]+)*$");
+
+    public static string NormalizeEmail(string? email) => (email ?? "").Trim().ToLowerInvariant();
+
+    public static string? ValidateEmail(string? email)
+    {
+        var e = NormalizeEmail(email);
+        if (e.Length is 0 or > 256 || !EmailPattern.IsMatch(e))
+            return "Geçerli bir e-posta adresi girin.";
+        return null;
+    }
+
+    /// <summary>En az 8 karakter, en az bir harf ve bir rakam.</summary>
+    public static string? ValidatePassword(string? password)
+    {
+        if (password is null || password.Length < 8)
+            return "Şifre en az 8 karakter olmalı.";
+        if (password.Length > 128)
+            return "Şifre en fazla 128 karakter olabilir.";
+        if (!password.Any(char.IsLetter) || !password.Any(char.IsDigit))
+            return "Şifre en az bir harf ve bir rakam içermeli.";
+        return null;
+    }
+
+    public static string? ValidateSlug(string? slug)
+    {
+        var s = (slug ?? "").Trim().ToLowerInvariant();
+        if (s.Length is < 2 or > 100 || !SlugPattern.IsMatch(s))
+            return "Kısa ad 2-100 karakter olmalı; yalnızca küçük harf, rakam ve tire içerebilir (ör. sehir-poliklinigi).";
+        return null;
+    }
+
+    /// <summary>İşletme kullanıcısı: platform yöneticisi rolü işletme içinden verilemez.</summary>
+    public static string? ValidateTenantUser(string? name, UserRole role)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return "Ad zorunlu.";
+        if (name.Trim().Length > 200)
+            return "Ad en fazla 200 karakter olabilir.";
+        if (role is not (UserRole.Owner or UserRole.Staff))
+            return "Rol 'Owner' veya 'Staff' olmalı.";
         return null;
     }
 }

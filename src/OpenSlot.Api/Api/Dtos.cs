@@ -1,6 +1,9 @@
+using OpenSlot.Api.Domain;
+
 namespace OpenSlot.Api.Api;
 
-public record CreateTenantDto(string Name, string Slug);
+/// <summary>Owner* alanları verilirse işletmeyle birlikte işletme sahibi kullanıcısı da oluşturulur.</summary>
+public record CreateTenantDto(string Name, string Slug, string? OwnerEmail = null, string? OwnerName = null, string? OwnerPassword = null);
 
 public record CreateResourceTypeDto(string Name);
 
@@ -77,3 +80,17 @@ public record TimeOffView(int Id, int? ResourceId, string? ResourceName, DateTim
 
 /// <summary>Müşterinin kendi rezervasyonunu iptali. İleride rezervasyon kodu da istenecek (REZ-09).</summary>
 public record CustomerCancelDto(string CustomerPhone);
+
+// ------------------------------------------------------------------ Kimlik doğrulama ve kullanıcılar
+
+public record LoginDto(string Email, string Password);
+
+public record ChangePasswordDto(string CurrentPassword, string NewPassword);
+
+public record CreateUserDto(string Email, string Name, string Password, UserRole Role = UserRole.Staff);
+
+public record UpdateUserDto(string Name, UserRole Role, bool IsActive);
+
+public record ResetPasswordDto(string NewPassword);
+
+public record UserView(int Id, string Email, string Name, UserRole Role, int? TenantId, bool IsActive, DateTime? LastLoginAt, DateTime? LockoutUntil);

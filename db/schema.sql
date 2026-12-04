@@ -380,3 +380,61 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204092259_AddUsers'
+)
+BEGIN
+    CREATE TABLE [Users] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NULL,
+        [Email] nvarchar(256) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [PasswordHash] nvarchar(500) NOT NULL,
+        [Role] tinyint NOT NULL,
+        [IsActive] bit NOT NULL,
+        [FailedLoginCount] int NOT NULL,
+        [LockoutUntil] datetime2 NULL,
+        [LastLoginAt] datetime2 NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_Users] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_User_RoleTenant] CHECK (([Role] = 1 AND [TenantId] IS NULL) OR ([Role] <> 1 AND [TenantId] IS NOT NULL)),
+        CONSTRAINT [FK_Users_Tenants_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [Tenants] ([Id]) ON DELETE CASCADE
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204092259_AddUsers'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Users_Email] ON [Users] ([Email]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204092259_AddUsers'
+)
+BEGIN
+    CREATE INDEX [IX_Users_TenantId] ON [Users] ([TenantId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204092259_AddUsers'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261204092259_AddUsers', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

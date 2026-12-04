@@ -14,6 +14,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<BookingResource> BookingResources => Set<BookingResource>();
     public DbSet<TimeOff> TimeOffs => Set<TimeOff>();
+    public DbSet<User> Users => Set<User>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -58,6 +59,21 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
                 t.HasCheckConstraint("CK_Service_MaxAdvance", "[MaxAdvanceDays] IS NULL OR [MaxAdvanceDays] >= 1");
                 t.HasCheckConstraint("CK_Service_CancelNotice", "[CancelNoticeMinutes] >= 0");
             });
+        });
+
+        b.Entity<User>(e =>
+        {
+            e.Property(x => x.Email).HasMaxLength(256).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.PasswordHash).HasMaxLength(500).IsRequired();
+            e.Property(x => x.Role).HasConversion<byte>();
+            e.HasIndex(x => x.Email).IsUnique();
+            e.HasIndex(x => x.TenantId);
+            // Platform yöneticisi hiçbir işletmeye bağlı olmaz; diğer roller mutlaka bir işletmeye bağlıdır.
+            e.ToTable(t => t.HasCheckConstraint("CK_User_RoleTenant",
+                "([Role] = 1 AND [TenantId] IS NULL) OR ([Role] <> 1 AND [TenantId] IS NOT NULL)"));
+            e.HasOne<Tenant>().WithMany()
+                .HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<TimeOff>(e =>

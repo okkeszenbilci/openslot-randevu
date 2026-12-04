@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OpenSlot.Api.Auth;
 using OpenSlot.Api.Engine;
 using OpenSlot.Api.Data;
 using OpenSlot.Api.Domain;
@@ -10,30 +11,66 @@ public static class Endpoints
     public static void MapOpenSlot(this WebApplication app)
     {
         // ------------------------------------------------------------------ Tenants
+        // İŞL-01: yalnızca platform yöneticisi işletme listeler ve ekler.
         var tenants = app.MapGroup("/api/tenants").WithTags("Tenants");
 
         tenants.MapGet("/", async (OpenSlotDbContext db) =>
-            await db.Tenants.AsNoTracking().Select(t => new { t.Id, t.Name, t.Slug }).ToListAsync());
+            await db.Tenants.AsNoTracking().Select(t => new { t.Id, t.Name, t.Slug }).ToListAsync())
+            .RequireRole(UserRole.PlatformAdmin);
 
-        tenants.MapPost("/", async (CreateTenantDto dto, OpenSlotDbContext db) =>
+        tenants.MapPost("/", async (CreateTenantDto dto, OpenSlotDbContext db, PasswordService passwords) =>
         {
+            if (string.IsNullOrWhiteSpace(dto.Name) || dto.Name.Trim().Length > 200)
+                return Results.BadRequest(new { error = "İşletme adı zorunlu (en fazla 200 karakter)." });
+            if (Validation.ValidateSlug(dto.Slug) is { } slugError)
+                return Results.BadRequest(new { error = slugError });
             var slug = dto.Slug.Trim().ToLowerInvariant();
             if (await db.Tenants.AnyAsync(t => t.Slug == slug))
-                return Results.Conflict(new { error = "Bu slug zaten kullanılıyor." });
+                return Results.Conflict(new { error = "Bu kısa ad zaten kullanılıyor." });
+
+            // İsteğe bağlı: işletme sahibi hesabı aynı işlemde açılır. Önce doğrula, sonra kaydet.
+            string? ownerEmail = null;
+            if (dto.OwnerEmail is not null)
+            {
+                var error = Validation.ValidateEmail(dto.OwnerEmail)
+                            ?? Validation.ValidateTenantUser(dto.OwnerName, UserRole.Owner)
+                            ?? Validation.ValidatePassword(dto.OwnerPassword);
+                if (error is not null)
+                    return Results.BadRequest(new { error });
+                ownerEmail = Validation.NormalizeEmail(dto.OwnerEmail);
+                if (await db.Users.AnyAsync(u => u.Email == ownerEmail))
+                    return Results.Conflict(new { error = "Bu e-posta adresi zaten kayıtlı." });
+            }
+
+            // İşletme ve sahibi birlikte oluşur ya da hiçbiri oluşmaz.
+            await using var tx = await db.Database.BeginTransactionAsync();
             var t = new Tenant { Name = dto.Name.Trim(), Slug = slug };
             db.Tenants.Add(t);
             await db.SaveChangesAsync();
-            return Results.Created($"/api/t/{t.Slug}", new { t.Id, t.Name, t.Slug });
-        });
+
+            User? owner = null;
+            if (ownerEmail is not null)
+            {
+                owner = new User { TenantId = t.Id, Email = ownerEmail, Name = dto.OwnerName!.Trim(), Role = UserRole.Owner };
+                owner.PasswordHash = passwords.Hash(owner, dto.OwnerPassword!);
+                db.Users.Add(owner);
+                await db.SaveChangesAsync();
+            }
+            await tx.CommitAsync();
+            return Results.Created($"/api/t/{t.Slug}", new { t.Id, t.Name, t.Slug, ownerId = owner?.Id });
+        }).RequireRole(UserRole.PlatformAdmin);
 
         // ------------------------------------------------------------------ Tenant kapsamlı uç noktalar
         // Her istek /api/t/{slug}/... altında. TenantFilter slug'ı çözüp HttpContext'e koyar.
         var t = app.MapGroup("/api/t/{slug}").AddEndpointFilter<TenantFilter>();
 
+        // Panel kullanıcıları (işletme sahibi yönetir)
+        t.MapUsers();
+
         // Kaynak türleri
         t.MapGet("/resource-types", async (HttpContext http, OpenSlotDbContext db) =>
             await db.ResourceTypes.AsNoTracking().Where(x => x.TenantId == http.TenantId())
-                .Select(x => new { x.Id, x.Name }).ToListAsync()).WithTags("Kaynaklar");
+                .Select(x => new { x.Id, x.Name }).ToListAsync()).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
         t.MapPost("/resource-types", async (CreateResourceTypeDto dto, HttpContext http, OpenSlotDbContext db) =>
         {
@@ -41,7 +78,7 @@ public static class Endpoints
             db.ResourceTypes.Add(rt);
             await db.SaveChangesAsync();
             return Results.Ok(new { rt.Id, rt.Name });
-        }).WithTags("Kaynaklar");
+        }).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner);
 
         // Kaynaklar
         t.MapGet("/resources", async (HttpContext http, OpenSlotDbContext db) =>
@@ -51,7 +88,7 @@ public static class Endpoints
                     x.Id, x.Name, x.ResourceTypeId, Type = x.ResourceType!.Name, x.Capacity, x.BufferMinutes, x.IsActive,
                     WorkingHours = x.WorkingHours.OrderBy(w => w.DayOfWeek).ThenBy(w => w.StartTime)
                         .Select(w => new WorkingHourDto(w.DayOfWeek, w.StartTime, w.EndTime)).ToList()
-                }).ToListAsync()).WithTags("Kaynaklar");
+                }).ToListAsync()).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
         t.MapPost("/resources", async (CreateResourceDto dto, HttpContext http, OpenSlotDbContext db) =>
         {
@@ -75,7 +112,7 @@ public static class Endpoints
             db.Resources.Add(r);
             await db.SaveChangesAsync();
             return Results.Ok(new { r.Id, r.Name });
-        }).WithTags("Kaynaklar");
+        }).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner);
 
         // KAY-03: kaynağı düzenle / pasife al. Pasif kaynak yeni rezervasyona atanmaz
         // (BookingEngine aday kaynakları IsActive ile filtreler).
@@ -116,7 +153,7 @@ public static class Endpoints
             // Mevcut rezervasyonlar otomatik iptal edilmez; panel bu sayıyla kullanıcıyı uyarabilir.
             var future = await FutureResourceBookingsAsync(db, id);
             return Results.Ok(new { r.Id, r.Name, r.IsActive, futureBookings = future });
-        }).WithTags("Kaynaklar");
+        }).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner);
 
         // KAY-04: rezervasyon geçmişi olan kaynak silinmez, pasife alınır. Hiç kullanılmamışsa silinir.
         t.MapDelete("/resources/{id:int}", async (int id, HttpContext http, OpenSlotDbContext db) =>
@@ -138,19 +175,24 @@ public static class Endpoints
             var future = await FutureResourceBookingsAsync(db, id);
             return Results.Ok(new RemoveResult(id, Deleted: false, Deactivated: true, future,
                 "Kaynağın rezervasyon geçmişi olduğu için silinmedi, pasife alındı."));
-        }).WithTags("Kaynaklar");
+        }).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner);
 
         // Hizmetler. Varsayılan olarak yalnızca aktif hizmetler döner (müşteri görünümü, HİZ-03);
         // yönetim paneli pasifleri de görmek için ?includeInactive=true gönderir.
         t.MapGet("/services", async (bool? includeInactive, HttpContext http, OpenSlotDbContext db) =>
-            await db.Services.AsNoTracking()
+        {
+            if (includeInactive == true
+                && await AccessCheck.CheckAsync(http, [UserRole.Owner, UserRole.Staff], tenantScoped: true) is { } denied)
+                return denied;
+            return Results.Ok(await db.Services.AsNoTracking()
                 .Where(x => x.TenantId == http.TenantId() && (includeInactive == true || x.IsActive))
                 .Select(x => new
                 {
                     x.Id, x.Name, x.DurationMinutes, x.SlotStepMinutes, x.IsActive,
                     x.MinNoticeMinutes, x.MaxAdvanceDays, x.CancelNoticeMinutes,
                     Requirements = x.Requirements.Select(r => new { r.ResourceTypeId, Type = r.ResourceType!.Name, r.Quantity }).ToList()
-                }).ToListAsync()).WithTags("Hizmetler");
+                }).ToListAsync());
+        }).WithTags("Hizmetler").RequireRateLimiting(RateLimits.PublicRead);
 
         t.MapPost("/services", async (CreateServiceDto dto, HttpContext http, OpenSlotDbContext db) =>
         {
@@ -177,7 +219,7 @@ public static class Endpoints
             db.Services.Add(s);
             await db.SaveChangesAsync();
             return Results.Ok(new { s.Id, s.Name });
-        }).WithTags("Hizmetler");
+        }).WithTags("Hizmetler").RequireTenantRole(UserRole.Owner);
 
         // Hizmeti düzenle / pasife al. Pasif hizmet müşteriye listelenmez ve rezervasyon almaz.
         // Mevcut rezervasyonlar etkilenmez: bitiş saatleri ve atanan kaynaklar kayıtta saklıdır.
@@ -210,7 +252,7 @@ public static class Endpoints
 
             var future = await FutureServiceBookingsAsync(db, id);
             return Results.Ok(new { s.Id, s.Name, s.IsActive, futureBookings = future });
-        }).WithTags("Hizmetler");
+        }).WithTags("Hizmetler").RequireTenantRole(UserRole.Owner);
 
         // Rezervasyon geçmişi olan hizmet silinmez, pasife alınır. Hiç kullanılmamışsa silinir.
         t.MapDelete("/services/{id:int}", async (int id, HttpContext http, OpenSlotDbContext db) =>
@@ -232,19 +274,21 @@ public static class Endpoints
             var future = await FutureServiceBookingsAsync(db, id);
             return Results.Ok(new RemoveResult(id, Deleted: false, Deactivated: true, future,
                 "Hizmetin rezervasyon geçmişi olduğu için silinmedi, pasife alındı."));
-        }).WithTags("Hizmetler");
+        }).WithTags("Hizmetler").RequireTenantRole(UserRole.Owner);
 
         t.MapGet("/services/{serviceId:int}/availability", async (int serviceId, DateOnly date, HttpContext http, BookingEngine engine) =>
         {
             var slots = await engine.GetAvailabilityAsync(http.TenantId(), serviceId, date);
             return slots is null ? Results.NotFound() : Results.Ok(slots);
-        }).WithTags("Rezervasyon");
+        }).WithTags("Rezervasyon").RequireRateLimiting(RateLimits.PublicRead);
 
         // Rezervasyonlar
         t.MapPost("/bookings", async (BookingRequest req, HttpContext http, BookingEngine engine) =>
-            ToHttp(await engine.CreateAsync(http.TenantId(), req))).WithTags("Rezervasyon");
+            ToHttp(await engine.CreateAsync(http.TenantId(), req))).WithTags("Rezervasyon").RequireRateLimiting(RateLimits.PublicWrite);
 
-        if (app.Configuration.GetValue<bool>("Demo:EnableNaiveEndpoint"))
+        // Demo modu: kilitsiz uç nokta açılır ve yük testinin kullandığı teşhis uç noktası girişsiz çalışır.
+        var demoMode = app.Configuration.GetValue<bool>("Demo:EnableNaiveEndpoint");
+        if (demoMode)
         {
             t.MapPost("/bookings/naive", async (BookingRequest req, HttpContext http, BookingEngine engine) =>
                 ToHttp(await engine.CreateNaiveAsync(http.TenantId(), req)))
@@ -265,12 +309,12 @@ public static class Endpoints
                     b.Status.ToString(),
                     b.Resources.Select(r => new BookingResourceView(r.ResourceId, r.Resource!.Name, r.Quantity)).ToList()))
                 .ToListAsync();
-        }).WithTags("Rezervasyon");
+        }).WithTags("Rezervasyon").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
         // İşletme/personel iptali: iptal politikası uygulanmaz (K10). Kimlik doğrulama gelince personele kısıtlanacak.
         t.MapPost("/bookings/{id:int}/cancel", async (int id, HttpContext http, BookingEngine engine) =>
             await engine.CancelAsync(http.TenantId(), id) ? Results.NoContent() : Results.NotFound())
-            .WithTags("Rezervasyon");
+            .WithTags("Rezervasyon").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
         // Müşteri iptali: telefon eşleşmeli ve hizmetin iptal süresi geçmemiş olmalı (K10).
         t.MapPost("/bookings/{id:int}/customer-cancel", async (int id, CustomerCancelDto dto, HttpContext http, BookingEngine engine) =>
@@ -279,7 +323,7 @@ public static class Endpoints
                 CancelOutcome.Cancelled => Results.NoContent(),
                 CancelOutcome.TooLate => Results.Conflict(new { error = "İptal süresi geçti. Lütfen işletmeyle iletişime geçin." }),
                 _ => Results.NotFound(new { error = "Rezervasyon bulunamadı." })
-            }).WithTags("Rezervasyon");
+            }).WithTags("Rezervasyon").RequireRateLimiting(RateLimits.PublicWrite);
 
         // ------------------------------------------------------------------ Kapalı dönemler (K11, ÇAL-03/04)
         t.MapGet("/time-offs", async (DateTime? from, DateTime? to, int? resourceId, HttpContext http, OpenSlotDbContext db) =>
@@ -292,7 +336,7 @@ public static class Endpoints
             return await q.OrderBy(x => x.Start)
                 .Select(x => new TimeOffView(x.Id, x.ResourceId, x.Resource != null ? x.Resource.Name : null, x.Start, x.End, x.Reason))
                 .ToListAsync();
-        }).WithTags("Kapalı dönemler");
+        }).WithTags("Kapalı dönemler").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
         t.MapPost("/time-offs", async (CreateTimeOffDto dto, HttpContext http, OpenSlotDbContext db) =>
         {
@@ -322,16 +366,16 @@ public static class Endpoints
                 .OrderBy(b => b.Start).Select(b => b.Id).ToListAsync();
 
             return Results.Created($"time-offs/{off.Id}", new { off.Id, conflictingBookingIds = conflicting });
-        }).WithTags("Kapalı dönemler");
+        }).WithTags("Kapalı dönemler").RequireTenantRole(UserRole.Owner);
 
         t.MapDelete("/time-offs/{id:int}", async (int id, HttpContext http, OpenSlotDbContext db) =>
         {
             var affected = await db.TimeOffs.Where(x => x.Id == id && x.TenantId == http.TenantId()).ExecuteDeleteAsync();
             return affected == 1 ? Results.NoContent() : Results.NotFound(new { error = "Kapalı dönem bulunamadı." });
-        }).WithTags("Kapalı dönemler");
+        }).WithTags("Kapalı dönemler").RequireTenantRole(UserRole.Owner);
 
-        // Teşhis: kapasitesi aşılmış kaynak var mı? (Yük testinden sonra çift rezervasyonu kanıtlamak için)
-        t.MapGet("/diagnostics/conflicts", async (HttpContext http, OpenSlotDbContext db) =>
+        // Teşhis: kapasitesi aşılmış kaynak var mı? (Demo modunda girişsiz; aksi halde yalnızca işletme sahibi.) (Yük testinden sonra çift rezervasyonu kanıtlamak için)
+        var diagnostics = t.MapGet("/diagnostics/conflicts", async (HttpContext http, OpenSlotDbContext db) =>
         {
             var tenantId = http.TenantId();
             var rows = await db.BookingResources.AsNoTracking()
@@ -358,6 +402,8 @@ public static class Endpoints
             }
             return Results.Ok(new { conflictCount = conflicts.Count, conflicts });
         }).WithTags("Demo");
+        if (!demoMode)
+            diagnostics.RequireTenantRole(UserRole.Owner);
     }
 
     private static async Task<bool> RequirementTypesBelongToTenantAsync(OpenSlotDbContext db, int tenantId, List<RequirementDto> reqs)

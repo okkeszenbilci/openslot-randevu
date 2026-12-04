@@ -21,6 +21,13 @@ services:
       ConnectionStrings__OpenSlot: "Server=db,1433;Database=OpenSlot;User Id=sa;Password=OpenSlot!2026;TrustServerCertificate=True;Max Pool Size=200"
       Demo__Seed: "true"
       Demo__EnableNaiveEndpoint: "true"
+      # Yalnızca yerel demo değerleri. Gerçek kurulumda .env dosyası veya ortam değişkeniyle değiştirin.
+      Jwt__Key: "${JWT_KEY:-dev-only-openslot-jwt-signing-key-CHANGE-ME-in-production}"
+      Bootstrap__AdminEmail: "${ADMIN_EMAIL:-admin@openslot.test}"
+      Bootstrap__AdminPassword: "${ADMIN_PASSWORD:-Admin2026dev}"
+      Demo__UserPassword: "${DEMO_USER_PASSWORD:-Demo2026pass}"
+      # Yük testi aynı IP'den çok sayıda rezervasyon isteği gönderir; demo için sınır yüksek tutulur.
+      RateLimit__PublicWritePerMinute: "1000"
       TZ: "Europe/Istanbul"
     ports:
       - "5080:8080"

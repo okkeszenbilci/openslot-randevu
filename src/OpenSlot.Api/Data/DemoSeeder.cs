@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using OpenSlot.Api.Api;
+using OpenSlot.Api.Auth;
 using OpenSlot.Api.Domain;
 
 namespace OpenSlot.Api.Data;
@@ -9,7 +11,11 @@ namespace OpenSlot.Api.Data;
 /// </summary>
 public static class DemoSeeder
 {
-    public static async Task SeedAsync(OpenSlotDbContext db)
+    /// <param name="demoUserPassword">
+    /// Verilirse her demo işletmeye bir sahip ve bir personel hesabı açılır:
+    /// sahip@{slug}.test ve personel@{slug}.test (ör. sahip@sehir-poliklinigi.test). Ortam değişkeni: Demo__UserPassword.
+    /// </param>
+    public static async Task SeedAsync(OpenSlotDbContext db, PasswordService passwords, string? demoUserPassword)
     {
         if (await db.Tenants.AnyAsync()) return;
 
@@ -74,6 +80,21 @@ public static class DemoSeeder
             Requirements = { new ServiceRequirement { ResourceType = studyo, Quantity = 1 } }
         });
 
+        await db.SaveChangesAsync();
+
+        if (string.IsNullOrEmpty(demoUserPassword)) return;
+        if (Validation.ValidatePassword(demoUserPassword) is { } error)
+            throw new InvalidOperationException($"Demo:UserPassword geçersiz: {error}");
+
+        foreach (var tenant in new[] { hastane, halisaha, salon })
+        {
+            foreach (var (prefix, name, role) in new[] { ("sahip", "İşletme Sahibi", UserRole.Owner), ("personel", "Personel", UserRole.Staff) })
+            {
+                var user = new User { TenantId = tenant.Id, Email = $"{prefix}@{tenant.Slug}.test", Name = $"{tenant.Name} {name}", Role = role };
+                user.PasswordHash = passwords.Hash(user, demoUserPassword);
+                db.Users.Add(user);
+            }
+        }
         await db.SaveChangesAsync();
     }
 }

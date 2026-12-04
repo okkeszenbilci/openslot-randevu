@@ -52,6 +52,23 @@ docker compose up --build
 
 Swagger arayüzü: http://localhost:5080/swagger
 
+### Giriş ve demo hesapları
+
+Yönetim uç noktaları JWT ile korunur. `POST /api/auth/login` ile token alın, Swagger'da **Authorize**
+düğmesine yapıştırın. Rezervasyon widget'ının kullandığı uç noktalar (hizmet listesi, müsaitlik,
+rezervasyon oluşturma, müşteri iptali) girişsiz çalışır ama IP başına hız sınırına tabidir.
+
+| Rol | E-posta | Yetki |
+|---|---|---|
+| Platform yöneticisi | `ADMIN_EMAIL` (varsayılan `admin@openslot.test`) | İşletme ekleme, tüm işletmeler |
+| İşletme sahibi | `sahip@{slug}.test` (ör. `sahip@sehir-poliklinigi.test`) | İşletmedeki her şey, kullanıcı yönetimi |
+| Personel | `personel@{slug}.test` | Kaynak/rezervasyon/kapalı dönem görüntüleme, rezervasyon iptali |
+
+Demo şifreleri `docker-compose.yml` içindeki `ADMIN_PASSWORD` ve `DEMO_USER_PASSWORD` varsayılanlarıdır.
+
+> ⚠ Bu değerler (JWT anahtarı dahil) yalnızca yerel demo içindir. Gerçek kurulumda `.env` dosyasıyla
+> `JWT_KEY` (en az 32 karakter, rastgele), `ADMIN_EMAIL`, `ADMIN_PASSWORD` verin ve `DEMO_USER_PASSWORD`'ı boş bırakın.
+
 ### Docker olmadan
 
 1. SQL Server kurulu olsun (Express veya Developer sürümü yeterli).
@@ -121,26 +138,34 @@ rezerve edilebilen her zaman aynı kurala göre hesaplanır.
 
 ## API özeti
 
-Tüm işletme uç noktaları `/api/t/{slug}/...` altındadır.
+Tüm işletme uç noktaları `/api/t/{slug}/...` altındadır. Erişim: 🌐 herkes (hız sınırlı),
+👤 personel ve işletme sahibi, 🔑 yalnızca işletme sahibi, 🛡 platform yöneticisi.
+Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 
 | Metot | Yol | Açıklama |
 |---|---|---|
-| GET/POST | `/api/tenants` | İşletmeleri listele / ekle |
-| GET/POST | `/api/t/{slug}/resource-types` | Kaynak türleri |
-| GET/POST | `/api/t/{slug}/resources` | Kaynaklar + çalışma saatleri |
-| PUT | `/api/t/{slug}/resources/{id}` | Kaynağı düzenle / pasife al (`isActive: false`) |
-| DELETE | `/api/t/{slug}/resources/{id}` | Hiç kullanılmamışsa sil, rezervasyon geçmişi varsa pasife al |
-| GET/POST | `/api/t/{slug}/services` | Hizmetler + gereksinimleri (`?includeInactive=true` pasifleri de getirir) |
-| PUT | `/api/t/{slug}/services/{id}` | Hizmeti düzenle / pasife al |
-| DELETE | `/api/t/{slug}/services/{id}` | Hiç kullanılmamışsa sil, rezervasyon geçmişi varsa pasife al |
-| GET | `/api/t/{slug}/services/{id}/availability?date=2026-12-08` | Boş saatler |
-| POST | `/api/t/{slug}/bookings` | Rezervasyon oluştur |
-| GET | `/api/t/{slug}/bookings?date=2026-12-08` | Rezervasyonları listele |
-| POST | `/api/t/{slug}/bookings/{id}/cancel` | İşletme iptali (iptal politikası uygulanmaz) |
-| POST | `/api/t/{slug}/bookings/{id}/customer-cancel` | Müşteri iptali: `{ "customerPhone": "..." }`, iptal süresi kontrol edilir |
-| GET/POST | `/api/t/{slug}/time-offs` | Kapalı dönemler (izin, bakım, tatil). `resourceId: null` = tüm işletme |
-| DELETE | `/api/t/{slug}/time-offs/{id}` | Kapalı dönemi kaldır |
-| GET | `/api/t/{slug}/diagnostics/conflicts` | Kapasitesi aşılmış kaynak var mı? |
+| POST | `/api/auth/login` | 🌐 Giriş, JWT token (5 hatalı denemede 15 dk kilit) |
+| GET | `/api/auth/me` | 👤 Oturumdaki kullanıcı |
+| POST | `/api/auth/change-password` | 👤 Kendi şifresini değiştir |
+| GET/POST | `/api/t/{slug}/users` | 🔑 Panel kullanıcıları |
+| PUT | `/api/t/{slug}/users/{id}` | 🔑 Ad, rol, aktiflik |
+| POST | `/api/t/{slug}/users/{id}/reset-password` | 🔑 Şifre sıfırla, kilidi kaldır |
+| GET/POST | `/api/tenants` | 🛡 İşletmeleri listele / ekle |
+| GET/POST | `/api/t/{slug}/resource-types` | 👤 GET, 🔑 POST — Kaynak türleri |
+| GET/POST | `/api/t/{slug}/resources` | 👤 GET, 🔑 POST — Kaynaklar + çalışma saatleri |
+| PUT | `/api/t/{slug}/resources/{id}` | 🔑 Kaynağı düzenle / pasife al (`isActive: false`) |
+| DELETE | `/api/t/{slug}/resources/{id}` | 🔑 Hiç kullanılmamışsa sil, rezervasyon geçmişi varsa pasife al |
+| GET/POST | `/api/t/{slug}/services` | 🌐 GET, 🔑 POST — Hizmetler + gereksinimleri (`?includeInactive=true` pasifleri de getirir) |
+| PUT | `/api/t/{slug}/services/{id}` | 🔑 Hizmeti düzenle / pasife al |
+| DELETE | `/api/t/{slug}/services/{id}` | 🔑 Hiç kullanılmamışsa sil, rezervasyon geçmişi varsa pasife al |
+| GET | `/api/t/{slug}/services/{id}/availability?date=2026-12-08` | 🌐 Boş saatler |
+| POST | `/api/t/{slug}/bookings` | 🌐 Rezervasyon oluştur |
+| GET | `/api/t/{slug}/bookings?date=2026-12-08` | 👤 Rezervasyonları listele |
+| POST | `/api/t/{slug}/bookings/{id}/cancel` | 👤 İşletme iptali (iptal politikası uygulanmaz) |
+| POST | `/api/t/{slug}/bookings/{id}/customer-cancel` | 🌐 Müşteri iptali: `{ "customerPhone": "..." }`, iptal süresi kontrol edilir |
+| GET/POST | `/api/t/{slug}/time-offs` | 👤 GET, 🔑 POST — Kapalı dönemler (izin, bakım, tatil). `resourceId: null` = tüm işletme |
+| DELETE | `/api/t/{slug}/time-offs/{id}` | 🔑 Kapalı dönemi kaldır |
+| GET | `/api/t/{slug}/diagnostics/conflicts` | 🔑 (demo modunda 🌐) Kapasitesi aşılmış kaynak var mı? |
 | POST | `/api/t/{slug}/bookings/naive` | ⚠ Kilitsiz yöntem (sadece demo) |
 
 Örnek rezervasyon isteği:
@@ -167,7 +192,8 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Müsaitlik hesaplama
 - [ ] Yönetim paneli (web arayüzü)
 - [ ] Web sitelerine gömülebilir rezervasyon widget'ı (`<script src=".../openslot.js">`)
-- [ ] Kimlik doğrulama (işletme yöneticisi / API anahtarı)
+- [x] Kimlik doğrulama: JWT, roller (platform yöneticisi, işletme sahibi, personel), hız sınırı, hesap kilitleme
+- [ ] API anahtarı ve webhook (entegrasyon)
 - [x] Tatil ve izin günleri (kaynak bazlı ve işletme geneli kapalı dönemler)
 - [x] Hizmet kuralları: minimum önceden rezervasyon, maksimum ileri tarih, müşteri iptal süresi
 - [ ] SMS / WhatsApp / e-posta hatırlatma

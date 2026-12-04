@@ -1,6 +1,10 @@
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi.Models;
 using OpenSlot.Api.Api;
+using OpenSlot.Api.Auth;
 using OpenSlot.Api.Engine;
 using OpenSlot.Api.Data;
 
@@ -14,8 +18,66 @@ builder.Services.AddScoped<BookingEngine>();
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
+// ------------------------------------------------------------------ Kimlik doğrulama (YET-01..04)
+// Anahtar koda yazılmaz: Jwt__Key ortam değişkeninden gelir. Yoksa uygulama açılmaz.
+var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
+var tokenValidation = jwt.ValidationParameters();
+builder.Services.AddSingleton(jwt);
+builder.Services.AddSingleton<TokenService>();
+builder.Services.AddSingleton<PasswordService>();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(o =>
+    {
+        o.MapInboundClaims = false; // claim adları token'daki gibi kalsın: sub, role, tenant_id
+        o.TokenValidationParameters = tokenValidation;
+        o.Events = new JwtBearerEvents
+        {
+            OnChallenge = async ctx =>
+            {
+                ctx.HandleResponse();
+                ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                await ctx.Response.WriteAsJsonAsync(new { error = "Bu işlem için giriş yapmalısınız." });
+            }
+        };
+    });
+builder.Services.AddAuthorization();
+
+// ------------------------------------------------------------------ Hız sınırı (YET-05)
+// IP başına dakikalık sabit pencere. Ters vekil (proxy) arkasında çalışırken ForwardedHeaders ayarlanmalı.
+var limits = builder.Configuration.GetSection("RateLimit");
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.OnRejected = async (ctx, ct) =>
+        await ctx.HttpContext.Response.WriteAsJsonAsync(
+            new { error = "Çok fazla istek. Lütfen biraz sonra tekrar deneyin." }, ct);
+
+    void PerIp(string name, int permitPerMinute) => o.AddPolicy(name, http =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = permitPerMinute, Window = TimeSpan.FromMinutes(1) }));
+
+    PerIp(RateLimits.Login, limits.GetValue("LoginPerMinute", 10));
+    PerIp(RateLimits.PublicRead, limits.GetValue("PublicReadPerMinute", 120));
+    PerIp(RateLimits.PublicWrite, limits.GetValue("PublicWritePerMinute", 20));
+});
+
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(o => o.SwaggerDoc("v1", new() { Title = "OpenSlot API", Version = "v1" }));
+builder.Services.AddSwaggerGen(o =>
+{
+    o.SwaggerDoc("v1", new() { Title = "OpenSlot API", Version = "v1" });
+    // Swagger arayüzünde "Authorize" düğmesi: /api/auth/login'den alınan token yapıştırılır.
+    var bearer = new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "POST /api/auth/login yanıtındaki token",
+        Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
+    };
+    o.AddSecurityDefinition("Bearer", bearer);
+    o.AddSecurityRequirement(new OpenApiSecurityRequirement { [bearer] = Array.Empty<string>() });
+});
 
 // Widget'ın başka sitelere gömülebilmesi için CORS (üretimde izinli alan adları ayarlanmalı).
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
@@ -25,17 +87,23 @@ var app = builder.Build();
 app.UseSwagger();
 app.UseSwaggerUI();
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 
-// Veritabanını oluştur (migration'lar) ve istenirse demo veriyi yükle.
+// Veritabanını oluştur (migration'lar), ilk platform yöneticisini aç ve istenirse demo veriyi yükle.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<OpenSlotDbContext>();
+    var passwords = scope.ServiceProvider.GetRequiredService<PasswordService>();
     await db.Database.MigrateAsync();
+    await Bootstrap.EnsurePlatformAdminAsync(db, passwords, app.Configuration, app.Logger);
     if (app.Configuration.GetValue<bool>("Demo:Seed"))
-        await DemoSeeder.SeedAsync(db);
+        await DemoSeeder.SeedAsync(db, passwords, app.Configuration["Demo:UserPassword"]);
 }
 
 app.MapGet("/", () => Results.Redirect("/swagger"));
+app.MapAuth();
 app.MapOpenSlot();
 
 app.Run();

@@ -120,6 +120,39 @@ public class TimeOff
     public Resource? Resource { get; set; }
 }
 
+public enum UserRole
+{
+    /// <summary>OpenSlot kurulumunu işleten kişi. Hiçbir işletmeye bağlı değildir (TenantId = null).</summary>
+    PlatformAdmin = 1,
+    /// <summary>İşletme sahibi: işletmedeki her şeyi yönetir.</summary>
+    Owner = 2,
+    /// <summary>Personel (doktor, eğitmen, resepsiyon): takvimi görür, rezervasyon iptal eder.</summary>
+    Staff = 3
+}
+
+/// <summary>Yönetim paneli kullanıcısı (YET-01..06). Müşteriler kullanıcı değildir; giriş yapmadan rezervasyon yapar.</summary>
+public class User
+{
+    public int Id { get; set; }
+    /// <summary>null yalnızca Platform Yöneticisi için.</summary>
+    public int? TenantId { get; set; }
+
+    /// <summary>Küçük harfe çevrilmiş, tüm sistemde benzersiz.</summary>
+    public string Email { get; set; } = "";
+    public string Name { get; set; } = "";
+    /// <summary>ASP.NET Core PasswordHasher (PBKDF2) çıktısı. Şifrenin kendisi hiçbir yerde saklanmaz.</summary>
+    public string PasswordHash { get; set; } = "";
+    public UserRole Role { get; set; }
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>YET-06: art arda başarısız giriş sayısı ve kilit bitiş zamanı (UTC).</summary>
+    public int FailedLoginCount { get; set; }
+    public DateTime? LockoutUntil { get; set; }
+
+    public DateTime? LastLoginAt { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
 public enum BookingStatus
 {
     Confirmed = 1,
