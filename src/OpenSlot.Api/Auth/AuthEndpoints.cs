@@ -46,7 +46,11 @@ public static class AuthEndpoints
         auth.MapGet("/me", async (HttpContext http, OpenSlotDbContext db) =>
         {
             var u = await db.Users.AsNoTracking().FirstAsync(x => x.Id == http.UserId());
-            return Results.Ok(ToView(u));
+            // Panel, kullanıcının işletmesini (slug) buradan öğrenir. Platform yöneticisinde null.
+            var tenant = u.TenantId is null ? null
+                : await db.Tenants.AsNoTracking().Where(t => t.Id == u.TenantId)
+                    .Select(t => new { t.Id, t.Name, t.Slug }).FirstAsync();
+            return Results.Ok(new { user = ToView(u), tenant });
         }).RequireRole(UserRole.PlatformAdmin, UserRole.Owner, UserRole.Staff);
 
         auth.MapPost("/change-password", async (ChangePasswordDto dto, HttpContext http, OpenSlotDbContext db, PasswordService passwords) =>

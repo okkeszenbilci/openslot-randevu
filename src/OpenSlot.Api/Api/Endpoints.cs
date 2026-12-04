@@ -295,26 +295,55 @@ public static class Endpoints
                 .WithTags("Demo").WithSummary("KİLİTSİZ yöntem — sadece yük testi karşılaştırması için");
         }
 
-        t.MapGet("/bookings", async (DateOnly? date, HttpContext http, OpenSlotDbContext db) =>
+        // PAN-01, PAN-05: takvim ve filtrelenebilir liste aynı uç noktayı kullanır.
+        // date = tek gün; from/to = tarih aralığı (to dahil). En fazla `limit` kayıt döner (varsayılan 500);
+        // kesilirse X-Truncated: true başlığı eklenir.
+        t.MapGet("/bookings", async (DateOnly? date, DateOnly? from, DateOnly? to, int? serviceId, int? resourceId,
+            BookingStatus? status, string? q, int? limit, HttpContext http, OpenSlotDbContext db) =>
         {
-            var q = db.Bookings.AsNoTracking().Where(b => b.TenantId == http.TenantId());
-            if (date is { } d)
+            if (date is { } d) (from, to) = (d, d);
+            if (from is { } f1 && to is { } t1 && t1 < f1)
+                return Results.BadRequest(new { error = "Bitiş tarihi başlangıçtan önce olamaz." });
+
+            var query = db.Bookings.AsNoTracking().Where(b => b.TenantId == http.TenantId());
+            if (from is { } f) { var fromDt = f.ToDateTime(TimeOnly.MinValue); query = query.Where(b => b.End > fromDt); }
+            if (to is { } t2) { var toDt = t2.AddDays(1).ToDateTime(TimeOnly.MinValue); query = query.Where(b => b.Start < toDt); }
+            if (serviceId is { } sid) query = query.Where(b => b.ServiceId == sid);
+            if (resourceId is { } rid) query = query.Where(b => b.Resources.Any(r => r.ResourceId == rid));
+            if (status is { } st) query = query.Where(b => b.Status == st);
+            if (!string.IsNullOrWhiteSpace(q))
             {
-                var from = d.ToDateTime(TimeOnly.MinValue);
-                var to = from.AddDays(1);
-                q = q.Where(b => b.Start < to && b.End > from);
+                var term = q.Trim();
+                query = query.Where(b => b.CustomerName.Contains(term) || b.CustomerPhone.Contains(term));
             }
-            return await q.OrderBy(b => b.Start)
+
+            var take = Math.Clamp(limit ?? 500, 1, 2000);
+            var rows = await query.OrderBy(b => b.Start).ThenBy(b => b.Id).Take(take + 1)
                 .Select(b => new BookingView(b.Id, b.ServiceId, b.Service!.Name, b.Start, b.End, b.CustomerName,
-                    b.Status.ToString(),
-                    b.Resources.Select(r => new BookingResourceView(r.ResourceId, r.Resource!.Name, r.Quantity)).ToList()))
+                    b.CustomerPhone, b.Note, b.Status.ToString(),
+                    b.Resources.Select(r => new BookingResourceView(r.ResourceId, r.Resource!.Name, r.Quantity)).ToList(),
+                    b.CreatedAt))
                 .ToListAsync();
+            if (rows.Count > take)
+            {
+                rows.RemoveAt(rows.Count - 1);
+                http.Response.Headers["X-Truncated"] = "true";
+            }
+            return Results.Ok(rows);
         }).WithTags("Rezervasyon").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
         // İşletme/personel iptali: iptal politikası uygulanmaz (K10). Kimlik doğrulama gelince personele kısıtlanacak.
         t.MapPost("/bookings/{id:int}/cancel", async (int id, HttpContext http, BookingEngine engine) =>
             await engine.CancelAsync(http.TenantId(), id) ? Results.NoContent() : Results.NotFound())
             .WithTags("Rezervasyon").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+
+        // REZ-08: Tamamlandı / Gelmedi. Yalnızca başlangıç saati geldikten sonra; iptal edilmiş rezervasyon değiştirilemez.
+        t.MapMethods("/bookings/{id:int}/status", ["PATCH"], async (int id, UpdateBookingStatusDto dto, HttpContext http, BookingEngine engine) =>
+        {
+            var (found, error) = await engine.UpdateStatusAsync(http.TenantId(), id, dto.Status);
+            if (!found) return Results.NotFound(new { error = "Rezervasyon bulunamadı." });
+            return error is null ? Results.NoContent() : Results.Conflict(new { error });
+        }).WithTags("Rezervasyon").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
         // Müşteri iptali: telefon eşleşmeli ve hizmetin iptal süresi geçmemiş olmalı (K10).
         t.MapPost("/bookings/{id:int}/customer-cancel", async (int id, CustomerCancelDto dto, HttpContext http, BookingEngine engine) =>

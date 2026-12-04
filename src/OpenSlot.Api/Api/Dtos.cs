@@ -68,8 +68,14 @@ public record BookingView(
     DateTime Start,
     DateTime End,
     string CustomerName,
+    string CustomerPhone,
+    string? Note,
     string Status,
-    List<BookingResourceView> Resources);
+    List<BookingResourceView> Resources,
+    DateTime CreatedAt);
+
+/// <summary>REZ-08: personel rezervasyonu "Tamamlandı" veya "Gelmedi" olarak işaretler.</summary>
+public record UpdateBookingStatusDto(BookingStatus Status);
 
 public record ConflictView(int ResourceId, string ResourceName, int Capacity, int UsedAtPeak, DateTime At, List<int> BookingIds);
 

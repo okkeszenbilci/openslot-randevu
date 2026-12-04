@@ -50,7 +50,25 @@ Kendin dene: `dotnet run --project tests/OpenSlot.LoadTest`
 docker compose up --build
 ```
 
-Swagger arayüzü: http://localhost:5080/swagger
+- Yönetim paneli: http://localhost:5080/panel/ (aşağıdaki demo hesaplarıyla giriş yapın)
+- Swagger arayüzü: http://localhost:5080/swagger
+
+### Yönetim paneli
+
+Ek bir derleme adımı olmayan, API ile aynı sunucudan servis edilen bir web arayüzü (`wwwroot/panel`,
+saf HTML/CSS/JS modülleri):
+
+- **Takvim:** gün görünümünde her kaynak bir sütun, hafta görünümünde seçilen kaynağın 7 günü. Çalışma
+  saati dışı ve kapalı dönemler taralı gösterilir, şu anki saat çizgisi vardır, ekran 60 sn'de bir yenilenir.
+  Boş bir hücreye tıklamak o saat ve kaynakla yeni rezervasyon penceresini açar.
+- **Rezervasyon ekleme:** hizmet ve tarih seçilince API'nin önerdiği boş saatler listelenir; kaynak tercihi
+  verilebilir. Saat bu arada dolarsa (409) liste yenilenir.
+- **Rezervasyon detayı:** iki adımlı iptal; saati gelen rezervasyonu "Tamamlandı" / "Gelmedi" olarak işaretleme
+  ve bu ikisi arasında düzeltme.
+- **Rezervasyonlar listesi:** tarih aralığı, hizmet, kaynak, durum ve müşteri adı/telefonuna göre filtre.
+- Platform yöneticisi önce işletme seçer. Oturum sekme kapanınca biter (sessionStorage).
+- Güvenlik: sıkı CSP (`script-src 'self'`, satır içi stil/betik yok), kullanıcı verisi yalnızca metin düğümü
+  olarak eklenir (innerHTML kullanılmaz).
 
 ### Giriş ve demo hesapları
 
@@ -145,7 +163,7 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | Metot | Yol | Açıklama |
 |---|---|---|
 | POST | `/api/auth/login` | 🌐 Giriş, JWT token (5 hatalı denemede 15 dk kilit) |
-| GET | `/api/auth/me` | 👤 Oturumdaki kullanıcı |
+| GET | `/api/auth/me` | 👤 Oturumdaki kullanıcı ve bağlı işletme (`{ user, tenant }`) |
 | POST | `/api/auth/change-password` | 👤 Kendi şifresini değiştir |
 | GET/POST | `/api/t/{slug}/users` | 🔑 Panel kullanıcıları |
 | PUT | `/api/t/{slug}/users/{id}` | 🔑 Ad, rol, aktiflik |
@@ -160,7 +178,8 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | DELETE | `/api/t/{slug}/services/{id}` | 🔑 Hiç kullanılmamışsa sil, rezervasyon geçmişi varsa pasife al |
 | GET | `/api/t/{slug}/services/{id}/availability?date=2026-12-08` | 🌐 Boş saatler |
 | POST | `/api/t/{slug}/bookings` | 🌐 Rezervasyon oluştur |
-| GET | `/api/t/{slug}/bookings?date=2026-12-08` | 👤 Rezervasyonları listele |
+| GET | `/api/t/{slug}/bookings?from=…&to=…` | 👤 Rezervasyonları listele. Filtreler: `date`, `from`/`to` (dahil), `serviceId`, `resourceId`, `status`, `q` (ad/telefon), `limit` (≤2000; kesilirse `X-Truncated: true`) |
+| PATCH | `/api/t/{slug}/bookings/{id}/status` | 👤 `{ "status": "Completed" \| "NoShow" }`, saati gelmiş rezervasyon için |
 | POST | `/api/t/{slug}/bookings/{id}/cancel` | 👤 İşletme iptali (iptal politikası uygulanmaz) |
 | POST | `/api/t/{slug}/bookings/{id}/customer-cancel` | 🌐 Müşteri iptali: `{ "customerPhone": "..." }`, iptal süresi kontrol edilir |
 | GET/POST | `/api/t/{slug}/time-offs` | 👤 GET, 🔑 POST — Kapalı dönemler (izin, bakım, tatil). `resourceId: null` = tüm işletme |
@@ -190,7 +209,8 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Çoklu kaynak gereksinimi (doktor + oda, saha + ekipman)
 - [x] Eşzamanlılığa dayanıklı rezervasyon + yük testi
 - [x] Müsaitlik hesaplama
-- [ ] Yönetim paneli (web arayüzü)
+- [x] Yönetim paneli: takvim, rezervasyon ekleme/detay/durum, filtreli liste
+- [ ] Yönetim paneli: kaynak, hizmet, kapalı dönem ve kullanıcı yönetimi ekranları
 - [ ] Web sitelerine gömülebilir rezervasyon widget'ı (`<script src=".../openslot.js">`)
 - [x] Kimlik doğrulama: JWT, roller (platform yöneticisi, işletme sahibi, personel), hız sınırı, hesap kilitleme
 - [ ] API anahtarı ve webhook (entegrasyon)

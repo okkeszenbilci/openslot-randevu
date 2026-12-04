@@ -86,6 +86,24 @@ var app = builder.Build();
 
 app.UseSwagger();
 app.UseSwaggerUI();
+
+// Yönetim paneli (wwwroot/panel): statik dosyalar. Panel yalnızca kendi kaynaklarını yükler;
+// katı CSP, kullanıcı verisinin (müşteri adı vb.) betik olarak çalıştırılmasına karşı ikinci savunma hattıdır.
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path.StartsWithSegments("/panel"))
+    {
+        ctx.Response.Headers.ContentSecurityPolicy =
+            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+        ctx.Response.Headers.XContentTypeOptions = "nosniff";
+        ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
+        // Panel güncellenince eski JS/CSS kullanılmasın: her açılışta ETag ile doğrulanır (değişmediyse 304).
+        ctx.Response.Headers.CacheControl = "no-cache";
+    }
+    await next();
+});
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -102,7 +120,7 @@ using (var scope = app.Services.CreateScope())
         await DemoSeeder.SeedAsync(db, passwords, app.Configuration["Demo:UserPassword"]);
 }
 
-app.MapGet("/", () => Results.Redirect("/swagger"));
+app.MapGet("/", () => Results.Redirect("/panel/"));
 app.MapAuth();
 app.MapOpenSlot();
 

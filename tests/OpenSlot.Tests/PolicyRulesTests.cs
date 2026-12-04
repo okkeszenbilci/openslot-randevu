@@ -135,3 +135,39 @@ public class PolicyRulesTests
         Assert.NotNull(BookingEngine.TryAssign(Svc(), At(11), At(12), ctx));
     }
 }
+
+/// <summary>REZ-08: Tamamlandı / Gelmedi durum geçişleri.</summary>
+public class StatusChangeTests
+{
+    private static readonly DateTime Start = new(2026, 12, 7, 10, 0, 0);
+
+    [Theory]
+    [InlineData(BookingStatus.Confirmed, BookingStatus.Completed)]
+    [InlineData(BookingStatus.Confirmed, BookingStatus.NoShow)]
+    [InlineData(BookingStatus.Completed, BookingStatus.NoShow)]   // yanlış işaretleme düzeltilebilir
+    [InlineData(BookingStatus.NoShow, BookingStatus.Completed)]
+    public void Baslamis_rezervasyon_isaretlenebilir(BookingStatus from, BookingStatus to)
+    {
+        Assert.Null(BookingEngine.CheckStatusChange(from, to, Start, Start.AddMinutes(1)));
+    }
+
+    [Fact]
+    public void Saati_gelmemis_rezervasyon_isaretlenemez()
+    {
+        Assert.NotNull(BookingEngine.CheckStatusChange(BookingStatus.Confirmed, BookingStatus.Completed, Start, Start.AddMinutes(-1)));
+    }
+
+    [Fact]
+    public void Iptal_edilmis_rezervasyon_degistirilemez()
+    {
+        Assert.NotNull(BookingEngine.CheckStatusChange(BookingStatus.Cancelled, BookingStatus.Completed, Start, Start.AddHours(1)));
+    }
+
+    [Theory]
+    [InlineData(BookingStatus.Confirmed)]  // geri alma kapasiteyi aşabilir
+    [InlineData(BookingStatus.Cancelled)]  // iptal ayrı uç noktadan
+    public void Yalnizca_tamamlandi_veya_gelmedi_hedeflenebilir(BookingStatus target)
+    {
+        Assert.NotNull(BookingEngine.CheckStatusChange(BookingStatus.NoShow, target, Start, Start.AddHours(1)));
+    }
+}

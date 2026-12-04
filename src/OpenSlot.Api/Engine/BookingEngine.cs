@@ -171,6 +171,36 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         return CancelOutcome.Cancelled;
     }
 
+    /// <summary>REZ-08: durum değiştirme. Bulunamazsa found=false; kural ihlalinde error dolu döner.</summary>
+    public async Task<(bool Found, string? Error)> UpdateStatusAsync(int tenantId, int bookingId, BookingStatus target, CancellationToken ct = default)
+    {
+        var booking = await db.Bookings.FirstOrDefaultAsync(b => b.TenantId == tenantId && b.Id == bookingId, ct);
+        if (booking is null) return (false, null);
+
+        var error = CheckStatusChange(booking.Status, target, booking.Start, Now);
+        if (error is not null) return (true, error);
+
+        booking.Status = target;
+        await db.SaveChangesAsync(ct);
+        return (true, null);
+    }
+
+    /// <summary>
+    /// Yalnızca Tamamlandı ve Gelmedi işaretlenebilir; ikisi arasında düzeltme yapılabilir.
+    /// Onaylı'ya geri dönüş yoktur: o arada başka rezervasyon alınmış olabilir ve kapasite aşılır.
+    /// İptal için ayrı uç nokta kullanılır.
+    /// </summary>
+    public static string? CheckStatusChange(BookingStatus current, BookingStatus target, DateTime start, DateTime now)
+    {
+        if (target is not (BookingStatus.Completed or BookingStatus.NoShow))
+            return "Yalnızca 'Tamamlandı' veya 'Gelmedi' olarak işaretlenebilir. İptal için iptal işlemini kullanın.";
+        if (current == BookingStatus.Cancelled)
+            return "İptal edilmiş rezervasyonun durumu değiştirilemez.";
+        if (start > now)
+            return "Rezervasyon saati gelmeden 'Tamamlandı' veya 'Gelmedi' işaretlenemez.";
+        return null;
+    }
+
     /// <summary>
     /// Telefonları biçimden bağımsız karşılaştırır: "0555 111 22 33", "+90 555 111 22 33" ve "5551112233" aynıdır.
     /// Yalnızca rakamlar alınır, 10 haneden uzunsa ülke/şehir öneki atılıp son 10 hane karşılaştırılır.
