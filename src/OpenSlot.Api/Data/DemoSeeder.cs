@@ -1,0 +1,79 @@
+using Microsoft.EntityFrameworkCore;
+using OpenSlot.Api.Domain;
+
+namespace OpenSlot.Api.Data;
+
+/// <summary>
+/// Aynı motorla kurulmuş 3 farklı işletme. Sunumdaki ana mesaj:
+/// "Hastane, halı saha ve spor salonu — üçü de aynı kod, sadece farklı ayar."
+/// </summary>
+public static class DemoSeeder
+{
+    public static async Task SeedAsync(OpenSlotDbContext db)
+    {
+        if (await db.Tenants.AnyAsync()) return;
+
+        var weekdays = new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday };
+        var everyDay = Enum.GetValues<DayOfWeek>();
+
+        static List<WorkingHour> Hours(IEnumerable<DayOfWeek> days, params (int sh, int sm, int eh, int em)[] ranges) =>
+            days.SelectMany(d => ranges.Select(r => new WorkingHour
+            {
+                DayOfWeek = d,
+                StartTime = new TimeOnly(r.sh, r.sm),
+                EndTime = new TimeOnly(r.eh, r.em)
+            })).ToList();
+
+        // ---------------------------------------------------------------- 1) Hastane
+        // Muayene = 1 Doktor + 1 Oda. Odalar her hastadan sonra 10 dk temizlenir (tampon).
+        // Doktorların öğle arası var (iki ayrı çalışma aralığı).
+        var hastane = new Tenant { Name = "Şehir Polikliniği", Slug = "sehir-poliklinigi" };
+        var doktor = new ResourceType { Tenant = hastane, Name = "Doktor" };
+        var oda = new ResourceType { Tenant = hastane, Name = "Muayene Odası" };
+        db.AddRange(
+            new Resource { Tenant = hastane, ResourceType = doktor, Name = "Dr. Ayşe Yılmaz", WorkingHours = Hours(weekdays, (9, 0, 12, 0), (13, 0, 17, 0)) },
+            new Resource { Tenant = hastane, ResourceType = doktor, Name = "Dr. Mehmet Demir", WorkingHours = Hours(weekdays, (9, 0, 12, 0), (13, 0, 17, 0)) },
+            new Resource { Tenant = hastane, ResourceType = oda, Name = "Oda 101", BufferMinutes = 10, WorkingHours = Hours(weekdays, (8, 0, 18, 0)) },
+            new Resource { Tenant = hastane, ResourceType = oda, Name = "Oda 102", BufferMinutes = 10, WorkingHours = Hours(weekdays, (8, 0, 18, 0)) });
+        db.Add(new Service
+        {
+            Tenant = hastane, Name = "Genel Muayene", DurationMinutes = 20, SlotStepMinutes = 30, // 20 dk muayene + 10 dk oda temizliği
+            Requirements = { new ServiceRequirement { ResourceType = doktor, Quantity = 1 }, new ServiceRequirement { ResourceType = oda, Quantity = 1 } }
+        });
+
+        // ---------------------------------------------------------------- 2) Halı saha
+        // 2 saha. "Maç + Krampon" paketi = 1 saha + 10 çift krampon (stokta 30 çift).
+        var halisaha = new Tenant { Name = "Yıldız Halı Saha", Slug = "yildiz-halisaha" };
+        var saha = new ResourceType { Tenant = halisaha, Name = "Saha" };
+        var krampon = new ResourceType { Tenant = halisaha, Name = "Krampon (çift)" };
+        db.AddRange(
+            new Resource { Tenant = halisaha, ResourceType = saha, Name = "Saha A", WorkingHours = Hours(everyDay, (10, 0, 23, 0)) },
+            new Resource { Tenant = halisaha, ResourceType = saha, Name = "Saha B", WorkingHours = Hours(everyDay, (10, 0, 23, 0)) },
+            new Resource { Tenant = halisaha, ResourceType = krampon, Name = "Krampon Stoğu", Capacity = 30, WorkingHours = Hours(everyDay, (10, 0, 23, 0)) });
+        db.AddRange(
+            new Service
+            {
+                Tenant = halisaha, Name = "Maç (60 dk)", DurationMinutes = 60, SlotStepMinutes = 60,
+                Requirements = { new ServiceRequirement { ResourceType = saha } }
+            },
+            new Service
+            {
+                Tenant = halisaha, Name = "Maç + 10 Çift Krampon", DurationMinutes = 60, SlotStepMinutes = 60,
+                Requirements = { new ServiceRequirement { ResourceType = saha }, new ServiceRequirement { ResourceType = krampon, Quantity = 10 } }
+            });
+
+        // ---------------------------------------------------------------- 3) Spor salonu
+        // Grup dersi: salon kapasitesi 20 kişi, her üye 1 yer kaplar.
+        var salon = new Tenant { Name = "FitLife Spor Salonu", Slug = "fitlife" };
+        var studyo = new ResourceType { Tenant = salon, Name = "Stüdyo" };
+        db.AddRange(
+            new Resource { Tenant = salon, ResourceType = studyo, Name = "Yoga Stüdyosu", Capacity = 20, WorkingHours = Hours(everyDay, (7, 0, 22, 0)) });
+        db.Add(new Service
+        {
+            Tenant = salon, Name = "Yoga Dersi", DurationMinutes = 60, SlotStepMinutes = 60,
+            Requirements = { new ServiceRequirement { ResourceType = studyo, Quantity = 1 } }
+        });
+
+        await db.SaveChangesAsync();
+    }
+}

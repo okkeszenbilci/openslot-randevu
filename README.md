@@ -1,0 +1,183 @@
+# OpenSlot
+
+**Açık kaynak, kural tabanlı kaynak rezervasyon motoru.**
+
+Hastane, halı saha, spor salonu, stüdyo, araç kiralama... Hepsi aynı problemi çözer:
+*bir kaynağı, belirli bir zaman aralığı için, kurallara uyarak ve çakışma olmadan ayırmak.*
+
+OpenSlot bu problemi tek seferde ve doğru şekilde çözer. Her işletme kod yazmadan, sadece
+**ayar yaparak** kendi rezervasyon sistemini kurar.
+
+| İşletme | Kaynaklar | Hizmet | Kural |
+|---|---|---|---|
+| Şehir Polikliniği | 2 doktor, 2 oda | Muayene = 1 doktor **+** 1 oda | Oda temizliği 10 dk, doktorların öğle arası var |
+| Yıldız Halı Saha | 2 saha, 30 çift krampon | Maç + 10 çift krampon | Ekipman stoğu kontrolü |
+| FitLife Spor Salonu | 20 kişilik stüdyo | Yoga dersi | Kapasite kontrolü |
+
+Üçü de **aynı kod**, sadece farklı ayar. (Demo verisi olarak otomatik yüklenir.)
+
+---
+
+## Neden OpenSlot? Çift rezervasyon problemi
+
+Çoğu randevu sistemi şöyle yazılır:
+
+```
+1. SELECT → bu saat dolu mu?
+2. Değilse INSERT
+```
+
+İki kişi **aynı anda** aynı saati isterse ikisi de 1. adımda "boş" görür ve ikisi de kaydedilir.
+OpenSlot ilgili kaynak satırlarını `UPDLOCK, HOLDLOCK` ile kilitler. İkinci istek, ilki bitene kadar
+bekler ve güncel veriyi görür.
+
+### Yük testi sonucu (50 kişi aynı anda aynı saati istiyor)
+
+| Senaryo | Gerçek kapasite | Kilitsiz yöntem | OpenSlot |
+|---|---|---|---|
+| Halı saha (2 saha) | 2 | **10 maç sattı** ❌ | 2 ✅ |
+| Yoga dersi (20 kişi) | 20 | **34 kişi aldı** ❌ | 20 ✅ |
+
+Kendin dene: `dotnet run --project tests/OpenSlot.LoadTest`
+
+---
+
+## Hızlı başlangıç
+
+### Docker ile (önerilen)
+
+```bash
+docker compose up --build
+```
+
+Swagger arayüzü: http://localhost:5080/swagger
+
+### Docker olmadan
+
+1. SQL Server kurulu olsun (Express veya Developer sürümü yeterli).
+2. `src/OpenSlot.Api/appsettings.json` içindeki bağlantı cümlesini düzenle.
+3. Çalıştır:
+
+```bash
+cd src/OpenSlot.Api
+dotnet run
+```
+
+Uygulama açılışta veritabanını ve tabloları kendisi oluşturur (EF Core migration).
+Tabloları elle kurmak istersen: `db/schema.sql`
+
+### Testler
+
+```bash
+dotnet test                                          # kural motoru birim testleri
+dotnet run --project tests/OpenSlot.LoadTest -- \
+  http://localhost:5080 yildiz-halisaha 2 2026-12-08T20:00 50   # eşzamanlılık testi
+```
+
+---
+
+## Mimari
+
+```
+src/OpenSlot.Api
+├── Domain/Entities.cs         Tenant, ResourceType, Resource, WorkingHour,
+│                              Service, ServiceRequirement, Booking, BookingResource
+├── Data/                      EF Core DbContext, migration'lar, demo verisi
+├── Engine/BookingEngine.cs    ★ Rezervasyon motoru (müsaitlik + kilitli rezervasyon)
+└── Api/Endpoints.cs           REST uç noktaları
+tests/
+├── OpenSlot.Tests             Kural motoru birim testleri (xUnit)
+└── OpenSlot.LoadTest          Eşzamanlılık testi
+db/schema.sql                  SQL Server şeması
+```
+
+### Veri modeli
+
+```
+Tenant ─┬─ ResourceType ── Resource ── WorkingHour
+        │                     │
+        ├─ Service ── ServiceRequirement (hangi türden kaç birim?)
+        │
+        └─ Booking ── BookingResource (hangi kaynaktan kaç birim kullanıldı?)
+```
+
+- **Resource.Capacity**: aynı anda kaç birim kullanılabilir (doktor 1, yoga salonu 20, krampon 30).
+- **Resource.BufferMinutes**: her rezervasyondan sonraki hazırlık/temizlik süresi.
+- **ServiceRequirement**: bir hizmetin hangi kaynak türlerinden kaçar birim istediği.
+  "Muayene = 1 Doktor + 1 Oda" gibi çoklu kaynak ihtiyacı buradan gelir.
+
+### Rezervasyon akışı
+
+1. Hizmetin gereksinimlerine uyan aday kaynaklar bulunur.
+2. Aday kaynak satırları **Id sırasıyla** kilitlenir (sıralı kilit = deadlock önleme).
+3. Kilitten **sonra** mevcut rezervasyonlar okunur.
+4. `TryAssign` her gereksinim için çalışma saatine, kapasiteye ve tampona uyan ilk kaynağı seçer.
+5. Rezervasyon kaydedilir, transaction commit edilir, kilit bırakılır.
+
+Müsaitlik listesi de aynı `TryAssign` fonksiyonunu kullanır. Böylece listede görünen ile
+rezerve edilebilen her zaman aynı kurala göre hesaplanır.
+
+---
+
+## API özeti
+
+Tüm işletme uç noktaları `/api/t/{slug}/...` altındadır.
+
+| Metot | Yol | Açıklama |
+|---|---|---|
+| GET/POST | `/api/tenants` | İşletmeleri listele / ekle |
+| GET/POST | `/api/t/{slug}/resource-types` | Kaynak türleri |
+| GET/POST | `/api/t/{slug}/resources` | Kaynaklar + çalışma saatleri |
+| PUT | `/api/t/{slug}/resources/{id}` | Kaynağı düzenle / pasife al (`isActive: false`) |
+| DELETE | `/api/t/{slug}/resources/{id}` | Hiç kullanılmamışsa sil, rezervasyon geçmişi varsa pasife al |
+| GET/POST | `/api/t/{slug}/services` | Hizmetler + gereksinimleri (`?includeInactive=true` pasifleri de getirir) |
+| PUT | `/api/t/{slug}/services/{id}` | Hizmeti düzenle / pasife al |
+| DELETE | `/api/t/{slug}/services/{id}` | Hiç kullanılmamışsa sil, rezervasyon geçmişi varsa pasife al |
+| GET | `/api/t/{slug}/services/{id}/availability?date=2026-12-08` | Boş saatler |
+| POST | `/api/t/{slug}/bookings` | Rezervasyon oluştur |
+| GET | `/api/t/{slug}/bookings?date=2026-12-08` | Rezervasyonları listele |
+| POST | `/api/t/{slug}/bookings/{id}/cancel` | İptal |
+| GET | `/api/t/{slug}/diagnostics/conflicts` | Kapasitesi aşılmış kaynak var mı? |
+| POST | `/api/t/{slug}/bookings/naive` | ⚠ Kilitsiz yöntem (sadece demo) |
+
+Örnek rezervasyon isteği:
+
+```json
+POST /api/t/sehir-poliklinigi/bookings
+{
+  "serviceId": 1,
+  "start": "2026-12-08T09:00:00",
+  "customerName": "Ali Veli",
+  "customerPhone": "5551234567",
+  "preferredResourceIds": [2]
+}
+```
+
+---
+
+## Yol haritası
+
+- [x] Çok kiracılı (multi-tenant) veri modeli
+- [x] Kaynak, kapasite, tampon süre, haftalık çalışma saatleri
+- [x] Çoklu kaynak gereksinimi (doktor + oda, saha + ekipman)
+- [x] Eşzamanlılığa dayanıklı rezervasyon + yük testi
+- [x] Müsaitlik hesaplama
+- [ ] Yönetim paneli (web arayüzü)
+- [ ] Web sitelerine gömülebilir rezervasyon widget'ı (`<script src=".../openslot.js">`)
+- [ ] Kimlik doğrulama (işletme yöneticisi / API anahtarı)
+- [ ] Tatil ve izin günleri (kaynak bazlı kapalı tarihler)
+- [ ] SMS / WhatsApp / e-posta hatırlatma
+- [ ] KVKK açık rıza kaydı
+- [ ] Raporlar: doluluk oranı, iptal oranı, en yoğun saatler
+- [ ] Hazır sektör şablonları (hastane, halı saha, berber, spor salonu)
+
+## Bilinen sınırlamalar (MVP)
+
+- Saatler işletmenin yerel saatiyle tutulur. Sunucunun saat dilimi işletmeyle aynı olmalıdır (`TZ=Europe/Istanbul`).
+- Gece yarısını aşan rezervasyonlar desteklenmez.
+- Kapasitesi 1'den büyük kaynaklarda, kesişen tüm rezervasyonlar birlikte sayılır. Bu temkinli
+  bir yaklaşımdır; sabit seanslı grup derslerinde sonuç birebir doğrudur.
+
+## Lisans
+
+MIT

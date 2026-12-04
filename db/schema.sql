@@ -1,0 +1,274 @@
+﻿IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
+BEGIN
+    CREATE TABLE [__EFMigrationsHistory] (
+        [MigrationId] nvarchar(150) NOT NULL,
+        [ProductVersion] nvarchar(32) NOT NULL,
+        CONSTRAINT [PK___EFMigrationsHistory] PRIMARY KEY ([MigrationId])
+    );
+END;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE TABLE [Tenants] (
+        [Id] int NOT NULL IDENTITY,
+        [Name] nvarchar(200) NOT NULL,
+        [Slug] nvarchar(100) NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_Tenants] PRIMARY KEY ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE TABLE [ResourceTypes] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [Name] nvarchar(100) NOT NULL,
+        CONSTRAINT [PK_ResourceTypes] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ResourceTypes_Tenants_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [Tenants] ([Id]) ON DELETE CASCADE
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE TABLE [Services] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [DurationMinutes] int NOT NULL,
+        [SlotStepMinutes] int NOT NULL,
+        [IsActive] bit NOT NULL,
+        CONSTRAINT [PK_Services] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_Service_Duration] CHECK ([DurationMinutes] > 0),
+        CONSTRAINT [CK_Service_Step] CHECK ([SlotStepMinutes] > 0),
+        CONSTRAINT [FK_Services_Tenants_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [Tenants] ([Id]) ON DELETE CASCADE
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE TABLE [Resources] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [ResourceTypeId] int NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Capacity] int NOT NULL,
+        [BufferMinutes] int NOT NULL,
+        [IsActive] bit NOT NULL,
+        CONSTRAINT [PK_Resources] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_Resource_Buffer] CHECK ([BufferMinutes] >= 0),
+        CONSTRAINT [CK_Resource_Capacity] CHECK ([Capacity] >= 1),
+        CONSTRAINT [FK_Resources_ResourceTypes_ResourceTypeId] FOREIGN KEY ([ResourceTypeId]) REFERENCES [ResourceTypes] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Resources_Tenants_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [Tenants] ([Id]) ON DELETE CASCADE
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE TABLE [Bookings] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [ServiceId] int NOT NULL,
+        [Start] datetime2 NOT NULL,
+        [End] datetime2 NOT NULL,
+        [CustomerName] nvarchar(200) NOT NULL,
+        [CustomerPhone] nvarchar(30) NOT NULL,
+        [Note] nvarchar(1000) NULL,
+        [Status] tinyint NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_Bookings] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_Booking_Range] CHECK ([End] > [Start]),
+        CONSTRAINT [FK_Bookings_Services_ServiceId] FOREIGN KEY ([ServiceId]) REFERENCES [Services] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Bookings_Tenants_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [Tenants] ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE TABLE [ServiceRequirements] (
+        [Id] int NOT NULL IDENTITY,
+        [ServiceId] int NOT NULL,
+        [ResourceTypeId] int NOT NULL,
+        [Quantity] int NOT NULL,
+        CONSTRAINT [PK_ServiceRequirements] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_ServiceRequirement_Qty] CHECK ([Quantity] >= 1),
+        CONSTRAINT [FK_ServiceRequirements_ResourceTypes_ResourceTypeId] FOREIGN KEY ([ResourceTypeId]) REFERENCES [ResourceTypes] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ServiceRequirements_Services_ServiceId] FOREIGN KEY ([ServiceId]) REFERENCES [Services] ([Id]) ON DELETE CASCADE
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE TABLE [WorkingHours] (
+        [Id] int NOT NULL IDENTITY,
+        [ResourceId] int NOT NULL,
+        [DayOfWeek] int NOT NULL,
+        [StartTime] time NOT NULL,
+        [EndTime] time NOT NULL,
+        CONSTRAINT [PK_WorkingHours] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_WorkingHour_Range] CHECK ([EndTime] > [StartTime]),
+        CONSTRAINT [FK_WorkingHours_Resources_ResourceId] FOREIGN KEY ([ResourceId]) REFERENCES [Resources] ([Id]) ON DELETE CASCADE
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE TABLE [BookingResources] (
+        [BookingId] int NOT NULL,
+        [ResourceId] int NOT NULL,
+        [Quantity] int NOT NULL,
+        CONSTRAINT [PK_BookingResources] PRIMARY KEY ([BookingId], [ResourceId]),
+        CONSTRAINT [CK_BookingResource_Qty] CHECK ([Quantity] >= 1),
+        CONSTRAINT [FK_BookingResources_Bookings_BookingId] FOREIGN KEY ([BookingId]) REFERENCES [Bookings] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_BookingResources_Resources_ResourceId] FOREIGN KEY ([ResourceId]) REFERENCES [Resources] ([Id]) ON DELETE NO ACTION
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE INDEX [IX_BookingResources_ResourceId_BookingId] ON [BookingResources] ([ResourceId], [BookingId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE INDEX [IX_Bookings_ServiceId] ON [Bookings] ([ServiceId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE INDEX [IX_Bookings_TenantId_Start] ON [Bookings] ([TenantId], [Start]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE INDEX [IX_Resources_ResourceTypeId] ON [Resources] ([ResourceTypeId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE INDEX [IX_Resources_TenantId] ON [Resources] ([TenantId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_ResourceTypes_TenantId_Name] ON [ResourceTypes] ([TenantId], [Name]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE INDEX [IX_ServiceRequirements_ResourceTypeId] ON [ServiceRequirements] ([ResourceTypeId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE INDEX [IX_ServiceRequirements_ServiceId] ON [ServiceRequirements] ([ServiceId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE INDEX [IX_Services_TenantId] ON [Services] ([TenantId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Tenants_Slug] ON [Tenants] ([Slug]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    CREATE INDEX [IX_WorkingHours_ResourceId] ON [WorkingHours] ([ResourceId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204084151_InitialCreate'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261204084151_InitialCreate', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

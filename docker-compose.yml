@@ -1,0 +1,32 @@
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "OpenSlot!2026"
+    ports:
+      - "1433:1433"
+    volumes:
+      - openslot-db:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'OpenSlot!2026' -C -Q 'SELECT 1' || exit 1"]
+      interval: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: src/OpenSlot.Api/Dockerfile
+    environment:
+      ConnectionStrings__OpenSlot: "Server=db,1433;Database=OpenSlot;User Id=sa;Password=OpenSlot!2026;TrustServerCertificate=True;Max Pool Size=200"
+      Demo__Seed: "true"
+      Demo__EnableNaiveEndpoint: "true"
+      TZ: "Europe/Istanbul"
+    ports:
+      - "5080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  openslot-db:

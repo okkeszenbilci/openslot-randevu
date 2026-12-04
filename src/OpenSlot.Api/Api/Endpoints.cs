@@ -1,0 +1,343 @@
+using Microsoft.EntityFrameworkCore;
+using OpenSlot.Api.Engine;
+using OpenSlot.Api.Data;
+using OpenSlot.Api.Domain;
+
+namespace OpenSlot.Api.Api;
+
+public static class Endpoints
+{
+    public static void MapOpenSlot(this WebApplication app)
+    {
+        // ------------------------------------------------------------------ Tenants
+        var tenants = app.MapGroup("/api/tenants").WithTags("Tenants");
+
+        tenants.MapGet("/", async (OpenSlotDbContext db) =>
+            await db.Tenants.AsNoTracking().Select(t => new { t.Id, t.Name, t.Slug }).ToListAsync());
+
+        tenants.MapPost("/", async (CreateTenantDto dto, OpenSlotDbContext db) =>
+        {
+            var slug = dto.Slug.Trim().ToLowerInvariant();
+            if (await db.Tenants.AnyAsync(t => t.Slug == slug))
+                return Results.Conflict(new { error = "Bu slug zaten kullanılıyor." });
+            var t = new Tenant { Name = dto.Name.Trim(), Slug = slug };
+            db.Tenants.Add(t);
+            await db.SaveChangesAsync();
+            return Results.Created($"/api/t/{t.Slug}", new { t.Id, t.Name, t.Slug });
+        });
+
+        // ------------------------------------------------------------------ Tenant kapsamlı uç noktalar
+        // Her istek /api/t/{slug}/... altında. TenantFilter slug'ı çözüp HttpContext'e koyar.
+        var t = app.MapGroup("/api/t/{slug}").AddEndpointFilter<TenantFilter>();
+
+        // Kaynak türleri
+        t.MapGet("/resource-types", async (HttpContext http, OpenSlotDbContext db) =>
+            await db.ResourceTypes.AsNoTracking().Where(x => x.TenantId == http.TenantId())
+                .Select(x => new { x.Id, x.Name }).ToListAsync()).WithTags("Kaynaklar");
+
+        t.MapPost("/resource-types", async (CreateResourceTypeDto dto, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var rt = new ResourceType { TenantId = http.TenantId(), Name = dto.Name.Trim() };
+            db.ResourceTypes.Add(rt);
+            await db.SaveChangesAsync();
+            return Results.Ok(new { rt.Id, rt.Name });
+        }).WithTags("Kaynaklar");
+
+        // Kaynaklar
+        t.MapGet("/resources", async (HttpContext http, OpenSlotDbContext db) =>
+            await db.Resources.AsNoTracking().Where(x => x.TenantId == http.TenantId())
+                .Select(x => new
+                {
+                    x.Id, x.Name, x.ResourceTypeId, Type = x.ResourceType!.Name, x.Capacity, x.BufferMinutes, x.IsActive,
+                    WorkingHours = x.WorkingHours.OrderBy(w => w.DayOfWeek).ThenBy(w => w.StartTime)
+                        .Select(w => new WorkingHourDto(w.DayOfWeek, w.StartTime, w.EndTime)).ToList()
+                }).ToListAsync()).WithTags("Kaynaklar");
+
+        t.MapPost("/resources", async (CreateResourceDto dto, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var tenantId = http.TenantId();
+            var error = Validation.ValidateResource(dto.Name, dto.Capacity, dto.BufferMinutes, dto.WorkingHours);
+            if (error is not null)
+                return Results.BadRequest(new { error });
+            if (!await db.ResourceTypes.AnyAsync(x => x.Id == dto.ResourceTypeId && x.TenantId == tenantId))
+                return Results.BadRequest(new { error = "Kaynak türü bulunamadı." });
+
+            var r = new Resource
+            {
+                TenantId = tenantId,
+                ResourceTypeId = dto.ResourceTypeId,
+                Name = dto.Name.Trim(),
+                Capacity = dto.Capacity,
+                BufferMinutes = dto.BufferMinutes,
+                WorkingHours = (dto.WorkingHours ?? new())
+                    .Select(w => new WorkingHour { DayOfWeek = w.DayOfWeek, StartTime = w.StartTime, EndTime = w.EndTime }).ToList()
+            };
+            db.Resources.Add(r);
+            await db.SaveChangesAsync();
+            return Results.Ok(new { r.Id, r.Name });
+        }).WithTags("Kaynaklar");
+
+        // KAY-03: kaynağı düzenle / pasife al. Pasif kaynak yeni rezervasyona atanmaz
+        // (BookingEngine aday kaynakları IsActive ile filtreler).
+        t.MapPut("/resources/{id:int}", async (int id, UpdateResourceDto dto, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var tenantId = http.TenantId();
+            var r = await db.Resources.Include(x => x.WorkingHours)
+                .FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenantId);
+            if (r is null)
+                return Results.NotFound(new { error = "Kaynak bulunamadı." });
+
+            var error = Validation.ValidateResource(dto.Name, dto.Capacity, dto.BufferMinutes, dto.WorkingHours);
+            if (error is not null)
+                return Results.BadRequest(new { error });
+
+            if (dto.ResourceTypeId != r.ResourceTypeId)
+            {
+                if (!await db.ResourceTypes.AnyAsync(x => x.Id == dto.ResourceTypeId && x.TenantId == tenantId))
+                    return Results.BadRequest(new { error = "Kaynak türü bulunamadı." });
+                // Geçmiş rezervasyonlar bu kaynağı eski türün birimi olarak kullandı; tür değişirse kayıtlar anlamsızlaşır.
+                if (await db.BookingResources.AnyAsync(br => br.ResourceId == id))
+                    return Results.Conflict(new { error = "Rezervasyon geçmişi olan kaynağın türü değiştirilemez. Yeni bir kaynak ekleyin." });
+            }
+
+            r.ResourceTypeId = dto.ResourceTypeId;
+            r.Name = dto.Name.Trim();
+            r.Capacity = dto.Capacity;
+            r.BufferMinutes = dto.BufferMinutes;
+            r.IsActive = dto.IsActive;
+            if (dto.WorkingHours is not null)
+            {
+                r.WorkingHours.Clear();
+                r.WorkingHours.AddRange(dto.WorkingHours.Select(w =>
+                    new WorkingHour { DayOfWeek = w.DayOfWeek, StartTime = w.StartTime, EndTime = w.EndTime }));
+            }
+            await db.SaveChangesAsync();
+
+            // Mevcut rezervasyonlar otomatik iptal edilmez; panel bu sayıyla kullanıcıyı uyarabilir.
+            var future = await FutureResourceBookingsAsync(db, id);
+            return Results.Ok(new { r.Id, r.Name, r.IsActive, futureBookings = future });
+        }).WithTags("Kaynaklar");
+
+        // KAY-04: rezervasyon geçmişi olan kaynak silinmez, pasife alınır. Hiç kullanılmamışsa silinir.
+        t.MapDelete("/resources/{id:int}", async (int id, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var r = await db.Resources.Include(x => x.WorkingHours)
+                .FirstOrDefaultAsync(x => x.Id == id && x.TenantId == http.TenantId());
+            if (r is null)
+                return Results.NotFound(new { error = "Kaynak bulunamadı." });
+
+            if (!await db.BookingResources.AnyAsync(br => br.ResourceId == id))
+            {
+                db.Resources.Remove(r);
+                await db.SaveChangesAsync();
+                return Results.Ok(new RemoveResult(id, Deleted: true, Deactivated: false, FutureBookings: 0, "Kaynak silindi."));
+            }
+
+            r.IsActive = false;
+            await db.SaveChangesAsync();
+            var future = await FutureResourceBookingsAsync(db, id);
+            return Results.Ok(new RemoveResult(id, Deleted: false, Deactivated: true, future,
+                "Kaynağın rezervasyon geçmişi olduğu için silinmedi, pasife alındı."));
+        }).WithTags("Kaynaklar");
+
+        // Hizmetler. Varsayılan olarak yalnızca aktif hizmetler döner (müşteri görünümü, HİZ-03);
+        // yönetim paneli pasifleri de görmek için ?includeInactive=true gönderir.
+        t.MapGet("/services", async (bool? includeInactive, HttpContext http, OpenSlotDbContext db) =>
+            await db.Services.AsNoTracking()
+                .Where(x => x.TenantId == http.TenantId() && (includeInactive == true || x.IsActive))
+                .Select(x => new
+                {
+                    x.Id, x.Name, x.DurationMinutes, x.SlotStepMinutes, x.IsActive,
+                    Requirements = x.Requirements.Select(r => new { r.ResourceTypeId, Type = r.ResourceType!.Name, r.Quantity }).ToList()
+                }).ToListAsync()).WithTags("Hizmetler");
+
+        t.MapPost("/services", async (CreateServiceDto dto, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var tenantId = http.TenantId();
+            var error = Validation.ValidateService(dto.Name, dto.DurationMinutes, dto.SlotStepMinutes, dto.Requirements);
+            if (error is not null)
+                return Results.BadRequest(new { error });
+            if (!await RequirementTypesBelongToTenantAsync(db, tenantId, dto.Requirements))
+                return Results.BadRequest(new { error = "Gereksinimlerde geçersiz kaynak türü var." });
+
+            var s = new Service
+            {
+                TenantId = tenantId,
+                Name = dto.Name.Trim(),
+                DurationMinutes = dto.DurationMinutes,
+                SlotStepMinutes = dto.SlotStepMinutes,
+                Requirements = dto.Requirements
+                    .Select(r => new ServiceRequirement { ResourceTypeId = r.ResourceTypeId, Quantity = r.Quantity }).ToList()
+            };
+            db.Services.Add(s);
+            await db.SaveChangesAsync();
+            return Results.Ok(new { s.Id, s.Name });
+        }).WithTags("Hizmetler");
+
+        // Hizmeti düzenle / pasife al. Pasif hizmet müşteriye listelenmez ve rezervasyon almaz.
+        // Mevcut rezervasyonlar etkilenmez: bitiş saatleri ve atanan kaynaklar kayıtta saklıdır.
+        t.MapPut("/services/{id:int}", async (int id, UpdateServiceDto dto, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var tenantId = http.TenantId();
+            var s = await db.Services.Include(x => x.Requirements)
+                .FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenantId);
+            if (s is null)
+                return Results.NotFound(new { error = "Hizmet bulunamadı." });
+
+            var error = Validation.ValidateService(dto.Name, dto.DurationMinutes, dto.SlotStepMinutes, dto.Requirements);
+            if (error is not null)
+                return Results.BadRequest(new { error });
+            if (!await RequirementTypesBelongToTenantAsync(db, tenantId, dto.Requirements))
+                return Results.BadRequest(new { error = "Gereksinimlerde geçersiz kaynak türü var." });
+
+            s.Name = dto.Name.Trim();
+            s.DurationMinutes = dto.DurationMinutes;
+            s.SlotStepMinutes = dto.SlotStepMinutes;
+            s.IsActive = dto.IsActive;
+            s.Requirements.Clear();
+            s.Requirements.AddRange(dto.Requirements.Select(r =>
+                new ServiceRequirement { ResourceTypeId = r.ResourceTypeId, Quantity = r.Quantity }));
+            await db.SaveChangesAsync();
+
+            var future = await FutureServiceBookingsAsync(db, id);
+            return Results.Ok(new { s.Id, s.Name, s.IsActive, futureBookings = future });
+        }).WithTags("Hizmetler");
+
+        // Rezervasyon geçmişi olan hizmet silinmez, pasife alınır. Hiç kullanılmamışsa silinir.
+        t.MapDelete("/services/{id:int}", async (int id, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var s = await db.Services.Include(x => x.Requirements)
+                .FirstOrDefaultAsync(x => x.Id == id && x.TenantId == http.TenantId());
+            if (s is null)
+                return Results.NotFound(new { error = "Hizmet bulunamadı." });
+
+            if (!await db.Bookings.AnyAsync(b => b.ServiceId == id))
+            {
+                db.Services.Remove(s);
+                await db.SaveChangesAsync();
+                return Results.Ok(new RemoveResult(id, Deleted: true, Deactivated: false, FutureBookings: 0, "Hizmet silindi."));
+            }
+
+            s.IsActive = false;
+            await db.SaveChangesAsync();
+            var future = await FutureServiceBookingsAsync(db, id);
+            return Results.Ok(new RemoveResult(id, Deleted: false, Deactivated: true, future,
+                "Hizmetin rezervasyon geçmişi olduğu için silinmedi, pasife alındı."));
+        }).WithTags("Hizmetler");
+
+        t.MapGet("/services/{serviceId:int}/availability", async (int serviceId, DateOnly date, HttpContext http, BookingEngine engine) =>
+        {
+            var slots = await engine.GetAvailabilityAsync(http.TenantId(), serviceId, date);
+            return slots is null ? Results.NotFound() : Results.Ok(slots);
+        }).WithTags("Rezervasyon");
+
+        // Rezervasyonlar
+        t.MapPost("/bookings", async (BookingRequest req, HttpContext http, BookingEngine engine) =>
+            ToHttp(await engine.CreateAsync(http.TenantId(), req))).WithTags("Rezervasyon");
+
+        if (app.Configuration.GetValue<bool>("Demo:EnableNaiveEndpoint"))
+        {
+            t.MapPost("/bookings/naive", async (BookingRequest req, HttpContext http, BookingEngine engine) =>
+                ToHttp(await engine.CreateNaiveAsync(http.TenantId(), req)))
+                .WithTags("Demo").WithSummary("KİLİTSİZ yöntem — sadece yük testi karşılaştırması için");
+        }
+
+        t.MapGet("/bookings", async (DateOnly? date, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var q = db.Bookings.AsNoTracking().Where(b => b.TenantId == http.TenantId());
+            if (date is { } d)
+            {
+                var from = d.ToDateTime(TimeOnly.MinValue);
+                var to = from.AddDays(1);
+                q = q.Where(b => b.Start < to && b.End > from);
+            }
+            return await q.OrderBy(b => b.Start)
+                .Select(b => new BookingView(b.Id, b.ServiceId, b.Service!.Name, b.Start, b.End, b.CustomerName,
+                    b.Status.ToString(),
+                    b.Resources.Select(r => new BookingResourceView(r.ResourceId, r.Resource!.Name, r.Quantity)).ToList()))
+                .ToListAsync();
+        }).WithTags("Rezervasyon");
+
+        t.MapPost("/bookings/{id:int}/cancel", async (int id, HttpContext http, BookingEngine engine) =>
+            await engine.CancelAsync(http.TenantId(), id) ? Results.NoContent() : Results.NotFound())
+            .WithTags("Rezervasyon");
+
+        // Teşhis: kapasitesi aşılmış kaynak var mı? (Yük testinden sonra çift rezervasyonu kanıtlamak için)
+        t.MapGet("/diagnostics/conflicts", async (HttpContext http, OpenSlotDbContext db) =>
+        {
+            var tenantId = http.TenantId();
+            var rows = await db.BookingResources.AsNoTracking()
+                .Where(br => br.Booking!.TenantId == tenantId && br.Booking.Status == BookingStatus.Confirmed)
+                .Select(br => new
+                {
+                    br.ResourceId, ResourceName = br.Resource!.Name, br.Resource.Capacity, br.Resource.BufferMinutes,
+                    br.BookingId, br.Booking!.Start, br.Booking.End, br.Quantity
+                }).ToListAsync();
+
+            var conflicts = new List<ConflictView>();
+            foreach (var g in rows.GroupBy(r => r.ResourceId))
+            {
+                // Her rezervasyonun başlangıç anında kullanılan toplam kapasiteye bak.
+                foreach (var b in g)
+                {
+                    var buffer = TimeSpan.FromMinutes(b.BufferMinutes);
+                    var active = g.Where(o => o.Start <= b.Start && o.End + buffer > b.Start).ToList();
+                    var used = active.Sum(o => o.Quantity);
+                    if (used > b.Capacity && !conflicts.Any(c => c.ResourceId == b.ResourceId && c.At == b.Start))
+                        conflicts.Add(new ConflictView(b.ResourceId, b.ResourceName, b.Capacity, used, b.Start,
+                            active.Select(o => o.BookingId).ToList()));
+                }
+            }
+            return Results.Ok(new { conflictCount = conflicts.Count, conflicts });
+        }).WithTags("Demo");
+    }
+
+    private static async Task<bool> RequirementTypesBelongToTenantAsync(OpenSlotDbContext db, int tenantId, List<RequirementDto> reqs)
+    {
+        var typeIds = reqs.Select(r => r.ResourceTypeId).Distinct().ToList();
+        var valid = await db.ResourceTypes.CountAsync(x => x.TenantId == tenantId && typeIds.Contains(x.Id));
+        return valid == typeIds.Count;
+    }
+
+    private static Task<int> FutureResourceBookingsAsync(OpenSlotDbContext db, int resourceId)
+    {
+        var now = DateTime.Now;
+        return db.BookingResources.CountAsync(br => br.ResourceId == resourceId
+            && br.Booking!.Status == BookingStatus.Confirmed && br.Booking.Start >= now);
+    }
+
+    private static Task<int> FutureServiceBookingsAsync(OpenSlotDbContext db, int serviceId)
+    {
+        var now = DateTime.Now;
+        return db.Bookings.CountAsync(b => b.ServiceId == serviceId
+            && b.Status == BookingStatus.Confirmed && b.Start >= now);
+    }
+
+    private static IResult ToHttp(BookingResult r) => r.Error switch
+    {
+        BookingError.None => Results.Created($"bookings/{r.Booking!.Id}",
+            new { r.Booking.Id, r.Booking.Start, r.Booking.End, Resources = r.Booking.Resources.Select(x => new { x.ResourceId, x.Quantity }) }),
+        BookingError.ServiceNotFound => Results.NotFound(new { error = r.Message }),
+        BookingError.NoAvailableResource => Results.Conflict(new { error = r.Message }),
+        _ => Results.BadRequest(new { error = r.Message })
+    };
+}
+
+/// <summary>/api/t/{slug} altındaki her istekte tenant'ı bulur. Yoksa 404.</summary>
+public class TenantFilter(OpenSlotDbContext db) : IEndpointFilter
+{
+    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next)
+    {
+        var slug = ctx.HttpContext.GetRouteValue("slug")?.ToString()?.ToLowerInvariant();
+        var tenantId = await db.Tenants.AsNoTracking().Where(t => t.Slug == slug).Select(t => (int?)t.Id).FirstOrDefaultAsync();
+        if (tenantId is null)
+            return Results.NotFound(new { error = $"'{slug}' adlı işletme bulunamadı." });
+        ctx.HttpContext.Items["TenantId"] = tenantId.Value;
+        return await next(ctx);
+    }
+}
+
+public static class HttpContextExtensions
+{
+    public static int TenantId(this HttpContext http) => (int)http.Items["TenantId"]!;
+}

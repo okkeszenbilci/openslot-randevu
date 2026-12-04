@@ -1,0 +1,57 @@
+namespace OpenSlot.Api.Api;
+
+/// <summary>
+/// Kaynak ve hizmet girdilerinin doğrulaması. Oluşturma ve düzenleme uç noktaları aynı kuralları
+/// kullanır. Veritabanına gitmediği için doğrudan birim testi yazılabilir.
+/// Hata yoksa null, varsa kullanıcıya gösterilecek mesaj döner.
+/// </summary>
+public static class Validation
+{
+    public static string? ValidateResource(string? name, int capacity, int bufferMinutes, IReadOnlyList<WorkingHourDto>? workingHours)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return "Kaynak adı zorunlu.";
+        if (name.Trim().Length > 200)
+            return "Kaynak adı en fazla 200 karakter olabilir.";
+        if (capacity < 1)
+            return "Kapasite en az 1 olmalı.";
+        if (bufferMinutes < 0)
+            return "Tampon süre negatif olamaz.";
+        return ValidateWorkingHours(workingHours);
+    }
+
+    public static string? ValidateWorkingHours(IReadOnlyList<WorkingHourDto>? workingHours)
+    {
+        if (workingHours is null) return null;
+
+        if (workingHours.Any(w => !Enum.IsDefined(w.DayOfWeek)))
+            return "Geçersiz gün.";
+        if (workingHours.Any(w => w.EndTime <= w.StartTime))
+            return "Çalışma saati bitişi başlangıçtan sonra olmalı.";
+
+        // Aynı gün içinde iç içe geçen aralıklar kafa karıştırır (öğle arası gibi boşluklar ayrı aralık olmalı).
+        foreach (var day in workingHours.GroupBy(w => w.DayOfWeek))
+        {
+            var ordered = day.OrderBy(w => w.StartTime).ToList();
+            for (var i = 1; i < ordered.Count; i++)
+                if (ordered[i].StartTime < ordered[i - 1].EndTime)
+                    return $"{day.Key} günü için çalışma aralıkları çakışıyor.";
+        }
+        return null;
+    }
+
+    public static string? ValidateService(string? name, int durationMinutes, int slotStepMinutes, IReadOnlyList<RequirementDto>? requirements)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return "Hizmet adı zorunlu.";
+        if (name.Trim().Length > 200)
+            return "Hizmet adı en fazla 200 karakter olabilir.";
+        if (durationMinutes <= 0 || slotStepMinutes <= 0)
+            return "Süre ve adım pozitif olmalı.";
+        if (requirements is not { Count: > 0 })
+            return "En az bir kaynak gereksinimi gerekli.";
+        if (requirements.Any(r => r.Quantity < 1))
+            return "Gereksinim miktarı en az 1 olmalı.";
+        return null;
+    }
+}

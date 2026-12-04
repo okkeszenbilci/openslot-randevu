@@ -1,0 +1,90 @@
+using Microsoft.EntityFrameworkCore;
+using OpenSlot.Api.Domain;
+
+namespace OpenSlot.Api.Data;
+
+public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : DbContext(options)
+{
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<ResourceType> ResourceTypes => Set<ResourceType>();
+    public DbSet<Resource> Resources => Set<Resource>();
+    public DbSet<WorkingHour> WorkingHours => Set<WorkingHour>();
+    public DbSet<Service> Services => Set<Service>();
+    public DbSet<ServiceRequirement> ServiceRequirements => Set<ServiceRequirement>();
+    public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<BookingResource> BookingResources => Set<BookingResource>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        b.Entity<Tenant>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Slug).HasMaxLength(100).IsRequired();
+            e.HasIndex(x => x.Slug).IsUnique();
+        });
+
+        b.Entity<ResourceType>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            e.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
+        });
+
+        b.Entity<Resource>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Resource_Capacity", "[Capacity] >= 1");
+                t.HasCheckConstraint("CK_Resource_Buffer", "[BufferMinutes] >= 0");
+            });
+            e.HasOne(x => x.ResourceType).WithMany(x => x.Resources)
+                .HasForeignKey(x => x.ResourceTypeId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<WorkingHour>(e =>
+        {
+            e.ToTable(t => t.HasCheckConstraint("CK_WorkingHour_Range", "[EndTime] > [StartTime]"));
+        });
+
+        b.Entity<Service>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Service_Duration", "[DurationMinutes] > 0");
+                t.HasCheckConstraint("CK_Service_Step", "[SlotStepMinutes] > 0");
+            });
+        });
+
+        b.Entity<ServiceRequirement>(e =>
+        {
+            e.ToTable(t => t.HasCheckConstraint("CK_ServiceRequirement_Qty", "[Quantity] >= 1"));
+            e.HasOne(x => x.ResourceType).WithMany()
+                .HasForeignKey(x => x.ResourceTypeId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Booking>(e =>
+        {
+            e.Property(x => x.CustomerName).HasMaxLength(200).IsRequired();
+            e.Property(x => x.CustomerPhone).HasMaxLength(30).IsRequired();
+            e.Property(x => x.Note).HasMaxLength(1000);
+            e.Property(x => x.Status).HasConversion<byte>();
+            e.ToTable(t => t.HasCheckConstraint("CK_Booking_Range", "[End] > [Start]"));
+            e.HasOne(x => x.Service).WithMany()
+                .HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Tenant>().WithMany()
+                .HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => new { x.TenantId, x.Start });
+        });
+
+        b.Entity<BookingResource>(e =>
+        {
+            e.HasKey(x => new { x.BookingId, x.ResourceId });
+            e.ToTable(t => t.HasCheckConstraint("CK_BookingResource_Qty", "[Quantity] >= 1"));
+            e.HasOne(x => x.Resource).WithMany()
+                .HasForeignKey(x => x.ResourceId).OnDelete(DeleteBehavior.Restrict);
+            // Çakışma sorgusu "bu kaynağın rezervasyonları" diye arar: ResourceId önde olan index şart.
+            e.HasIndex(x => new { x.ResourceId, x.BookingId });
+        });
+    }
+}
