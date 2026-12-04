@@ -13,6 +13,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<ServiceRequirement> ServiceRequirements => Set<ServiceRequirement>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<BookingResource> BookingResources => Set<BookingResource>();
+    public DbSet<TimeOff> TimeOffs => Set<TimeOff>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -53,7 +54,23 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             {
                 t.HasCheckConstraint("CK_Service_Duration", "[DurationMinutes] > 0");
                 t.HasCheckConstraint("CK_Service_Step", "[SlotStepMinutes] > 0");
+                t.HasCheckConstraint("CK_Service_MinNotice", "[MinNoticeMinutes] >= 0");
+                t.HasCheckConstraint("CK_Service_MaxAdvance", "[MaxAdvanceDays] IS NULL OR [MaxAdvanceDays] >= 1");
+                t.HasCheckConstraint("CK_Service_CancelNotice", "[CancelNoticeMinutes] >= 0");
             });
+        });
+
+        b.Entity<TimeOff>(e =>
+        {
+            e.Property(x => x.Reason).HasMaxLength(200);
+            e.ToTable(t => t.HasCheckConstraint("CK_TimeOff_Range", "[End] > [Start]"));
+            // Kaynak silinirse kapalı dönemleri de silinir. Tenant FK'si NO ACTION: SQL Server
+            // Tenant → Resource → TimeOff ile Tenant → TimeOff arasında iki cascade yoluna izin vermez.
+            e.HasOne(x => x.Resource).WithMany()
+                .HasForeignKey(x => x.ResourceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Tenant>().WithMany()
+                .HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => new { x.TenantId, x.Start });
         });
 
         b.Entity<ServiceRequirement>(e =>

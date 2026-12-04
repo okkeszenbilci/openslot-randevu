@@ -169,11 +169,20 @@ namespace OpenSlot.Api.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("CancelNoticeMinutes")
+                        .HasColumnType("int");
+
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
+
+                    b.Property<int?>("MaxAdvanceDays")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MinNoticeMinutes")
+                        .HasColumnType("int");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -192,7 +201,13 @@ namespace OpenSlot.Api.Data.Migrations
 
                     b.ToTable("Services", t =>
                         {
+                            t.HasCheckConstraint("CK_Service_CancelNotice", "[CancelNoticeMinutes] >= 0");
+
                             t.HasCheckConstraint("CK_Service_Duration", "[DurationMinutes] > 0");
+
+                            t.HasCheckConstraint("CK_Service_MaxAdvance", "[MaxAdvanceDays] IS NULL OR [MaxAdvanceDays] >= 1");
+
+                            t.HasCheckConstraint("CK_Service_MinNotice", "[MinNoticeMinutes] >= 0");
 
                             t.HasCheckConstraint("CK_Service_Step", "[SlotStepMinutes] > 0");
                         });
@@ -254,6 +269,42 @@ namespace OpenSlot.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Tenants");
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Domain.TimeOff", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("End")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("ResourceId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Start")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ResourceId");
+
+                    b.HasIndex("TenantId", "Start");
+
+                    b.ToTable("TimeOffs", t =>
+                        {
+                            t.HasCheckConstraint("CK_TimeOff_Range", "[End] > [Start]");
+                        });
                 });
 
             modelBuilder.Entity("OpenSlot.Api.Domain.WorkingHour", b =>
@@ -380,6 +431,22 @@ namespace OpenSlot.Api.Data.Migrations
                     b.Navigation("ResourceType");
 
                     b.Navigation("Service");
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Domain.TimeOff", b =>
+                {
+                    b.HasOne("OpenSlot.Api.Domain.Resource", "Resource")
+                        .WithMany()
+                        .HasForeignKey("ResourceId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("OpenSlot.Api.Domain.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Resource");
                 });
 
             modelBuilder.Entity("OpenSlot.Api.Domain.WorkingHour", b =>

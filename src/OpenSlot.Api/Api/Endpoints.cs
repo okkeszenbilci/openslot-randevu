@@ -148,13 +148,15 @@ public static class Endpoints
                 .Select(x => new
                 {
                     x.Id, x.Name, x.DurationMinutes, x.SlotStepMinutes, x.IsActive,
+                    x.MinNoticeMinutes, x.MaxAdvanceDays, x.CancelNoticeMinutes,
                     Requirements = x.Requirements.Select(r => new { r.ResourceTypeId, Type = r.ResourceType!.Name, r.Quantity }).ToList()
                 }).ToListAsync()).WithTags("Hizmetler");
 
         t.MapPost("/services", async (CreateServiceDto dto, HttpContext http, OpenSlotDbContext db) =>
         {
             var tenantId = http.TenantId();
-            var error = Validation.ValidateService(dto.Name, dto.DurationMinutes, dto.SlotStepMinutes, dto.Requirements);
+            var error = Validation.ValidateService(dto.Name, dto.DurationMinutes, dto.SlotStepMinutes, dto.Requirements,
+                dto.MinNoticeMinutes, dto.MaxAdvanceDays, dto.CancelNoticeMinutes);
             if (error is not null)
                 return Results.BadRequest(new { error });
             if (!await RequirementTypesBelongToTenantAsync(db, tenantId, dto.Requirements))
@@ -166,6 +168,9 @@ public static class Endpoints
                 Name = dto.Name.Trim(),
                 DurationMinutes = dto.DurationMinutes,
                 SlotStepMinutes = dto.SlotStepMinutes,
+                MinNoticeMinutes = dto.MinNoticeMinutes,
+                MaxAdvanceDays = dto.MaxAdvanceDays,
+                CancelNoticeMinutes = dto.CancelNoticeMinutes,
                 Requirements = dto.Requirements
                     .Select(r => new ServiceRequirement { ResourceTypeId = r.ResourceTypeId, Quantity = r.Quantity }).ToList()
             };
@@ -184,7 +189,8 @@ public static class Endpoints
             if (s is null)
                 return Results.NotFound(new { error = "Hizmet bulunamadı." });
 
-            var error = Validation.ValidateService(dto.Name, dto.DurationMinutes, dto.SlotStepMinutes, dto.Requirements);
+            var error = Validation.ValidateService(dto.Name, dto.DurationMinutes, dto.SlotStepMinutes, dto.Requirements,
+                dto.MinNoticeMinutes, dto.MaxAdvanceDays, dto.CancelNoticeMinutes);
             if (error is not null)
                 return Results.BadRequest(new { error });
             if (!await RequirementTypesBelongToTenantAsync(db, tenantId, dto.Requirements))
@@ -194,6 +200,9 @@ public static class Endpoints
             s.DurationMinutes = dto.DurationMinutes;
             s.SlotStepMinutes = dto.SlotStepMinutes;
             s.IsActive = dto.IsActive;
+            s.MinNoticeMinutes = dto.MinNoticeMinutes;
+            s.MaxAdvanceDays = dto.MaxAdvanceDays;
+            s.CancelNoticeMinutes = dto.CancelNoticeMinutes;
             s.Requirements.Clear();
             s.Requirements.AddRange(dto.Requirements.Select(r =>
                 new ServiceRequirement { ResourceTypeId = r.ResourceTypeId, Quantity = r.Quantity }));
@@ -258,9 +267,68 @@ public static class Endpoints
                 .ToListAsync();
         }).WithTags("Rezervasyon");
 
+        // İşletme/personel iptali: iptal politikası uygulanmaz (K10). Kimlik doğrulama gelince personele kısıtlanacak.
         t.MapPost("/bookings/{id:int}/cancel", async (int id, HttpContext http, BookingEngine engine) =>
             await engine.CancelAsync(http.TenantId(), id) ? Results.NoContent() : Results.NotFound())
             .WithTags("Rezervasyon");
+
+        // Müşteri iptali: telefon eşleşmeli ve hizmetin iptal süresi geçmemiş olmalı (K10).
+        t.MapPost("/bookings/{id:int}/customer-cancel", async (int id, CustomerCancelDto dto, HttpContext http, BookingEngine engine) =>
+            await engine.CustomerCancelAsync(http.TenantId(), id, dto.CustomerPhone) switch
+            {
+                CancelOutcome.Cancelled => Results.NoContent(),
+                CancelOutcome.TooLate => Results.Conflict(new { error = "İptal süresi geçti. Lütfen işletmeyle iletişime geçin." }),
+                _ => Results.NotFound(new { error = "Rezervasyon bulunamadı." })
+            }).WithTags("Rezervasyon");
+
+        // ------------------------------------------------------------------ Kapalı dönemler (K11, ÇAL-03/04)
+        t.MapGet("/time-offs", async (DateTime? from, DateTime? to, int? resourceId, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var q = db.TimeOffs.AsNoTracking().Where(x => x.TenantId == http.TenantId());
+            if (from is { } f) q = q.Where(x => x.End > f);
+            if (to is { } tt) q = q.Where(x => x.Start < tt);
+            // Bir kaynağın kapalı dönemleri istenirse işletme geneli tatiller de dahil edilir.
+            if (resourceId is { } rid) q = q.Where(x => x.ResourceId == rid || x.ResourceId == null);
+            return await q.OrderBy(x => x.Start)
+                .Select(x => new TimeOffView(x.Id, x.ResourceId, x.Resource != null ? x.Resource.Name : null, x.Start, x.End, x.Reason))
+                .ToListAsync();
+        }).WithTags("Kapalı dönemler");
+
+        t.MapPost("/time-offs", async (CreateTimeOffDto dto, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var tenantId = http.TenantId();
+            var error = Validation.ValidateTimeOff(dto.Start, dto.End, dto.Reason);
+            if (error is not null)
+                return Results.BadRequest(new { error });
+            if (dto.ResourceId is { } rid && !await db.Resources.AnyAsync(r => r.Id == rid && r.TenantId == tenantId))
+                return Results.BadRequest(new { error = "Kaynak bulunamadı." });
+
+            var off = new TimeOff
+            {
+                TenantId = tenantId,
+                ResourceId = dto.ResourceId,
+                Start = dto.Start,
+                End = dto.End,
+                Reason = string.IsNullOrWhiteSpace(dto.Reason) ? null : dto.Reason.Trim()
+            };
+            db.TimeOffs.Add(off);
+            await db.SaveChangesAsync();
+
+            // Mevcut rezervasyonlar otomatik iptal edilmez; panel bu listeyle kullanıcıyı uyarır.
+            var conflicting = await db.Bookings.AsNoTracking()
+                .Where(b => b.TenantId == tenantId && b.Status == BookingStatus.Confirmed
+                            && b.Start < off.End && b.End > off.Start
+                            && (off.ResourceId == null || b.Resources.Any(r => r.ResourceId == off.ResourceId)))
+                .OrderBy(b => b.Start).Select(b => b.Id).ToListAsync();
+
+            return Results.Created($"time-offs/{off.Id}", new { off.Id, conflictingBookingIds = conflicting });
+        }).WithTags("Kapalı dönemler");
+
+        t.MapDelete("/time-offs/{id:int}", async (int id, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var affected = await db.TimeOffs.Where(x => x.Id == id && x.TenantId == http.TenantId()).ExecuteDeleteAsync();
+            return affected == 1 ? Results.NoContent() : Results.NotFound(new { error = "Kapalı dönem bulunamadı." });
+        }).WithTags("Kapalı dönemler");
 
         // Teşhis: kapasitesi aşılmış kaynak var mı? (Yük testinden sonra çift rezervasyonu kanıtlamak için)
         t.MapGet("/diagnostics/conflicts", async (HttpContext http, OpenSlotDbContext db) =>

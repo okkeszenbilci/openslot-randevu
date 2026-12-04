@@ -136,7 +136,10 @@ Tüm işletme uç noktaları `/api/t/{slug}/...` altındadır.
 | GET | `/api/t/{slug}/services/{id}/availability?date=2026-12-08` | Boş saatler |
 | POST | `/api/t/{slug}/bookings` | Rezervasyon oluştur |
 | GET | `/api/t/{slug}/bookings?date=2026-12-08` | Rezervasyonları listele |
-| POST | `/api/t/{slug}/bookings/{id}/cancel` | İptal |
+| POST | `/api/t/{slug}/bookings/{id}/cancel` | İşletme iptali (iptal politikası uygulanmaz) |
+| POST | `/api/t/{slug}/bookings/{id}/customer-cancel` | Müşteri iptali: `{ "customerPhone": "..." }`, iptal süresi kontrol edilir |
+| GET/POST | `/api/t/{slug}/time-offs` | Kapalı dönemler (izin, bakım, tatil). `resourceId: null` = tüm işletme |
+| DELETE | `/api/t/{slug}/time-offs/{id}` | Kapalı dönemi kaldır |
 | GET | `/api/t/{slug}/diagnostics/conflicts` | Kapasitesi aşılmış kaynak var mı? |
 | POST | `/api/t/{slug}/bookings/naive` | ⚠ Kilitsiz yöntem (sadece demo) |
 
@@ -165,7 +168,8 @@ POST /api/t/sehir-poliklinigi/bookings
 - [ ] Yönetim paneli (web arayüzü)
 - [ ] Web sitelerine gömülebilir rezervasyon widget'ı (`<script src=".../openslot.js">`)
 - [ ] Kimlik doğrulama (işletme yöneticisi / API anahtarı)
-- [ ] Tatil ve izin günleri (kaynak bazlı kapalı tarihler)
+- [x] Tatil ve izin günleri (kaynak bazlı ve işletme geneli kapalı dönemler)
+- [x] Hizmet kuralları: minimum önceden rezervasyon, maksimum ileri tarih, müşteri iptal süresi
 - [ ] SMS / WhatsApp / e-posta hatırlatma
 - [ ] KVKK açık rıza kaydı
 - [ ] Raporlar: doluluk oranı, iptal oranı, en yoğun saatler

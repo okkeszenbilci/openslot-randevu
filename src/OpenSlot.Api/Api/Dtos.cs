@@ -27,11 +27,17 @@ public record UpdateResourceDto(
 
 public record RequirementDto(int ResourceTypeId, int Quantity = 1);
 
+/// <param name="MinNoticeMinutes">K9: en az kaç dakika önceden rezervasyon (0 = sınır yok).</param>
+/// <param name="MaxAdvanceDays">K9: en fazla kaç gün ileriye rezervasyon (null = sınır yok).</param>
+/// <param name="CancelNoticeMinutes">K10: müşteri en geç başlangıçtan kaç dakika önce iptal edebilir (0 = başlangıca kadar).</param>
 public record CreateServiceDto(
     string Name,
     int DurationMinutes,
     int SlotStepMinutes,
-    List<RequirementDto> Requirements);
+    List<RequirementDto> Requirements,
+    int MinNoticeMinutes = 0,
+    int? MaxAdvanceDays = null,
+    int CancelNoticeMinutes = 0);
 
 /// <summary>Hizmetin tamamını değiştirir (PUT). Gereksinimler gönderilen liste ile değiştirilir.</summary>
 public record UpdateServiceDto(
@@ -39,7 +45,10 @@ public record UpdateServiceDto(
     int DurationMinutes,
     int SlotStepMinutes,
     bool IsActive,
-    List<RequirementDto> Requirements);
+    List<RequirementDto> Requirements,
+    int MinNoticeMinutes = 0,
+    int? MaxAdvanceDays = null,
+    int CancelNoticeMinutes = 0);
 
 /// <summary>
 /// DELETE sonucu. Rezervasyon geçmişi olan kayıt silinmez, pasife alınır (KAY-04).
@@ -60,3 +69,11 @@ public record BookingView(
     List<BookingResourceView> Resources);
 
 public record ConflictView(int ResourceId, string ResourceName, int Capacity, int UsedAtPeak, DateTime At, List<int> BookingIds);
+
+/// <summary>Kapalı dönem (K11). ResourceId null ise tüm işletme kapalıdır (resmi tatil gibi).</summary>
+public record CreateTimeOffDto(int? ResourceId, DateTime Start, DateTime End, string? Reason = null);
+
+public record TimeOffView(int Id, int? ResourceId, string? ResourceName, DateTime Start, DateTime End, string? Reason);
+
+/// <summary>Müşterinin kendi rezervasyonunu iptali. İleride rezervasyon kodu da istenecek (REZ-09).</summary>
+public record CustomerCancelDto(string CustomerPhone);

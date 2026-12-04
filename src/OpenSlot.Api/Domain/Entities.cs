@@ -69,6 +69,15 @@ public class Service
     /// <summary>Müşteriye hangi aralıklarla başlangıç saati önerileceği (ör. 15 dk'da bir).</summary>
     public int SlotStepMinutes { get; set; } = 15;
 
+    /// <summary>K9: Başlangıca en az bu kadar dakika kala rezervasyon yapılabilir (0 = sınır yok).</summary>
+    public int MinNoticeMinutes { get; set; }
+
+    /// <summary>K9: En fazla kaç gün sonrasına rezervasyon yapılabilir (null = sınır yok).</summary>
+    public int? MaxAdvanceDays { get; set; }
+
+    /// <summary>K10: Müşteri, başlangıca en az bu kadar dakika kala iptal edebilir (0 = her zaman). İşletme her zaman iptal edebilir.</summary>
+    public int CancelNoticeMinutes { get; set; }
+
     public bool IsActive { get; set; } = true;
 
     public Tenant? Tenant { get; set; }
@@ -90,6 +99,25 @@ public class ServiceRequirement
 
     public Service? Service { get; set; }
     public ResourceType? ResourceType { get; set; }
+}
+
+/// <summary>
+/// Kapalı dönem (K11): çalışma saatine rağmen kaynağın kullanılamadığı aralık (izin, bakım, resmi tatil).
+/// ResourceId null ise işletmenin TÜM kaynakları için geçerlidir.
+/// </summary>
+public class TimeOff
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int? ResourceId { get; set; }
+
+    /// <summary>İşletmenin yerel saatiyle; bitiş anı dahil değildir.</summary>
+    public DateTime Start { get; set; }
+    public DateTime End { get; set; }
+
+    public string? Reason { get; set; }
+
+    public Resource? Resource { get; set; }
 }
 
 public enum BookingStatus

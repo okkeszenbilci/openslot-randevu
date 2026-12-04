@@ -272,3 +272,111 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204091519_AddTimeOffsAndBookingPolicies'
+)
+BEGIN
+    ALTER TABLE [Services] ADD [CancelNoticeMinutes] int NOT NULL DEFAULT 0;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204091519_AddTimeOffsAndBookingPolicies'
+)
+BEGIN
+    ALTER TABLE [Services] ADD [MaxAdvanceDays] int NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204091519_AddTimeOffsAndBookingPolicies'
+)
+BEGIN
+    ALTER TABLE [Services] ADD [MinNoticeMinutes] int NOT NULL DEFAULT 0;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204091519_AddTimeOffsAndBookingPolicies'
+)
+BEGIN
+    CREATE TABLE [TimeOffs] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [ResourceId] int NULL,
+        [Start] datetime2 NOT NULL,
+        [End] datetime2 NOT NULL,
+        [Reason] nvarchar(200) NULL,
+        CONSTRAINT [PK_TimeOffs] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_TimeOff_Range] CHECK ([End] > [Start]),
+        CONSTRAINT [FK_TimeOffs_Resources_ResourceId] FOREIGN KEY ([ResourceId]) REFERENCES [Resources] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_TimeOffs_Tenants_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [Tenants] ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204091519_AddTimeOffsAndBookingPolicies'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Services] ADD CONSTRAINT [CK_Service_CancelNotice] CHECK ([CancelNoticeMinutes] >= 0)');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204091519_AddTimeOffsAndBookingPolicies'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Services] ADD CONSTRAINT [CK_Service_MaxAdvance] CHECK ([MaxAdvanceDays] IS NULL OR [MaxAdvanceDays] >= 1)');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204091519_AddTimeOffsAndBookingPolicies'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Services] ADD CONSTRAINT [CK_Service_MinNotice] CHECK ([MinNoticeMinutes] >= 0)');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204091519_AddTimeOffsAndBookingPolicies'
+)
+BEGIN
+    CREATE INDEX [IX_TimeOffs_ResourceId] ON [TimeOffs] ([ResourceId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204091519_AddTimeOffsAndBookingPolicies'
+)
+BEGIN
+    CREATE INDEX [IX_TimeOffs_TenantId_Start] ON [TimeOffs] ([TenantId], [Start]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204091519_AddTimeOffsAndBookingPolicies'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261204091519_AddTimeOffsAndBookingPolicies', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

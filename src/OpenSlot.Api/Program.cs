@@ -8,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDbContext<OpenSlotDbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("OpenSlot")));
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<BookingEngine>();
 
 builder.Services.ConfigureHttpJsonOptions(o =>

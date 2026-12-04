@@ -20,7 +20,20 @@ public enum BookingError
     ServiceNotFound,
     InvalidRequest,
     InPast,
+    /// <summary>K9: minimum önceden rezervasyon süresinden az kaldı.</summary>
+    TooSoon,
+    /// <summary>K9: maksimum ileri tarihten sonra.</summary>
+    TooFar,
     NoAvailableResource
+}
+
+public enum CancelOutcome
+{
+    Cancelled,
+    /// <summary>Rezervasyon yok, zaten iptal/tamamlanmış ya da telefon eşleşmiyor.</summary>
+    NotFound,
+    /// <summary>K10: iptal süresi geçti; müşteri iptal edemez, işletmeyle iletişime geçmeli.</summary>
+    TooLate
 }
 
 public record BookingResult(Domain.Booking? Booking, BookingError Error, string? Message)
@@ -37,9 +50,12 @@ public record SlotDto(DateTime Start, DateTime End);
 /// (<see cref="TryAssign"/>), böylece "listede boş görünüyordu ama alınamadı" durumu
 /// yalnızca gerçek bir yarış durumunda oluşur.
 /// </summary>
-public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger)
+public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, TimeProvider clock)
 {
     private const int MaxDeadlockRetries = 3;
+
+    /// <summary>İşletmenin yerel saati. Testlerde sahte saat verilebilsin diye TimeProvider'dan alınır.</summary>
+    private DateTime Now => clock.GetLocalNow().DateTime;
 
     // ---------------------------------------------------------------------------------
     // Rezervasyon oluşturma
@@ -88,8 +104,9 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger)
 
         var start = req.Start;
         var end = start.AddMinutes(service.DurationMinutes);
-        if (start < DateTime.Now)
-            return BookingResult.Fail(BookingError.InPast, "Geçmiş bir saate rezervasyon yapılamaz.");
+        var (timingError, timingMessage) = CheckTiming(service, start, Now);
+        if (timingError != BookingError.None)
+            return BookingResult.Fail(timingError, timingMessage!);
 
         await using var tx = useLocking ? await db.Database.BeginTransactionAsync(ct) : null;
 
@@ -101,7 +118,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger)
             await LockResourcesAsync(candidateIds, ct);
 
         // Kilit alındıktan SONRA güncel durumu oku.
-        var ctx = await LoadContextAsync(candidateIds, start, end, ct);
+        var ctx = await LoadContextAsync(tenantId, candidateIds, start, end, ct);
         var assignment = TryAssign(service, start, end, ctx);
         if (assignment is null)
             return BookingResult.Fail(BookingError.NoAvailableResource, "Seçilen saat dolu veya çalışma saatleri dışında.");
@@ -126,12 +143,47 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger)
         return BookingResult.Ok(booking);
     }
 
+    /// <summary>İşletme tarafından iptal: iptal politikası (K10) uygulanmaz.</summary>
     public async Task<bool> CancelAsync(int tenantId, int bookingId, CancellationToken ct = default)
     {
         var affected = await db.Bookings
             .Where(b => b.TenantId == tenantId && b.Id == bookingId && b.Status == BookingStatus.Confirmed)
             .ExecuteUpdateAsync(s => s.SetProperty(b => b.Status, BookingStatus.Cancelled), ct);
         return affected == 1;
+    }
+
+    /// <summary>
+    /// Müşteri tarafından iptal. Rezervasyondaki telefonla eşleşmeli ve iptal süresi (K10) geçmemiş olmalı.
+    /// Telefon eşleşmezse "bulunamadı" döner; böylece başkasının rezervasyonunun varlığı sızdırılmaz.
+    /// </summary>
+    public async Task<CancelOutcome> CustomerCancelAsync(int tenantId, int bookingId, string phone, CancellationToken ct = default)
+    {
+        var booking = await db.Bookings.Include(b => b.Service)
+            .FirstOrDefaultAsync(b => b.TenantId == tenantId && b.Id == bookingId && b.Status == BookingStatus.Confirmed, ct);
+        if (booking is null || !PhonesMatch(booking.CustomerPhone, phone))
+            return CancelOutcome.NotFound;
+
+        if (!CanCustomerCancel(booking.Service!, booking.Start, Now))
+            return CancelOutcome.TooLate;
+
+        booking.Status = BookingStatus.Cancelled;
+        await db.SaveChangesAsync(ct);
+        return CancelOutcome.Cancelled;
+    }
+
+    /// <summary>
+    /// Telefonları biçimden bağımsız karşılaştırır: "0555 111 22 33", "+90 555 111 22 33" ve "5551112233" aynıdır.
+    /// Yalnızca rakamlar alınır, 10 haneden uzunsa ülke/şehir öneki atılıp son 10 hane karşılaştırılır.
+    /// </summary>
+    public static bool PhonesMatch(string? a, string? b)
+    {
+        static string Normalize(string? s)
+        {
+            var digits = new string((s ?? "").Where(char.IsDigit).ToArray());
+            return digits.Length > 10 ? digits[^10..] : digits;
+        }
+        var na = Normalize(a);
+        return na.Length >= 7 && na == Normalize(b);
     }
 
     // ---------------------------------------------------------------------------------
@@ -148,7 +200,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger)
 
         var dayStart = date.ToDateTime(TimeOnly.MinValue);
         var dayEnd = dayStart.AddDays(1);
-        var ctx = await LoadContextAsync(candidateIds, dayStart, dayEnd, ct);
+        var ctx = await LoadContextAsync(tenantId, candidateIds, dayStart, dayEnd, ct);
 
         // Gün içindeki en erken ve en geç çalışma saatleri arasında tara.
         var todays = ctx.Resources.Values
@@ -159,12 +211,12 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger)
 
         var from = dayStart + todays.Min(w => w.StartTime).ToTimeSpan();
         var to = dayStart + todays.Max(w => w.EndTime).ToTimeSpan();
-        var now = DateTime.Now;
+        var now = Now;
 
         var slots = new List<SlotDto>();
         for (var s = from; s.AddMinutes(service.DurationMinutes) <= to; s = s.AddMinutes(service.SlotStepMinutes))
         {
-            if (s < now) continue;
+            if (CheckTiming(service, s, now).Error != BookingError.None) continue; // K8, K9
             var e = s.AddMinutes(service.DurationMinutes);
             if (TryAssign(service, s, e, ctx) is not null)
                 slots.Add(new SlotDto(s, e));
@@ -183,6 +235,8 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger)
         public required Dictionary<int, Resource> Resources { get; init; }
         /// <summary>Kaynak Id → o kaynağı kullanan aktif rezervasyonlar (Start, End, Quantity).</summary>
         public required ILookup<int, (DateTime Start, DateTime End, int Quantity)> Usage { get; init; }
+        /// <summary>K11: kapalı dönemler. ResourceId null ise işletmenin tüm kaynakları kapalıdır.</summary>
+        public IReadOnlyList<(int? ResourceId, DateTime Start, DateTime End)> TimeOffs { get; init; } = [];
     }
 
     /// <summary>
@@ -200,6 +254,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger)
                 .Where(r => r.ResourceTypeId == reqmt.ResourceTypeId && !used.Contains(r.Id))
                 .OrderBy(r => r.Id)
                 .FirstOrDefault(r => IsWithinWorkingHours(r, start, end)
+                                     && !IsClosed(ctx, r, start, end)
                                      && UsedCapacity(ctx, r, start, end) + reqmt.Quantity <= r.Capacity);
 
             if (chosen is null) return null;
@@ -216,6 +271,31 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger)
         var e = end.TimeOfDay == TimeSpan.Zero && end > start ? TimeOnly.MaxValue : TimeOnly.FromDateTime(end);
         return r.WorkingHours.Any(w => w.DayOfWeek == start.DayOfWeek && w.StartTime <= s && e <= w.EndTime);
     }
+
+    /// <summary>K11: kaynak (veya tüm işletme) bu aralıkla kesişen bir kapalı dönemde mi? Bitiş anı dahil değil (K1).</summary>
+    public static bool IsClosed(EngineContext ctx, Resource r, DateTime start, DateTime end) =>
+        ctx.TimeOffs.Any(t => (t.ResourceId is null || t.ResourceId == r.Id) && t.Start < end && t.End > start);
+
+    /// <summary>
+    /// K8 + K9: başlangıç zamanı geçmişte mi, minimum önceden rezervasyon süresinden yakın mı,
+    /// maksimum ileri tarihten sonra mı? MaxAdvanceDays = 30 ise bugünden 30 gün sonrasının sonuna kadar alınabilir.
+    /// </summary>
+    public static (BookingError Error, string? Message) CheckTiming(Service s, DateTime start, DateTime now)
+    {
+        if (start < now)
+            return (BookingError.InPast, "Geçmiş bir saate rezervasyon yapılamaz.");
+        if (s.MinNoticeMinutes > 0 && start < now.AddMinutes(s.MinNoticeMinutes))
+            return (BookingError.TooSoon, $"Bu hizmet için en az {FormatMinutes(s.MinNoticeMinutes)} önceden rezervasyon yapılmalı.");
+        if (s.MaxAdvanceDays is int days && start >= now.Date.AddDays(days + 1))
+            return (BookingError.TooFar, $"En fazla {days} gün sonrasına rezervasyon yapılabilir.");
+        return (BookingError.None, null);
+    }
+
+    /// <summary>K10: müşteri, başlangıca en az CancelNoticeMinutes kalana kadar iptal edebilir.</summary>
+    public static bool CanCustomerCancel(Service s, DateTime bookingStart, DateTime now) =>
+        bookingStart > now && bookingStart - now >= TimeSpan.FromMinutes(s.CancelNoticeMinutes);
+
+    private static string FormatMinutes(int m) => m % 60 == 0 ? $"{m / 60} saat" : $"{m} dakika";
 
     /// <summary>
     /// [start, end + tampon) aralığıyla kesişen rezervasyonların kullandığı toplam birim.
@@ -269,7 +349,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger)
         await db.Database.SqlQueryRaw<int>(sql, parameters).ToListAsync(ct);
     }
 
-    private async Task<EngineContext> LoadContextAsync(List<int> resourceIds, DateTime from, DateTime to, CancellationToken ct)
+    private async Task<EngineContext> LoadContextAsync(int tenantId, List<int> resourceIds, DateTime from, DateTime to, CancellationToken ct)
     {
         var resources = await db.Resources.AsNoTracking()
             .Include(r => r.WorkingHours)
@@ -289,10 +369,18 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger)
             .Select(br => new { br.ResourceId, br.Booking!.Start, br.Booking.End, br.Quantity })
             .ToListAsync(ct);
 
+        var timeOffs = await db.TimeOffs.AsNoTracking()
+            .Where(t => t.TenantId == tenantId
+                        && (t.ResourceId == null || resourceIds.Contains(t.ResourceId.Value))
+                        && t.Start < to && t.End > from)
+            .Select(t => new { t.ResourceId, t.Start, t.End })
+            .ToListAsync(ct);
+
         return new EngineContext
         {
             Resources = resources,
-            Usage = usage.ToLookup(u => u.ResourceId, u => (u.Start, u.End, u.Quantity))
+            Usage = usage.ToLookup(u => u.ResourceId, u => (u.Start, u.End, u.Quantity)),
+            TimeOffs = timeOffs.Select(t => (t.ResourceId, t.Start, t.End)).ToList()
         };
     }
 

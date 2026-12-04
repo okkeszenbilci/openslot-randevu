@@ -40,7 +40,8 @@ public static class Validation
         return null;
     }
 
-    public static string? ValidateService(string? name, int durationMinutes, int slotStepMinutes, IReadOnlyList<RequirementDto>? requirements)
+    public static string? ValidateService(string? name, int durationMinutes, int slotStepMinutes, IReadOnlyList<RequirementDto>? requirements,
+        int minNoticeMinutes = 0, int? maxAdvanceDays = null, int cancelNoticeMinutes = 0)
     {
         if (string.IsNullOrWhiteSpace(name))
             return "Hizmet adı zorunlu.";
@@ -52,6 +53,19 @@ public static class Validation
             return "En az bir kaynak gereksinimi gerekli.";
         if (requirements.Any(r => r.Quantity < 1))
             return "Gereksinim miktarı en az 1 olmalı.";
+        if (minNoticeMinutes < 0 || cancelNoticeMinutes < 0)
+            return "Önceden rezervasyon ve iptal süreleri negatif olamaz.";
+        if (maxAdvanceDays is < 1)
+            return "Maksimum ileri tarih en az 1 gün olmalı.";
+        return null;
+    }
+
+    public static string? ValidateTimeOff(DateTime start, DateTime end, string? reason)
+    {
+        if (end <= start)
+            return "Kapalı dönemin bitişi başlangıçtan sonra olmalı.";
+        if (reason?.Trim().Length > 200)
+            return "Açıklama en fazla 200 karakter olabilir.";
         return null;
     }
 }
