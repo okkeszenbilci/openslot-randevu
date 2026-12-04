@@ -35,5 +35,15 @@ services:
       db:
         condition: service_healthy
 
+  # WİD-01 gösterimi: widget'ın gömülü olduğu örnek işletme sitesi, API'den farklı bir adreste (origin).
+  ornek-site:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./samples/ornek-site:/usr/share/nginx/html:ro
+    ports:
+      - "8081:80"
+    depends_on:
+      - api
+
 volumes:
   openslot-db:

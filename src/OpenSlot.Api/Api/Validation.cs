@@ -161,8 +161,25 @@ public static class Validation
             return "İletişim e-postası geçersiz.";
         if (dto.Address?.Trim().Length > 500)
             return "Adres en fazla 500 karakter olabilir.";
+        return ValidatePrivacyNotice(dto.PrivacyNotice);
+    }
+
+    /// <summary>Rezervasyondaki müşteri bilgileri (veritabanı sınırlarıyla aynı).</summary>
+    public static string? ValidateCustomer(string? name, string? phone, string? note)
+    {
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(phone))
+            return "Müşteri adı ve telefonu zorunlu.";
+        if (name.Trim().Length > 200)
+            return "Ad en fazla 200 karakter olabilir.";
+        if (!PhonePattern.IsMatch(phone.Trim()) || phone.Count(char.IsDigit) < 7)
+            return "Geçerli bir telefon numarası girin.";
+        if (note?.Trim().Length > 1000)
+            return "Not en fazla 1000 karakter olabilir.";
         return null;
     }
+
+    public static string? ValidatePrivacyNotice(string? text) =>
+        text?.Trim().Length > 8000 ? "Aydınlatma metni en fazla 8000 karakter olabilir." : null;
 
     /// <summary>Boş metni null'a çevirir; diğerlerini kırpar.</summary>
     public static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

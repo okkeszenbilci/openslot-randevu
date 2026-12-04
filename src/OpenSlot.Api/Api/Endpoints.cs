@@ -73,7 +73,8 @@ public static class Endpoints
                 .Select(x => new
                 {
                     x.Id, x.Slug, x.Name, x.TimeZone, x.Currency, x.PrimaryColor,
-                    x.LogoUrl, x.ContactPhone, x.ContactEmail, x.Address
+                    x.LogoUrl, x.ContactPhone, x.ContactEmail, x.Address,
+                    x.PrivacyNotice, x.PrivacyNoticeVersion, x.AllowResourceChoice
                 }).FirstAsync()).WithTags("Ayarlar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
         t.MapPut("/settings", async (TenantSettingsDto dto, HttpContext http, OpenSlotDbContext db) =>
@@ -89,9 +90,66 @@ public static class Endpoints
             tenant.ContactPhone = Validation.Clean(dto.ContactPhone);
             tenant.ContactEmail = Validation.Clean(dto.ContactEmail) is { } email ? Validation.NormalizeEmail(email) : null;
             tenant.Address = Validation.Clean(dto.Address);
+            tenant.AllowResourceChoice = dto.AllowResourceChoice;
+            // KVK-02: metin değişirse sürüm artar; eski rızalar hangi metni onayladıklarını korur.
+            var notice = Validation.Clean(dto.PrivacyNotice);
+            if (notice != tenant.PrivacyNotice)
+            {
+                tenant.PrivacyNotice = notice;
+                tenant.PrivacyNoticeVersion++;
+            }
             await db.SaveChangesAsync();
             return Results.NoContent();
         }).WithTags("Ayarlar").RequireTenantRole(UserRole.Owner);
+
+        // WİD-01..04: widget'ın açılışta aldığı herkese açık yapılandırma. Yalnızca müşteriye gösterilecek
+        // bilgiler döner (kapasite, tampon, kullanıcılar gibi iç ayrıntılar yok).
+        t.MapGet("/widget", async (HttpContext http, OpenSlotDbContext db) =>
+        {
+            var tenantId = http.TenantId();
+            var tenant = await db.Tenants.AsNoTracking().FirstAsync(x => x.Id == tenantId);
+            var services = await db.Services.AsNoTracking()
+                .Where(x => x.TenantId == tenantId && x.IsActive)
+                .OrderBy(x => x.Name)
+                .Select(x => new
+                {
+                    x.Id, x.Name, x.Description, x.DurationMinutes, x.Price,
+                    x.MinNoticeMinutes, x.MaxAdvanceDays, x.CancelNoticeMinutes,
+                    TypeIds = x.Requirements.Select(r => r.ResourceTypeId).ToList()
+                }).ToListAsync();
+            var resources = await db.Resources.AsNoTracking()
+                .Where(r => r.TenantId == tenantId && r.IsActive)
+                .OrderBy(r => r.SortOrder).ThenBy(r => r.Id)
+                .Select(r => new { r.Id, r.Name, r.Description, r.ResourceTypeId, Type = r.ResourceType!.Name })
+                .ToListAsync();
+
+            return Results.Ok(new
+            {
+                tenant.Name, tenant.Slug, tenant.LogoUrl, tenant.PrimaryColor, tenant.Currency, tenant.TimeZone,
+                tenant.ContactPhone, tenant.ContactEmail, tenant.Address,
+                tenant.PrivacyNotice, tenant.PrivacyNoticeVersion,
+                Services = services.Select(x =>
+                {
+                    // Müşterinin seçebileceği kaynaklar: hizmetin gerektirdiği türlerden birden çok kaynağı olan
+                    // (ör. birden çok doktor). İşletme bu adımı kapatabilir.
+                    var choice = !tenant.AllowResourceChoice ? null : x.TypeIds
+                        .Select(typeId => resources.Where(r => r.ResourceTypeId == typeId).ToList())
+                        .Where(list => list.Count > 1)
+                        .OrderByDescending(list => list.Count)
+                        .FirstOrDefault();
+                    return new
+                    {
+                        x.Id, x.Name, x.Description, x.DurationMinutes, x.Price,
+                        x.MinNoticeMinutes, x.MaxAdvanceDays, x.CancelNoticeMinutes,
+                        ResourceChoice = choice is null ? null : new
+                        {
+                            TypeName = choice[0].Type,
+                            Resources = choice.Select(r => new { r.Id, r.Name, r.Description })
+                        }
+                    };
+                })
+            });
+        }).WithTags("Widget").RequireRateLimiting(RateLimits.PublicRead);
 
         // KAY-01: kaynak türleri. Kullanımdaki tür silinemez (kaynaklar ve hizmet gereksinimleri ona bağlı).
         t.MapGet("/resource-types", async (HttpContext http, OpenSlotDbContext db) =>
@@ -357,15 +415,46 @@ public static class Endpoints
                 "Hizmetin rezervasyon geçmişi olduğu için silinmedi, pasife alındı."));
         }).WithTags("Hizmetler").RequireTenantRole(UserRole.Owner);
 
-        t.MapGet("/services/{serviceId:int}/availability", async (int serviceId, DateOnly date, HttpContext http, BookingEngine engine) =>
+        // resourceId: müşteri belirli bir kaynak seçtiyse (WİD-02), o türde yalnızca o kaynak kullanılır.
+        t.MapGet("/services/{serviceId:int}/availability", async (int serviceId, DateOnly date, int? resourceId, HttpContext http, BookingEngine engine) =>
         {
-            var slots = await engine.GetAvailabilityAsync(http.TenantId(), serviceId, date);
-            return slots is null ? Results.NotFound() : Results.Ok(slots);
+            var slots = await engine.GetAvailabilityAsync(http.TenantId(), serviceId, date, resourceId);
+            return slots is null ? Results.NotFound(new { error = "Hizmet bulunamadı." }) : Results.Ok(slots);
+        }).WithTags("Rezervasyon").RequireRateLimiting(RateLimits.PublicRead);
+
+        // Widget'ın aylık takvimi: aralıktaki boş saati olan günler (en fazla 62 gün).
+        t.MapGet("/services/{serviceId:int}/available-days", async (int serviceId, DateOnly from, DateOnly to, int? resourceId,
+            HttpContext http, BookingEngine engine) =>
+        {
+            if (to < from || to.DayNumber - from.DayNumber > 61)
+                return Results.BadRequest(new { error = "Aralık 1-62 gün olmalı." });
+            var days = await engine.GetAvailableDaysAsync(http.TenantId(), serviceId, from, to, resourceId);
+            return days is null ? Results.NotFound(new { error = "Hizmet bulunamadı." }) : Results.Ok(days);
         }).WithTags("Rezervasyon").RequireRateLimiting(RateLimits.PublicRead);
 
         // Rezervasyonlar
-        t.MapPost("/bookings", async (BookingRequest req, HttpContext http, BookingEngine engine) =>
-            ToHttp(await engine.CreateAsync(http.TenantId(), req))).WithTags("Rezervasyon").RequireRateLimiting(RateLimits.PublicWrite);
+        // KVK-01/02: müşteri (girişsiz) rezervasyonunda güncel aydınlatma metni onaylanmış olmalı; rıza
+        // zaman damgası, metin sürümü ve IP ile saklanır. Panelden (personel, telefonla alınan randevu) gerekmez.
+        t.MapPost("/bookings", async (BookingRequest req, HttpContext http, BookingEngine engine, OpenSlotDbContext db) =>
+        {
+            ConsentInfo? consent = null;
+            var isStaff = await AccessCheck.CheckAsync(http, [UserRole.Owner, UserRole.Staff], tenantScoped: true) is null;
+            if (!isStaff)
+            {
+                var version = await db.Tenants.Where(x => x.Id == http.TenantId()).Select(x => x.PrivacyNoticeVersion).FirstAsync();
+                if (req.ConsentVersion != version)
+                    return Results.BadRequest(new
+                    {
+                        error = "Rezervasyon için aydınlatma metnini okuyup onaylamanız gerekiyor.",
+                        code = "consent_required",
+                        privacyNoticeVersion = version
+                    });
+                var ip = http.Connection.RemoteIpAddress;
+                if (ip is { IsIPv4MappedToIPv6: true }) ip = ip.MapToIPv4(); // "::ffff:1.2.3.4" → "1.2.3.4"
+                consent = new ConsentInfo(version, ip?.ToString());
+            }
+            return ToHttp(await engine.CreateAsync(http.TenantId(), req, consent));
+        }).WithTags("Rezervasyon").RequireRateLimiting(RateLimits.PublicWrite);
 
         // Demo modu: kilitsiz uç nokta açılır ve yük testinin kullandığı teşhis uç noktası girişsiz çalışır.
         var demoMode = app.Configuration.GetValue<bool>("Demo:EnableNaiveEndpoint");
@@ -403,7 +492,7 @@ public static class Endpoints
                 .Select(b => new BookingView(b.Id, b.ServiceId, b.Service!.Name, b.Start, b.End, b.CustomerName,
                     b.CustomerPhone, b.Note, b.Status.ToString(),
                     b.Resources.Select(r => new BookingResourceView(r.ResourceId, r.Resource!.Name, r.Quantity)).ToList(),
-                    b.CreatedAt))
+                    b.CreatedAt, b.Code))
                 .ToListAsync();
             if (rows.Count > take)
             {
@@ -427,8 +516,20 @@ public static class Endpoints
         }).WithTags("Rezervasyon").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
         // Müşteri iptali: telefon eşleşmeli ve hizmetin iptal süresi geçmemiş olmalı (K10).
-        t.MapPost("/bookings/{id:int}/customer-cancel", async (int id, CustomerCancelDto dto, HttpContext http, BookingEngine engine) =>
-            await engine.CustomerCancelAsync(http.TenantId(), id, dto.CustomerPhone) switch
+        // REZ-09: müşteri rezervasyonunu kod + telefonla görür. Telefon URL'de görünmesin diye POST.
+        t.MapPost("/bookings/lookup", async (CustomerBookingDto dto, HttpContext http, BookingEngine engine) =>
+        {
+            var b = await engine.FindForCustomerAsync(http.TenantId(), dto.Code, dto.CustomerPhone);
+            if (b is null)
+                return Results.NotFound(new { error = "Bu kod ve telefonla eşleşen rezervasyon bulunamadı." });
+            return Results.Ok(new CustomerBookingView(b.Code, b.Service!.Name, b.Start, b.End, b.Status.ToString(),
+                b.Resources.Select(r => r.Resource!.Name).ToList(), b.CustomerName,
+                await engine.CanCustomerCancelAsync(http.TenantId(), b)));
+        }).WithTags("Rezervasyon").RequireRateLimiting(RateLimits.PublicWrite);
+
+        // Müşteri iptali: kod + telefon eşleşmeli ve hizmetin iptal süresi geçmemiş olmalı (K10).
+        t.MapPost("/bookings/customer-cancel", async (CustomerBookingDto dto, HttpContext http, BookingEngine engine) =>
+            await engine.CustomerCancelAsync(http.TenantId(), dto.Code, dto.CustomerPhone) switch
             {
                 CancelOutcome.Cancelled => Results.NoContent(),
                 CancelOutcome.TooLate => Results.Conflict(new { error = "İptal süresi geçti. Lütfen işletmeyle iletişime geçin." }),
@@ -538,7 +639,11 @@ public static class Endpoints
     private static IResult ToHttp(BookingResult r) => r.Error switch
     {
         BookingError.None => Results.Created($"bookings/{r.Booking!.Id}",
-            new { r.Booking.Id, r.Booking.Start, r.Booking.End, Resources = r.Booking.Resources.Select(x => new { x.ResourceId, x.Quantity }) }),
+            new
+            {
+                r.Booking.Id, r.Booking.Code, r.Booking.Start, r.Booking.End,
+                Resources = r.Booking.Resources.Select(x => new { x.ResourceId, x.Quantity })
+            }),
         BookingError.ServiceNotFound => Results.NotFound(new { error = r.Message }),
         BookingError.NoAvailableResource => Results.Conflict(new { error = r.Message }),
         _ => Results.BadRequest(new { error = r.Message })

@@ -12,7 +12,9 @@ public record BookingRequest(
     string CustomerPhone,
     string? Note = null,
     /// <summary>İsteğe bağlı: müşteri belirli bir kaynak seçtiyse (ör. belirli bir doktor).</summary>
-    List<int>? PreferredResourceIds = null);
+    List<int>? PreferredResourceIds = null,
+    /// <summary>KVK-01: widget'tan gelen isteklerde müşterinin onayladığı aydınlatma metni sürümü.</summary>
+    int? ConsentVersion = null);
 
 public enum BookingError
 {
@@ -73,13 +75,13 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
     /// İlgili kaynak satırları UPDLOCK + HOLDLOCK ile kilitlenir; aynı kaynağa aynı anda gelen
     /// ikinci istek, ilki commit edilene kadar bekler ve sonra güncel veriyi görür.
     /// </summary>
-    public async Task<BookingResult> CreateAsync(int tenantId, BookingRequest req, CancellationToken ct = default)
+    public async Task<BookingResult> CreateAsync(int tenantId, BookingRequest req, ConsentInfo? consent = null, CancellationToken ct = default)
     {
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                return await CreateCoreAsync(tenantId, req, useLocking: true, ct);
+                return await CreateCoreAsync(tenantId, req, consent, useLocking: true, ct);
             }
             catch (Exception ex) when (IsDeadlock(ex) && attempt < MaxDeadlockRetries)
             {
@@ -95,13 +97,13 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
     /// Çoğu randevu sistemi böyle yazılır ve eşzamanlı isteklerde çift rezervasyon üretir.
     /// Yük testinde güvenli yöntemle karşılaştırmak için var.
     /// </summary>
-    public Task<BookingResult> CreateNaiveAsync(int tenantId, BookingRequest req, CancellationToken ct = default)
-        => CreateCoreAsync(tenantId, req, useLocking: false, ct);
+    public Task<BookingResult> CreateNaiveAsync(int tenantId, BookingRequest req, ConsentInfo? consent = null, CancellationToken ct = default)
+        => CreateCoreAsync(tenantId, req, consent, useLocking: false, ct);
 
-    private async Task<BookingResult> CreateCoreAsync(int tenantId, BookingRequest req, bool useLocking, CancellationToken ct)
+    private async Task<BookingResult> CreateCoreAsync(int tenantId, BookingRequest req, ConsentInfo? consent, bool useLocking, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(req.CustomerName) || string.IsNullOrWhiteSpace(req.CustomerPhone))
-            return BookingResult.Fail(BookingError.InvalidRequest, "Müşteri adı ve telefonu zorunlu.");
+        if (Api.Validation.ValidateCustomer(req.CustomerName, req.CustomerPhone, req.Note) is { } invalid)
+            return BookingResult.Fail(BookingError.InvalidRequest, invalid);
 
         var service = await LoadServiceAsync(tenantId, req.ServiceId, ct);
         if (service is null)
@@ -138,10 +140,14 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
             End = end,
             CustomerName = req.CustomerName.Trim(),
             CustomerPhone = req.CustomerPhone.Trim(),
-            Note = req.Note,
+            Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim(),
+            Code = BookingCode.New(),
             Resources = assignment.Select(a => new BookingResource { ResourceId = a.ResourceId, Quantity = a.Quantity }).ToList()
         };
         db.Bookings.Add(booking);
+        // Rıza kaydı rezervasyonla aynı SaveChanges'ta: biri olmadan diğeri oluşmaz.
+        if (consent is not null)
+            db.Consents.Add(new Consent { TenantId = tenantId, Booking = booking, TextVersion = consent.TextVersion, IpAddress = consent.IpAddress });
         await db.SaveChangesAsync(ct);
 
         if (tx is not null)
@@ -160,14 +166,30 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
     }
 
     /// <summary>
-    /// Müşteri tarafından iptal. Rezervasyondaki telefonla eşleşmeli ve iptal süresi (K10) geçmemiş olmalı.
-    /// Telefon eşleşmezse "bulunamadı" döner; böylece başkasının rezervasyonunun varlığı sızdırılmaz.
+    /// REZ-09: müşterinin kendi rezervasyonu. Kod ve telefon birlikte eşleşmeli; eşleşmezse null döner
+    /// ve hangisinin yanlış olduğu söylenmez (başkasının rezervasyonunun varlığı sızdırılmaz).
     /// </summary>
-    public async Task<CancelOutcome> CustomerCancelAsync(int tenantId, int bookingId, string phone, CancellationToken ct = default)
+    public async Task<Domain.Booking?> FindForCustomerAsync(int tenantId, string? code, string? phone, CancellationToken ct = default)
     {
+        var normalized = BookingCode.Normalize(code);
+        if (normalized.Length == 0 || normalized.Length > 12) return null;
         var booking = await db.Bookings.Include(b => b.Service)
-            .FirstOrDefaultAsync(b => b.TenantId == tenantId && b.Id == bookingId && b.Status == BookingStatus.Confirmed, ct);
-        if (booking is null || !PhonesMatch(booking.CustomerPhone, phone))
+            .Include(b => b.Resources).ThenInclude(r => r.Resource)
+            .FirstOrDefaultAsync(b => b.TenantId == tenantId && b.Code == normalized, ct);
+        return booking is not null && PhonesMatch(booking.CustomerPhone, phone) ? booking : null;
+    }
+
+    /// <summary>Müşterinin şu an iptal edebilip edemeyeceği (onaylı ve K10 süresi geçmemiş).</summary>
+    public async Task<bool> CanCustomerCancelAsync(int tenantId, Domain.Booking booking, CancellationToken ct = default) =>
+        booking.Status == BookingStatus.Confirmed && CanCustomerCancel(booking.Service!, booking.Start, await NowAsync(tenantId, ct));
+
+    /// <summary>
+    /// Müşteri tarafından iptal (REZ-09). Kod ve telefon eşleşmeli, iptal süresi (K10) geçmemiş olmalı.
+    /// </summary>
+    public async Task<CancelOutcome> CustomerCancelAsync(int tenantId, string? code, string? phone, CancellationToken ct = default)
+    {
+        var booking = await FindForCustomerAsync(tenantId, code, phone, ct);
+        if (booking is null || booking.Status != BookingStatus.Confirmed)
             return CancelOutcome.NotFound;
 
         if (!CanCustomerCancel(booking.Service!, booking.Start, await NowAsync(tenantId, ct)))
@@ -227,36 +249,68 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
     // Müsaitlik
     // ---------------------------------------------------------------------------------
 
-    public async Task<List<SlotDto>?> GetAvailabilityAsync(int tenantId, int serviceId, DateOnly date, CancellationToken ct = default)
+    /// <param name="preferredResourceId">WİD-02: müşteri belirli bir kaynak seçtiyse o türde yalnızca o kullanılır.</param>
+    public async Task<List<SlotDto>?> GetAvailabilityAsync(int tenantId, int serviceId, DateOnly date,
+        int? preferredResourceId = null, CancellationToken ct = default)
+    {
+        var days = await GetSlotsByDayAsync(tenantId, serviceId, date, date, preferredResourceId, firstOnly: false, ct);
+        return days?.GetValueOrDefault(date) ?? (days is null ? null : new());
+    }
+
+    /// <summary>
+    /// Widget'ın aylık takvimi için: aralıktaki (from ve to dahil) en az bir boş saati olan günler.
+    /// Tek sorgu turuyla tüm aralığın bağlamı yüklenir; her gün için ilk boş saat bulununca o gün geçilir.
+    /// </summary>
+    public async Task<List<DateOnly>?> GetAvailableDaysAsync(int tenantId, int serviceId, DateOnly from, DateOnly to,
+        int? preferredResourceId = null, CancellationToken ct = default)
+    {
+        var days = await GetSlotsByDayAsync(tenantId, serviceId, from, to, preferredResourceId, firstOnly: true, ct);
+        return days?.Where(kv => kv.Value.Count > 0).Select(kv => kv.Key).OrderBy(d => d).ToList();
+    }
+
+    private async Task<Dictionary<DateOnly, List<SlotDto>>?> GetSlotsByDayAsync(int tenantId, int serviceId,
+        DateOnly from, DateOnly to, int? preferredResourceId, bool firstOnly, CancellationToken ct)
     {
         var service = await LoadServiceAsync(tenantId, serviceId, ct);
         if (service is null) return null;
 
-        var candidateIds = await GetCandidateResourceIdsAsync(tenantId, service, null, ct);
-        if (candidateIds.Count == 0) return new();
+        var result = new Dictionary<DateOnly, List<SlotDto>>();
+        var preferred = preferredResourceId is { } p ? new List<int> { p } : null;
+        var candidateIds = await GetCandidateResourceIdsAsync(tenantId, service, preferred, ct);
+        if (candidateIds.Count == 0 || to < from) return result;
 
-        var dayStart = date.ToDateTime(TimeOnly.MinValue);
-        var dayEnd = dayStart.AddDays(1);
-        var ctx = await LoadContextAsync(tenantId, candidateIds, dayStart, dayEnd, ct);
+        var rangeStart = from.ToDateTime(TimeOnly.MinValue);
+        var ctx = await LoadContextAsync(tenantId, candidateIds, rangeStart, to.AddDays(1).ToDateTime(TimeOnly.MinValue), ct);
+        var now = await NowAsync(tenantId, ct);
 
-        // Gün içindeki en erken ve en geç çalışma saatleri arasında tara.
+        for (var date = from; date <= to; date = date.AddDays(1))
+            result[date] = SlotsForDay(service, ctx, date, now, firstOnly);
+        return result;
+    }
+
+    /// <summary>Bir günün boş başlangıç saatleri. Rezervasyon oluştururken kullanılan TryAssign ile aynı kural.</summary>
+    private static List<SlotDto> SlotsForDay(Service service, EngineContext ctx, DateOnly date, DateTime now, bool firstOnly)
+    {
+        var slots = new List<SlotDto>();
         var todays = ctx.Resources.Values
             .SelectMany(r => r.WorkingHours)
             .Where(w => w.DayOfWeek == date.DayOfWeek)
             .ToList();
-        if (todays.Count == 0) return new();
+        if (todays.Count == 0) return slots;
 
+        var dayStart = date.ToDateTime(TimeOnly.MinValue);
         var from = dayStart + todays.Min(w => w.StartTime).ToTimeSpan();
         var to = dayStart + todays.Max(w => w.EndTime).ToTimeSpan();
-        var now = await NowAsync(tenantId, ct);
 
-        var slots = new List<SlotDto>();
         for (var s = from; s.AddMinutes(service.DurationMinutes) <= to; s = s.AddMinutes(service.SlotStepMinutes))
         {
             if (CheckTiming(service, s, now).Error != BookingError.None) continue; // K8, K9
             var e = s.AddMinutes(service.DurationMinutes);
             if (TryAssign(service, s, e, ctx) is not null)
+            {
                 slots.Add(new SlotDto(s, e));
+                if (firstOnly) break;
+            }
         }
         return slots;
     }

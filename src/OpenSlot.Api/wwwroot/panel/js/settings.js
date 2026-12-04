@@ -1,6 +1,7 @@
 // Ayarlar: işletme bilgileri (İŞL-03), kullanıcılar ve roller (PAN-07), kendi şifresini değiştirme.
 import { api, tenantPath } from './api.js';
 import { h, replace, field, errorBox, busy, openModal, toast, tabs } from './dom.js';
+import { renderWidget } from './widget-settings.js';
 
 const view = { tab: 'business' };
 
@@ -8,7 +9,7 @@ const ROLE_OPTIONS = [['Owner', 'İşletme sahibi'], ['Staff', 'Personel']];
 const roleLabel = r => ROLE_OPTIONS.find(([k]) => k === r)?.[1] ?? r;
 
 export async function renderSettings(main, ctx) {
-  const items = [['business', 'İşletme'], ...(ctx.canEdit ? [['users', 'Kullanıcılar']] : []), ['account', 'Hesabım']];
+  const items = [['business', 'İşletme'], ['widget', 'Widget ve KVKK'], ...(ctx.canEdit ? [['users', 'Kullanıcılar']] : []), ['account', 'Hesabım']];
   if (!items.some(([k]) => k === view.tab)) view.tab = 'business';
   const body = h('div');
   main.append(h('div', { class: 'page-head' }, h('h1', {}, 'Ayarlar')),
@@ -17,6 +18,7 @@ export async function renderSettings(main, ctx) {
   async function show() {
     replace(body);
     if (view.tab === 'users') return renderUsers(body, ctx);
+    if (view.tab === 'widget') return renderWidget(body, ctx);
     if (view.tab === 'account') return renderAccount(body, ctx);
     return renderBusiness(body, ctx);
   }
@@ -73,7 +75,10 @@ function renderBusiness(body, ctx) {
       logoUrl: logoUrl.value.trim() || null,
       contactPhone: phone.value.trim() || null,
       contactEmail: email.value.trim() || null,
-      address: address.value.trim() || null
+      address: address.value.trim() || null,
+      // Widget sekmesinde düzenlenen alanlar aynen korunur (metin değişmezse KVKK sürümü artmaz).
+      privacyNotice: s.privacyNotice,
+      allowResourceChoice: s.allowResourceChoice
     };
     if (!dto.name) return err.show('İşletme adı zorunlu.');
     busy(save, async () => {

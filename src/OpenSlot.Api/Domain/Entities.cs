@@ -20,6 +20,14 @@ public class Tenant
 
     public const string DefaultTimeZone = "Europe/Istanbul";
 
+    // KVK-01: widget'ta gösterilen aydınlatma metni. Null ise widget kendi varsayılan metnini kullanır.
+    // Metin her değiştiğinde sürüm artar; rıza kaydı hangi sürümün onaylandığını saklar (KVK-02).
+    public string? PrivacyNotice { get; set; }
+    public int PrivacyNoticeVersion { get; set; } = 1;
+
+    // WİD-02: müşteri widget'ta belirli bir kaynak (doktor, eğitmen) seçebilsin mi?
+    public bool AllowResourceChoice { get; set; } = true;
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public List<ResourceType> ResourceTypes { get; set; } = new();
@@ -196,6 +204,9 @@ public class Booking
     public string CustomerPhone { get; set; } = "";
     public string? Note { get; set; }
 
+    /// <summary>REZ-09: müşteriye verilen kod. Kod + telefon ile rezervasyonunu görür ve iptal eder.</summary>
+    public string Code { get; set; } = "";
+
     public BookingStatus Status { get; set; } = BookingStatus.Confirmed;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
@@ -212,4 +223,20 @@ public class BookingResource
 
     public Booking? Booking { get; set; }
     public Resource? Resource { get; set; }
+}
+
+/// <summary>
+/// KVK-02: açık rıza kaydı. Hangi metin sürümünün, ne zaman (UTC), hangi IP adresinden onaylandığı.
+/// Rezervasyon silinirse kayıt da silinir.
+/// </summary>
+public class Consent
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int BookingId { get; set; }
+    public int TextVersion { get; set; }
+    public DateTime GivenAt { get; set; } = DateTime.UtcNow;
+    public string? IpAddress { get; set; }
+
+    public Booking? Booking { get; set; }
 }

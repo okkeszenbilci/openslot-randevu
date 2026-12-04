@@ -52,6 +52,7 @@ docker compose up --build
 
 - Yönetim paneli: http://localhost:5080/panel/ (aşağıdaki demo hesaplarıyla giriş yapın)
 - Swagger arayüzü: http://localhost:5080/swagger
+- Widget'ın gömülü olduğu örnek işletme sitesi: http://localhost:8081 (`samples/ornek-site`)
 
 ### Yönetim paneli
 
@@ -74,6 +75,8 @@ saf HTML/CSS/JS modülleri):
   kuralları (en az önceden, en fazla ileri, müşteri iptal süresi).
 - **Ayarlar:** işletme bilgileri (ad, saat dilimi, para birimi, ana renk, logo, iletişim), kullanıcılar ve
   roller (ekleme, rol/aktiflik, şifre sıfırlama / kilit açma), kendi şifresini değiştirme.
+- **Widget ve KVKK:** dile göre hazır gömme kodu (kopyala düğmesi), müşterinin kaynak seçip seçemeyeceği,
+  KVKK aydınlatma metni (değiştikçe sürümü artar) ve widget'ın canlı önizlemesi.
 - **Roller:** işletme sahibi her şeyi düzenler; personel kaynak, hizmet ve ayarları yalnızca görüntüler.
 - Platform yöneticisi önce işletme seçer veya yeni işletmeyi sahibiyle birlikte oluşturur.
   Oturum sekme kapanınca biter (sessionStorage).
@@ -83,11 +86,34 @@ Hizmetler → Takvimden rezervasyon.** Hiçbiri kod veya SQL gerektirmez.
 - Güvenlik: sıkı CSP (`script-src 'self'`, satır içi stil/betik yok), kullanıcı verisi yalnızca metin düğümü
   olarak eklenir (innerHTML kullanılmaz).
 
+### Rezervasyon widget'ı
+
+İşletmenin kendi web sitesine tek satırla eklenir:
+
+```html
+<script src="https://openslot.example.com/widget/openslot.js" data-tenant="sehir-poliklinigi" data-lang="tr" async></script>
+```
+
+Widget betiğin bulunduğu yere yerleşir. Konumu kendiniz belirlemek isterseniz etiketi sayfada istediğiniz yere koyun:
+`<openslot-booking tenant="sehir-poliklinigi" lang="en"></openslot-booking>` (`api` niteliği farklı bir sunucu için).
+
+- **Shadow DOM:** sitenin CSS'i widget'ı bozmaz, widget'ın CSS'i siteye sızmaz. Renk ve logo işletme ayarlarından
+  gelir; yazı rengi, ana rengin kontrastına göre (WCAG) otomatik seçilir.
+- **Adımlar:** hizmet (tek hizmet varsa atlanır) → kaynak tercihi (isteğe bağlı, "fark etmez") → takvimde boş günler
+  → sabah/öğle/akşam gruplu boş saatler → bilgiler ve KVKK onayı → rezervasyon kodu, takvime ekle (.ics).
+- **Yönetim:** müşteri rezervasyon kodu + telefonla rezervasyonunu görür, iptal süresi içindeyse iptal eder.
+- Mobil uyumlu, klavyeyle kullanılabilir (odak her adımda başlığa taşınır), Türkçe ve İngilizce.
+- Seçilen saat bu arada dolarsa (409) müşteri uyarılır ve güncel saatler gösterilir.
+
+**KVKK:** girişsiz rezervasyon, müşterinin güncel aydınlatma metni sürümünü onaylamasını gerektirir
+(`consentVersion`). Onay, rezervasyonla aynı işlemde metin sürümü, zaman (UTC) ve IP adresiyle `Consents`
+tablosuna yazılır. Panelden eklenen rezervasyonlar bu kontrolden muaftır.
+
 ### Giriş ve demo hesapları
 
 Yönetim uç noktaları JWT ile korunur. `POST /api/auth/login` ile token alın, Swagger'da **Authorize**
-düğmesine yapıştırın. Rezervasyon widget'ının kullandığı uç noktalar (hizmet listesi, müsaitlik,
-rezervasyon oluşturma, müşteri iptali) girişsiz çalışır ama IP başına hız sınırına tabidir.
+düğmesine yapıştırın. Rezervasyon widget'ının kullandığı uç noktalar (widget yapılandırması, müsaitlik,
+rezervasyon oluşturma, kodla görüntüleme ve iptal) girişsiz çalışır ama IP başına hız sınırına tabidir.
 
 | Rol | E-posta | Yetki |
 |---|---|---|
@@ -191,12 +217,15 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET/POST | `/api/t/{slug}/services` | 🌐 GET, 🔑 POST — Hizmetler + gereksinimleri (`?includeInactive=true` pasifleri de getirir) |
 | PUT | `/api/t/{slug}/services/{id}` | 🔑 Hizmeti düzenle / pasife al |
 | DELETE | `/api/t/{slug}/services/{id}` | 🔑 Hiç kullanılmamışsa sil, rezervasyon geçmişi varsa pasife al |
-| GET | `/api/t/{slug}/services/{id}/availability?date=2026-12-08` | 🌐 Boş saatler |
-| POST | `/api/t/{slug}/bookings` | 🌐 Rezervasyon oluştur |
+| GET | `/api/t/{slug}/widget` | 🌐 Widget yapılandırması: işletme adı, renk, logo, iletişim, KVKK metni ve sürümü, hizmetler ve seçilebilir kaynaklar |
+| GET | `/api/t/{slug}/services/{id}/availability?date=2026-12-08` | 🌐 Boş saatler (`resourceId` ile belirli bir kaynak için) |
+| GET | `/api/t/{slug}/services/{id}/available-days?from=…&to=…` | 🌐 Boş saati olan günler (en fazla 62 gün; `resourceId` isteğe bağlı) |
+| POST | `/api/t/{slug}/bookings` | 🌐 Rezervasyon oluştur. Girişsiz isteklerde `consentVersion` güncel aydınlatma metni sürümü olmalı (yoksa 400 `consent_required`). Yanıtta 8 karakterlik rezervasyon `code` döner |
+| POST | `/api/t/{slug}/bookings/lookup` | 🌐 Müşteri rezervasyonunu görüntüler: `{ "code": "...", "customerPhone": "..." }` |
 | GET | `/api/t/{slug}/bookings?from=…&to=…` | 👤 Rezervasyonları listele. Filtreler: `date`, `from`/`to` (dahil), `serviceId`, `resourceId`, `status`, `q` (ad/telefon), `limit` (≤2000; kesilirse `X-Truncated: true`) |
 | PATCH | `/api/t/{slug}/bookings/{id}/status` | 👤 `{ "status": "Completed" \| "NoShow" }`, saati gelmiş rezervasyon için |
 | POST | `/api/t/{slug}/bookings/{id}/cancel` | 👤 İşletme iptali (iptal politikası uygulanmaz) |
-| POST | `/api/t/{slug}/bookings/{id}/customer-cancel` | 🌐 Müşteri iptali: `{ "customerPhone": "..." }`, iptal süresi kontrol edilir |
+| POST | `/api/t/{slug}/bookings/customer-cancel` | 🌐 Müşteri iptali: `{ "code": "...", "customerPhone": "..." }`, iptal süresi kontrol edilir |
 | GET/POST | `/api/t/{slug}/time-offs` | 👤 GET, 🔑 POST — Kapalı dönemler (izin, bakım, tatil). `resourceId: null` = tüm işletme |
 | DELETE | `/api/t/{slug}/time-offs/{id}` | 🔑 Kapalı dönemi kaldır |
 | GET | `/api/t/{slug}/diagnostics/conflicts` | 🔑 (demo modunda 🌐) Kapasitesi aşılmış kaynak var mı? |
@@ -211,7 +240,8 @@ POST /api/t/sehir-poliklinigi/bookings
   "start": "2026-12-08T09:00:00",
   "customerName": "Ali Veli",
   "customerPhone": "5551234567",
-  "preferredResourceIds": [2]
+  "preferredResourceIds": [2],
+  "consentVersion": 1
 }
 ```
 
@@ -227,14 +257,14 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Yönetim paneli: takvim, rezervasyon ekleme/detay/durum, filtreli liste
 - [x] Yönetim paneli: kaynak, hizmet, kapalı dönem, ayar ve kullanıcı yönetimi ekranları
 - [x] İşletme ayarları: saat dilimi ("şu an" işletme diliminde hesaplanır), para birimi, renk, logo, iletişim
-- [ ] Yönetim paneli: widget kodu ve önizleme ekranı (widget ile birlikte)
-- [ ] Web sitelerine gömülebilir rezervasyon widget'ı (`<script src=".../openslot.js">`)
+- [x] Yönetim paneli: widget kodu ve önizleme ekranı
+- [x] Web sitelerine gömülebilir rezervasyon widget'ı (`<script src=".../openslot.js">`), rezervasyon kodu ile görüntüleme/iptal
 - [x] Kimlik doğrulama: JWT, roller (platform yöneticisi, işletme sahibi, personel), hız sınırı, hesap kilitleme
 - [ ] API anahtarı ve webhook (entegrasyon)
 - [x] Tatil ve izin günleri (kaynak bazlı ve işletme geneli kapalı dönemler)
 - [x] Hizmet kuralları: minimum önceden rezervasyon, maksimum ileri tarih, müşteri iptal süresi
 - [ ] SMS / WhatsApp / e-posta hatırlatma
-- [ ] KVKK açık rıza kaydı
+- [x] KVKK açık rıza kaydı (aydınlatma metni sürümü, zaman, IP)
 - [ ] Raporlar: doluluk oranı, iptal oranı, en yoğun saatler
 - [ ] Hazır sektör şablonları (hastane, halı saha, berber, spor salonu)
 

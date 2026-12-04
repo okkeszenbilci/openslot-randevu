@@ -30,6 +30,10 @@ if (serviceId == 0)
     serviceId = services[0].GetProperty("id").GetInt32();
 }
 
+// KVK-01: girişsiz rezervasyon, işletmenin güncel aydınlatma metni sürümünün onaylanmasını ister.
+var widget = await http.GetFromJsonAsync<JsonElement>($"/api/t/{tenant}/widget");
+var consentVersion = widget.GetProperty("privacyNoticeVersion").GetInt32();
+
 Console.WriteLine($"""
 
     ╔══════════════════════════════════════════════════════════╗
@@ -75,7 +79,8 @@ async Task<(int Created, int Rejected, int Errors, long Elapsed)> RunAsync(strin
             serviceId,
             start = slot.ToString("s"),
             customerName = $"Test Müşteri {i}",
-            customerPhone = $"555{i:0000000}"
+            customerPhone = $"555{i:0000000}",
+            consentVersion
         });
         return resp.StatusCode;
     }).ToList();

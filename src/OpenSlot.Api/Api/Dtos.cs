@@ -16,7 +16,9 @@ public record TenantSettingsDto(
     string? LogoUrl = null,
     string? ContactPhone = null,
     string? ContactEmail = null,
-    string? Address = null);
+    string? Address = null,
+    string? PrivacyNotice = null,
+    bool AllowResourceChoice = true);
 
 public record WorkingHourDto(DayOfWeek DayOfWeek, TimeOnly StartTime, TimeOnly EndTime);
 
@@ -91,7 +93,8 @@ public record BookingView(
     string? Note,
     string Status,
     List<BookingResourceView> Resources,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    string Code = "");
 
 /// <summary>REZ-08: personel rezervasyonu "Tamamlandı" veya "Gelmedi" olarak işaretler.</summary>
 public record UpdateBookingStatusDto(BookingStatus Status);
@@ -103,8 +106,19 @@ public record CreateTimeOffDto(int? ResourceId, DateTime Start, DateTime End, st
 
 public record TimeOffView(int Id, int? ResourceId, string? ResourceName, DateTime Start, DateTime End, string? Reason);
 
-/// <summary>Müşterinin kendi rezervasyonunu iptali. İleride rezervasyon kodu da istenecek (REZ-09).</summary>
-public record CustomerCancelDto(string CustomerPhone);
+/// <summary>REZ-09: müşteri kendi rezervasyonunu rezervasyon kodu + telefonla görür ve iptal eder.</summary>
+public record CustomerBookingDto(string Code, string CustomerPhone);
+
+/// <summary>Müşteriye gösterilen rezervasyon özeti (telefon ve not gibi kişisel alanlar yok).</summary>
+public record CustomerBookingView(
+    string Code,
+    string ServiceName,
+    DateTime Start,
+    DateTime End,
+    string Status,
+    List<string> Resources,
+    string CustomerName,
+    bool CanCancel);
 
 // ------------------------------------------------------------------ Kimlik doğrulama ve kullanıcılar
 

@@ -100,6 +100,12 @@ app.Use(async (ctx, next) =>
         // Panel güncellenince eski JS/CSS kullanılmasın: her açılışta ETag ile doğrulanır (değişmediyse 304).
         ctx.Response.Headers.CacheControl = "no-cache";
     }
+    else if (ctx.Request.Path.StartsWithSegments("/widget"))
+    {
+        // Gömülebilir widget (WİD-01): başka sitelerden <script> ile yüklenir. Güncellemeler hemen yayılsın.
+        ctx.Response.Headers.XContentTypeOptions = "nosniff";
+        ctx.Response.Headers.CacheControl = "no-cache";
+    }
     await next();
 });
 app.UseDefaultFiles();

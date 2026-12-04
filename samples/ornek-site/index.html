@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Şehir Polikliniği — Online Randevu (OpenSlot örnek sitesi)</title>
+  <!--
+    Bu sayfa OpenSlot widget'ının başka bir siteye gömülmesini gösteren ÖRNEK bir işletme sitesidir (WİD-01).
+    Aşağıdaki stiller bilerek "saldırgan" yazıldı: tüm düğmeleri, girişleri ve yazı tiplerini değiştiriyor.
+    Widget Shadow DOM içinde çalıştığı için bunlardan etkilenmez (WİD-05).
+  -->
+  <style>
+    * { font-family: Georgia, "Times New Roman", serif !important; }
+    body { margin: 0; background: #fdf6ec; color: #3b2f2f; }
+    header { background: #0f766e; color: #fff; padding: 2rem 1.5rem; text-align: center; }
+    header h1 { margin: 0 0 .4rem; font-size: 2rem; }
+    main { max-width: 960px; margin: 0 auto; padding: 1.5rem; display: grid; gap: 2rem; grid-template-columns: 1fr; }
+    @media (min-width: 860px) { main { grid-template-columns: 1fr 520px; align-items: start; } }
+    section h2 { color: #0f766e; }
+    button, input, textarea { background: hotpink !important; border: 4px dotted purple !important; font-size: 22px !important;
+      text-transform: uppercase !important; border-radius: 0 !important; }
+    h2, h3, p, label { letter-spacing: .08em; }
+    footer { text-align: center; padding: 2rem; color: #7c6f64; font-size: .9rem; }
+    .site-button { padding: .5rem 1rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Şehir Polikliniği</h1>
+    <p>Dahiliye · Genel muayene · Hafta içi 09:00–17:00</p>
+  </header>
+  <main>
+    <section>
+      <h2>Hakkımızda</h2>
+      <p>Bu, OpenSlot rezervasyon widget'ının bir işletme sitesine nasıl gömüldüğünü gösteren örnek bir sayfadır.
+         Sağdaki rezervasyon alanı, sitenin geri kalanından tamamen bağımsız çalışır.</p>
+      <p>Sitenin kendi düğmesi (sitenin stilleriyle): <button class="site-button" type="button">Bizi arayın</button></p>
+      <h2>Adres</h2>
+      <p>Örnek Mah. Sağlık Cad. No: 1, İstanbul</p>
+    </section>
+    <section aria-label="Online randevu">
+      <h2>Online randevu</h2>
+      <!-- OpenSlot: tek satır. data-tenant işletmenin kısa adı, data-lang tr veya en. -->
+      <script src="http://localhost:5080/widget/openslot.js" data-tenant="sehir-poliklinigi" data-lang="tr" async></script>
+    </section>
+  </main>
+  <footer>Örnek site · OpenSlot widget'ı http://localhost:5080 adresinden yüklenir.</footer>
+</body>
+</html>

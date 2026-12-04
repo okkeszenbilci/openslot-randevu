@@ -116,6 +116,12 @@ fieldset.group legend { font-weight: 700; font-size: .9rem; padding: 0 .35rem; }
 /* Hizmet gereksinimleri */
 .req-row { display: grid; grid-template-columns: 1fr 6rem auto; gap: .5rem; align-items: center; margin-bottom: .4rem; }
 
+/* Widget ayarları */
+.code-box { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85rem; background: #f8fafc; }
+details.more { margin-top: .75rem; }
+details.more summary { cursor: pointer; font-weight: 600; color: var(--primary-dark); }
+.widget-stage { background: repeating-linear-gradient(45deg, #f8fafc, #f8fafc 10px, #f1f5f9 10px, #f1f5f9 20px); padding: 1rem; border-radius: var(--radius); }
+
 /* Ayarlar */
 .color-row { display: flex; gap: .5rem; align-items: center; }
 .color-row input[type="color"] { width: 3rem; height: 38px; padding: 2px; }

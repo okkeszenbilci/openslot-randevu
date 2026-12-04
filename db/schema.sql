@@ -562,3 +562,119 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204095928_AddConsentsAndBookingCodes'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [AllowResourceChoice] bit NOT NULL DEFAULT CAST(1 AS bit);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204095928_AddConsentsAndBookingCodes'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [PrivacyNotice] nvarchar(max) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204095928_AddConsentsAndBookingCodes'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [PrivacyNoticeVersion] int NOT NULL DEFAULT 1;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204095928_AddConsentsAndBookingCodes'
+)
+BEGIN
+    ALTER TABLE [Bookings] ADD [Code] varchar(12) NOT NULL DEFAULT '';
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204095928_AddConsentsAndBookingCodes'
+)
+BEGIN
+    CREATE TABLE [Consents] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [BookingId] int NOT NULL,
+        [TextVersion] int NOT NULL,
+        [GivenAt] datetime2 NOT NULL,
+        [IpAddress] nvarchar(45) NULL,
+        CONSTRAINT [PK_Consents] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Consents_Bookings_BookingId] FOREIGN KEY ([BookingId]) REFERENCES [Bookings] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_Consents_Tenants_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [Tenants] ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204095928_AddConsentsAndBookingCodes'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Tenants] ADD CONSTRAINT [CK_Tenant_NoticeVersion] CHECK ([PrivacyNoticeVersion] >= 1)');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204095928_AddConsentsAndBookingCodes'
+)
+BEGIN
+    UPDATE [Bookings] SET [Code] = LEFT(REPLACE(CONVERT(varchar(36), NEWID()), '-', ''), 8) WHERE [Code] = '';
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204095928_AddConsentsAndBookingCodes'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Bookings_TenantId_Code] ON [Bookings] ([TenantId], [Code]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204095928_AddConsentsAndBookingCodes'
+)
+BEGIN
+    CREATE INDEX [IX_Consents_BookingId] ON [Consents] ([BookingId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204095928_AddConsentsAndBookingCodes'
+)
+BEGIN
+    CREATE INDEX [IX_Consents_TenantId] ON [Consents] ([TenantId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204095928_AddConsentsAndBookingCodes'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261204095928_AddConsentsAndBookingCodes', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

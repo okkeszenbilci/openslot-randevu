@@ -100,7 +100,7 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
           preferredResourceIds: resourceSel.value ? [Number(resourceSel.value)] : null
         } });
         modal.close();
-        toast(`Rezervasyon #${created.id} oluşturuldu.`, 'success');
+        toast(`Rezervasyon #${created.id} oluşturuldu. Kod: ${created.code}`, 'success');
         onSaved?.(created);
       } catch (ex) {
         err.show(ex.message);
@@ -143,6 +143,7 @@ export function openBookingDetail(booking, onChanged) {
     row('Müşteri', booking.customerName),
     row('Telefon', h('a', { href: `tel:${booking.customerPhone.replace(/[^\d+]/g, '')}` }, booking.customerPhone)),
     booking.note ? row('Not', booking.note) : null,
+    row('Rezervasyon kodu', h('code', {}, booking.code)),
     row('Kayıt', `#${booking.id}`));
 
   async function act(button, fn, message) {

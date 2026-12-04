@@ -15,6 +15,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<BookingResource> BookingResources => Set<BookingResource>();
     public DbSet<TimeOff> TimeOffs => Set<TimeOff>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<Consent> Consents => Set<Consent>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -30,6 +31,20 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.ContactPhone).HasMaxLength(30);
             e.Property(x => x.ContactEmail).HasMaxLength(256);
             e.Property(x => x.Address).HasMaxLength(500);
+            e.Property(x => x.PrivacyNotice).HasMaxLength(8000);
+            e.Property(x => x.PrivacyNoticeVersion).HasDefaultValue(1);
+            e.Property(x => x.AllowResourceChoice).HasDefaultValue(true);
+            e.ToTable(t => t.HasCheckConstraint("CK_Tenant_NoticeVersion", "[PrivacyNoticeVersion] >= 1"));
+        });
+
+        b.Entity<Consent>(e =>
+        {
+            e.Property(x => x.IpAddress).HasMaxLength(45);
+            e.HasOne(x => x.Booking).WithMany()
+                .HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Tenant>().WithMany()
+                .HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => x.BookingId);
         });
 
         b.Entity<ResourceType>(e =>
@@ -113,6 +128,8 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.CustomerPhone).HasMaxLength(30).IsRequired();
             e.Property(x => x.Note).HasMaxLength(1000);
             e.Property(x => x.Status).HasConversion<byte>();
+            e.Property(x => x.Code).HasMaxLength(12).IsUnicode(false).IsRequired();
+            e.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
             e.ToTable(t => t.HasCheckConstraint("CK_Booking_Range", "[End] > [Start]"));
             e.HasOne(x => x.Service).WithMany()
                 .HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Restrict);

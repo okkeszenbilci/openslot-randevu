@@ -30,6 +30,12 @@ namespace OpenSlot.Api.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(12)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -66,6 +72,9 @@ namespace OpenSlot.Api.Data.Migrations
 
                     b.HasIndex("ServiceId");
 
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique();
+
                     b.HasIndex("TenantId", "Start");
 
                     b.ToTable("Bookings", t =>
@@ -93,6 +102,39 @@ namespace OpenSlot.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_BookingResource_Qty", "[Quantity] >= 1");
                         });
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Domain.Consent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BookingId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("GivenAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TextVersion")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("Consents");
                 });
 
             modelBuilder.Entity("OpenSlot.Api.Domain.Resource", b =>
@@ -271,6 +313,11 @@ namespace OpenSlot.Api.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<bool>("AllowResourceChoice")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("ContactEmail")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
@@ -305,6 +352,15 @@ namespace OpenSlot.Api.Data.Migrations
                         .HasColumnType("nvarchar(7)")
                         .HasDefaultValue("#2563EB");
 
+                    b.Property<string>("PrivacyNotice")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("PrivacyNoticeVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -322,7 +378,10 @@ namespace OpenSlot.Api.Data.Migrations
                     b.HasIndex("Slug")
                         .IsUnique();
 
-                    b.ToTable("Tenants");
+                    b.ToTable("Tenants", t =>
+                        {
+                            t.HasCheckConstraint("CK_Tenant_NoticeVersion", "[PrivacyNoticeVersion] >= 1");
+                        });
                 });
 
             modelBuilder.Entity("OpenSlot.Api.Domain.TimeOff", b =>
@@ -482,6 +541,23 @@ namespace OpenSlot.Api.Data.Migrations
                     b.Navigation("Booking");
 
                     b.Navigation("Resource");
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Domain.Consent", b =>
+                {
+                    b.HasOne("OpenSlot.Api.Domain.Booking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OpenSlot.Api.Domain.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
                 });
 
             modelBuilder.Entity("OpenSlot.Api.Domain.Resource", b =>
