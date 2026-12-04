@@ -1,7 +1,11 @@
 import { api, getSession, setSession, setUnauthorizedHandler, tenantPath, ApiError } from './api.js';
-import { h, field, errorBox, busy, toast } from './dom.js';
-import { renderCalendar } from './calendar.js';
-import { renderBookings } from './bookings.js';
+import { h, field, errorBox, busy, toast, openModal } from './dom.js';
+import { renderCalendar, resetCalendar } from './calendar.js';
+import { renderBookings, resetBookingFilters } from './bookings.js';
+import { renderResources } from './resources.js';
+import { renderServices } from './services.js';
+import { renderSettings } from './settings.js';
+import { setTimeZone } from './time.js';
 
 const root = document.getElementById('app');
 
@@ -9,24 +13,48 @@ const ROLE_LABELS = { PlatformAdmin: 'Platform yöneticisi', Owner: 'İşletme s
 
 const ROUTES = {
   takvim: { title: 'Takvim', render: renderCalendar },
-  rezervasyonlar: { title: 'Rezervasyonlar', render: renderBookings }
+  rezervasyonlar: { title: 'Rezervasyonlar', render: renderBookings },
+  kaynaklar: { title: 'Kaynaklar', render: renderResources },
+  hizmetler: { title: 'Hizmetler', render: renderServices },
+  ayarlar: { title: 'Ayarlar', render: renderSettings }
 };
 
-/** Görünümlerin paylaştığı bağlam: işletme, kullanıcı, kaynak ve hizmet listeleri. */
+/** Görünümlerin paylaştığı bağlam: işletme ayarları, kullanıcı, kaynak türü/kaynak/hizmet listeleri. */
 const ctx = {
   session: null,
+  settings: null,
+  resourceTypes: [],
   resources: [],
   services: [],
+  /** Yönetim işlemleri (ekle/düzenle/sil): işletme sahibi ve platform yöneticisi. Personel yalnızca görür. */
+  get canEdit() { return ['Owner', 'PlatformAdmin'].includes(ctx.session?.user.role); },
   async loadReferenceData() {
-    const [resources, services] = await Promise.all([
+    const [settings, types, resources, services] = await Promise.all([
+      api(tenantPath('/settings')),
+      api(tenantPath('/resource-types')),
       api(tenantPath('/resources')),
       api(tenantPath('/services?includeInactive=true'))
     ]);
-    ctx.resources = resources.sort((a, b) => a.type.localeCompare(b.type, 'tr') || a.id - b.id);
+    ctx.settings = settings;
+    setTimeZone(settings.timeZone);
+    ctx.resourceTypes = types;
+    // Sunucu SortOrder'a göre sıralar; takvim sütunları da bu sırayı izler.
+    ctx.resources = resources;
     ctx.services = services;
   },
   resource: id => ctx.resources.find(r => r.id === id),
-  service: id => ctx.services.find(s => s.id === id)
+  service: id => ctx.services.find(s => s.id === id),
+  money(value) {
+    try { return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: ctx.settings.currency }).format(value); }
+    catch { return `${value} ${ctx.settings.currency}`; }
+  },
+  onTenantRenamed(name) {
+    const s = getSession();
+    s.tenant.name = name;
+    setSession(s);
+    const el = document.querySelector('.tenant-name');
+    if (el) el.textContent = name;
+  }
 };
 
 setUnauthorizedHandler(() => {
@@ -111,11 +139,72 @@ async function renderTenantPicker() {
       h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
       h('p', { class: 'muted' }, 'Yönetmek istediğiniz işletmeyi seçin'),
       tenants.length ? list : h('p', {}, 'Henüz işletme yok.'),
+      h('button', { class: 'btn btn-primary btn-block', type: 'button', onClick: openCreateTenant }, '+ Yeni işletme'),
       h('button', { class: 'btn btn-ghost btn-block', type: 'button', onClick: logout }, 'Çıkış yap'))));
 }
 
+/** İŞL-01: platform yöneticisi işletmeyi ve işletme sahibi hesabını birlikte açar. */
+function openCreateTenant() {
+  const name = h('input', { type: 'text', required: true, maxlength: 200, autocomplete: 'off' });
+  const slug = h('input', { type: 'text', required: true, maxlength: 100, autocomplete: 'off', spellcheck: 'false',
+    pattern: '[a-z0-9]+(-[a-z0-9]+)*', placeholder: 'ornek-isletme' });
+  let slugTouched = false;
+  slug.addEventListener('input', () => { slugTouched = true; });
+  name.addEventListener('input', () => { if (!slugTouched) slug.value = slugify(name.value); });
+  const ownerName = h('input', { type: 'text', maxlength: 200, autocomplete: 'off' });
+  const ownerEmail = h('input', { type: 'email', maxlength: 256, autocomplete: 'off' });
+  const ownerPassword = h('input', { type: 'password', maxlength: 128, autocomplete: 'new-password' });
+  const err = errorBox();
+  const save = h('button', { class: 'btn btn-primary', type: 'submit', form: 'tenant-form' }, 'İşletmeyi oluştur');
+
+  const form = h('form', { id: 'tenant-form', novalidate: true, onSubmit: e => {
+    e.preventDefault();
+    err.hide();
+    const withOwner = ownerEmail.value.trim() !== '';
+    if (!name.value.trim() || !slug.value.trim()) return err.show('İşletme adı ve kısa ad zorunlu.');
+    if (withOwner && (!ownerName.value.trim() || !ownerPassword.value)) return err.show('İşletme sahibi için ad ve şifre de girin.');
+    busy(save, async () => {
+      try {
+        const t = await api('/api/tenants', { method: 'POST', body: {
+          name: name.value.trim(), slug: slug.value.trim(),
+          ownerEmail: withOwner ? ownerEmail.value.trim() : null,
+          ownerName: withOwner ? ownerName.value.trim() : null,
+          ownerPassword: withOwner ? ownerPassword.value : null
+        } });
+        modal.close();
+        toast(`"${t.name}" oluşturuldu.`, 'success');
+        const s = getSession();
+        s.tenant = { id: t.id, name: t.name, slug: t.slug };
+        setSession(s);
+        location.hash = '#/ayarlar';
+        await enterTenant();
+      } catch (ex) { err.show(ex.message); }
+    });
+  } },
+    field('İşletme adı', name),
+    field('Kısa ad', slug, 'Adreslerde kullanılır: /api/t/kisa-ad. Küçük harf, rakam ve tire. Sonradan değiştirilemez.'),
+    h('fieldset', { class: 'group' }, h('legend', {}, 'İşletme sahibi (isteğe bağlı)'),
+      field('Ad soyad', ownerName), field('E-posta', ownerEmail),
+      field('Geçici şifre', ownerPassword, 'En az 8 karakter, en az bir harf ve bir rakam.')),
+    err.el);
+
+  const modal = openModal({
+    title: 'Yeni işletme',
+    body: form,
+    footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Vazgeç'), save]
+  });
+  name.focus();
+}
+
+const TR_MAP = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };
+const slugify = v => v.toLocaleLowerCase('tr-TR').replace(/[çğıöşüâîû]/g, c => TR_MAP[c])
+  .normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100);
+
 async function enterTenant() {
   ctx.session = getSession();
+  // Önceki işletmenin filtre ve seçimleri taşınmasın (platform yöneticisi işletme değiştirebilir).
+  resetCalendar();
+  resetBookingFilters();
   try { await ctx.loadReferenceData(); }
   catch (ex) {
     if (ex instanceof ApiError && ex.status === 401) return;

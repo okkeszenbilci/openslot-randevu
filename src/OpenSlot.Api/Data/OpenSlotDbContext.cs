@@ -23,6 +23,13 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.Name).HasMaxLength(200).IsRequired();
             e.Property(x => x.Slug).HasMaxLength(100).IsRequired();
             e.HasIndex(x => x.Slug).IsUnique();
+            e.Property(x => x.TimeZone).HasMaxLength(64).IsRequired().HasDefaultValue(Tenant.DefaultTimeZone);
+            e.Property(x => x.Currency).HasMaxLength(3).IsRequired().HasDefaultValue("TRY");
+            e.Property(x => x.LogoUrl).HasMaxLength(500);
+            e.Property(x => x.PrimaryColor).HasMaxLength(7).IsRequired().HasDefaultValue("#2563EB");
+            e.Property(x => x.ContactPhone).HasMaxLength(30);
+            e.Property(x => x.ContactEmail).HasMaxLength(256);
+            e.Property(x => x.Address).HasMaxLength(500);
         });
 
         b.Entity<ResourceType>(e =>
@@ -34,6 +41,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
         b.Entity<Resource>(e =>
         {
             e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(1000);
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("CK_Resource_Capacity", "[Capacity] >= 1");
@@ -51,8 +59,11 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
         b.Entity<Service>(e =>
         {
             e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(1000);
+            e.Property(x => x.Price).HasPrecision(10, 2);
             e.ToTable(t =>
             {
+                t.HasCheckConstraint("CK_Service_Price", "[Price] IS NULL OR [Price] >= 0");
                 t.HasCheckConstraint("CK_Service_Duration", "[DurationMinutes] > 0");
                 t.HasCheckConstraint("CK_Service_Step", "[SlotStepMinutes] > 0");
                 t.HasCheckConstraint("CK_Service_MinNotice", "[MinNoticeMinutes] >= 0");

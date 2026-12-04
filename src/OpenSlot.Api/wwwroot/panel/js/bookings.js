@@ -5,9 +5,14 @@ import { parseLocal, fmtTime, fmtDate, addDays, today } from './time.js';
 import { openBookingDetail, openCreateBooking, statusChip, STATUS } from './booking-modals.js';
 
 const LIMIT = 500;
-const filters = { from: today(), to: addDays(today(), 6), serviceId: '', resourceId: '', status: '', q: '' };
+const filters = { from: null, to: null, serviceId: '', resourceId: '', status: '', q: '' };
+
+export function resetBookingFilters() {
+  Object.assign(filters, { from: null, to: null, serviceId: '', resourceId: '', status: '', q: '' });
+}
 
 export async function renderBookings(main, ctx) {
+  if (!filters.from) Object.assign(filters, { from: today(), to: addDays(today(), 6) });
   const from = h('input', { type: 'date', value: filters.from, required: true });
   const to = h('input', { type: 'date', value: filters.to, required: true });
   const service = h('select', {}, h('option', { value: '' }, 'Tümü'),

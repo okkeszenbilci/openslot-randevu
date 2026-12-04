@@ -94,7 +94,7 @@ app.Use(async (ctx, next) =>
     if (ctx.Request.Path.StartsWithSegments("/panel"))
     {
         ctx.Response.Headers.ContentSecurityPolicy =
-            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
         ctx.Response.Headers.XContentTypeOptions = "nosniff";
         ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
         // Panel güncellenince eski JS/CSS kullanılmasın: her açılışta ETag ile doğrulanır (değişmediyse 304).

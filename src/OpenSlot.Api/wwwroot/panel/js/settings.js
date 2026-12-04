@@ -1,0 +1,255 @@
+// Ayarlar: işletme bilgileri (İŞL-03), kullanıcılar ve roller (PAN-07), kendi şifresini değiştirme.
+import { api, tenantPath } from './api.js';
+import { h, replace, field, errorBox, busy, openModal, toast, tabs } from './dom.js';
+
+const view = { tab: 'business' };
+
+const ROLE_OPTIONS = [['Owner', 'İşletme sahibi'], ['Staff', 'Personel']];
+const roleLabel = r => ROLE_OPTIONS.find(([k]) => k === r)?.[1] ?? r;
+
+export async function renderSettings(main, ctx) {
+  const items = [['business', 'İşletme'], ...(ctx.canEdit ? [['users', 'Kullanıcılar']] : []), ['account', 'Hesabım']];
+  if (!items.some(([k]) => k === view.tab)) view.tab = 'business';
+  const body = h('div');
+  main.append(h('div', { class: 'page-head' }, h('h1', {}, 'Ayarlar')),
+    tabs(items, view.tab, key => { view.tab = key; show(); }), body);
+
+  async function show() {
+    replace(body);
+    if (view.tab === 'users') return renderUsers(body, ctx);
+    if (view.tab === 'account') return renderAccount(body, ctx);
+    return renderBusiness(body, ctx);
+  }
+  await show();
+}
+
+// ------------------------------------------------------------------ İşletme bilgileri
+
+const CURRENCIES = ['TRY', 'EUR', 'USD', 'GBP'];
+
+function timeZones() {
+  try { return Intl.supportedValuesOf('timeZone'); } catch { return ['Europe/Istanbul', 'UTC']; }
+}
+
+function renderBusiness(body, ctx) {
+  const s = ctx.settings;
+  const ro = !ctx.canEdit;
+  const err = errorBox();
+
+  const name = h('input', { type: 'text', required: true, maxlength: 200, value: s.name, disabled: ro });
+  const tzList = h('datalist', { id: 'tz-list' }, timeZones().map(z => h('option', { value: z })));
+  const timeZone = h('input', { type: 'text', required: true, maxlength: 64, value: s.timeZone, list: 'tz-list', disabled: ro,
+    autocomplete: 'off', spellcheck: 'false' });
+  const curList = h('datalist', { id: 'cur-list' }, CURRENCIES.map(c => h('option', { value: c })));
+  const currency = h('input', { type: 'text', required: true, maxlength: 3, value: s.currency, list: 'cur-list', disabled: ro,
+    autocomplete: 'off', spellcheck: 'false' });
+  const colorPick = h('input', { type: 'color', value: s.primaryColor.toLowerCase(), disabled: ro, 'aria-label': 'Ana renk seçici' });
+  const colorText = h('input', { type: 'text', maxlength: 7, value: s.primaryColor, disabled: ro, spellcheck: 'false' });
+  colorPick.addEventListener('input', () => { colorText.value = colorPick.value.toUpperCase(); });
+  colorText.addEventListener('input', () => { if (/^#[0-9a-f]{6}$/i.test(colorText.value)) colorPick.value = colorText.value.toLowerCase(); });
+  const logoUrl = h('input', { type: 'url', maxlength: 500, value: s.logoUrl ?? '', disabled: ro, placeholder: 'https://…' });
+  const preview = h('img', { class: 'logo-preview', alt: 'Logo önizlemesi', hidden: true });
+  preview.addEventListener('error', () => { preview.hidden = true; });
+  preview.addEventListener('load', () => { preview.hidden = false; });
+  const updatePreview = () => {
+    const v = logoUrl.value.trim();
+    if (/^https:\/\/\S+$/i.test(v)) preview.src = v; else { preview.hidden = true; preview.removeAttribute('src'); }
+  };
+  logoUrl.addEventListener('change', updatePreview);
+  updatePreview();
+  const phone = h('input', { type: 'tel', maxlength: 30, value: s.contactPhone ?? '', disabled: ro });
+  const email = h('input', { type: 'email', maxlength: 256, value: s.contactEmail ?? '', disabled: ro });
+  const address = h('textarea', { rows: 2, maxlength: 500, disabled: ro }, s.address ?? '');
+
+  const save = ro ? null : h('button', { class: 'btn btn-primary', type: 'submit' }, 'Kaydet');
+  body.append(h('form', { class: 'card card-narrow', novalidate: true, onSubmit: e => {
+    e.preventDefault();
+    err.hide();
+    const dto = {
+      name: name.value.trim(),
+      timeZone: timeZone.value.trim(),
+      currency: currency.value.trim().toUpperCase(),
+      primaryColor: colorText.value.trim(),
+      logoUrl: logoUrl.value.trim() || null,
+      contactPhone: phone.value.trim() || null,
+      contactEmail: email.value.trim() || null,
+      address: address.value.trim() || null
+    };
+    if (!dto.name) return err.show('İşletme adı zorunlu.');
+    busy(save, async () => {
+      try {
+        await api(tenantPath('/settings'), { method: 'PUT', body: dto });
+        await ctx.loadReferenceData();
+        ctx.onTenantRenamed(ctx.settings.name);
+        toast('Ayarlar kaydedildi.', 'success');
+      } catch (ex) { err.show(ex.message); }
+    });
+  } },
+    h('h2', {}, 'İşletme bilgileri'),
+    ro ? h('p', { class: 'hint' }, 'Ayarları yalnızca işletme sahibi değiştirebilir.') : null,
+    field('İşletme adı', name),
+    h('div', { class: 'field-row' },
+      field('Saat dilimi', timeZone, 'Rezervasyon saatleri ve "şu an" bu dilime göre hesaplanır.'),
+      field('Para birimi', currency, 'ISO kodu: TRY, EUR, USD…')),
+    tzList, curList,
+    h('div', { class: 'field' }, h('label', { for: colorText.id || (colorText.id = 'primary-color') }, 'Ana renk'),
+      h('div', { class: 'color-row' }, colorPick, colorText),
+      h('small', { class: 'hint' }, 'Rezervasyon widget\'ında kullanılır.')),
+    h('div', { class: 'field' }, field('Logo adresi', logoUrl, 'https:// ile başlayan bir görsel adresi.'), preview),
+    h('div', { class: 'field-row' }, field('Telefon', phone), field('E-posta', email)),
+    field('Adres', address),
+    h('p', { class: 'hint' }, `Kısa ad (adres): /${s.slug} — değiştirilemez.`),
+    err.el,
+    save));
+}
+
+// ------------------------------------------------------------------ Kullanıcılar (PAN-07)
+
+async function renderUsers(body, ctx) {
+  const list = h('div', { class: 'table-wrap', 'aria-busy': 'true' });
+  body.append(h('div', { class: 'page-head' },
+    h('p', { class: 'muted' }, 'İşletme sahibi her şeyi yönetir; personel takvimi ve rezervasyonları görür, rezervasyon ekler ve iptal eder.'),
+    h('button', { class: 'btn btn-primary', type: 'button', onClick: () => openUserForm(ctx, null, load) }, '+ Kullanıcı')), list);
+
+  async function load() {
+    list.setAttribute('aria-busy', 'true');
+    try {
+      const users = await api(tenantPath('/users'));
+      const now = new Date();
+      replace(list, h('table', { class: 'table' },
+        h('thead', {}, h('tr', {}, ['Ad', 'E-posta', 'Rol', 'Durum', 'Son giriş', ''].map(t => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, users.map(u => {
+          const locked = u.lockoutUntil && new Date(u.lockoutUntil.endsWith('Z') ? u.lockoutUntil : `${u.lockoutUntil}Z`) > now;
+          const self = u.id === ctx.session.user.id;
+          return h('tr', { class: u.isActive ? '' : 'is-inactive' },
+            h('td', {}, h('strong', {}, u.name), self ? h('span', { class: 'sub' }, 'Siz') : null),
+            h('td', {}, u.email),
+            h('td', {}, roleLabel(u.role)),
+            h('td', {}, locked ? h('span', { class: 'chip chip-locked' }, 'Kilitli')
+              : h('span', { class: `chip ${u.isActive ? 'chip-active' : 'chip-inactive'}` }, u.isActive ? 'Aktif' : 'Pasif')),
+            h('td', { class: 'nowrap' }, u.lastLoginAt ? fmtUtc(u.lastLoginAt) : h('span', { class: 'muted' }, 'Hiç')),
+            h('td', {}, h('div', { class: 'row-actions' },
+              h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openUserForm(ctx, u, load) }, 'Düzenle'),
+              h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openResetPassword(u, load) },
+                locked ? 'Şifre sıfırla / kilidi aç' : 'Şifre sıfırla'))));
+        }))));
+    } catch (ex) {
+      replace(list, h('p', { class: 'form-error', role: 'alert' }, ex.message));
+    } finally {
+      list.setAttribute('aria-busy', 'false');
+    }
+  }
+  await load();
+}
+
+/** Sunucu UTC saklar ("2026-12-04T09:30:00" veya "...Z"); tarayıcı saatinde gösterilir. */
+function fmtUtc(s) {
+  const d = new Date(s.endsWith('Z') ? s : `${s}Z`);
+  return d.toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function roleSelect(value, disabled) {
+  const sel = h('select', { disabled }, ROLE_OPTIONS.map(([k, label]) => h('option', { value: k }, label)));
+  sel.value = value;
+  return sel;
+}
+
+function openUserForm(ctx, user, onSaved) {
+  const editing = !!user;
+  const self = editing && user.id === ctx.session.user.id;
+  const err = errorBox();
+  const email = h('input', { type: 'email', required: true, maxlength: 256, value: user?.email ?? '', disabled: editing, autocomplete: 'off' });
+  const name = h('input', { type: 'text', required: true, maxlength: 200, value: user?.name ?? '', autocomplete: 'off' });
+  const role = roleSelect(user?.role ?? 'Staff', self);
+  const active = h('input', { type: 'checkbox', checked: user?.isActive ?? true, disabled: self });
+  const password = h('input', { type: 'password', required: true, maxlength: 128, autocomplete: 'new-password' });
+
+  const save = h('button', { class: 'btn btn-primary', type: 'submit', form: 'user-form' }, 'Kaydet');
+  const form = h('form', { id: 'user-form', novalidate: true, onSubmit: e => {
+    e.preventDefault();
+    err.hide();
+    if (!name.value.trim()) return err.show('Ad zorunlu.');
+    busy(save, async () => {
+      try {
+        if (editing)
+          await api(tenantPath(`/users/${user.id}`), { method: 'PUT', body: { name: name.value.trim(), role: role.value, isActive: active.checked } });
+        else
+          await api(tenantPath('/users'), { method: 'POST', body: { email: email.value.trim(), name: name.value.trim(), role: role.value, password: password.value } });
+        modal.close();
+        toast(editing ? 'Kullanıcı güncellendi.' : 'Kullanıcı eklendi. Şifreyi kendisine güvenli bir yoldan iletin.', 'success');
+        onSaved();
+      } catch (ex) { err.show(ex.message); }
+    });
+  } },
+    field('E-posta', email, editing ? 'E-posta değiştirilemez.' : null),
+    field('Ad soyad', name),
+    field('Rol', role, self ? 'Kendi rolünüzü değiştiremezsiniz.' : null),
+    editing ? h('label', { class: 'check' }, active, 'Aktif (pasif kullanıcı giriş yapamaz, açık oturumu da hemen geçersiz olur)') : null,
+    editing ? null : field('Geçici şifre', password, 'En az 8 karakter, en az bir harf ve bir rakam.'),
+    err.el);
+
+  const modal = openModal({
+    title: editing ? `Kullanıcıyı düzenle: ${user.name}` : 'Yeni kullanıcı',
+    body: form,
+    footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Vazgeç'), save]
+  });
+  (editing ? name : email).focus();
+}
+
+function openResetPassword(user, onSaved) {
+  const err = errorBox();
+  const password = h('input', { type: 'password', required: true, maxlength: 128, autocomplete: 'new-password' });
+  const save = h('button', { class: 'btn btn-primary', type: 'submit', form: 'reset-form' }, 'Şifreyi sıfırla');
+  const modal = openModal({
+    title: `Şifre sıfırla: ${user.name}`,
+    body: h('form', { id: 'reset-form', novalidate: true, onSubmit: e => {
+      e.preventDefault();
+      err.hide();
+      busy(save, async () => {
+        try {
+          await api(tenantPath(`/users/${user.id}/reset-password`), { method: 'POST', body: { newPassword: password.value } });
+          modal.close();
+          toast('Şifre sıfırlandı; hesap kilidi varsa kaldırıldı.', 'success');
+          onSaved();
+        } catch (ex) { err.show(ex.message); }
+      });
+    } }, field('Yeni şifre', password, 'En az 8 karakter, en az bir harf ve bir rakam.'), err.el),
+    footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Vazgeç'), save]
+  });
+  password.focus();
+}
+
+// ------------------------------------------------------------------ Hesabım
+
+function renderAccount(body, ctx) {
+  const u = ctx.session.user;
+  const err = errorBox();
+  const current = h('input', { type: 'password', required: true, autocomplete: 'current-password' });
+  const next = h('input', { type: 'password', required: true, maxlength: 128, autocomplete: 'new-password' });
+  const repeat = h('input', { type: 'password', required: true, maxlength: 128, autocomplete: 'new-password' });
+  const save = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Şifreyi değiştir');
+
+  body.append(
+    h('section', { class: 'card card-narrow' }, h('h2', {}, 'Hesap'),
+      h('dl', { class: 'detail-list' },
+        h('dt', {}, 'Ad'), h('dd', {}, u.name),
+        h('dt', {}, 'E-posta'), h('dd', {}, u.email),
+        h('dt', {}, 'Rol'), h('dd', {}, u.role === 'PlatformAdmin' ? 'Platform yöneticisi' : roleLabel(u.role)))),
+    h('form', { class: 'card card-narrow', novalidate: true, onSubmit: e => {
+      e.preventDefault();
+      err.hide();
+      if (next.value !== repeat.value) return err.show('Yeni şifreler eşleşmiyor.');
+      busy(save, async () => {
+        try {
+          await api('/api/auth/change-password', { method: 'POST', body: { currentPassword: current.value, newPassword: next.value } });
+          current.value = next.value = repeat.value = '';
+          toast('Şifreniz değiştirildi.', 'success');
+        } catch (ex) { err.show(ex.message); }
+      });
+    } },
+      h('h2', {}, 'Şifre değiştir'),
+      field('Mevcut şifre', current),
+      field('Yeni şifre', next, 'En az 8 karakter, en az bir harf ve bir rakam.'),
+      field('Yeni şifre (tekrar)', repeat),
+      err.el, save));
+}

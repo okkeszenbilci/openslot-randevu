@@ -109,6 +109,10 @@ namespace OpenSlot.Api.Data.Migrations
                     b.Property<int>("Capacity")
                         .HasColumnType("int");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -118,6 +122,9 @@ namespace OpenSlot.Api.Data.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<int>("ResourceTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
                     b.Property<int>("TenantId")
@@ -172,6 +179,10 @@ namespace OpenSlot.Api.Data.Migrations
                     b.Property<int>("CancelNoticeMinutes")
                         .HasColumnType("int");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
 
@@ -188,6 +199,10 @@ namespace OpenSlot.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
 
                     b.Property<int>("SlotStepMinutes")
                         .HasColumnType("int");
@@ -208,6 +223,8 @@ namespace OpenSlot.Api.Data.Migrations
                             t.HasCheckConstraint("CK_Service_MaxAdvance", "[MaxAdvanceDays] IS NULL OR [MaxAdvanceDays] >= 1");
 
                             t.HasCheckConstraint("CK_Service_MinNotice", "[MinNoticeMinutes] >= 0");
+
+                            t.HasCheckConstraint("CK_Service_Price", "[Price] IS NULL OR [Price] >= 0");
 
                             t.HasCheckConstraint("CK_Service_Step", "[SlotStepMinutes] > 0");
                         });
@@ -250,18 +267,55 @@ namespace OpenSlot.Api.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ContactEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("ContactPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)")
+                        .HasDefaultValue("TRY");
+
+                    b.Property<string>("LogoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("PrimaryColor")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(7)
+                        .HasColumnType("nvarchar(7)")
+                        .HasDefaultValue("#2563EB");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasDefaultValue("Europe/Istanbul");
 
                     b.HasKey("Id");
 

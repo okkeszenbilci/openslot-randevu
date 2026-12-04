@@ -104,3 +104,54 @@ export async function busy(button, fn) {
   try { return await fn(); }
   finally { button.disabled = false; button.removeAttribute('aria-busy'); }
 }
+
+/**
+ * Sekmeler (WAI-ARIA tablist). items: [[key, etiket], ...]. Ok tuşlarıyla gezilebilir.
+ */
+export function tabs(items, selected, onSelect) {
+  const list = h('div', { class: 'tabs', role: 'tablist' });
+  const buttons = items.map(([key, label]) => h('button', {
+    class: 'tab', type: 'button', role: 'tab', 'aria-selected': String(key === selected), tabindex: key === selected ? 0 : -1,
+    dataset: { key }, onClick: () => select(key)
+  }, label));
+  function select(key, focus = false) {
+    for (const b of buttons) {
+      const on = b.dataset.key === key;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus();
+    }
+    onSelect(key);
+  }
+  list.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const i = buttons.findIndex(b => b === document.activeElement);
+    if (i < 0) return;
+    const next = buttons[(i + (e.key === 'ArrowRight' ? 1 : buttons.length - 1)) % buttons.length];
+    select(next.dataset.key, true);
+  });
+  return append(list, buttons);
+}
+
+/**
+ * İki adımlı onay düğmesi: ilk tıklama onay ister (kırmızıya döner), ikinci tıklama işlemi yapar.
+ * 5 sn içinde onaylanmazsa eski hâline döner.
+ */
+export function confirmButton(label, confirmLabel, onConfirm, cls = 'btn-danger') {
+  const b = h('button', { class: `btn ${cls}`, type: 'button' }, label);
+  let timer;
+  const reset = () => { delete b.dataset.confirm; b.textContent = label; b.className = `btn ${cls}`; };
+  b.addEventListener('click', () => {
+    if (!b.dataset.confirm) {
+      b.dataset.confirm = '1';
+      b.textContent = confirmLabel;
+      b.className = `btn btn-danger${cls.includes('btn-sm') ? ' btn-sm' : ''}`;
+      timer = setTimeout(() => { if (b.dataset.confirm) reset(); }, 5000);
+      return;
+    }
+    clearTimeout(timer);
+    reset();
+    onConfirm(b);
+  });
+  return b;
+}

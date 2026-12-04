@@ -70,6 +70,7 @@ input, select, textarea {
   border: 1px solid #b9c2d0; border-radius: var(--radius); padding: .45rem .6rem; min-height: 38px; width: 100%;
 }
 textarea { resize: vertical; }
+input:disabled, select:disabled, textarea:disabled { background: #f5f7fb; color: var(--muted); cursor: not-allowed; }
 .field { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .85rem; }
 .field label, .field .label { font-weight: 600; font-size: .9rem; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
@@ -77,6 +78,49 @@ textarea { resize: vertical; }
 .form-error { color: var(--danger); background: #fdecea; border: 1px solid #f5c2bd; border-radius: var(--radius); padding: .55rem .75rem; margin: .5rem 0; }
 .check { display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem; white-space: nowrap; }
 .check input { width: auto; min-height: 0; }
+
+/* ------------------------------------------------------------------ Yönetim ekranları (kaynak, hizmet, ayar) */
+.tabs { display: inline-flex; gap: .25rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; width: 100%; }
+.tab { border: 0; background: none; font: inherit; font-weight: 600; color: var(--muted); padding: .55rem .9rem; cursor: pointer;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab:hover { color: var(--text); }
+.tab[aria-selected="true"] { color: var(--primary-dark); border-bottom-color: var(--primary); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.card h2 { font-size: 1.05rem; margin: 0 0 .75rem; }
+.card-narrow { max-width: 640px; }
+.table-wrap + .card, .table-wrap + form { margin-top: 1rem; }
+.row-actions { display: flex; gap: .35rem; justify-content: flex-end; white-space: nowrap; }
+.inline-form { display: flex; gap: .5rem; align-items: flex-end; flex-wrap: wrap; margin-top: .75rem; }
+.inline-form .field { margin-bottom: 0; flex: 1 1 220px; }
+.sub { display: block; color: var(--muted); font-size: .8rem; font-weight: 400; }
+.chip-inactive { background: #f1f2f4; color: var(--muted); }
+.chip-active { background: #e1f5e8; color: #17602f; }
+.chip-locked { background: #fde7e5; color: var(--danger); }
+.table tr.is-inactive td { color: var(--muted); }
+.modal-foot .spacer { margin-right: auto; }
+fieldset.group { border: 1px solid var(--border); border-radius: var(--radius); padding: .75rem 1rem .25rem; margin: 0 0 1rem; }
+fieldset.group legend { font-weight: 700; font-size: .9rem; padding: 0 .35rem; }
+.field-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 .75rem; }
+
+/* Haftalık çalışma saati düzenleyici */
+.wh { display: grid; gap: .35rem; margin-bottom: .5rem; }
+.wh-day { display: grid; grid-template-columns: 8.5rem 1fr; gap: .5rem; align-items: start; padding: .35rem 0; border-bottom: 1px dashed var(--border); }
+.wh-day:last-child { border-bottom: 0; }
+.wh-ranges { display: flex; flex-direction: column; gap: .35rem; }
+.wh-ranges > .btn { align-self: flex-start; }
+.wh-range { display: flex; gap: .35rem; align-items: center; }
+.wh-range input { width: 7.5rem; }
+.wh-closed { color: var(--muted); font-size: .9rem; padding-top: .35rem; }
+.wh-tools { display: flex; gap: .5rem; flex-wrap: wrap; }
+
+/* Hizmet gereksinimleri */
+.req-row { display: grid; grid-template-columns: 1fr 6rem auto; gap: .5rem; align-items: center; margin-bottom: .4rem; }
+
+/* Ayarlar */
+.color-row { display: flex; gap: .5rem; align-items: center; }
+.color-row input[type="color"] { width: 3rem; height: 38px; padding: 2px; }
+.logo-preview { max-height: 56px; max-width: 200px; margin-top: .4rem; border: 1px solid var(--border); border-radius: 6px; padding: 4px; background: #fff; }
+.callout { background: #fff8e6; border: 1px solid #f3d68a; color: #5c4200; padding: .6rem .8rem; border-radius: var(--radius); font-size: .9rem; margin: 0 0 1rem; }
 
 /* ------------------------------------------------------------------ Giriş */
 .login-page { min-height: 100vh; display: grid; place-items: center; padding: 1rem; }
@@ -206,12 +250,14 @@ textarea { resize: vertical; }
 .toasts { position: fixed; right: 1rem; bottom: 1rem; display: grid; gap: .5rem; z-index: 1000; }
 .toast { background: var(--text); color: #fff; padding: .7rem 1rem; border-radius: var(--radius); box-shadow: var(--shadow); max-width: 360px; }
 .toast-success { background: var(--success); }
+.toast-warning { background: #7a4800; }
 .toast-error { background: var(--danger); }
 
 @media (max-width: 720px) {
   .topbar { gap: .5rem; }
   .nav { margin-left: 0; order: 3; width: 100%; }
   .tenant-name { border: 0; padding: 0; }
-  .field-row { grid-template-columns: 1fr; }
+  .field-row, .field-row-3 { grid-template-columns: 1fr; }
+  .wh-day { grid-template-columns: 1fr; }
   .cal-title { min-width: 0; font-size: 1.1rem; }
 }

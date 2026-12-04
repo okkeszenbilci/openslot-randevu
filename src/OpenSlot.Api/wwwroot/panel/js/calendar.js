@@ -10,9 +10,14 @@ const SNAP = 15;          // boş alana tıklayınca saat bu adıma yuvarlanır
 const REFRESH_MS = 60_000;
 
 // Ekranlar arasında gezinince seçimler korunur.
-const state = { date: today(), mode: 'day', resourceId: null, showCancelled: false };
+const state = { date: null, mode: 'day', resourceId: null, showCancelled: false };
+
+export function resetCalendar() {
+  Object.assign(state, { date: null, resourceId: null });
+}
 
 export async function renderCalendar(main, ctx) {
+  state.date ??= today(); // işletmenin saat dilimi bilindikten sonra
   const active = ctx.resources.filter(r => r.isActive);
   if (state.resourceId == null || !ctx.resource(state.resourceId)) state.resourceId = active[0]?.id ?? null;
 

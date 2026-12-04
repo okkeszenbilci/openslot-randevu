@@ -66,7 +66,20 @@ saf HTML/CSS/JS modülleri):
 - **Rezervasyon detayı:** iki adımlı iptal; saati gelen rezervasyonu "Tamamlandı" / "Gelmedi" olarak işaretleme
   ve bu ikisi arasında düzeltme.
 - **Rezervasyonlar listesi:** tarih aralığı, hizmet, kaynak, durum ve müşteri adı/telefonuna göre filtre.
-- Platform yöneticisi önce işletme seçer. Oturum sekme kapanınca biter (sessionStorage).
+- **Kaynaklar:** kaynak listesi ve formu (ad, tür, kapasite, tampon, sıra, açıklama, aktiflik); gün gün
+  çalışma saati düzenleyici (bir güne birden çok aralık, ör. öğle arası; Pazartesi'yi hafta içine kopyalama).
+  Kaynak türleri ekleme/yeniden adlandırma/silme (kullanımdaki tür silinemez). Kapalı dönemler: kaynak veya
+  tüm işletme, tüm gün ya da saat aralığı; çakışan onaylı rezervasyonlar uyarı olarak gösterilir.
+- **Hizmetler:** süre, slot adımı, fiyat, açıklama, kaynak gereksinimleri (tür + miktar) ve rezervasyon
+  kuralları (en az önceden, en fazla ileri, müşteri iptal süresi).
+- **Ayarlar:** işletme bilgileri (ad, saat dilimi, para birimi, ana renk, logo, iletişim), kullanıcılar ve
+  roller (ekleme, rol/aktiflik, şifre sıfırlama / kilit açma), kendi şifresini değiştirme.
+- **Roller:** işletme sahibi her şeyi düzenler; personel kaynak, hizmet ve ayarları yalnızca görüntüler.
+- Platform yöneticisi önce işletme seçer veya yeni işletmeyi sahibiyle birlikte oluşturur.
+  Oturum sekme kapanınca biter (sessionStorage).
+
+Sıfırdan kurulum akışı: **Yeni işletme → Ayarlar → Kaynak türleri → Kaynaklar (çalışma saatleri) →
+Hizmetler → Takvimden rezervasyon.** Hiçbiri kod veya SQL gerektirmez.
 - Güvenlik: sıkı CSP (`script-src 'self'`, satır içi stil/betik yok), kullanıcı verisi yalnızca metin düğümü
   olarak eklenir (innerHTML kullanılmaz).
 
@@ -169,7 +182,9 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | PUT | `/api/t/{slug}/users/{id}` | 🔑 Ad, rol, aktiflik |
 | POST | `/api/t/{slug}/users/{id}/reset-password` | 🔑 Şifre sıfırla, kilidi kaldır |
 | GET/POST | `/api/tenants` | 🛡 İşletmeleri listele / ekle |
-| GET/POST | `/api/t/{slug}/resource-types` | 👤 GET, 🔑 POST — Kaynak türleri |
+| GET/PUT | `/api/t/{slug}/settings` | 👤 GET, 🔑 PUT — İşletme ayarları: ad, saat dilimi (IANA), para birimi, ana renk, logo (https), iletişim |
+| GET/POST | `/api/t/{slug}/resource-types` | 👤 GET, 🔑 POST — Kaynak türleri (GET kullanım sayılarını da döner) |
+| PUT/DELETE | `/api/t/{slug}/resource-types/{id}` | 🔑 Yeniden adlandır / sil (kaynak veya hizmet kullanıyorsa 409) |
 | GET/POST | `/api/t/{slug}/resources` | 👤 GET, 🔑 POST — Kaynaklar + çalışma saatleri |
 | PUT | `/api/t/{slug}/resources/{id}` | 🔑 Kaynağı düzenle / pasife al (`isActive: false`) |
 | DELETE | `/api/t/{slug}/resources/{id}` | 🔑 Hiç kullanılmamışsa sil, rezervasyon geçmişi varsa pasife al |
@@ -210,7 +225,9 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Eşzamanlılığa dayanıklı rezervasyon + yük testi
 - [x] Müsaitlik hesaplama
 - [x] Yönetim paneli: takvim, rezervasyon ekleme/detay/durum, filtreli liste
-- [ ] Yönetim paneli: kaynak, hizmet, kapalı dönem ve kullanıcı yönetimi ekranları
+- [x] Yönetim paneli: kaynak, hizmet, kapalı dönem, ayar ve kullanıcı yönetimi ekranları
+- [x] İşletme ayarları: saat dilimi ("şu an" işletme diliminde hesaplanır), para birimi, renk, logo, iletişim
+- [ ] Yönetim paneli: widget kodu ve önizleme ekranı (widget ile birlikte)
 - [ ] Web sitelerine gömülebilir rezervasyon widget'ı (`<script src=".../openslot.js">`)
 - [x] Kimlik doğrulama: JWT, roller (platform yöneticisi, işletme sahibi, personel), hız sınırı, hesap kilitleme
 - [ ] API anahtarı ve webhook (entegrasyon)
@@ -223,7 +240,9 @@ POST /api/t/sehir-poliklinigi/bookings
 
 ## Bilinen sınırlamalar (MVP)
 
-- Saatler işletmenin yerel saatiyle tutulur. Sunucunun saat dilimi işletmeyle aynı olmalıdır (`TZ=Europe/Istanbul`).
+- Saatler işletmenin yerel "duvar saati" olarak, dilim bilgisi olmadan tutulur; "şu an" işletmenin ayarlardaki
+  saat diliminde hesaplandığı için sunucunun dilimi önemli değildir. Saat dilimi sonradan değiştirilirse mevcut
+  rezervasyonların saatleri kaydırılmaz (09:00 yine 09:00 kalır).
 - Gece yarısını aşan rezervasyonlar desteklenmez.
 - Kapasitesi 1'den büyük kaynaklarda, kesişen tüm rezervasyonlar birlikte sayılır. Bu temkinli
   bir yaklaşımdır; sabit seanslı grup derslerinde sonuç birebir doğrudur.

@@ -56,10 +56,34 @@ public static class Validation
             return "En az bir kaynak gereksinimi gerekli.";
         if (requirements.Any(r => r.Quantity < 1))
             return "Gereksinim miktarı en az 1 olmalı.";
+        if (requirements.Select(r => r.ResourceTypeId).Distinct().Count() != requirements.Count)
+            return "Aynı kaynak türü gereksinimlerde bir kez yer alabilir; miktarı artırın.";
         if (minNoticeMinutes < 0 || cancelNoticeMinutes < 0)
             return "Önceden rezervasyon ve iptal süreleri negatif olamaz.";
         if (maxAdvanceDays is < 1)
             return "Maksimum ileri tarih en az 1 gün olmalı.";
+        return null;
+    }
+
+    public static string? ValidateResourceType(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return "Kaynak türü adı zorunlu.";
+        if (name.Trim().Length > 100)
+            return "Kaynak türü adı en fazla 100 karakter olabilir.";
+        return null;
+    }
+
+    public static string? ValidateDescription(string? description) =>
+        description?.Trim().Length > 1000 ? "Açıklama en fazla 1000 karakter olabilir." : null;
+
+    /// <summary>HİZ-04: fiyat isteğe bağlı; verilirse negatif olamaz, en fazla 2 ondalık basamak.</summary>
+    public static string? ValidatePrice(decimal? price)
+    {
+        if (price is null) return null;
+        if (price < 0) return "Fiyat negatif olamaz.";
+        if (price > 99_999_999.99m) return "Fiyat çok büyük.";
+        if (decimal.Round(price.Value, 2) != price) return "Fiyat en fazla 2 ondalık basamak içerebilir.";
         return null;
     }
 
@@ -76,6 +100,9 @@ public static class Validation
 
     private static readonly Regex EmailPattern = new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$");
     private static readonly Regex SlugPattern = new(@"^[a-z0-9]+(-[a-z0-9]+)*$");
+    private static readonly Regex CurrencyPattern = new(@"^[A-Z]{3}$");
+    private static readonly Regex ColorPattern = new(@"^#[0-9A-Fa-f]{6}$");
+    private static readonly Regex PhonePattern = new(@"^[0-9+()\-\s]{7,30}$");
 
     public static string NormalizeEmail(string? email) => (email ?? "").Trim().ToLowerInvariant();
 
@@ -106,6 +133,39 @@ public static class Validation
             return "Kısa ad 2-100 karakter olmalı; yalnızca küçük harf, rakam ve tire içerebilir (ör. sehir-poliklinigi).";
         return null;
     }
+
+    /// <summary>
+    /// İŞL-03: işletme ayarları. Saat dilimi IANA adıdır (ör. Europe/Istanbul). Logo yalnızca https
+    /// adresi olabilir: panel ve widget onu görüntülediği için javascript:/data: gibi şemalar reddedilir.
+    /// </summary>
+    public static string? ValidateTenantSettings(TenantSettingsDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Name) || dto.Name.Trim().Length > 200)
+            return "İşletme adı zorunlu (en fazla 200 karakter).";
+        if (string.IsNullOrWhiteSpace(dto.TimeZone) || dto.TimeZone.Length > 64
+            || !TimeZoneInfo.TryFindSystemTimeZoneById(dto.TimeZone.Trim(), out _))
+            return "Geçerli bir saat dilimi seçin (ör. Europe/Istanbul).";
+        if (dto.Currency is null || !CurrencyPattern.IsMatch(dto.Currency.Trim().ToUpperInvariant()))
+            return "Para birimi 3 harfli ISO kodu olmalı (ör. TRY, EUR).";
+        if (dto.PrimaryColor is null || !ColorPattern.IsMatch(dto.PrimaryColor.Trim()))
+            return "Ana renk #RRGGBB biçiminde olmalı.";
+        if (!string.IsNullOrWhiteSpace(dto.LogoUrl))
+        {
+            var url = dto.LogoUrl.Trim();
+            if (url.Length > 500 || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+                return "Logo adresi https:// ile başlayan geçerli bir adres olmalı (en fazla 500 karakter).";
+        }
+        if (!string.IsNullOrWhiteSpace(dto.ContactPhone) && !PhonePattern.IsMatch(dto.ContactPhone.Trim()))
+            return "İletişim telefonu geçersiz.";
+        if (!string.IsNullOrWhiteSpace(dto.ContactEmail) && ValidateEmail(dto.ContactEmail) is not null)
+            return "İletişim e-postası geçersiz.";
+        if (dto.Address?.Trim().Length > 500)
+            return "Adres en fazla 500 karakter olabilir.";
+        return null;
+    }
+
+    /// <summary>Boş metni null'a çevirir; diğerlerini kırpar.</summary>
+    public static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>İşletme kullanıcısı: platform yöneticisi rolü işletme içinden verilemez.</summary>
     public static string? ValidateTenantUser(string? name, UserRole role)

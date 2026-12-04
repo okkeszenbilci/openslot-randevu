@@ -438,3 +438,127 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204094458_AddTenantSettingsAndDetails'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [Address] nvarchar(500) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204094458_AddTenantSettingsAndDetails'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [ContactEmail] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204094458_AddTenantSettingsAndDetails'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [ContactPhone] nvarchar(30) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204094458_AddTenantSettingsAndDetails'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [Currency] nvarchar(3) NOT NULL DEFAULT N'TRY';
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204094458_AddTenantSettingsAndDetails'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [LogoUrl] nvarchar(500) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204094458_AddTenantSettingsAndDetails'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [PrimaryColor] nvarchar(7) NOT NULL DEFAULT N'#2563EB';
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204094458_AddTenantSettingsAndDetails'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [TimeZone] nvarchar(64) NOT NULL DEFAULT N'Europe/Istanbul';
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204094458_AddTenantSettingsAndDetails'
+)
+BEGIN
+    ALTER TABLE [Services] ADD [Description] nvarchar(1000) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204094458_AddTenantSettingsAndDetails'
+)
+BEGIN
+    ALTER TABLE [Services] ADD [Price] decimal(10,2) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204094458_AddTenantSettingsAndDetails'
+)
+BEGIN
+    ALTER TABLE [Resources] ADD [Description] nvarchar(1000) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204094458_AddTenantSettingsAndDetails'
+)
+BEGIN
+    ALTER TABLE [Resources] ADD [SortOrder] int NOT NULL DEFAULT 0;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204094458_AddTenantSettingsAndDetails'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Services] ADD CONSTRAINT [CK_Service_Price] CHECK ([Price] IS NULL OR [Price] >= 0)');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204094458_AddTenantSettingsAndDetails'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261204094458_AddTenantSettingsAndDetails', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

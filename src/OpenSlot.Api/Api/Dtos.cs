@@ -7,6 +7,17 @@ public record CreateTenantDto(string Name, string Slug, string? OwnerEmail = nul
 
 public record CreateResourceTypeDto(string Name);
 
+/// <summary>İŞL-03: işletme ayarları (GET ve PUT aynı biçim). Boş bırakılan isteğe bağlı alanlar silinir.</summary>
+public record TenantSettingsDto(
+    string Name,
+    string TimeZone,
+    string Currency,
+    string PrimaryColor,
+    string? LogoUrl = null,
+    string? ContactPhone = null,
+    string? ContactEmail = null,
+    string? Address = null);
+
 public record WorkingHourDto(DayOfWeek DayOfWeek, TimeOnly StartTime, TimeOnly EndTime);
 
 public record CreateResourceDto(
@@ -14,7 +25,9 @@ public record CreateResourceDto(
     string Name,
     int Capacity = 1,
     int BufferMinutes = 0,
-    List<WorkingHourDto>? WorkingHours = null);
+    List<WorkingHourDto>? WorkingHours = null,
+    string? Description = null,
+    int SortOrder = 0);
 
 /// <summary>
 /// Kaynağın tamamını değiştirir (PUT). WorkingHours gönderilirse mevcut saatlerin yerine geçer;
@@ -26,7 +39,9 @@ public record UpdateResourceDto(
     int Capacity,
     int BufferMinutes,
     bool IsActive,
-    List<WorkingHourDto>? WorkingHours = null);
+    List<WorkingHourDto>? WorkingHours = null,
+    string? Description = null,
+    int SortOrder = 0);
 
 public record RequirementDto(int ResourceTypeId, int Quantity = 1);
 
@@ -40,7 +55,9 @@ public record CreateServiceDto(
     List<RequirementDto> Requirements,
     int MinNoticeMinutes = 0,
     int? MaxAdvanceDays = null,
-    int CancelNoticeMinutes = 0);
+    int CancelNoticeMinutes = 0,
+    decimal? Price = null,
+    string? Description = null);
 
 /// <summary>Hizmetin tamamını değiştirir (PUT). Gereksinimler gönderilen liste ile değiştirilir.</summary>
 public record UpdateServiceDto(
@@ -51,7 +68,9 @@ public record UpdateServiceDto(
     List<RequirementDto> Requirements,
     int MinNoticeMinutes = 0,
     int? MaxAdvanceDays = null,
-    int CancelNoticeMinutes = 0);
+    int CancelNoticeMinutes = 0,
+    decimal? Price = null,
+    string? Description = null);
 
 /// <summary>
 /// DELETE sonucu. Rezervasyon geçmişi olan kayıt silinmez, pasife alınır (KAY-04).

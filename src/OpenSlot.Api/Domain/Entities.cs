@@ -7,6 +7,19 @@ public class Tenant
     public string Name { get; set; } = "";
     /// <summary>URL'de kullanılan kısa ad: /api/t/{slug}/...</summary>
     public string Slug { get; set; } = "";
+
+    // İŞL-03: işletme ayarları. Saat dilimi "şu an"ın hesaplanmasında kullanılır (K9, K10, REZ-08);
+    // rezervasyon saatleri bu dilimde, saat dilimi bilgisi olmadan saklanır.
+    public string TimeZone { get; set; } = DefaultTimeZone;
+    public string Currency { get; set; } = "TRY";
+    public string? LogoUrl { get; set; }
+    public string PrimaryColor { get; set; } = "#2563EB";
+    public string? ContactPhone { get; set; }
+    public string? ContactEmail { get; set; }
+    public string? Address { get; set; }
+
+    public const string DefaultTimeZone = "Europe/Istanbul";
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public List<ResourceType> ResourceTypes { get; set; } = new();
@@ -32,6 +45,10 @@ public class Resource
     public int TenantId { get; set; }
     public int ResourceTypeId { get; set; }
     public string Name { get; set; } = "";
+
+    // KAY-05: panelde ve widget'ta gösterilen açıklama; küçük SortOrder önce listelenir.
+    public string? Description { get; set; }
+    public int SortOrder { get; set; }
 
     /// <summary>Aynı anda kaç birim kullanılabilir. Doktor = 1, yoga salonu = 20, krampon = 10.</summary>
     public int Capacity { get; set; } = 1;
@@ -65,6 +82,10 @@ public class Service
     public int TenantId { get; set; }
     public string Name { get; set; } = "";
     public int DurationMinutes { get; set; }
+
+    // HİZ-04: bilgi amaçlı fiyat (işletmenin para biriminde) ve açıklama. Ödeme alınmaz.
+    public decimal? Price { get; set; }
+    public string? Description { get; set; }
 
     /// <summary>Müşteriye hangi aralıklarla başlangıç saati önerileceği (ör. 15 dk'da bir).</summary>
     public int SlotStepMinutes { get; set; } = 15;

@@ -37,15 +37,31 @@ export const dayOfWeek = date => utc(date).getUTCDay();
 /** Haftanın Pazartesi'si. */
 export const weekStart = date => addDays(date, -((dayOfWeek(date) + 6) % 7));
 
-export function today() {
-  const n = new Date();
-  return `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`;
+// "Bugün" ve "şu an" işletmenin saat diliminde hesaplanır (İŞL-03); panel başka bir dilimden açılsa da
+// takvimdeki şu an çizgisi ve geçmiş/gelecek ayrımı sunucuyla aynı olur.
+let zoneFormat = null;
+
+export function setTimeZone(timeZone) {
+  try {
+    zoneFormat = new Intl.DateTimeFormat('en-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    });
+  } catch {
+    zoneFormat = null; // tanınmayan dilim: tarayıcı saati
+  }
 }
 
-export function nowMinutes() {
-  const n = new Date();
-  return n.getHours() * 60 + n.getMinutes();
+function nowParts() {
+  if (!zoneFormat) {
+    const n = new Date();
+    return { date: `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`, min: n.getHours() * 60 + n.getMinutes() };
+  }
+  const p = Object.fromEntries(zoneFormat.formatToParts(new Date()).map(x => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
 }
+
+export const today = () => nowParts().date;
+export const nowMinutes = () => nowParts().min;
 
 export const DAY_NAMES = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 export const DAY_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
@@ -66,7 +82,7 @@ export function fmtDateTime(s) {
   return `${fmtDate(p.date, { weekday: false })} ${fmtTime(p.min)}`;
 }
 
-/** Yerel saat başlangıcı geçmişte mi? (Tarayıcı saatiyle; işletmeyle aynı saat dilimi varsayılır.) */
+/** İşletme saatine göre başlangıç geçmişte mi? */
 export function isPast(localDateTime) {
   const p = parseLocal(localDateTime);
   const t = today();

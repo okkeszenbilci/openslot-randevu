@@ -54,8 +54,15 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
 {
     private const int MaxDeadlockRetries = 3;
 
-    /// <summary>İşletmenin yerel saati. Testlerde sahte saat verilebilsin diye TimeProvider'dan alınır.</summary>
-    private DateTime Now => clock.GetLocalNow().DateTime;
+    /// <summary>
+    /// İşletmenin saat dilimindeki "şu an" (İŞL-03). Testlerde sahte saat verilebilsin diye
+    /// TimeProvider'dan alınır.
+    /// </summary>
+    private async Task<DateTime> NowAsync(int tenantId, CancellationToken ct)
+    {
+        var zone = await db.Tenants.AsNoTracking().Where(t => t.Id == tenantId).Select(t => t.TimeZone).FirstOrDefaultAsync(ct);
+        return TenantTime.LocalNow(clock.GetUtcNow(), zone);
+    }
 
     // ---------------------------------------------------------------------------------
     // Rezervasyon oluşturma
@@ -104,7 +111,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
 
         var start = req.Start;
         var end = start.AddMinutes(service.DurationMinutes);
-        var (timingError, timingMessage) = CheckTiming(service, start, Now);
+        var (timingError, timingMessage) = CheckTiming(service, start, await NowAsync(tenantId, ct));
         if (timingError != BookingError.None)
             return BookingResult.Fail(timingError, timingMessage!);
 
@@ -163,7 +170,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         if (booking is null || !PhonesMatch(booking.CustomerPhone, phone))
             return CancelOutcome.NotFound;
 
-        if (!CanCustomerCancel(booking.Service!, booking.Start, Now))
+        if (!CanCustomerCancel(booking.Service!, booking.Start, await NowAsync(tenantId, ct)))
             return CancelOutcome.TooLate;
 
         booking.Status = BookingStatus.Cancelled;
@@ -177,7 +184,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         var booking = await db.Bookings.FirstOrDefaultAsync(b => b.TenantId == tenantId && b.Id == bookingId, ct);
         if (booking is null) return (false, null);
 
-        var error = CheckStatusChange(booking.Status, target, booking.Start, Now);
+        var error = CheckStatusChange(booking.Status, target, booking.Start, await NowAsync(tenantId, ct));
         if (error is not null) return (true, error);
 
         booking.Status = target;
@@ -241,7 +248,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
 
         var from = dayStart + todays.Min(w => w.StartTime).ToTimeSpan();
         var to = dayStart + todays.Max(w => w.EndTime).ToTimeSpan();
-        var now = Now;
+        var now = await NowAsync(tenantId, ct);
 
         var slots = new List<SlotDto>();
         for (var s = from; s.AddMinutes(service.DurationMinutes) <= to; s = s.AddMinutes(service.SlotStepMinutes))
