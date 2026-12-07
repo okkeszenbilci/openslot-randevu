@@ -15,6 +15,15 @@ builder.Services.AddDbContext<OpenSlotDbContext>(o =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<BookingEngine>();
 
+// ------------------------------------------------------------------ Bildirimler (BİL-01..05)
+// Kanallar eklenti (adapter): yapılandırılmış olanlar kullanılır. E-posta: Notifications__Email__Host;
+// SMS: Notifications__Sms__Provider=log (sahte sağlayıcı). Arka plan görevi hatırlatır ve yeniden dener.
+builder.Services.Configure<OpenSlot.Api.Notifications.NotificationOptions>(builder.Configuration.GetSection("Notifications"));
+builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.SmtpEmailChannel>();
+builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.LogSmsChannel>();
+builder.Services.AddScoped<OpenSlot.Api.Notifications.NotificationOutbox>();
+builder.Services.AddHostedService<OpenSlot.Api.Notifications.NotificationWorker>();
+
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 

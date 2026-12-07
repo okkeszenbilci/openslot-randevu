@@ -18,7 +18,10 @@ public record TenantSettingsDto(
     string? ContactEmail = null,
     string? Address = null,
     string? PrivacyNotice = null,
-    bool AllowResourceChoice = true);
+    bool AllowResourceChoice = true,
+    /// <summary>BİL-01/02. Gönderilmezse (null) mevcut değer korunur.</summary>
+    bool? NotificationsEnabled = null,
+    int? ReminderHours = null);
 
 public record WorkingHourDto(DayOfWeek DayOfWeek, TimeOnly StartTime, TimeOnly EndTime);
 
@@ -94,7 +97,9 @@ public record BookingView(
     string Status,
     List<BookingResourceView> Resources,
     DateTime CreatedAt,
-    string Code = "");
+    string Code = "",
+    int? CustomerId = null,
+    string? CustomerEmail = null);
 
 /// <summary>REZ-08: personel rezervasyonu "Tamamlandı" veya "Gelmedi" olarak işaretler.</summary>
 public record UpdateBookingStatusDto(BookingStatus Status);
@@ -133,3 +138,52 @@ public record UpdateUserDto(string Name, UserRole Role, bool IsActive);
 public record ResetPasswordDto(string NewPassword);
 
 public record UserView(int Id, string Email, string Name, UserRole Role, int? TenantId, bool IsActive, DateTime? LastLoginAt, DateTime? LockoutUntil);
+
+// ------------------------------------------------------------------ Müşteri kartı (MÜŞ-01/02, KVK-03)
+
+public record CustomerListItem(
+    int Id,
+    string Name,
+    string Phone,
+    string? Email,
+    int Total,
+    int Completed,
+    int NoShow,
+    int Cancelled,
+    int Upcoming,
+    DateTime? LastVisit,
+    DateTime? NextBooking,
+    bool Anonymized);
+
+public record CustomerListView(int Total, List<CustomerListItem> Items);
+
+public record CustomerCardView(
+    CustomerListItem Summary,
+    DateTime CreatedAt,
+    DateTime? AnonymizedAt,
+    int ConsentCount,
+    List<BookingView> Bookings);
+
+public record UpdateCustomerDto(string Name, string? Email);
+
+// ------------------------------------------------------------------ Bildirimler (BİL-01..05)
+
+public record NotificationChannelView(string Kind, string Name, bool Configured);
+
+public record NotificationLogView(
+    int Id,
+    int BookingId,
+    string BookingCode,
+    string Kind,
+    string Channel,
+    string Recipient,
+    string? Subject,
+    string Body,
+    string Status,
+    int Attempts,
+    string? LastError,
+    DateTime CreatedAt,
+    DateTime? SentAt,
+    DateTime NextAttemptAt);
+
+public record NotificationsView(List<NotificationChannelView> Channels, List<NotificationLogView> Items);

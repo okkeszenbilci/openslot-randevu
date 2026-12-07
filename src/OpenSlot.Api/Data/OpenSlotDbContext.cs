@@ -16,6 +16,8 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<TimeOff> TimeOffs => Set<TimeOff>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Consent> Consents => Set<Consent>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -34,7 +36,13 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.PrivacyNotice).HasMaxLength(8000);
             e.Property(x => x.PrivacyNoticeVersion).HasDefaultValue(1);
             e.Property(x => x.AllowResourceChoice).HasDefaultValue(true);
-            e.ToTable(t => t.HasCheckConstraint("CK_Tenant_NoticeVersion", "[PrivacyNoticeVersion] >= 1"));
+            e.Property(x => x.NotificationsEnabled).HasDefaultValue(true);
+            e.Property(x => x.ReminderHours).HasDefaultValue(24);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Tenant_NoticeVersion", "[PrivacyNoticeVersion] >= 1");
+                t.HasCheckConstraint("CK_Tenant_ReminderHours", "[ReminderHours] BETWEEN 0 AND 168");
+            });
         });
 
         b.Entity<Consent>(e =>
@@ -126,8 +134,12 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
         {
             e.Property(x => x.CustomerName).HasMaxLength(200).IsRequired();
             e.Property(x => x.CustomerPhone).HasMaxLength(30).IsRequired();
+            e.Property(x => x.CustomerEmail).HasMaxLength(256);
             e.Property(x => x.Note).HasMaxLength(1000);
             e.Property(x => x.Status).HasConversion<byte>();
+            e.HasOne(x => x.Customer).WithMany(c => c.Bookings)
+                .HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => x.CustomerId);
             e.Property(x => x.Code).HasMaxLength(12).IsUnicode(false).IsRequired();
             e.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
             e.ToTable(t => t.HasCheckConstraint("CK_Booking_Range", "[End] > [Start]"));
@@ -136,6 +148,37 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.HasOne<Tenant>().WithMany()
                 .HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
             e.HasIndex(x => new { x.TenantId, x.Start });
+        });
+
+        b.Entity<Customer>(e =>
+        {
+            e.Property(x => x.PhoneKey).HasMaxLength(40).IsUnicode(false).IsRequired();
+            e.Property(x => x.Phone).HasMaxLength(30).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Email).HasMaxLength(256);
+            e.HasIndex(x => new { x.TenantId, x.PhoneKey }).IsUnique();
+            e.HasOne<Tenant>().WithMany()
+                .HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        b.Entity<NotificationLog>(e =>
+        {
+            e.Property(x => x.Kind).HasConversion<byte>();
+            e.Property(x => x.Channel).HasConversion<byte>();
+            e.Property(x => x.Status).HasConversion<byte>();
+            e.Property(x => x.Recipient).HasMaxLength(256).IsRequired();
+            e.Property(x => x.Subject).HasMaxLength(300);
+            e.Property(x => x.Body).HasMaxLength(4000).IsRequired();
+            e.Property(x => x.LastError).HasMaxLength(1000);
+            e.HasOne(x => x.Booking).WithMany()
+                .HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Tenant>().WithMany()
+                .HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
+            // Aynı rezervasyona aynı türde, aynı kanaldan tek bildirim (hatırlatma iki kez gitmez).
+            e.HasIndex(x => new { x.BookingId, x.Kind, x.Channel }).IsUnique();
+            // Arka plan görevi: "zamanı gelmiş bekleyenler".
+            e.HasIndex(x => new { x.Status, x.NextAttemptAt });
+            e.HasIndex(x => new { x.TenantId, x.CreatedAt });
         });
 
         b.Entity<BookingResource>(e =>

@@ -1,0 +1,174 @@
+// Müşteriler: telefonla eşleşen müşteri kartları (MÜŞ-01/02) ve KVKK anonimleştirme (KVK-03).
+import { api, tenantPath, qs } from './api.js';
+import { h, replace, field, errorBox, busy, openModal, toast, confirmButton } from './dom.js';
+import { parseLocal, fmtDate, fmtTime, fmtDateTime, fmtUtc } from './time.js';
+import { statusChip, openBookingDetail } from './booking-modals.js';
+
+const PAGE_SIZE = 50;
+const view = { q: '', sort: 'recent', page: 1 };
+
+const SORTS = [['recent', 'Son rezervasyon'], ['name', 'Ada göre'], ['visits', 'En çok gelen'], ['noshow', 'En çok gelmeyen']];
+
+/** Sık gelmeyen müşteri: en az 2 kez gelmemiş ve gelmeme oranı %25'ten fazla. Yalnızca görsel uyarı. */
+const isFrequentNoShow = c => c.noShow >= 2 && c.noShow / Math.max(1, c.completed + c.noShow) > 0.25;
+
+export async function renderCustomers(main, ctx) {
+  const search = h('input', { type: 'search', placeholder: 'Ad, telefon veya e-posta', value: view.q,
+    'aria-label': 'Müşteri ara', maxlength: 100 });
+  const sort = h('select', { 'aria-label': 'Sıralama' }, SORTS.map(([k, l]) => h('option', { value: k }, l)));
+  sort.value = view.sort;
+  const count = h('span', { class: 'muted', 'aria-live': 'polite' });
+  const tableBox = h('div', { class: 'table-wrap' });
+  const pager = h('div', { class: 'pager' });
+
+  main.append(
+    h('div', { class: 'page-head' }, h('h1', {}, 'Müşteriler'), h('div', { class: 'toolbar' }, search, sort)),
+    h('p', { class: 'hint' }, 'Rezervasyonlar telefon numarasıyla (biçimden bağımsız) aynı müşteri kartında toplanır.'),
+    count, tableBox, pager);
+
+  let timer;
+  search.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { view.q = search.value.trim(); view.page = 1; load(); }, 300);
+  });
+  sort.addEventListener('change', () => { view.sort = sort.value; view.page = 1; load(); });
+
+  let req = 0;
+  async function load() {
+    const mine = ++req;
+    tableBox.setAttribute('aria-busy', 'true');
+    try {
+      const res = await api(tenantPath(`/customers${qs({ q: view.q || null, sort: view.sort, page: view.page, pageSize: PAGE_SIZE })}`));
+      if (mine !== req) return;
+      count.textContent = res.total ? `${res.total} müşteri` : '';
+      replace(tableBox, res.items.length ? table(res.items) : h('p', { class: 'empty' }, view.q ? 'Aramayla eşleşen müşteri yok.' : 'Henüz müşteri yok.'));
+      const pages = Math.max(1, Math.ceil(res.total / PAGE_SIZE));
+      replace(pager, pages > 1 ? [
+        h('button', { class: 'btn btn-ghost btn-sm', type: 'button', disabled: view.page <= 1, onClick: () => { view.page--; load(); } }, '‹ Önceki'),
+        h('span', { class: 'muted' }, `Sayfa ${view.page} / ${pages}`),
+        h('button', { class: 'btn btn-ghost btn-sm', type: 'button', disabled: view.page >= pages, onClick: () => { view.page++; load(); } }, 'Sonraki ›')
+      ] : []);
+    } catch (ex) {
+      if (mine === req) replace(tableBox, h('p', { class: 'form-error' }, ex.message));
+    } finally {
+      if (mine === req) tableBox.removeAttribute('aria-busy');
+    }
+  }
+
+  function table(items) {
+    return h('table', { class: 'table' },
+      h('thead', {}, h('tr', {}, ['Müşteri', 'Telefon', 'Rezervasyon', 'Geldi', 'Gelmedi', 'İptal', 'Son ziyaret', 'Sıradaki', '']
+        .map(t => h('th', { scope: 'col' }, t)))),
+      h('tbody', {}, items.map(c => h('tr', { class: c.anonymized ? 'is-inactive' : '' },
+        h('td', {}, h('strong', {}, c.name), c.email ? h('span', { class: 'sub' }, c.email) : null),
+        h('td', { class: 'nowrap' }, c.phone || '—'),
+        h('td', {}, String(c.total)),
+        h('td', {}, String(c.completed)),
+        h('td', {}, c.noShow ? h('span', { class: `chip ${isFrequentNoShow(c) ? 'st-noshow' : 'chip-inactive'}`,
+          title: isFrequentNoShow(c) ? 'Sık gelmeyen müşteri' : null }, String(c.noShow)) : '0'),
+        h('td', {}, String(c.cancelled)),
+        h('td', { class: 'nowrap' }, c.lastVisit ? fmtDate(parseLocal(c.lastVisit).date, { weekday: false }) : '—'),
+        h('td', { class: 'nowrap' }, c.nextBooking ? fmtDateTime(c.nextBooking) : '—'),
+        h('td', {}, h('div', { class: 'row-actions' }, h('button', { class: 'btn btn-ghost btn-sm', type: 'button',
+          'aria-label': `${c.name} kartını aç`, onClick: () => openCustomerCard(ctx, c.id, load) }, 'Kart')))))));
+  }
+
+  await load();
+}
+
+/** Müşteri kartı penceresi. Takvimdeki rezervasyon detayından da açılır. */
+export async function openCustomerCard(ctx, id, onChanged) {
+  let card;
+  try {
+    card = await api(tenantPath(`/customers/${id}`));
+  } catch (ex) {
+    return toast(ex.message, 'error');
+  }
+  const c = card.summary;
+  const err = errorBox();
+  const reopen = () => { modal.close(); onChanged?.(); openCustomerCard(ctx, id, onChanged); };
+
+  const tile = (label, value, cls = '') => h('div', { class: `stat ${cls}` }, h('strong', {}, String(value)), h('span', {}, label));
+  const stats = h('div', { class: 'stats' },
+    tile('Rezervasyon', c.total),
+    tile('Geldi', c.completed, 'stat-ok'),
+    tile('Gelmedi', c.noShow, c.noShow ? 'stat-warn' : ''),
+    tile('İptal', c.cancelled),
+    tile('Yaklaşan', c.upcoming, c.upcoming ? 'stat-info' : ''));
+
+  const info = h('dl', { class: 'detail-list' },
+    dlRow('Telefon', c.phone ? h('a', { href: `tel:${c.phone.replace(/[^\d+]/g, '')}` }, c.phone) : '—'),
+    dlRow('E-posta', c.email ? h('a', { href: `mailto:${c.email}` }, c.email)
+      : c.anonymized ? '—' : h('span', { class: 'muted' }, 'Yok (yalnızca SMS bildirimi)')),
+    dlRow('İlk kayıt', fmtUtc(card.createdAt)),
+    dlRow('Son ziyaret', c.lastVisit ? fmtDateTime(c.lastVisit) : '—'),
+    dlRow('KVKK onayı', card.consentCount ? `${card.consentCount} rezervasyonda alındı` : 'Kayıt yok (panelden alınan rezervasyonlar)'),
+    card.anonymizedAt ? dlRow('Anonimleştirildi', fmtUtc(card.anonymizedAt)) : null);
+
+  // Ad ve e-posta düzeltme (telefon, eşleştirme anahtarı olduğu için değiştirilmez).
+  let editForm = null;
+  if (!c.anonymized) {
+    const name = h('input', { type: 'text', required: true, maxlength: 200, value: c.name });
+    const email = h('input', { type: 'email', maxlength: 256, value: c.email ?? '', placeholder: 'ornek@posta.com' });
+    const save = h('button', { class: 'btn btn-ghost btn-sm', type: 'submit' }, 'Kaydet');
+    editForm = h('form', { class: 'inline-form', novalidate: true, onSubmit: e => {
+      e.preventDefault();
+      err.hide();
+      busy(save, async () => {
+        try {
+          await api(tenantPath(`/customers/${id}`), { method: 'PUT', body: { name: name.value.trim(), email: email.value.trim() || null } });
+          toast('Müşteri bilgileri kaydedildi.', 'success');
+          reopen();
+        } catch (ex) { err.show(ex.message); }
+      });
+    } }, field('Ad', name), field('E-posta', email, 'Onay ve hatırlatma e-postaları bu adrese gider.'), save);
+  }
+
+  const history = card.bookings.length
+    ? h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
+        h('thead', {}, h('tr', {}, ['Tarih', 'Saat', 'Hizmet', 'Kaynak', 'Durum', 'Kod'].map(t => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, card.bookings.map(b => {
+          const s = parseLocal(b.start), e = parseLocal(b.end);
+          const tr = h('tr', { class: `clickable${b.status === 'Cancelled' ? ' is-cancelled' : ''}`, tabindex: 0,
+            title: 'Rezervasyon detayını aç' },
+            h('td', { class: 'nowrap' }, fmtDate(s.date, { weekday: false })),
+            h('td', { class: 'nowrap' }, `${fmtTime(s.min)}–${fmtTime(e.min)}`),
+            h('td', {}, b.serviceName),
+            h('td', {}, b.resources.map(r => r.resourceName).join(', ')),
+            h('td', {}, statusChip(b.status)),
+            h('td', {}, h('code', {}, b.code)));
+          const open = () => openBookingDetail(b, reopen);
+          tr.addEventListener('click', open);
+          tr.addEventListener('keydown', ev => { if (ev.key === 'Enter') open(); });
+          return tr;
+        }))))
+    : h('p', { class: 'muted' }, 'Rezervasyon yok.');
+
+  // KVK-03: geri alınamaz; iki adımlı onay. Yalnızca işletme sahibi.
+  const anonymize = ctx.canEdit && !c.anonymized
+    ? confirmButton('KVKK: verileri anonimleştir', 'Geri alınamaz — anonimleştir', btn => busy(btn, async () => {
+        err.hide();
+        try {
+          await api(tenantPath(`/customers/${id}/anonymize`), { method: 'POST' });
+          toast('Müşterinin kişisel verileri anonimleştirildi. Rezervasyon istatistikleri korundu.', 'success');
+          reopen();
+        } catch (ex) { err.show(ex.message); }
+      }), 'btn-ghost')
+    : null;
+
+  const modal = openModal({
+    title: c.anonymized ? 'Anonim müşteri' : c.name,
+    wide: true,
+    body: [
+      isFrequentNoShow(c) ? h('p', { class: 'callout' }, `Bu müşteri ${c.noShow} kez randevusuna gelmedi.`) : null,
+      stats, info, editForm, err.el,
+      h('h3', { class: 'section-title' }, `Rezervasyon geçmişi (${card.bookings.length})`),
+      history],
+    footer: [anonymize ? h('span', { class: 'spacer' }, anonymize) : null,
+      h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Kapat')]
+  });
+}
+
+function dlRow(label, value) {
+  return [h('dt', {}, label), h('dd', {}, value)];
+}

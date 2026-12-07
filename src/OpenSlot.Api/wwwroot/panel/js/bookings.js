@@ -74,7 +74,7 @@ export async function renderBookings(main, ctx) {
       h('thead', {}, h('tr', {}, ['Tarih', 'Saat', 'Hizmet', 'Kaynaklar', 'Müşteri', 'Telefon', 'Durum', ''].map(t => h('th', { scope: 'col' }, t)))),
       h('tbody', {}, rows.map(b => {
         const s = parseLocal(b.start), e = parseLocal(b.end);
-        const open = () => openBookingDetail(b, load);
+        const open = () => openBookingDetail(b, load, ctx);
         return h('tr', { class: b.status === 'Cancelled' ? 'is-cancelled' : '' },
           h('td', {}, fmtDate(s.date, { year: false })),
           h('td', { class: 'nowrap' }, `${fmtTime(s.min)}–${fmtTime(e.min)}`),

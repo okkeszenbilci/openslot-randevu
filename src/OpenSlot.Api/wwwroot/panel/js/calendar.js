@@ -178,7 +178,7 @@ function drawColumn(ctx, c, bookings, timeOffs, lo, hi, y, reload) {
     .filter(b => b.start.startsWith(c.date) && b.resources.some(r => r.resourceId === c.resource.id))
     .map(b => ({ b, s: parseLocal(b.start).min, e: parseLocal(b.end).min || 1440 }));
   layoutLanes(items);
-  for (const it of items) col.append(eventBlock(it, c.resource.id, y, reload));
+  for (const it of items) col.append(eventBlock(it, c.resource.id, y, reload, ctx));
 
   // Şu an çizgisi
   if (c.date === today()) {
@@ -196,7 +196,7 @@ function drawColumn(ctx, c, bookings, timeOffs, lo, hi, y, reload) {
   return col;
 }
 
-function eventBlock({ b, s, e, lane, lanes }, resourceId, y, reload) {
+function eventBlock({ b, s, e, lane, lanes }, resourceId, y, reload, ctx) {
   const qty = b.resources.find(r => r.resourceId === resourceId)?.quantity ?? 1;
   const label = `${fmtTime(s)}–${fmtTime(e)} ${b.customerName}, ${b.serviceName}, ${STATUS[b.status]?.label ?? b.status}`;
   const height = Math.max(20, (e - s) * PPM - 2);
@@ -212,7 +212,7 @@ function eventBlock({ b, s, e, lane, lanes }, resourceId, y, reload) {
     left: `calc(${(lane / lanes) * 100}% + 2px)`,
     width: `calc(${100 / lanes}% - 4px)`
   });
-  el.addEventListener('click', () => openBookingDetail(b, reload));
+  el.addEventListener('click', () => openBookingDetail(b, reload, ctx));
   return el;
 }
 

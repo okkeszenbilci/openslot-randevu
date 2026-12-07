@@ -1,0 +1,139 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using OpenSlot.Api.Data;
+using OpenSlot.Api.Domain;
+using OpenSlot.Api.Engine;
+
+namespace OpenSlot.Api.Notifications;
+
+/// <summary>
+/// Arka plan görevi: düzenli aralıklarla (1) hatırlatma zamanı gelen rezervasyonları giden kutusuna ekler (BİL-02),
+/// (2) zamanı gelmiş bekleyen bildirimleri gönderir, başarısız olanları artan aralıklarla yeniden dener (BİL-05).
+/// Birden fazla sunucu çalışsa bile her kayıt kısa süreli bir "kira" ile tek bir sunucu tarafından gönderilir.
+/// </summary>
+public class NotificationWorker(IServiceScopeFactory scopes, IOptions<NotificationOptions> options,
+    TimeProvider clock, ILogger<NotificationWorker> logger) : BackgroundService
+{
+    private const int BatchSize = 25;
+    private static readonly TimeSpan Lease = TimeSpan.FromMinutes(2);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!options.Value.WorkerEnabled) return;
+        var interval = TimeSpan.FromSeconds(Math.Max(5, options.Value.WorkerIntervalSeconds));
+        using var timer = new PeriodicTimer(interval);
+        do
+        {
+            try
+            {
+                await RunOnceAsync(stoppingToken);
+            }
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+            {
+                logger.LogError(ex, "Bildirim görevi çalışırken hata oluştu");
+            }
+        } while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    public async Task RunOnceAsync(CancellationToken ct)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<OpenSlotDbContext>();
+        await EnqueueRemindersAsync(db, scope.ServiceProvider.GetRequiredService<NotificationOutbox>(), ct);
+        await SendDueAsync(db, scope.ServiceProvider.GetServices<INotificationChannel>().ToList(), ct);
+    }
+
+    private async Task EnqueueRemindersAsync(OpenSlotDbContext db, NotificationOutbox outbox, CancellationToken ct)
+    {
+        var tenants = await db.Tenants.AsNoTracking()
+            .Where(t => t.NotificationsEnabled && t.ReminderHours > 0)
+            .Select(t => new { t.Id, t.TimeZone, t.ReminderHours })
+            .ToListAsync(ct);
+
+        var added = 0;
+        foreach (var t in tenants)
+        {
+            var zone = TenantTime.Find(t.TimeZone) ?? TimeZoneInfo.Utc;
+            var nowLocal = TenantTime.LocalNow(clock.GetUtcNow(), t.TimeZone);
+            var windowEnd = nowLocal.AddHours(t.ReminderHours);
+
+            var due = await db.Bookings
+                .Include(b => b.Service).Include(b => b.Resources).ThenInclude(r => r.Resource)
+                .Where(b => b.TenantId == t.Id && b.Status == BookingStatus.Confirmed
+                            && b.Start > nowLocal && b.Start <= windowEnd
+                            && !db.NotificationLogs.Any(l => l.BookingId == b.Id && l.Kind == NotificationKind.Reminder))
+                .OrderBy(b => b.Start).Take(200)
+                .ToListAsync(ct);
+
+            foreach (var b in due)
+            {
+                var createdLocal = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(b.CreatedAt, DateTimeKind.Utc), zone);
+                if (!NotificationRules.ShouldRemind(b.Start, createdLocal, nowLocal, t.ReminderHours)) continue;
+                await outbox.EnqueueAsync(b, NotificationKind.Reminder, ct);
+                added++;
+            }
+        }
+
+        if (db.ChangeTracker.HasChanges())
+        {
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("{Count} rezervasyon için hatırlatma kuyruğa alındı", added);
+        }
+        db.ChangeTracker.Clear();
+    }
+
+    private async Task SendDueAsync(OpenSlotDbContext db, List<INotificationChannel> channels, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var due = await db.NotificationLogs.AsNoTracking()
+            .Where(l => l.Status == NotificationStatus.Pending && l.NextAttemptAt <= now)
+            .OrderBy(l => l.NextAttemptAt).Take(BatchSize)
+            .ToListAsync(ct);
+
+        foreach (var log in due)
+        {
+            // Kira: kaydı önce bu sunucuya ayır. Başka bir sunucu aynı kaydı aldıysa atla.
+            var leased = await db.NotificationLogs
+                .Where(l => l.Id == log.Id && l.Status == NotificationStatus.Pending && l.NextAttemptAt == log.NextAttemptAt)
+                .ExecuteUpdateAsync(s => s.SetProperty(l => l.NextAttemptAt, now + Lease), ct);
+            if (leased != 1) continue;
+
+            var channel = channels.FirstOrDefault(c => c.Kind == log.Channel && c.IsConfigured);
+            string? error = channel is null ? "Kanal yapılandırılmamış." : null;
+            if (channel is not null)
+            {
+                try
+                {
+                    await channel.SendAsync(new OutgoingMessage(log.Recipient, log.Subject, log.Body), ct);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    error = ex.GetBaseException().Message;
+                }
+            }
+
+            var attempts = log.Attempts + 1;
+            var sentAt = clock.GetUtcNow().UtcDateTime;
+            if (error is null)
+            {
+                await db.NotificationLogs.Where(l => l.Id == log.Id).ExecuteUpdateAsync(s => s
+                    .SetProperty(l => l.Status, NotificationStatus.Sent)
+                    .SetProperty(l => l.Attempts, attempts)
+                    .SetProperty(l => l.SentAt, sentAt)
+                    .SetProperty(l => l.LastError, (string?)null), ct);
+            }
+            else
+            {
+                var failed = channel is null || attempts >= NotificationRules.MaxAttempts;
+                var next = sentAt + NotificationRules.RetryDelay(attempts);
+                var message = error.Length > 1000 ? error[..1000] : error;
+                await db.NotificationLogs.Where(l => l.Id == log.Id).ExecuteUpdateAsync(s => s
+                    .SetProperty(l => l.Status, failed ? NotificationStatus.Failed : NotificationStatus.Pending)
+                    .SetProperty(l => l.Attempts, attempts)
+                    .SetProperty(l => l.NextAttemptAt, next)
+                    .SetProperty(l => l.LastError, message), ct);
+                logger.LogWarning("Bildirim #{Id} gönderilemedi (deneme {Attempt}): {Error}", log.Id, attempts, message);
+            }
+        }
+    }
+}

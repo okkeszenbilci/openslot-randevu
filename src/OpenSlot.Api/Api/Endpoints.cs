@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using OpenSlot.Api.Auth;
 using OpenSlot.Api.Engine;
+using OpenSlot.Api.Notifications;
 using OpenSlot.Api.Data;
 using OpenSlot.Api.Domain;
 
@@ -66,6 +67,8 @@ public static class Endpoints
 
         // Panel kullanıcıları (işletme sahibi yönetir)
         t.MapUsers();
+        t.MapCustomers();
+        t.MapNotifications();
 
         // İŞL-03: işletme ayarları. Personel görebilir, yalnızca işletme sahibi değiştirir.
         t.MapGet("/settings", async (HttpContext http, OpenSlotDbContext db) =>
@@ -74,7 +77,8 @@ public static class Endpoints
                 {
                     x.Id, x.Slug, x.Name, x.TimeZone, x.Currency, x.PrimaryColor,
                     x.LogoUrl, x.ContactPhone, x.ContactEmail, x.Address,
-                    x.PrivacyNotice, x.PrivacyNoticeVersion, x.AllowResourceChoice
+                    x.PrivacyNotice, x.PrivacyNoticeVersion, x.AllowResourceChoice,
+                    x.NotificationsEnabled, x.ReminderHours
                 }).FirstAsync()).WithTags("Ayarlar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
         t.MapPut("/settings", async (TenantSettingsDto dto, HttpContext http, OpenSlotDbContext db) =>
@@ -91,6 +95,8 @@ public static class Endpoints
             tenant.ContactEmail = Validation.Clean(dto.ContactEmail) is { } email ? Validation.NormalizeEmail(email) : null;
             tenant.Address = Validation.Clean(dto.Address);
             tenant.AllowResourceChoice = dto.AllowResourceChoice;
+            if (dto.NotificationsEnabled is { } notify) tenant.NotificationsEnabled = notify;
+            if (dto.ReminderHours is { } hours) tenant.ReminderHours = hours;
             // KVK-02: metin değişirse sürüm artar; eski rızalar hangi metni onayladıklarını korur.
             var notice = Validation.Clean(dto.PrivacyNotice);
             if (notice != tenant.PrivacyNotice)
@@ -104,7 +110,7 @@ public static class Endpoints
 
         // WİD-01..04: widget'ın açılışta aldığı herkese açık yapılandırma. Yalnızca müşteriye gösterilecek
         // bilgiler döner (kapasite, tampon, kullanıcılar gibi iç ayrıntılar yok).
-        t.MapGet("/widget", async (HttpContext http, OpenSlotDbContext db) =>
+        t.MapGet("/widget", async (HttpContext http, OpenSlotDbContext db, IEnumerable<INotificationChannel> channels) =>
         {
             var tenantId = http.TenantId();
             var tenant = await db.Tenants.AsNoTracking().FirstAsync(x => x.Id == tenantId);
@@ -128,6 +134,9 @@ public static class Endpoints
                 tenant.Name, tenant.Slug, tenant.LogoUrl, tenant.PrimaryColor, tenant.Currency, tenant.TimeZone,
                 tenant.ContactPhone, tenant.ContactEmail, tenant.Address,
                 tenant.PrivacyNotice, tenant.PrivacyNoticeVersion,
+                // Onay e-postası gerçekten gidebiliyorsa widget isteğe bağlı e-posta alanını gösterir.
+                EmailNotifications = tenant.NotificationsEnabled
+                    && channels.Any(c => c.Kind == NotificationChannelKind.Email && c.IsConfigured),
                 Services = services.Select(x =>
                 {
                     // Müşterinin seçebileceği kaynaklar: hizmetin gerektirdiği türlerden birden çok kaynağı olan
@@ -492,7 +501,7 @@ public static class Endpoints
                 .Select(b => new BookingView(b.Id, b.ServiceId, b.Service!.Name, b.Start, b.End, b.CustomerName,
                     b.CustomerPhone, b.Note, b.Status.ToString(),
                     b.Resources.Select(r => new BookingResourceView(r.ResourceId, r.Resource!.Name, r.Quantity)).ToList(),
-                    b.CreatedAt, b.Code))
+                    b.CreatedAt, b.Code, b.CustomerId, b.CustomerEmail))
                 .ToListAsync();
             if (rows.Count > take)
             {

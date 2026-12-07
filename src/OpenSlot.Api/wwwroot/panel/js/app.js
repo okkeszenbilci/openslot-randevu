@@ -2,6 +2,7 @@ import { api, getSession, setSession, setUnauthorizedHandler, tenantPath, ApiErr
 import { h, field, errorBox, busy, toast, openModal } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
 import { renderBookings, resetBookingFilters } from './bookings.js';
+import { renderCustomers } from './customers.js';
 import { renderResources } from './resources.js';
 import { renderServices } from './services.js';
 import { renderSettings } from './settings.js';
@@ -14,6 +15,7 @@ const ROLE_LABELS = { PlatformAdmin: 'Platform yöneticisi', Owner: 'İşletme s
 const ROUTES = {
   takvim: { title: 'Takvim', render: renderCalendar },
   rezervasyonlar: { title: 'Rezervasyonlar', render: renderBookings },
+  musteriler: { title: 'Müşteriler', render: renderCustomers },
   kaynaklar: { title: 'Kaynaklar', render: renderResources },
   hizmetler: { title: 'Hizmetler', render: renderServices },
   ayarlar: { title: 'Ayarlar', render: renderSettings }

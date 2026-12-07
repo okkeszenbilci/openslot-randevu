@@ -20,7 +20,7 @@ public sealed class DemoBookingGenerator
     private readonly List<(int? ResourceId, DateTime Start, DateTime End)> timeOffs;
     private readonly Dictionary<int, List<(DateTime Start, DateTime End, int Quantity)>> usage = new();
     private readonly HashSet<string> codes = new();
-    private readonly List<(string Name, string Phone)> customers;
+    private readonly List<Customer> customers;
     private readonly string[] notes;
 
     public List<Booking> Bookings { get; } = new();
@@ -37,7 +37,17 @@ public sealed class DemoBookingGenerator
         this.resources = resources.ToList();
         this.timeOffs = timeOffs.Select(t => (t.Resource?.Id ?? t.ResourceId, t.Start, t.End)).ToList();
         this.notes = notes;
-        customers = Enumerable.Range(0, customerCount).Select(_ => (RandomName(), RandomPhone())).Distinct().ToList();
+        // MÜŞ-01: müşteri kartları telefonla tekilleşir; yaklaşık yarısının e-postası vardır (bildirim gönderilir).
+        customers = Enumerable.Range(0, customerCount)
+            .Select(_ => (Name: RandomName(), Phone: RandomPhone()))
+            .DistinctBy(c => BookingEngine.PhoneKey(c.Phone))
+            .Select(c => new Customer
+            {
+                TenantId = tenant.Id, Name = c.Name, Phone = c.Phone, PhoneKey = BookingEngine.PhoneKey(c.Phone),
+                Email = rnd.NextDouble() < 0.45 ? EmailFor(c.Name) : null,
+                CreatedAt = utcNow.AddDays(-rnd.Next(60, 400))
+            })
+            .ToList();
     }
 
     public DateTime Today => now.Date;
@@ -46,7 +56,7 @@ public sealed class DemoBookingGenerator
     /// Verilen başlangıçta hizmet için kaynak atamaya çalışır; başarılıysa rezervasyon ekler.
     /// <paramref name="preferred"/> verilirse o türdeki kaynaklardan yalnızca o kaynak denenir.
     /// </summary>
-    public bool TryBook(Service service, DateTime start, Resource? preferred = null, (string Name, string Phone)? customer = null)
+    public bool TryBook(Service service, DateTime start, Resource? preferred = null, Customer? customer = null)
     {
         var end = start.AddMinutes(service.DurationMinutes);
         var status = PickStatus(start, end);
@@ -68,12 +78,12 @@ public sealed class DemoBookingGenerator
             assigned.Add((chosen, req.Quantity));
         }
 
-        var (name, phone) = customer ?? customers[rnd.Next(customers.Count)];
+        var who = customer ?? customers[rnd.Next(customers.Count)];
         var created = CreatedAt(start);
         var booking = new Booking
         {
             TenantId = tenant.Id, Service = service, Start = start, End = end,
-            CustomerName = name, CustomerPhone = phone,
+            CustomerName = who.Name, CustomerPhone = who.Phone, CustomerEmail = who.Email, Customer = who,
             Note = rnd.NextDouble() < 0.12 ? notes[rnd.Next(notes.Length)] : null,
             Code = NewCode(), Status = status, CreatedAt = created
         };
@@ -169,6 +179,14 @@ public sealed class DemoBookingGenerator
         "Kılıç", "Aslan", "Çetin", "Kara", "Koç", "Kurt", "Özkan", "Şimşek", "Polat", "Korkmaz", "Erdoğan", "Güneş", "Aksoy",
         "Turan", "Bulut", "Keskin", "Ünal", "Tekin", "Avcı", "Taş", "Kaplan", "Bozkurt", "Erdem", "Acar", "Uçar", "Toprak"
     ];
+
+    private string EmailFor(string name)
+    {
+        var ascii = new string(name.ToLowerInvariant()
+            .Select(ch => ch switch { 'ç' => 'c', 'ğ' => 'g', 'ı' => 'i', 'i' => 'i', 'ö' => 'o', 'ş' => 's', 'ü' => 'u', ' ' => '.', _ => ch })
+            .Where(ch => char.IsAsciiLetterOrDigit(ch) || ch == '.').ToArray());
+        return $"{ascii}{rnd.Next(1, 99)}@posta.test";
+    }
 
     private string RandomName() => $"{FirstNames[rnd.Next(FirstNames.Length)]} {LastNames[rnd.Next(LastNames.Length)]}";
 

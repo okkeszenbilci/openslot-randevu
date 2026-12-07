@@ -44,10 +44,14 @@
       yourInfo: 'Bilgileriniz',
       name: 'Ad soyad',
       phone: 'Telefon',
+      email: 'E-posta (isteğe bağlı)',
+      emailHint: 'Onay ve hatırlatma e-postası için.',
+      invalidEmail: 'Geçerli bir e-posta adresi girin.',
+      emailSent: email => `Onay e-postası ${email} adresine gönderilecek.`,
       note: 'Not (isteğe bağlı)',
       privacyTitle: 'Kişisel verilerin işlenmesi hakkında aydınlatma metni',
       consent: 'Aydınlatma metnini okudum; kişisel verilerimin rezervasyon amacıyla işlenmesine açık rıza veriyorum.',
-      defaultNotice: biz => `${biz} olarak, rezervasyonunuzu oluşturmak, yönetmek ve randevunuzla ilgili sizinle iletişim kurmak amacıyla adınızı, telefon numaranızı ve isteğe bağlı notunuzu işliyoruz. Bu bilgiler yalnızca bu amaçla kullanılır ve üçüncü kişilerle paylaşılmaz. Kişisel verilerinizin silinmesini veya düzeltilmesini işletmeden talep edebilirsiniz.`,
+      defaultNotice: biz => `${biz} olarak, rezervasyonunuzu oluşturmak, yönetmek ve randevunuzla ilgili sizinle iletişim kurmak amacıyla adınızı, telefon numaranızı, isteğe bağlı e-posta adresinizi ve notunuzu işliyoruz. Bu bilgiler yalnızca bu amaçla kullanılır ve üçüncü kişilerle paylaşılmaz. Kişisel verilerinizin silinmesini veya düzeltilmesini işletmeden talep edebilirsiniz.`,
       confirm: 'Rezervasyonu onayla',
       required: 'Ad ve telefon zorunlu.',
       consentRequired: 'Devam etmek için aydınlatma metnini onaylayın.',
@@ -106,10 +110,14 @@
       yourInfo: 'Your details',
       name: 'Full name',
       phone: 'Phone',
+      email: 'Email (optional)',
+      emailHint: 'For confirmation and reminder emails.',
+      invalidEmail: 'Please enter a valid email address.',
+      emailSent: email => `A confirmation email will be sent to ${email}.`,
       note: 'Note (optional)',
       privacyTitle: 'Privacy notice',
       consent: 'I have read the privacy notice and consent to the processing of my personal data for this booking.',
-      defaultNotice: biz => `${biz} processes your name, phone number and optional note to create and manage your booking and to contact you about your appointment. This information is used only for this purpose and is not shared with third parties. You can ask the business to correct or delete your personal data.`,
+      defaultNotice: biz => `${biz} processes your name, phone number, optional email address and note to create and manage your booking and to contact you about your appointment. This information is used only for this purpose and is not shared with third parties. You can ask the business to correct or delete your personal data.`,
       confirm: 'Confirm booking',
       required: 'Name and phone are required.',
       consentRequired: 'Please accept the privacy notice to continue.',
@@ -239,9 +247,10 @@ button:disabled { cursor: not-allowed; }
 .summary dd { margin: 0; font-weight: 800; }
 .f { display: block; font-weight: 800; font-size: .88rem; margin-bottom: .25rem; color: #2e2a4f; }
 .field { margin-bottom: .8rem; }
-input[type=text], input[type=tel], textarea { width: 100%; font: inherit; color: inherit; padding: .65rem .8rem; border: 1.5px solid #c9c4dc;
+.hint { display: block; font-size: .78rem; color: #5f5a7d; margin-top: .25rem; }
+input[type=text], input[type=tel], input[type=email], textarea { width: 100%; font: inherit; color: inherit; padding: .65rem .8rem; border: 1.5px solid #c9c4dc;
   border-radius: 14px; background: #fff; min-height: 46px; }
-input[type=text]:focus, input[type=tel]:focus, textarea:focus { outline: none; border-color: var(--os-accent);
+input[type=text]:focus, input[type=tel]:focus, input[type=email]:focus, textarea:focus { outline: none; border-color: var(--os-accent);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--os-primary) 20%, transparent); }
 textarea { min-height: 64px; resize: vertical; }
 .notice { max-height: 140px; overflow: auto; white-space: pre-wrap; font-size: .82rem; color: #3b3563; background: #faf9fd;
@@ -676,20 +685,26 @@ textarea { min-height: 64px; resize: vertical; }
     viewInfo(body) {
       const t = this.t;
       const s = this.state;
-      const form = s.form || (s.form = { name: '', phone: '', note: '' });
+      const form = s.form || (s.form = { name: '', phone: '', email: '', note: '' });
       const name = h('input', { type: 'text', id: 'os-name', autocomplete: 'name', maxlength: 200, required: true, value: form.name });
       const phone = h('input', { type: 'tel', id: 'os-phone', autocomplete: 'tel', inputmode: 'tel', maxlength: 30, required: true, value: form.phone });
+      const email = h('input', { type: 'email', id: 'os-email', autocomplete: 'email', maxlength: 256, value: form.email ?? '',
+        'aria-describedby': 'os-email-hint' });
       const note = h('textarea', { id: 'os-note', maxlength: 1000, rows: 2 }, form.note);
       const consent = h('input', { type: 'checkbox', id: 'os-consent', required: true });
       const err = h('div', { class: 'alert alert-error', role: 'alert', hidden: true });
       const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, t.confirm);
+      const withEmail = this.cfg.emailNotifications === true;
       const noticeText = this.cfg.privacyNotice || t.defaultNotice(this.cfg.name);
-      for (const [el, key] of [[name, 'name'], [phone, 'phone'], [note, 'note']]) el.addEventListener('input', () => { form[key] = el.value; });
+      for (const [el, key] of [[name, 'name'], [phone, 'phone'], [email, 'email'], [note, 'note']]) el.addEventListener('input', () => { form[key] = el.value; });
 
       const formEl = h('form', { novalidate: true, onSubmit: async e => {
         e.preventDefault();
         err.hidden = true;
         if (!name.value.trim() || !phone.value.trim()) { err.textContent = t.required; err.hidden = false; (name.value.trim() ? phone : name).focus(); return; }
+        if (withEmail && email.value.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.value.trim())) {
+          err.textContent = t.invalidEmail; err.hidden = false; email.focus(); return;
+        }
         if (!consent.checked) { err.textContent = t.consentRequired; err.hidden = false; consent.focus(); return; }
         submit.disabled = true;
         submit.setAttribute('aria-busy', 'true');
@@ -699,11 +714,12 @@ textarea { min-height: 64px; resize: vertical; }
             start: s.slot.start,
             customerName: name.value.trim(),
             customerPhone: phone.value.trim(),
+            customerEmail: withEmail ? email.value.trim() || null : null,
             note: note.value.trim() || null,
             preferredResourceIds: s.resourceId != null ? [s.resourceId] : null,
             consentVersion: this.cfg.privacyNoticeVersion
           } });
-          s.booking = { ...booking, phone: phone.value.trim(), name: name.value.trim() };
+          s.booking = { ...booking, phone: phone.value.trim(), name: name.value.trim(), email: withEmail ? email.value.trim() || null : null };
           s.form = null;
           this.show('done');
           this.announce(t.doneTitle);
@@ -726,6 +742,8 @@ textarea { min-height: 64px; resize: vertical; }
         this.summary(),
         h('div', { class: 'field' }, h('label', { class: 'f', for: 'os-name' }, t.name), name),
         h('div', { class: 'field' }, h('label', { class: 'f', for: 'os-phone' }, t.phone), phone),
+        withEmail ? h('div', { class: 'field' }, h('label', { class: 'f', for: 'os-email' }, t.email), email,
+          h('span', { class: 'hint', id: 'os-email-hint' }, t.emailHint)) : null,
         h('div', { class: 'field' }, h('label', { class: 'f', for: 'os-note' }, t.note), note),
         h('div', { class: 'f', id: 'os-notice-title' }, t.privacyTitle),
         h('div', { class: 'notice', tabindex: '0', role: 'region', 'aria-labelledby': 'os-notice-title' }, noticeText),
@@ -745,6 +763,7 @@ textarea { min-height: 64px; resize: vertical; }
         this.title(t.codeLabel),
         h('div', { class: 'code', 'aria-label': `${t.codeLabel}: ${b.code.split('').join(' ')}` }, b.code),
         h('p', { class: 'muted' }, t.codeHint),
+        b.email ? h('p', { class: 'muted' }, t.emailSent(b.email)) : null,
         this.summary(),
         cancelNotice > 0 ? h('p', { class: 'muted' }, t.cancelPolicy(this.duration(cancelNotice))) : null,
         h('div', { class: 'actions' },

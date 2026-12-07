@@ -161,11 +161,13 @@ public static class Validation
             return "İletişim e-postası geçersiz.";
         if (dto.Address?.Trim().Length > 500)
             return "Adres en fazla 500 karakter olabilir.";
+        if (dto.ReminderHours is { } hours && ValidateReminderHours(hours) is { } reminderError)
+            return reminderError;
         return ValidatePrivacyNotice(dto.PrivacyNotice);
     }
 
     /// <summary>Rezervasyondaki müşteri bilgileri (veritabanı sınırlarıyla aynı).</summary>
-    public static string? ValidateCustomer(string? name, string? phone, string? note)
+    public static string? ValidateCustomer(string? name, string? phone, string? note, string? email = null)
     {
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(phone))
             return "Müşteri adı ve telefonu zorunlu.";
@@ -175,8 +177,23 @@ public static class Validation
             return "Geçerli bir telefon numarası girin.";
         if (note?.Trim().Length > 1000)
             return "Not en fazla 1000 karakter olabilir.";
+        if (!string.IsNullOrWhiteSpace(email) && ValidateEmail(email) is not null)
+            return "Geçerli bir e-posta adresi girin.";
         return null;
     }
+
+    /// <summary>Müşteri kartında ad / e-posta düzenleme.</summary>
+    public static string? ValidateCustomerCard(string? name, string? email)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "Ad zorunlu.";
+        if (name.Trim().Length > 200) return "Ad en fazla 200 karakter olabilir.";
+        if (!string.IsNullOrWhiteSpace(email) && ValidateEmail(email) is not null) return "Geçerli bir e-posta adresi girin.";
+        return null;
+    }
+
+    /// <summary>BİL-02: hatırlatma en fazla 7 gün önce; 0 = kapalı.</summary>
+    public static string? ValidateReminderHours(int hours) =>
+        hours is < 0 or > 168 ? "Hatırlatma süresi 0–168 saat arasında olmalı (0 = hatırlatma yok)." : null;
 
     public static string? ValidatePrivacyNotice(string? text) =>
         text?.Trim().Length > 8000 ? "Aydınlatma metni en fazla 8000 karakter olabilir." : null;

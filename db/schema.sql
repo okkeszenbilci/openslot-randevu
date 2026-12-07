@@ -678,3 +678,182 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207042953_AddCustomersAndNotifications'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [NotificationsEnabled] bit NOT NULL DEFAULT CAST(1 AS bit);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207042953_AddCustomersAndNotifications'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [ReminderHours] int NOT NULL DEFAULT 24;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207042953_AddCustomersAndNotifications'
+)
+BEGIN
+    ALTER TABLE [Bookings] ADD [CustomerEmail] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207042953_AddCustomersAndNotifications'
+)
+BEGIN
+    ALTER TABLE [Bookings] ADD [CustomerId] int NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207042953_AddCustomersAndNotifications'
+)
+BEGIN
+    CREATE TABLE [Customers] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [PhoneKey] varchar(40) NOT NULL,
+        [Phone] nvarchar(30) NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Email] nvarchar(256) NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [AnonymizedAt] datetime2 NULL,
+        CONSTRAINT [PK_Customers] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Customers_Tenants_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [Tenants] ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207042953_AddCustomersAndNotifications'
+)
+BEGIN
+    CREATE TABLE [NotificationLogs] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [BookingId] int NOT NULL,
+        [Kind] tinyint NOT NULL,
+        [Channel] tinyint NOT NULL,
+        [Recipient] nvarchar(256) NOT NULL,
+        [Subject] nvarchar(300) NULL,
+        [Body] nvarchar(4000) NOT NULL,
+        [Status] tinyint NOT NULL,
+        [Attempts] int NOT NULL,
+        [NextAttemptAt] datetime2 NOT NULL,
+        [LastError] nvarchar(1000) NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [SentAt] datetime2 NULL,
+        CONSTRAINT [PK_NotificationLogs] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_NotificationLogs_Bookings_BookingId] FOREIGN KEY ([BookingId]) REFERENCES [Bookings] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_NotificationLogs_Tenants_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [Tenants] ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207042953_AddCustomersAndNotifications'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Tenants] ADD CONSTRAINT [CK_Tenant_ReminderHours] CHECK ([ReminderHours] BETWEEN 0 AND 168)');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207042953_AddCustomersAndNotifications'
+)
+BEGIN
+
+    INSERT INTO [Customers] ([TenantId], [PhoneKey], [Phone], [Name], [Email], [CreatedAt])
+    SELECT b.TenantId, RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(b.CustomerPhone, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), 10), MAX(b.CustomerPhone), MAX(b.CustomerName), NULL, MIN(b.CreatedAt)
+    FROM [Bookings] b
+    GROUP BY b.TenantId, RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(b.CustomerPhone, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), 10);
+
+    UPDATE b SET b.CustomerId = c.Id
+    FROM [Bookings] b
+    JOIN [Customers] c ON c.TenantId = b.TenantId AND c.PhoneKey = RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(b.CustomerPhone, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), 10);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207042953_AddCustomersAndNotifications'
+)
+BEGIN
+    CREATE INDEX [IX_Bookings_CustomerId] ON [Bookings] ([CustomerId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207042953_AddCustomersAndNotifications'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Customers_TenantId_PhoneKey] ON [Customers] ([TenantId], [PhoneKey]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207042953_AddCustomersAndNotifications'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_NotificationLogs_BookingId_Kind_Channel] ON [NotificationLogs] ([BookingId], [Kind], [Channel]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207042953_AddCustomersAndNotifications'
+)
+BEGIN
+    CREATE INDEX [IX_NotificationLogs_Status_NextAttemptAt] ON [NotificationLogs] ([Status], [NextAttemptAt]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207042953_AddCustomersAndNotifications'
+)
+BEGIN
+    CREATE INDEX [IX_NotificationLogs_TenantId_CreatedAt] ON [NotificationLogs] ([TenantId], [CreatedAt]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207042953_AddCustomersAndNotifications'
+)
+BEGIN
+    ALTER TABLE [Bookings] ADD CONSTRAINT [FK_Bookings_Customers_CustomerId] FOREIGN KEY ([CustomerId]) REFERENCES [Customers] ([Id]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207042953_AddCustomersAndNotifications'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207042953_AddCustomersAndNotifications', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

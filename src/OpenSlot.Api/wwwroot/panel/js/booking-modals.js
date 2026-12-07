@@ -2,6 +2,7 @@
 import { api, tenantPath, qs } from './api.js';
 import { h, replace, field, errorBox, busy, openModal, toast } from './dom.js';
 import { parseLocal, toLocal, fmtTime, fmtDate, timeToMin, isPast, today } from './time.js';
+import { openCustomerCard } from './customers.js';
 
 export const STATUS = {
   Confirmed: { label: 'Onaylı', cls: 'st-confirmed' },
@@ -37,6 +38,7 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
   const resourceSel = h('select', {});
   const name = h('input', { type: 'text', required: true, maxlength: 200, autocomplete: 'off' });
   const phone = h('input', { type: 'tel', required: true, maxlength: 30, autocomplete: 'off', inputmode: 'tel' });
+  const email = h('input', { type: 'email', maxlength: 256, autocomplete: 'off', placeholder: 'İsteğe bağlı' });
   const note = h('textarea', { rows: 2, maxlength: 1000 });
   const slotsBox = h('div', { class: 'slot-chips', 'aria-live': 'polite' });
   const err = errorBox();
@@ -96,6 +98,7 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
           start: toLocal(dateIn.value, timeToMin(timeIn.value)),
           customerName: name.value.trim(),
           customerPhone: phone.value.trim(),
+          customerEmail: email.value.trim() || null,
           note: note.value.trim() || null,
           preferredResourceIds: resourceSel.value ? [Number(resourceSel.value)] : null
         } });
@@ -113,7 +116,7 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
     h('div', { class: 'field' }, h('span', { class: 'label' }, 'Boş saatler'), slotsBox),
     field('Kaynak tercihi', resourceSel, 'Belirli bir kaynak seçilirse o türde yalnızca o kullanılır.'),
     field('Müşteri adı', name),
-    field('Telefon', phone),
+    h('div', { class: 'field-row' }, field('Telefon', phone), field('E-posta', email, 'Verilirse onay ve hatırlatma e-postası gider.')),
     field('Not', note),
     err.el);
 
@@ -127,7 +130,7 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
 
 // ------------------------------------------------------------------ Rezervasyon detayı
 
-export function openBookingDetail(booking, onChanged) {
+export function openBookingDetail(booking, onChanged, ctx = null) {
   const start = parseLocal(booking.start);
   const end = parseLocal(booking.end);
   const started = isPast(booking.start);
@@ -140,8 +143,13 @@ export function openBookingDetail(booking, onChanged) {
     row('Saat', `${fmtTime(start.min)} – ${fmtTime(end.min)}`),
     row('Kaynaklar', h('ul', { class: 'plain' }, booking.resources.map(r =>
       h('li', {}, r.resourceName, r.quantity > 1 ? h('span', { class: 'muted' }, ` × ${r.quantity}`) : null)))),
-    row('Müşteri', booking.customerName),
-    row('Telefon', h('a', { href: `tel:${booking.customerPhone.replace(/[^\d+]/g, '')}` }, booking.customerPhone)),
+    row('Müşteri', booking.customerId && ctx
+      ? h('button', { class: 'link-btn', type: 'button', title: 'Müşteri kartını aç',
+          onClick: () => { modal.close(); openCustomerCard(ctx, booking.customerId, onChanged); } }, `${booking.customerName} →`)
+      : booking.customerName),
+    row('Telefon', booking.customerPhone
+      ? h('a', { href: `tel:${booking.customerPhone.replace(/[^\d+]/g, '')}` }, booking.customerPhone) : '—'),
+    booking.customerEmail ? row('E-posta', h('a', { href: `mailto:${booking.customerEmail}` }, booking.customerEmail)) : null,
     booking.note ? row('Not', booking.note) : null,
     row('Rezervasyon kodu', h('code', {}, booking.code)),
     row('Kayıt', `#${booking.id}`));

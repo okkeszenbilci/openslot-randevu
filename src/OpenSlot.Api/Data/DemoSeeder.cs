@@ -46,7 +46,8 @@ public static class DemoSeeder
         var hastane = new Tenant
         {
             Name = "Şehir Polikliniği", Slug = "sehir-poliklinigi", PrimaryColor = "#0F766E",
-            ContactPhone = "0212 555 00 00", ContactEmail = "randevu@sehirpoliklinigi.test", Address = "Örnek Mah. Sağlık Cad. No: 1, İstanbul"
+            ContactPhone = "0212 555 00 00", ContactEmail = "randevu@sehirpoliklinigi.test", Address = "Örnek Mah. Sağlık Cad. No: 1, İstanbul",
+            ReminderHours = 24
         };
         var doktor = new ResourceType { Tenant = hastane, Name = "Doktor" };
         var oda = new ResourceType { Tenant = hastane, Name = "Muayene Odası" };
@@ -68,7 +69,8 @@ public static class DemoSeeder
         var halisaha = new Tenant
         {
             Name = "Yıldız Halı Saha", Slug = "yildiz-halisaha", PrimaryColor = "#15803D",
-            ContactPhone = "0216 444 12 34", ContactEmail = "rezervasyon@yildizhalisaha.test", Address = "Yıldız Mah. Spor Sok. No: 7, Kadıköy / İstanbul"
+            ContactPhone = "0216 444 12 34", ContactEmail = "rezervasyon@yildizhalisaha.test", Address = "Yıldız Mah. Spor Sok. No: 7, Kadıköy / İstanbul",
+            ReminderHours = 3
         };
         var saha = new ResourceType { Tenant = halisaha, Name = "Saha" };
         var krampon = new ResourceType { Tenant = halisaha, Name = "Krampon (çift)" };
@@ -95,7 +97,8 @@ public static class DemoSeeder
         var salon = new Tenant
         {
             Name = "FitLife Spor Salonu", Slug = "fitlife", PrimaryColor = "#7C3AED",
-            ContactPhone = "0232 333 45 67", ContactEmail = "merhaba@fitlife.test", Address = "Alsancak Mah. Kordon Cad. No: 21, İzmir"
+            ContactPhone = "0232 333 45 67", ContactEmail = "merhaba@fitlife.test", Address = "Alsancak Mah. Kordon Cad. No: 21, İzmir",
+            ReminderHours = 12
         };
         var studyo = new ResourceType { Tenant = salon, Name = "Stüdyo" };
         var yogaStudyo = new Resource { Tenant = salon, ResourceType = studyo, Name = "Yoga Stüdyosu", Description = "20 kişilik, mat salonda", Capacity = 20, WorkingHours = Hours(everyDay, (7, 0, 22, 0)) };

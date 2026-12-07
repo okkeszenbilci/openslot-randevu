@@ -40,8 +40,14 @@ export const weekStart = date => addDays(date, -((dayOfWeek(date) + 6) % 7));
 // "Bugün" ve "şu an" işletmenin saat diliminde hesaplanır (İŞL-03); panel başka bir dilimden açılsa da
 // takvimdeki şu an çizgisi ve geçmiş/gelecek ayrımı sunucuyla aynı olur.
 let zoneFormat = null;
+let utcFormat = null;
 
 export function setTimeZone(timeZone) {
+  try {
+    utcFormat = new Intl.DateTimeFormat('tr-TR', { timeZone, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  } catch {
+    utcFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
   try {
     zoneFormat = new Intl.DateTimeFormat('en-CA', {
       timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
@@ -87,4 +93,14 @@ export function isPast(localDateTime) {
   const p = parseLocal(localDateTime);
   const t = today();
   return p.date < t || (p.date === t && p.min <= nowMinutes());
+}
+
+/**
+ * Sunucunun UTC zaman damgası (kayıt/gönderim zamanı) → işletme saatinde "7 Ara 2026 09:30".
+ * Sunucu "Z" eki olmadan gönderebilir; eklenmezse tarayıcı yerel saat sanar.
+ */
+export function fmtUtc(s) {
+  if (!s) return '—';
+  const d = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : `${s}Z`);
+  return (utcFormat ?? new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })).format(d);
 }

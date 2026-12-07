@@ -28,6 +28,10 @@ public class Tenant
     // WİD-02: müşteri widget'ta belirli bir kaynak (doktor, eğitmen) seçebilsin mi?
     public bool AllowResourceChoice { get; set; } = true;
 
+    // BİL-01/02: müşteriye bildirim gönderilsin mi; hatırlatma başlangıçtan kaç saat önce (0 = hatırlatma yok).
+    public bool NotificationsEnabled { get; set; } = true;
+    public int ReminderHours { get; set; } = 24;
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public List<ResourceType> ResourceTypes { get; set; } = new();
@@ -202,7 +206,13 @@ public class Booking
 
     public string CustomerName { get; set; } = "";
     public string CustomerPhone { get; set; } = "";
+    /// <summary>İsteğe bağlı; verilirse onay, iptal ve hatırlatma e-postası gönderilir (BİL-01/02).</summary>
+    public string? CustomerEmail { get; set; }
     public string? Note { get; set; }
+
+    /// <summary>MÜŞ-01: telefon numarasıyla eşleştirilen müşteri kartı.</summary>
+    public int? CustomerId { get; set; }
+    public Customer? Customer { get; set; }
 
     /// <summary>REZ-09: müşteriye verilen kod. Kod + telefon ile rezervasyonunu görür ve iptal eder.</summary>
     public string Code { get; set; } = "";
@@ -237,6 +247,79 @@ public class Consent
     public int TextVersion { get; set; }
     public DateTime GivenAt { get; set; } = DateTime.UtcNow;
     public string? IpAddress { get; set; }
+
+    public Booking? Booking { get; set; }
+}
+
+/// <summary>
+/// MÜŞ-01: müşteri kartı. Müşteriler hesap açmaz; rezervasyonlar telefon numarasıyla (biçimden bağımsız)
+/// aynı karta bağlanır. Sayılar (gelmeme, iptal) rezervasyonlardan hesaplanır, ayrıca saklanmaz.
+/// </summary>
+public class Customer
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+
+    /// <summary>Eşleştirme anahtarı: telefonun son 10 rakamı (bkz. BookingEngine.PhoneKey). İşletme içinde benzersiz.</summary>
+    public string PhoneKey { get; set; } = "";
+    /// <summary>Son girildiği biçimiyle telefon.</summary>
+    public string Phone { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? Email { get; set; }
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    /// <summary>KVK-03: kişisel verileri anonimleştirildiyse zamanı (UTC). İstatistik korunur.</summary>
+    public DateTime? AnonymizedAt { get; set; }
+
+    public List<Booking> Bookings { get; set; } = new();
+}
+
+public enum NotificationKind
+{
+    BookingCreated = 1,
+    BookingCancelled = 2,
+    Reminder = 3
+}
+
+public enum NotificationChannelKind
+{
+    Email = 1,
+    Sms = 2
+}
+
+public enum NotificationStatus
+{
+    /// <summary>Gönderilmeyi (veya yeniden denenmeyi) bekliyor.</summary>
+    Pending = 1,
+    Sent = 2,
+    /// <summary>Tüm denemeler başarısız oldu (BİL-05).</summary>
+    Failed = 3
+}
+
+/// <summary>
+/// BİL-05: gönderilecek ve gönderilmiş bildirimler (giden kutusu + log). Rezervasyonla aynı işlemde
+/// eklenir; arka plan görevi gönderir, başarısız olursa artan aralıklarla yeniden dener.
+/// Aynı rezervasyon için aynı tür ve kanalda tek kayıt olur (hatırlatma iki kez gitmez).
+/// </summary>
+public class NotificationLog
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int BookingId { get; set; }
+    public NotificationKind Kind { get; set; }
+    public NotificationChannelKind Channel { get; set; }
+
+    public string Recipient { get; set; } = "";
+    public string? Subject { get; set; }
+    public string Body { get; set; } = "";
+
+    public NotificationStatus Status { get; set; } = NotificationStatus.Pending;
+    public int Attempts { get; set; }
+    /// <summary>UTC; bekleyen kayıt bu zamandan sonra gönderilir.</summary>
+    public DateTime NextAttemptAt { get; set; } = DateTime.UtcNow;
+    public string? LastError { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? SentAt { get; set; }
 
     public Booking? Booking { get; set; }
 }

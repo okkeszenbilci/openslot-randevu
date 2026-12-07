@@ -2,6 +2,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using OpenSlot.Api.Data;
 using OpenSlot.Api.Domain;
+using OpenSlot.Api.Notifications;
 
 namespace OpenSlot.Api.Engine;
 
@@ -14,7 +15,9 @@ public record BookingRequest(
     /// <summary>İsteğe bağlı: müşteri belirli bir kaynak seçtiyse (ör. belirli bir doktor).</summary>
     List<int>? PreferredResourceIds = null,
     /// <summary>KVK-01: widget'tan gelen isteklerde müşterinin onayladığı aydınlatma metni sürümü.</summary>
-    int? ConsentVersion = null);
+    int? ConsentVersion = null,
+    /// <summary>İsteğe bağlı; verilirse onay ve hatırlatma e-postası gönderilir (BİL-01/02).</summary>
+    string? CustomerEmail = null);
 
 public enum BookingError
 {
@@ -52,7 +55,7 @@ public record SlotDto(DateTime Start, DateTime End);
 /// (<see cref="TryAssign"/>), böylece "listede boş görünüyordu ama alınamadı" durumu
 /// yalnızca gerçek bir yarış durumunda oluşur.
 /// </summary>
-public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, TimeProvider clock)
+public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, TimeProvider clock, NotificationOutbox notifications)
 {
     private const int MaxDeadlockRetries = 3;
 
@@ -83,9 +86,11 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
             {
                 return await CreateCoreAsync(tenantId, req, consent, useLocking: true, ct);
             }
-            catch (Exception ex) when (IsDeadlock(ex) && attempt < MaxDeadlockRetries)
+            catch (Exception ex) when ((IsDeadlock(ex) || IsUniqueViolation(ex)) && attempt < MaxDeadlockRetries)
             {
-                logger.LogWarning("Deadlock, yeniden deneniyor ({Attempt})", attempt);
+                // Benzersizlik ihlali: aynı yeni müşteri (telefon) iki farklı kaynağa aynı anda rezervasyon yaptı;
+                // ikinci deneme artık var olan müşteri kartını bulur.
+                logger.LogWarning("Deadlock / eşzamanlı müşteri kaydı, yeniden deneniyor ({Attempt})", attempt);
                 db.ChangeTracker.Clear();
                 await Task.Delay(Random.Shared.Next(20, 80), ct);
             }
@@ -102,7 +107,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
 
     private async Task<BookingResult> CreateCoreAsync(int tenantId, BookingRequest req, ConsentInfo? consent, bool useLocking, CancellationToken ct)
     {
-        if (Api.Validation.ValidateCustomer(req.CustomerName, req.CustomerPhone, req.Note) is { } invalid)
+        if (Api.Validation.ValidateCustomer(req.CustomerName, req.CustomerPhone, req.Note, req.CustomerEmail) is { } invalid)
             return BookingResult.Fail(BookingError.InvalidRequest, invalid);
 
         var service = await LoadServiceAsync(tenantId, req.ServiceId, ct);
@@ -132,6 +137,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         if (assignment is null)
             return BookingResult.Fail(BookingError.NoAvailableResource, "Seçilen saat dolu veya çalışma saatleri dışında.");
 
+        var email = Api.Validation.Clean(req.CustomerEmail) is { } e ? Api.Validation.NormalizeEmail(e) : null;
         var booking = new Domain.Booking
         {
             TenantId = tenantId,
@@ -140,14 +146,17 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
             End = end,
             CustomerName = req.CustomerName.Trim(),
             CustomerPhone = req.CustomerPhone.Trim(),
+            CustomerEmail = email,
             Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim(),
             Code = BookingCode.New(),
+            Customer = await UpsertCustomerAsync(tenantId, req.CustomerName.Trim(), req.CustomerPhone.Trim(), email, ct),
             Resources = assignment.Select(a => new BookingResource { ResourceId = a.ResourceId, Quantity = a.Quantity }).ToList()
         };
         db.Bookings.Add(booking);
-        // Rıza kaydı rezervasyonla aynı SaveChanges'ta: biri olmadan diğeri oluşmaz.
+        // Rıza kaydı ve onay bildirimi rezervasyonla aynı SaveChanges'ta: biri olmadan diğeri oluşmaz.
         if (consent is not null)
             db.Consents.Add(new Consent { TenantId = tenantId, Booking = booking, TextVersion = consent.TextVersion, IpAddress = consent.IpAddress });
+        await notifications.EnqueueAsync(booking, NotificationKind.BookingCreated, ct);
         await db.SaveChangesAsync(ct);
 
         if (tx is not null)
@@ -156,13 +165,49 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         return BookingResult.Ok(booking);
     }
 
-    /// <summary>İşletme tarafından iptal: iptal politikası (K10) uygulanmaz.</summary>
+    /// <summary>İşletme tarafından iptal: iptal politikası (K10) uygulanmaz. Müşteriye iptal bildirimi gider (BİL-01).</summary>
     public async Task<bool> CancelAsync(int tenantId, int bookingId, CancellationToken ct = default)
     {
-        var affected = await db.Bookings
-            .Where(b => b.TenantId == tenantId && b.Id == bookingId && b.Status == BookingStatus.Confirmed)
-            .ExecuteUpdateAsync(s => s.SetProperty(b => b.Status, BookingStatus.Cancelled), ct);
-        return affected == 1;
+        var booking = await db.Bookings.Include(b => b.Service).Include(b => b.Resources).ThenInclude(r => r.Resource)
+            .FirstOrDefaultAsync(b => b.TenantId == tenantId && b.Id == bookingId && b.Status == BookingStatus.Confirmed, ct);
+        if (booking is null) return false;
+        booking.Status = BookingStatus.Cancelled;
+        await EnqueueCancelNoticeAsync(tenantId, booking, ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>Geçmiş rezervasyonun iptali için müşteriye mesaj gitmez.</summary>
+    private async Task EnqueueCancelNoticeAsync(int tenantId, Domain.Booking booking, CancellationToken ct)
+    {
+        if (booking.Start > await NowAsync(tenantId, ct))
+            await notifications.EnqueueAsync(booking, NotificationKind.BookingCancelled, ct);
+    }
+
+    /// <summary>
+    /// MÜŞ-01: rezervasyonu telefon numarasıyla müşteri kartına bağlar; kart yoksa oluşturur.
+    /// Ad ve telefon son girilen biçimiyle güncellenir; e-posta yalnızca verildiyse değişir.
+    /// </summary>
+    private async Task<Customer> UpsertCustomerAsync(int tenantId, string name, string phone, string? email, CancellationToken ct)
+    {
+        var key = PhoneKey(phone);
+        var customer = await db.Customers.FirstOrDefaultAsync(c => c.TenantId == tenantId && c.PhoneKey == key, ct);
+        if (customer is null)
+        {
+            customer = new Customer { TenantId = tenantId, PhoneKey = key };
+            db.Customers.Add(customer);
+        }
+        customer.Name = name;
+        customer.Phone = phone;
+        if (email is not null) customer.Email = email;
+        return customer;
     }
 
     /// <summary>
@@ -196,6 +241,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
             return CancelOutcome.TooLate;
 
         booking.Status = BookingStatus.Cancelled;
+        await EnqueueCancelNoticeAsync(tenantId, booking, ct);
         await db.SaveChangesAsync(ct);
         return CancelOutcome.Cancelled;
     }
@@ -236,13 +282,18 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
     /// </summary>
     public static bool PhonesMatch(string? a, string? b)
     {
-        static string Normalize(string? s)
-        {
-            var digits = new string((s ?? "").Where(char.IsDigit).ToArray());
-            return digits.Length > 10 ? digits[^10..] : digits;
-        }
-        var na = Normalize(a);
-        return na.Length >= 7 && na == Normalize(b);
+        var na = PhoneKey(a);
+        return na.Length >= 7 && na == PhoneKey(b);
+    }
+
+    /// <summary>
+    /// MÜŞ-01: müşteri eşleştirme anahtarı. Yalnızca rakamlar; 10 haneden uzunsa son 10 hane
+    /// ("+90 555 111 22 33" ve "0555 111 22 33" → "5551112233").
+    /// </summary>
+    public static string PhoneKey(string? phone)
+    {
+        var digits = new string((phone ?? "").Where(char.IsDigit).ToArray());
+        return digits.Length > 10 ? digits[^10..] : digits;
     }
 
     // ---------------------------------------------------------------------------------
@@ -477,4 +528,8 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
 
     private static bool IsDeadlock(Exception ex) =>
         ex is SqlException { Number: 1205 } || ex.InnerException is SqlException { Number: 1205 };
+
+    /// <summary>2601/2627: benzersiz index ihlali.</summary>
+    private static bool IsUniqueViolation(Exception ex) =>
+        (ex as SqlException ?? ex.InnerException as SqlException) is { Number: 2601 or 2627 };
 }

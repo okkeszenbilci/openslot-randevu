@@ -58,6 +58,7 @@ docker compose up --build
 - Yönetim paneli: http://localhost:5080/panel/ (aşağıdaki demo hesaplarıyla giriş yapın)
 - Swagger arayüzü: http://localhost:5080/swagger
 - Widget'ın gömülü olduğu örnek işletme sitesi: http://localhost:8081 (`samples/ornek-site`)
+- Demo e-posta kutusu (Mailpit): http://localhost:8025 — onay, iptal ve hatırlatma e-postaları buraya düşer
 
 ### Yönetim paneli
 
@@ -71,6 +72,13 @@ saf HTML/CSS/JS modülleri):
   verilebilir. Saat bu arada dolarsa (409) liste yenilenir.
 - **Rezervasyon detayı:** iki adımlı iptal; saati gelen rezervasyonu "Tamamlandı" / "Gelmedi" olarak işaretleme
   ve bu ikisi arasında düzeltme.
+- **Müşteriler:** rezervasyonlar telefon numarasıyla (biçimden bağımsız, son 10 hane) aynı müşteri kartında
+  toplanır. Liste arama ve sıralama (son rezervasyon, ad, en çok gelen, en çok gelmeyen) sunar; kart toplam /
+  geldi / gelmedi / iptal / yaklaşan sayılarını ve tüm rezervasyon geçmişini gösterir. Ad ve e-posta
+  düzeltilebilir. Sık gelmeyen müşteri işaretlenir (yalnızca görsel uyarı).
+- **KVKK silme talebi:** işletme sahibi müşteriyi anonimleştirebilir. Ad, telefon, e-posta, notlar, bildirim
+  içerikleri ve rıza kayıtlarındaki IP silinir; rezervasyonlar ve durumları istatistik için kalır. İleri tarihli
+  onaylı rezervasyonu olan müşteri önce iptal edilmelidir. Geri alınamaz.
 - **Rezervasyonlar listesi:** tarih aralığı, hizmet, kaynak, durum ve müşteri adı/telefonuna göre filtre.
 - **Kaynaklar:** kaynak listesi ve formu (ad, tür, kapasite, tampon, sıra, açıklama, aktiflik); gün gün
   çalışma saati düzenleyici (bir güne birden çok aralık, ör. öğle arası; Pazartesi'yi hafta içine kopyalama).
@@ -82,6 +90,8 @@ saf HTML/CSS/JS modülleri):
   roller (ekleme, rol/aktiflik, şifre sıfırlama / kilit açma), kendi şifresini değiştirme.
 - **Widget ve KVKK:** dile göre hazır gömme kodu (kopyala düğmesi), müşterinin kaynak seçip seçemeyeceği,
   KVKK aydınlatma metni (değiştikçe sürümü artar) ve widget'ın canlı önizlemesi.
+- **Bildirimler:** bildirimleri açıp kapatma, hatırlatma süresi (0–168 saat önce), kanal durumu, gönderim
+  kaydı (durum filtresi, mesaj içeriği) ve başarısız bildirimi elle yeniden deneme.
 - **Roller:** işletme sahibi her şeyi düzenler; personel kaynak, hizmet ve ayarları yalnızca görüntüler.
 - Platform yöneticisi önce işletme seçer veya yeni işletmeyi sahibiyle birlikte oluşturur.
   Oturum sekme kapanınca biter (sessionStorage).
@@ -163,7 +173,8 @@ src/OpenSlot.Api
 │                              Service, ServiceRequirement, Booking, BookingResource
 ├── Data/                      EF Core DbContext, migration'lar, demo verisi
 ├── Engine/BookingEngine.cs    ★ Rezervasyon motoru (müsaitlik + kilitli rezervasyon)
-└── Api/Endpoints.cs           REST uç noktaları
+├── Notifications/             Giden kutusu, şablonlar, e-posta/SMS kanalları, arka plan gönderici
+└── Api/                       REST uç noktaları (Endpoints, CustomerEndpoints)
 tests/
 ├── OpenSlot.Tests             Kural motoru birim testleri (xUnit)
 └── OpenSlot.LoadTest          Eşzamanlılık testi
@@ -177,13 +188,36 @@ Tenant ─┬─ ResourceType ── Resource ── WorkingHour
         │                     │
         ├─ Service ── ServiceRequirement (hangi türden kaç birim?)
         │
-        └─ Booking ── BookingResource (hangi kaynaktan kaç birim kullanıldı?)
+        ├─ Customer ── Booking ── BookingResource (hangi kaynaktan kaç birim kullanıldı?)
+        │                 └──── NotificationLog (onay / iptal / hatırlatma × e-posta / SMS)
+        └─ (Consent: rezervasyondaki KVKK rızası)
 ```
 
 - **Resource.Capacity**: aynı anda kaç birim kullanılabilir (doktor 1, yoga salonu 20, krampon 30).
 - **Resource.BufferMinutes**: her rezervasyondan sonraki hazırlık/temizlik süresi.
 - **ServiceRequirement**: bir hizmetin hangi kaynak türlerinden kaçar birim istediği.
   "Muayene = 1 Doktor + 1 Oda" gibi çoklu kaynak ihtiyacı buradan gelir.
+
+### Bildirimler
+
+```
+Rezervasyon oluştur/iptal ──(aynı SaveChanges)──▶ NotificationLogs (giden kutusu, Pending)
+NotificationWorker (15–30 sn'de bir) ──▶ hatırlatma zamanı gelenleri kuyruğa ekler
+                                     └─▶ Pending kayıtları kanala gönderir ──▶ Sent / yeniden dene / Failed
+```
+
+- **Giden kutusu (outbox):** bildirim, rezervasyon değişikliğiyle aynı işlemde yazılır. Rezervasyon kaydedilip
+  bildirimi kaybolmaz; SMTP çökse bile rezervasyon alınır.
+- **Mesajlar:** onay, iptal (yalnızca ileri tarihli rezervasyonlar) ve hatırlatma. E-posta yalnızca adresini
+  bırakan müşteriye, SMS her müşteriye gider. Şablonlar Türkçedir (`Notifications/NotificationTemplates.cs`).
+- **Hatırlatma:** başlangıçtan `ReminderHours` saat önce gönderilir. Bu pencere açıldıktan sonra alınan
+  rezervasyona hatırlatma gitmez (müşteri az önce onay aldı). Her rezervasyona en fazla bir hatırlatma.
+- **Yeniden deneme:** 1, 5, 15, 60 dakika arayla; 5 denemeden sonra "Başarısız". Birden çok sunucu
+  çalışırsa her kayıt kısa süreli bir kira ile tek sunucuda gönderilir.
+- **Kanallar (adaptör):** `INotificationChannel`. E-posta SMTP ile (`Notifications__Email__Host`, `__Port`,
+  `__EnableSsl`, `__UserName`, `__Password`, `__From`); Docker'da Mailpit'e gider. SMS için gerçek sağlayıcı
+  yerine sahte adaptör (`Notifications__Sms__Provider=log`) mesajı uygulama loguna yazar (telefonun son 4
+  hanesiyle). Gerçek bir SMS firması, yeni bir `INotificationChannel` sınıfıyla eklenir.
 
 ### Rezervasyon akışı
 
@@ -213,7 +247,7 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | PUT | `/api/t/{slug}/users/{id}` | 🔑 Ad, rol, aktiflik |
 | POST | `/api/t/{slug}/users/{id}/reset-password` | 🔑 Şifre sıfırla, kilidi kaldır |
 | GET/POST | `/api/tenants` | 🛡 İşletmeleri listele / ekle |
-| GET/PUT | `/api/t/{slug}/settings` | 👤 GET, 🔑 PUT — İşletme ayarları: ad, saat dilimi (IANA), para birimi, ana renk, logo (https), iletişim |
+| GET/PUT | `/api/t/{slug}/settings` | 👤 GET, 🔑 PUT — İşletme ayarları: ad, saat dilimi (IANA), para birimi, ana renk, logo (https), iletişim, `notificationsEnabled`, `reminderHours` (0–168) |
 | GET/POST | `/api/t/{slug}/resource-types` | 👤 GET, 🔑 POST — Kaynak türleri (GET kullanım sayılarını da döner) |
 | PUT/DELETE | `/api/t/{slug}/resource-types/{id}` | 🔑 Yeniden adlandır / sil (kaynak veya hizmet kullanıyorsa 409) |
 | GET/POST | `/api/t/{slug}/resources` | 👤 GET, 🔑 POST — Kaynaklar + çalışma saatleri |
@@ -222,15 +256,20 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET/POST | `/api/t/{slug}/services` | 🌐 GET, 🔑 POST — Hizmetler + gereksinimleri (`?includeInactive=true` pasifleri de getirir) |
 | PUT | `/api/t/{slug}/services/{id}` | 🔑 Hizmeti düzenle / pasife al |
 | DELETE | `/api/t/{slug}/services/{id}` | 🔑 Hiç kullanılmamışsa sil, rezervasyon geçmişi varsa pasife al |
-| GET | `/api/t/{slug}/widget` | 🌐 Widget yapılandırması: işletme adı, renk, logo, iletişim, KVKK metni ve sürümü, hizmetler ve seçilebilir kaynaklar |
+| GET | `/api/t/{slug}/widget` | 🌐 Widget yapılandırması: işletme adı, renk, logo, iletişim, KVKK metni ve sürümü, `emailNotifications` (e-posta alanı gösterilsin mi), hizmetler ve seçilebilir kaynaklar |
 | GET | `/api/t/{slug}/services/{id}/availability?date=2026-12-08` | 🌐 Boş saatler (`resourceId` ile belirli bir kaynak için) |
 | GET | `/api/t/{slug}/services/{id}/available-days?from=…&to=…` | 🌐 Boş saati olan günler (en fazla 62 gün; `resourceId` isteğe bağlı) |
-| POST | `/api/t/{slug}/bookings` | 🌐 Rezervasyon oluştur. Girişsiz isteklerde `consentVersion` güncel aydınlatma metni sürümü olmalı (yoksa 400 `consent_required`). Yanıtta 8 karakterlik rezervasyon `code` döner |
+| POST | `/api/t/{slug}/bookings` | 🌐 Rezervasyon oluştur. Girişsiz isteklerde `consentVersion` güncel aydınlatma metni sürümü olmalı (yoksa 400 `consent_required`). İsteğe bağlı `customerEmail` onay/hatırlatma e-postası içindir. Yanıtta 8 karakterlik rezervasyon `code` döner |
 | POST | `/api/t/{slug}/bookings/lookup` | 🌐 Müşteri rezervasyonunu görüntüler: `{ "code": "...", "customerPhone": "..." }` |
 | GET | `/api/t/{slug}/bookings?from=…&to=…` | 👤 Rezervasyonları listele. Filtreler: `date`, `from`/`to` (dahil), `serviceId`, `resourceId`, `status`, `q` (ad/telefon), `limit` (≤2000; kesilirse `X-Truncated: true`) |
 | PATCH | `/api/t/{slug}/bookings/{id}/status` | 👤 `{ "status": "Completed" \| "NoShow" }`, saati gelmiş rezervasyon için |
 | POST | `/api/t/{slug}/bookings/{id}/cancel` | 👤 İşletme iptali (iptal politikası uygulanmaz) |
 | POST | `/api/t/{slug}/bookings/customer-cancel` | 🌐 Müşteri iptali: `{ "code": "...", "customerPhone": "..." }`, iptal süresi kontrol edilir |
+| GET | `/api/t/{slug}/customers?q=…&sort=recent\|name\|visits\|noshow&page=1` | 👤 Müşteri listesi ve sayıları |
+| GET/PUT | `/api/t/{slug}/customers/{id}` | 👤 Müşteri kartı (özet + rezervasyon geçmişi) / ad ve e-posta düzelt |
+| POST | `/api/t/{slug}/customers/{id}/anonymize` | 🔑 KVKK: kişisel verileri sil (ileri tarihli onaylı rezervasyon varsa 409) |
+| GET | `/api/t/{slug}/notifications?status=Failed&limit=100` | 🔑 Kanal durumu ve gönderim kaydı |
+| POST | `/api/t/{slug}/notifications/{id}/retry` | 🔑 Başarısız bildirimi yeniden kuyruğa al |
 | GET/POST | `/api/t/{slug}/time-offs` | 👤 GET, 🔑 POST — Kapalı dönemler (izin, bakım, tatil). `resourceId: null` = tüm işletme |
 | DELETE | `/api/t/{slug}/time-offs/{id}` | 🔑 Kapalı dönemi kaldır |
 | GET | `/api/t/{slug}/diagnostics/conflicts` | 🔑 (demo modunda 🌐) Kapasitesi aşılmış kaynak var mı? |
@@ -268,7 +307,9 @@ POST /api/t/sehir-poliklinigi/bookings
 - [ ] API anahtarı ve webhook (entegrasyon)
 - [x] Tatil ve izin günleri (kaynak bazlı ve işletme geneli kapalı dönemler)
 - [x] Hizmet kuralları: minimum önceden rezervasyon, maksimum ileri tarih, müşteri iptal süresi
-- [ ] SMS / WhatsApp / e-posta hatırlatma
+- [x] E-posta ve SMS bildirimleri: onay, iptal, hatırlatma (giden kutusu + yeniden deneme; SMS sağlayıcısı sahte adaptör)
+- [x] Müşteri kartı: rezervasyon geçmişi, gelme/gelmeme sayıları, KVKK anonimleştirme
+- [ ] WhatsApp kanalı, işletmenin düzenleyebileceği bildirim şablonları
 - [x] KVKK açık rıza kaydı (aydınlatma metni sürümü, zaman, IP)
 - [ ] Raporlar: doluluk oranı, iptal oranı, en yoğun saatler
 - [ ] Hazır sektör şablonları (hastane, halı saha, berber, spor salonu)
@@ -279,6 +320,8 @@ POST /api/t/sehir-poliklinigi/bookings
   saat diliminde hesaplandığı için sunucunun dilimi önemli değildir. Saat dilimi sonradan değiştirilirse mevcut
   rezervasyonların saatleri kaydırılmaz (09:00 yine 09:00 kalır).
 - Gece yarısını aşan rezervasyonlar desteklenmez.
+- Bildirim şablonları sabittir (Türkçe); işletme metni değiştiremez. SMS gerçek bir sağlayıcıya bağlı değildir.
+- Müşteri telefonun son 10 hanesiyle eşleşir; aynı numarayı paylaşan iki kişi aynı kartta görünür.
 - Kapasitesi 1'den büyük kaynaklarda, kesişen tüm rezervasyonlar birlikte sayılır. Bu temkinli
   bir yaklaşımdır; sabit seanslı grup derslerinde sonuç birebir doğrudur.
 
