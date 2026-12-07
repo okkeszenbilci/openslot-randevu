@@ -23,6 +23,11 @@ builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, O
 builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.LogSmsChannel>();
 builder.Services.AddScoped<OpenSlot.Api.Notifications.NotificationOutbox>();
 builder.Services.AddHostedService<OpenSlot.Api.Notifications.NotificationWorker>();
+// ENT-02: webhook giden kutusu ve gönderim görevi.
+builder.Services.Configure<OpenSlot.Api.Integrations.WebhookOptions>(builder.Configuration.GetSection("Webhooks"));
+builder.Services.AddScoped<OpenSlot.Api.Integrations.WebhookOutbox>();
+builder.Services.AddSingleton<OpenSlot.Api.Integrations.WebhookSender>();
+builder.Services.AddHostedService<OpenSlot.Api.Integrations.WebhookWorker>();
 
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -34,7 +39,11 @@ var tokenValidation = jwt.ValidationParameters();
 builder.Services.AddSingleton(jwt);
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddSingleton<PasswordService>();
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+// Varsayılan şema isteğe göre seçer: X-Api-Key başlığı varsa API anahtarı (ENT-01), yoksa JWT.
+builder.Services.AddAuthentication("Smart")
+    .AddPolicyScheme("Smart", "JWT veya API anahtarı", o => o.ForwardDefaultSelector = ctx =>
+        ctx.Request.Headers.ContainsKey(ApiKeyFormat.HeaderName) ? ApiKeyAuthenticationHandler.SchemeName : JwtBearerDefaults.AuthenticationScheme)
+    .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.SchemeName, null)
     .AddJwtBearer(o =>
     {
         o.MapInboundClaims = false; // claim adları token'daki gibi kalsın: sub, role, tenant_id
@@ -85,7 +94,19 @@ builder.Services.AddSwaggerGen(o =>
         Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
     };
     o.AddSecurityDefinition("Bearer", bearer);
+    // ENT-01: entegrasyonlar için API anahtarı (Ayarlar → Entegrasyon'da oluşturulur).
+    var apiKey = new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.ApiKey,
+        In = ParameterLocation.Header,
+        Name = ApiKeyFormat.HeaderName,
+        Description = "Ayarlar → Entegrasyon'da oluşturulan anahtar (osk_…)",
+        Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "ApiKey" }
+    };
+    o.AddSecurityDefinition("ApiKey", apiKey);
+    // Ayrı gereksinimler = "biri yeterli" (aynı gereksinimde ikisi birden istenirdi).
     o.AddSecurityRequirement(new OpenApiSecurityRequirement { [bearer] = Array.Empty<string>() });
+    o.AddSecurityRequirement(new OpenApiSecurityRequirement { [apiKey] = Array.Empty<string>() });
 });
 
 // Widget'ın başka sitelere gömülebilmesi için CORS (üretimde izinli alan adları ayarlanmalı).
@@ -138,5 +159,6 @@ using (var scope = app.Services.CreateScope())
 app.MapGet("/", () => Results.Redirect("/panel/"));
 app.MapAuth();
 app.MapOpenSlot();
+if (app.Configuration.GetValue<bool>("Demo:EnableNaiveEndpoint")) app.MapDemoWebhookInbox();
 
 app.Run();

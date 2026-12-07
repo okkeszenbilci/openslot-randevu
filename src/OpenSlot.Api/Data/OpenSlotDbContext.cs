@@ -18,6 +18,9 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<Consent> Consents => Set<Consent>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+    public DbSet<Webhook> Webhooks => Set<Webhook>();
+    public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -181,6 +184,37 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             // Saat değişikliği (4) birden çok kez olabileceği için kapsam dışı.
             e.HasIndex(x => new { x.BookingId, x.Kind, x.Channel }).IsUnique().HasFilter("[Kind] IN (1, 2, 3)");
             // Arka plan görevi: "zamanı gelmiş bekleyenler".
+            e.HasIndex(x => new { x.Status, x.NextAttemptAt });
+            e.HasIndex(x => new { x.TenantId, x.CreatedAt });
+        });
+
+        b.Entity<ApiKey>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Prefix).HasMaxLength(20).IsRequired();
+            e.Property(x => x.KeyHash).HasMaxLength(64).IsFixedLength().IsRequired();
+            e.Property(x => x.Scopes).HasMaxLength(200).IsRequired();
+            e.HasIndex(x => x.Prefix).IsUnique();
+            e.HasIndex(x => x.TenantId);
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Webhook>(e =>
+        {
+            e.Property(x => x.Url).HasMaxLength(500).IsRequired();
+            e.Property(x => x.Events).HasMaxLength(200).IsRequired();
+            e.HasIndex(x => x.TenantId);
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<WebhookDelivery>(e =>
+        {
+            e.Property(x => x.Status).HasConversion<byte>();
+            e.Property(x => x.Event).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Payload).IsRequired();
+            e.Property(x => x.LastError).HasMaxLength(1000);
+            e.HasOne(x => x.Webhook).WithMany().HasForeignKey(x => x.WebhookId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
             e.HasIndex(x => new { x.Status, x.NextAttemptAt });
             e.HasIndex(x => new { x.TenantId, x.CreatedAt });
         });

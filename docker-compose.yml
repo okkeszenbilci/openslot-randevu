@@ -35,6 +35,10 @@ services:
       Notifications__Email__From: "OpenSlot <bildirim@openslot.test>"
       Notifications__Sms__Provider: log
       Notifications__WorkerIntervalSeconds: "15"
+      # ENT-02: yerel demo için webhook'lar http ve yerel adreslere de gönderilebilir (örnek alıcı:
+      # http://localhost:8080/demo/webhook-inbox). Üretimde ikisi de kapalı kalmalı (yalnızca https, SSRF koruması).
+      Webhooks__AllowHttp: "true"
+      Webhooks__AllowPrivateNetworks: "true"
       TZ: "Europe/Istanbul"
     ports:
       - "5080:8080"

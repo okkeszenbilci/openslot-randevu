@@ -96,6 +96,9 @@ saf HTML/CSS/JS modülleri):
   KVKK aydınlatma metni (değiştikçe sürümü artar) ve widget'ın canlı önizlemesi.
 - **Bildirimler:** bildirimleri açıp kapatma, hatırlatma süresi (0–168 saat önce), kanal durumu, gönderim
   kaydı (durum filtresi, mesaj içeriği) ve başarısız bildirimi elle yeniden deneme.
+- **Entegrasyon** (ENT-01/02): API anahtarı oluşturma (yetki seçerek; anahtar yalnızca bir kez gösterilir, sunucuda
+  SHA-256 özeti tutulur), iptal etme ve son kullanım zamanı. Webhook ekleme/düzenleme/durdurma, "Test gönder",
+  gönderim kaydı (HTTP kodu, süre, gönderilen JSON gövde) ve başarısız gönderimi elle yeniden gönderme.
 - **Roller:** işletme sahibi her şeyi düzenler; personel kaynak, hizmet ve ayarları yalnızca görüntüler.
 - **Raporlar:** tarih aralığı (son 7/30/90 gün, bu ay, geçen ay, önümüzdeki 14 gün veya özel). Kaynak türü
   başına doluluk, iptal ve gelmeme oranı kutuları; kaynak başına doluluk çubukları; seçilen kaynak türü için
@@ -331,8 +334,62 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | POST | `/api/t/{slug}/time-offs/holidays` | 🔑 `{ "year": 2027, "keys": ["23-nisan", ...] }` seçilenleri işletme geneli kapalı dönem olarak ekler; eklenmiş olanları atlar, çakışan rezervasyonları döner |
 | GET | `/api/t/{slug}/reports/occupancy?from=…&to=…` | 👤 Doluluk: kaynak, kaynak türü ve gün bazında (açık / dolu dakika, oran). Varsayılan son 30 gün, en fazla 366 gün |
 | GET | `/api/t/{slug}/reports/activity?from=…&to=…` | 👤 Durum sayıları, iptal ve gelmeme oranları (toplam + hizmet bazında), gün × saat yoğunluğu |
+| GET/POST | `/api/t/{slug}/api-keys` | 🔑 API anahtarları / yeni anahtar `{ "name", "scopes": ["bookings:read", ...] }` (yanıttaki `key` bir kez gösterilir) |
+| POST | `/api/t/{slug}/api-keys/{id}/revoke` | 🔑 Anahtarı iptal et (hemen geçersiz olur) |
+| GET/POST | `/api/t/{slug}/webhooks` | 🔑 Webhook'lar (son gönderim durumuyla) / ekle `{ "url", "events": ["booking.created", ...], "isActive" }` |
+| PUT/DELETE | `/api/t/{slug}/webhooks/{id}` | 🔑 Düzenle / sil |
+| POST | `/api/t/{slug}/webhooks/{id}/test` | 🔑 `ping` olayı gönder |
+| GET | `/api/t/{slug}/webhooks/deliveries?webhookId=&limit=` | 🔑 Gönderim kaydı (gövde dahil) |
+| POST | `/api/t/{slug}/webhooks/deliveries/{id}/retry` | 🔑 Başarısız gönderimi yeniden kuyruğa al |
 | GET | `/api/t/{slug}/diagnostics/conflicts` | 🔑 (demo modunda 🌐) Kapasitesi aşılmış kaynak var mı? |
 | POST | `/api/t/{slug}/bookings/naive` | ⚠ Kilitsiz yöntem (sadece demo) |
+
+### API anahtarı ile erişim (ENT-01)
+
+İşletmenin kendi yazılımı panelden oluşturulan anahtarı `X-Api-Key` başlığında gönderir. Anahtar yalnızca kendi
+işletmesinde ve seçilen yetkilerle çalışır; panel yönetimi (ayarlar, kullanıcılar, anahtarlar, webhook'lar) anahtarla
+yapılamaz.
+
+| Yetki | Açtığı uç noktalar |
+|---|---|
+| `bookings:read` | `GET /bookings` |
+| `bookings:write` | `POST /bookings` (personel gibi: rıza ve günlük sınır uygulanmaz), `POST /bookings/{id}/cancel`, `/reschedule`, `PATCH /bookings/{id}/status` |
+| `customers:read` | `GET /customers`, `GET /customers/{id}` |
+| `catalog:read` | `GET /resources`, `/resource-types`, `/time-offs` |
+
+```bash
+curl -H "X-Api-Key: osk_xxxxxxxx_…" "http://localhost:5080/api/t/sehir-poliklinigi/bookings?date=2026-12-08"
+```
+
+Geçersiz veya iptal edilmiş anahtar 401, yetkisi olmayan uç nokta 403 alır.
+
+### Webhook'lar (ENT-02)
+
+`booking.created`, `booking.cancelled` ve `booking.rescheduled` olaylarında, olaya abone etkin her webhook adresine
+JSON gövdeli `POST` gönderilir (başlıklar: `X-OpenSlot-Event`, `X-OpenSlot-Delivery`):
+
+```json
+{
+  "event": "booking.created",
+  "occurredAt": "2026-12-07T09:12:44Z",
+  "tenant": "sehir-poliklinigi",
+  "data": {
+    "id": 412, "code": "XT3YKM3K", "status": "Confirmed", "serviceId": 1, "serviceName": "Genel Muayene",
+    "start": "2026-12-10T11:00:00", "end": "2026-12-10T11:20:00", "timeZone": "Europe/Istanbul",
+    "customer": { "name": "Ali Veli", "phone": "0555 123 45 67", "email": null },
+    "note": null,
+    "resources": [ { "id": 2, "name": "Dr. Ayşe Yılmaz", "quantity": 1 }, { "id": 5, "name": "Oda 101", "quantity": 1 } ]
+  }
+}
+```
+
+- Olay, rezervasyon değişikliğiyle **aynı işlemde** giden kutusuna (`WebhookDeliveries`) yazılır; arka plan görevi
+  gönderir. 2xx dışı yanıt veya zaman aşımı (10 sn) "Başarısız" olarak kaydedilir ve panelden elle yeniden gönderilir.
+- **SSRF koruması:** üretimde yalnızca `https://` adresler kabul edilir ve istek, yerel/özel ağ adreslerine
+  (127.0.0.1, 10.x, 192.168.x, 169.254.x bulut metadata…) bağlantı anında engellenir; yönlendirmeler izlenmez.
+  Yerel demoda (`docker-compose.yml`) `Webhooks__AllowHttp` ve `Webhooks__AllowPrivateNetworks` açıktır; örnek alıcı
+  `http://localhost:8080/demo/webhook-inbox` adresidir, gelenler http://localhost:5080/demo/webhook-inbox adresinde görünür.
+- HMAC imzası ve artan aralıklarla otomatik yeniden deneme (ENT-03) sonraki sürümdedir.
 
 Örnek rezervasyon isteği:
 
@@ -365,7 +422,8 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Atomik saat değişikliği (eski saat bırakılmadan yenisi kilitlenir), telefon başına günlük rezervasyon sınırı
 - [x] İşletmeyi askıya alma (platform yöneticisi)
 - [x] Kimlik doğrulama: JWT, roller (platform yöneticisi, işletme sahibi, personel), hız sınırı, hesap kilitleme
-- [ ] API anahtarı ve webhook (entegrasyon)
+- [x] API anahtarı (yetki kapsamlı, hash'li, iptal edilebilir) ve webhook (giden kutusu, gönderim kaydı, SSRF koruması)
+- [ ] Webhook HMAC imzası ve otomatik yeniden deneme
 - [x] Tatil ve izin günleri (kaynak bazlı ve işletme geneli kapalı dönemler), Türkiye resmi tatillerini tek tıkla ekleme
 - [x] Hizmet kuralları: minimum önceden rezervasyon, maksimum ileri tarih, müşteri iptal süresi
 - [x] E-posta ve SMS bildirimleri: onay, iptal, hatırlatma (giden kutusu + yeniden deneme; SMS sağlayıcısı sahte adaptör)
@@ -386,6 +444,8 @@ POST /api/t/sehir-poliklinigi/bookings
 - Dini bayram tarihleri ay takvimine göre değiştiği için `Engine/PublicHolidays.cs` içinde yıl yıl tablodadır
   (şu an 2026 ve 2027, Diyanet takvimi). Tabloda olmayan yıl için yalnızca sabit tarihli tatiller önerilir ve panel
   bunu belirtir.
+- Webhook gövdesi müşterinin adını ve telefonunu içerir (işletmenin kendi sistemine gider); adresi tanımlarken
+  alıcının güvenilir olduğundan emin olun.
 - Hatırlatma süresi içine taşınan rezervasyonda müşteri hem "saat değişti" hem hatırlatma mesajı alabilir.
 - Bildirim şablonları sabittir (Türkçe); işletme metni değiştiremez. SMS gerçek bir sağlayıcıya bağlı değildir.
 - Müşteri telefonun son 10 hanesiyle eşleşir; aynı numarayı paylaşan iki kişi aynı kartta görünür.

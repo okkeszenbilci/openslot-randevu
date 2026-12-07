@@ -332,3 +332,62 @@ public class NotificationLog
 
     public Booking? Booking { get; set; }
 }
+
+/// <summary>
+/// ENT-01: işletmenin kendi yazılımı (HBYS, CRM, ERP…) için API anahtarı. Anahtarın kendisi saklanmaz: yalnızca
+/// SHA-256 özeti ve görünür ön eki tutulur; anahtar oluşturulduğunda bir kez gösterilir. İptal edilen anahtar
+/// hemen geçersizdir (her istekte veritabanından kontrol edilir).
+/// </summary>
+public class ApiKey
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public string Name { get; set; } = "";
+    /// <summary>Anahtarın ilk kısmı (ör. "osk_3fk9q2xa"): listede tanımak ve hızlı aramak için.</summary>
+    public string Prefix { get; set; } = "";
+    /// <summary>Tam anahtarın SHA-256 özeti (onaltılık, 64 karakter).</summary>
+    public string KeyHash { get; set; } = "";
+    /// <summary>Boşlukla ayrılmış yetkiler, ör. "bookings:read bookings:write".</summary>
+    public string Scopes { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? LastUsedAt { get; set; }
+    public DateTime? RevokedAt { get; set; }
+}
+
+/// <summary>ENT-02: rezervasyon olaylarında işletmenin adresine POST gönderilir.</summary>
+public class Webhook
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public string Url { get; set; } = "";
+    /// <summary>Boşlukla ayrılmış olay adları, ör. "booking.created booking.cancelled".</summary>
+    public string Events { get; set; } = "";
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public enum WebhookDeliveryStatus : byte { Pending = 0, Sent = 1, Failed = 2 }
+
+/// <summary>
+/// ENT-02: webhook giden kutusu ve gönderim kaydı. Rezervasyon değişikliğiyle aynı işlemde eklenir; arka plan
+/// görevi gönderir. Gövde eklendiği andaki hâliyle saklanır (sonradan değişse de aynı içerik gider).
+/// </summary>
+public class WebhookDelivery
+{
+    public long Id { get; set; }
+    public int TenantId { get; set; }
+    public int WebhookId { get; set; }
+    public string Event { get; set; } = "";
+    public string Payload { get; set; } = "";
+    public WebhookDeliveryStatus Status { get; set; } = WebhookDeliveryStatus.Pending;
+    public int Attempts { get; set; }
+    /// <summary>UTC; bekleyen kayıt bu zamandan sonra gönderilir.</summary>
+    public DateTime NextAttemptAt { get; set; } = DateTime.UtcNow;
+    public int? ResponseStatus { get; set; }
+    public int? DurationMs { get; set; }
+    public string? LastError { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? SentAt { get; set; }
+
+    public Webhook? Webhook { get; set; }
+}

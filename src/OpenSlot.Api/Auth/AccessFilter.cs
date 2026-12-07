@@ -14,6 +14,11 @@ public static class AccessCheck
     /// <summary>Erişim varsa null, yoksa 401/403 sonucu döner. tenantScoped ise TenantFilter'dan sonra çağrılmalı.</summary>
     public static async Task<IResult?> CheckAsync(HttpContext http, IReadOnlyCollection<UserRole> roles, bool tenantScoped)
     {
+        if (http.Items.ContainsKey(ApiKeyAuthenticationHandler.InvalidKeyItem))
+            return Results.Json(new { error = "API anahtarı geçersiz veya iptal edilmiş." }, statusCode: StatusCodes.Status401Unauthorized);
+        if (http.User.FindFirst(Claims.ApiKeyId) is { } apiKey)
+            return CheckApiKey(http, apiKey.Value, tenantScoped);
+
         if (!int.TryParse(http.User.FindFirst(Claims.UserId)?.Value, out var userId))
             return Results.Json(new { error = "Bu işlem için giriş yapmalısınız." }, statusCode: StatusCodes.Status401Unauthorized);
 
@@ -35,6 +40,23 @@ public static class AccessCheck
         return null;
     }
 
+    /// <summary>
+    /// ENT-01: API anahtarı yalnızca kendi işletmesinde, uç noktanın <see cref="ApiScopeMetadata"/> ile bildirdiği
+    /// yetki anahtarda varsa geçer. Panel yönetimi (kullanıcılar, ayarlar, anahtarlar…) API anahtarına kapalıdır.
+    /// </summary>
+    private static IResult? CheckApiKey(HttpContext http, string apiKeyId, bool tenantScoped)
+    {
+        var scope = http.GetEndpoint()?.Metadata.GetMetadata<ApiScopeMetadata>()?.Scope;
+        if (!tenantScoped || scope is null)
+            return Results.Json(new { error = "Bu uç nokta API anahtarıyla kullanılamaz." }, statusCode: StatusCodes.Status403Forbidden);
+        if (http.User.FindFirst(Claims.TenantId)?.Value != http.TenantId().ToString())
+            return Results.Json(new { error = "API anahtarı bu işletmeye ait değil." }, statusCode: StatusCodes.Status403Forbidden);
+        if (!http.User.HasClaim(Claims.Scope, scope))
+            return Results.Json(new { error = $"API anahtarının '{scope}' yetkisi yok." }, statusCode: StatusCodes.Status403Forbidden);
+        http.Items["ApiKeyId"] = int.Parse(apiKeyId);
+        return null;
+    }
+
     public static int UserId(this HttpContext http) => (int)http.Items["UserId"]!;
 }
 
@@ -49,6 +71,10 @@ public static class AccessExtensions
     /// <summary>/api/t/{slug} altındaki uç nokta: yalnızca o işletmenin verilen rollerdeki kullanıcıları (ve platform yöneticisi).</summary>
     public static RouteHandlerBuilder RequireTenantRole(this RouteHandlerBuilder b, params UserRole[] roles) =>
         b.RequireAuthorization().AddEndpointFilter(new AccessFilter(roles, tenantScoped: true));
+
+    /// <summary>ENT-01: uç nokta, bu yetkiye sahip API anahtarıyla da kullanılabilir.</summary>
+    public static RouteHandlerBuilder AllowApiKey(this RouteHandlerBuilder b, string scope) =>
+        b.WithMetadata(new ApiScopeMetadata(scope));
 
     /// <summary>İşletmeden bağımsız uç nokta: yalnızca verilen roller.</summary>
     public static RouteHandlerBuilder RequireRole(this RouteHandlerBuilder b, params UserRole[] roles) =>

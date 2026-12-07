@@ -63,7 +63,8 @@ public record SlotDto(DateTime Start, DateTime End);
 /// (<see cref="TryAssign"/>), böylece "listede boş görünüyordu ama alınamadı" durumu
 /// yalnızca gerçek bir yarış durumunda oluşur.
 /// </summary>
-public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, TimeProvider clock, NotificationOutbox notifications)
+public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, TimeProvider clock, NotificationOutbox notifications,
+    Integrations.WebhookOutbox webhooks)
 {
     private const int MaxDeadlockRetries = 3;
 
@@ -181,6 +182,10 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
             db.Consents.Add(new Consent { TenantId = tenantId, Booking = booking, TextVersion = consent.TextVersion, IpAddress = consent.IpAddress });
         await notifications.EnqueueAsync(booking, NotificationKind.BookingCreated, ct);
         await db.SaveChangesAsync(ct);
+        // Webhook gövdesi rezervasyon numarasını içerdiği için kayıttan sonra eklenir; aynı işlem içinde kalır
+        // (commit'ten önce), yani rezervasyon ve webhook ya birlikte kaydedilir ya hiç.
+        await webhooks.EnqueueAsync(booking, Integrations.WebhookEvents.BookingCreated, ct);
+        if (db.ChangeTracker.HasChanges()) await db.SaveChangesAsync(ct);
 
         if (tx is not null)
             await tx.CommitAsync(ct);
@@ -210,6 +215,8 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
     /// <summary>Geçmiş rezervasyonun iptali için müşteriye mesaj gitmez.</summary>
     private async Task EnqueueCancelNoticeAsync(int tenantId, Domain.Booking booking, CancellationToken ct)
     {
+        // Webhook her iptalde gider (işletmenin sistemi geçmiş kaydı da güncellesin); müşteriye mesaj yalnızca ileri tarihliyse.
+        await webhooks.EnqueueAsync(booking, Integrations.WebhookEvents.BookingCancelled, ct);
         if (booking.Start > await NowAsync(tenantId, ct))
             await notifications.EnqueueAsync(booking, NotificationKind.BookingCancelled, ct);
     }
@@ -315,6 +322,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         booking.End = newEnd;
         booking.Resources = assignment.Select(a => new BookingResource { BookingId = booking.Id, ResourceId = a.ResourceId, Quantity = a.Quantity }).ToList();
         await notifications.EnqueueAsync(booking, NotificationKind.BookingRescheduled, ct);
+        await webhooks.EnqueueAsync(booking, Integrations.WebhookEvents.BookingRescheduled, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return BookingResult.Ok(booking);

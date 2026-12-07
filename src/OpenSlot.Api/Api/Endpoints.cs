@@ -105,6 +105,7 @@ public static class Endpoints
         t.MapCustomers();
         t.MapNotifications();
         t.MapReports();
+        t.MapIntegrations();
 
         // İŞL-03: işletme ayarları. Personel görebilir, yalnızca işletme sahibi değiştirir.
         t.MapGet("/settings", async (HttpContext http, OpenSlotDbContext db) =>
@@ -208,7 +209,7 @@ public static class Endpoints
                     x.Id, x.Name,
                     ResourceCount = x.Resources.Count,
                     ServiceCount = db.ServiceRequirements.Count(r => r.ResourceTypeId == x.Id)
-                }).ToListAsync()).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+                }).ToListAsync()).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner, UserRole.Staff).AllowApiKey(ApiScopes.CatalogRead);
 
         t.MapPost("/resource-types", async (CreateResourceTypeDto dto, HttpContext http, OpenSlotDbContext db) =>
         {
@@ -263,7 +264,7 @@ public static class Endpoints
                     x.Description, x.SortOrder,
                     WorkingHours = x.WorkingHours.OrderBy(w => w.DayOfWeek).ThenBy(w => w.StartTime)
                         .Select(w => new WorkingHourDto(w.DayOfWeek, w.StartTime, w.EndTime)).ToList()
-                }).ToListAsync()).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+                }).ToListAsync()).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner, UserRole.Staff).AllowApiKey(ApiScopes.CatalogRead);
 
         t.MapPost("/resources", async (CreateResourceDto dto, HttpContext http, OpenSlotDbContext db) =>
         {
@@ -486,8 +487,11 @@ public static class Endpoints
         t.MapPost("/bookings", async (BookingRequest req, HttpContext http, BookingEngine engine, OpenSlotDbContext db) =>
         {
             ConsentInfo? consent = null;
-            var isStaff = await AccessCheck.CheckAsync(http, [UserRole.Owner, UserRole.Staff], tenantScoped: true) is null;
-            if (!isStaff)
+            // Personel veya bookings:write yetkili API anahtarı: rıza ve günlük sınır uygulanmaz (müşteri adına giriş).
+            var denied = await AccessCheck.CheckAsync(http, [UserRole.Owner, UserRole.Staff], tenantScoped: true);
+            var viaApiKey = http.Items.ContainsKey(ApiKeyAuthenticationHandler.InvalidKeyItem) || http.User.HasClaim(c => c.Type == Claims.ApiKeyId);
+            if (denied is not null && viaApiKey) return denied; // anahtar geçersiz veya yetkisiz: müşteri gibi devam etmesin
+            if (denied is not null)
             {
                 var version = await db.Tenants.Where(x => x.Id == http.TenantId()).Select(x => x.PrivacyNoticeVersion).FirstAsync();
                 if (req.ConsentVersion != version)
@@ -502,7 +506,7 @@ public static class Endpoints
                 consent = new ConsentInfo(version, ip?.ToString());
             }
             return ToHttp(await engine.CreateAsync(http.TenantId(), req, consent));
-        }).WithTags("Rezervasyon").RequireRateLimiting(RateLimits.PublicWrite);
+        }).WithTags("Rezervasyon").RequireRateLimiting(RateLimits.PublicWrite).AllowApiKey(ApiScopes.BookingsWrite);
 
         // Demo modu: kilitsiz uç nokta açılır ve yük testinin kullandığı teşhis uç noktası girişsiz çalışır.
         var demoMode = app.Configuration.GetValue<bool>("Demo:EnableNaiveEndpoint");
@@ -548,12 +552,12 @@ public static class Endpoints
                 http.Response.Headers["X-Truncated"] = "true";
             }
             return Results.Ok(rows);
-        }).WithTags("Rezervasyon").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+        }).WithTags("Rezervasyon").RequireTenantRole(UserRole.Owner, UserRole.Staff).AllowApiKey(ApiScopes.BookingsRead);
 
         // İşletme/personel iptali: iptal politikası uygulanmaz (K10). Kimlik doğrulama gelince personele kısıtlanacak.
         t.MapPost("/bookings/{id:int}/cancel", async (int id, HttpContext http, BookingEngine engine) =>
             await engine.CancelAsync(http.TenantId(), id) ? Results.NoContent() : Results.NotFound())
-            .WithTags("Rezervasyon").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+            .WithTags("Rezervasyon").RequireTenantRole(UserRole.Owner, UserRole.Staff).AllowApiKey(ApiScopes.BookingsWrite);
 
         // REZ-08: Tamamlandı / Gelmedi. Yalnızca başlangıç saati geldikten sonra; iptal edilmiş rezervasyon değiştirilemez.
         t.MapMethods("/bookings/{id:int}/status", ["PATCH"], async (int id, UpdateBookingStatusDto dto, HttpContext http, BookingEngine engine) =>
@@ -561,12 +565,12 @@ public static class Endpoints
             var (found, error) = await engine.UpdateStatusAsync(http.TenantId(), id, dto.Status);
             if (!found) return Results.NotFound(new { error = "Rezervasyon bulunamadı." });
             return error is null ? Results.NoContent() : Results.Conflict(new { error });
-        }).WithTags("Rezervasyon").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+        }).WithTags("Rezervasyon").RequireTenantRole(UserRole.Owner, UserRole.Staff).AllowApiKey(ApiScopes.BookingsWrite);
 
         // REZ-07: personel saat değişikliği (atomik). Rezervasyon kodu değişmez.
         t.MapPost("/bookings/{id:int}/reschedule", async (int id, RescheduleDto dto, HttpContext http, BookingEngine engine) =>
             ToHttp(await engine.RescheduleAsync(http.TenantId(), id, dto.Start, dto.PreferredResourceIds), created: false))
-            .WithTags("Rezervasyon").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+            .WithTags("Rezervasyon").RequireTenantRole(UserRole.Owner, UserRole.Staff).AllowApiKey(ApiScopes.BookingsWrite);
 
         // REZ-07: müşteri kod + telefonla saatini değiştirir; iptal süresi (K10) geçmemiş olmalı.
         t.MapPost("/bookings/customer-reschedule", async (CustomerRescheduleDto dto, HttpContext http, BookingEngine engine) =>
@@ -606,7 +610,7 @@ public static class Endpoints
             return await q.OrderBy(x => x.Start)
                 .Select(x => new TimeOffView(x.Id, x.ResourceId, x.Resource != null ? x.Resource.Name : null, x.Start, x.End, x.Reason))
                 .ToListAsync();
-        }).WithTags("Kapalı dönemler").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+        }).WithTags("Kapalı dönemler").RequireTenantRole(UserRole.Owner, UserRole.Staff).AllowApiKey(ApiScopes.CatalogRead);
 
         t.MapPost("/time-offs", async (CreateTimeOffDto dto, HttpContext http, OpenSlotDbContext db) =>
         {

@@ -43,7 +43,7 @@ public static class CustomerEndpoints
             var total = await query.CountAsync();
             var items = await query.Skip(skip).Take(size).Select(Summary(now)).ToListAsync();
             return Results.Ok(new CustomerListView(total, items));
-        }).WithTags("Müşteriler").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+        }).WithTags("Müşteriler").RequireTenantRole(UserRole.Owner, UserRole.Staff).AllowApiKey(ApiScopes.CustomersRead);
 
         // Kart: özet sayılar + tüm rezervasyon geçmişi (yeniden eskiye).
         t.MapGet("/customers/{id:int}", async (int id, HttpContext http, OpenSlotDbContext db) =>
@@ -64,7 +64,7 @@ public static class CustomerEndpoints
                 .ToListAsync();
             var consents = await db.Consents.CountAsync(c => c.TenantId == tid && c.Booking!.CustomerId == id);
             return Results.Ok(new CustomerCardView(summary, dates.CreatedAt, dates.AnonymizedAt, consents, bookings));
-        }).WithTags("Müşteriler").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+        }).WithTags("Müşteriler").RequireTenantRole(UserRole.Owner, UserRole.Staff).AllowApiKey(ApiScopes.CustomersRead);
 
         // Ad / e-posta düzeltme. Geçmiş rezervasyonlardaki ad, alındığı haliyle kalır.
         t.MapPut("/customers/{id:int}", async (int id, UpdateCustomerDto dto, HttpContext http, OpenSlotDbContext db) =>

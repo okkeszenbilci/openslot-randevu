@@ -468,3 +468,15 @@ details.more summary { cursor: pointer; font-weight: 700; color: var(--primary-d
   border: 1px solid var(--border); border-radius: 10px; }
 .holiday-list label.is-done { opacity: .6; }
 .holiday-list small { color: var(--muted); }
+
+/* Ayarlar → Entegrasyon (ENT-01/02) */
+.code-sample { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; background: #1e1b3a; color: #f5d0fe;
+  padding: .6rem .8rem; border-radius: 10px; overflow-x: auto; white-space: pre; margin: 0 0 .9rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .3rem; }
+.check-list { display: flex; flex-direction: column; gap: .45rem; }
+.check-list .check { white-space: normal; align-items: flex-start; }
+.check-list .check input { margin-top: .15rem; }
+.url-cell { max-width: 320px; overflow-wrap: anywhere; font-size: .85rem; }
+.key-row { display: flex; gap: .5rem; align-items: center; }
+.key-row input { flex: 1; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }

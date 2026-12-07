@@ -66,6 +66,10 @@ public sealed class ApiFixture : IAsyncLifetime
         env["RateLimit__PublicReadPerMinute"] = "100000";
         env["RateLimit__PublicWritePerMinute"] = "100000";
         env["Logging__LogLevel__Default"] = "Warning";
+        // ENT-02: testteki webhook alıcısı yerel bir HttpListener (http, 127.0.0.1).
+        env["Webhooks__AllowHttp"] = "true";
+        env["Webhooks__AllowPrivateNetworks"] = "true";
+        env["Webhooks__WorkerIntervalSeconds"] = "1";
 
         _api = Process.Start(psi)!;
         _api.OutputDataReceived += (_, e) => { lock (_log) _log.AppendLine(e.Data); };
@@ -103,7 +107,7 @@ public sealed class ApiFixture : IAsyncLifetime
     /// <summary>Sunucu çıktısı: başarısız testte nedeni görmek için.</summary>
     public string ServerLog { get { lock (_log) return _log.ToString(); } }
 
-    private static int FreePort()
+    public static int FreePort()
     {
         var l = new TcpListener(IPAddress.Loopback, 0);
         l.Start();

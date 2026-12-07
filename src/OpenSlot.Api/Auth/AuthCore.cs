@@ -43,6 +43,9 @@ public static class Claims
     public const string Email = "email";
     public const string Role = "role";
     public const string TenantId = "tenant_id";
+    /// <summary>ENT-01: istek bir API anahtarıyla geldiyse anahtarın kimliği ve yetkileri.</summary>
+    public const string ApiKeyId = "api_key_id";
+    public const string Scope = "scope";
 }
 
 public class TokenService(JwtOptions options, TimeProvider clock)
