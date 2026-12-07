@@ -1,0 +1,204 @@
+// Raporlar: kaynak doluluğu (RAP-01), iptal ve gelmeme oranları (RAP-02), gün × saat yoğunluğu (RAP-03).
+// Grafikler saf HTML/CSS: boyutlar CSSOM ile atanır (CSP satır içi stile izin vermez).
+import { api, tenantPath, qs } from './api.js';
+import { h, replace, css } from './dom.js';
+import { today, addDays, fmtDate, DAY_SHORT, DAY_NAMES, pad } from './time.js';
+
+const pct = new Intl.NumberFormat('tr-TR', { style: 'percent', maximumFractionDigits: 0 });
+const num = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
+const fmtPct = v => v == null ? '—' : pct.format(v);
+const hours = min => num.format(min / 60);
+
+const PRESETS = [
+  ['last7', 'Son 7 gün', t => [addDays(t, -6), t]],
+  ['last30', 'Son 30 gün', t => [addDays(t, -29), t]],
+  ['last90', 'Son 90 gün', t => [addDays(t, -89), t]],
+  ['thisMonth', 'Bu ay', t => [t.slice(0, 8) + '01', t]],
+  ['lastMonth', 'Geçen ay', t => { const end = addDays(t.slice(0, 8) + '01', -1); return [end.slice(0, 8) + '01', end]; }],
+  ['next14', 'Önümüzdeki 14 gün', t => [t, addDays(t, 13)]],
+  ['custom', 'Özel aralık', null]
+];
+
+const view = { preset: 'last30', from: null, to: null, typeId: null };
+
+export async function renderReports(main) {
+  const preset = h('select', { 'aria-label': 'Tarih aralığı' }, PRESETS.map(([k, l]) => h('option', { value: k }, l)));
+  preset.value = view.preset;
+  const from = h('input', { type: 'date', 'aria-label': 'Başlangıç' });
+  const to = h('input', { type: 'date', 'aria-label': 'Bitiş' });
+  const body = h('div', { class: 'report', 'aria-live': 'polite' });
+
+  const applyPreset = () => {
+    const p = PRESETS.find(([k]) => k === view.preset);
+    if (p?.[2]) [view.from, view.to] = p[2](today());
+    from.value = view.from; to.value = view.to;
+  };
+  applyPreset();
+
+  preset.addEventListener('change', () => { view.preset = preset.value; if (view.preset !== 'custom') { applyPreset(); load(); } });
+  for (const input of [from, to]) input.addEventListener('change', () => {
+    if (!from.value || !to.value) return;
+    view.preset = 'custom'; preset.value = 'custom';
+    view.from = from.value; view.to = to.value;
+    load();
+  });
+
+  main.append(
+    h('div', { class: 'page-head' }, h('h1', {}, 'Raporlar'), h('div', { class: 'toolbar' }, preset, from, h('span', { class: 'muted' }, '–'), to)),
+    body);
+
+  let req = 0;
+  async function load() {
+    const mine = ++req;
+    body.setAttribute('aria-busy', 'true');
+    try {
+      const q = qs({ from: view.from, to: view.to });
+      const [occ, act] = await Promise.all([
+        api(tenantPath(`/reports/occupancy${q}`)),
+        api(tenantPath(`/reports/activity${q}`))]);
+      if (mine !== req) return;
+      replace(body, render(occ, act));
+    } catch (ex) {
+      if (mine === req) replace(body, h('p', { class: 'form-error' }, ex.message));
+    } finally {
+      if (mine === req) body.removeAttribute('aria-busy');
+    }
+  }
+
+  await load();
+}
+
+function render(occ, act) {
+  const t = act.totals;
+  const tile = (label, value, sub, cls = '') => h('div', { class: `stat ${cls}` }, h('strong', {}, value), h('span', {}, label),
+    sub ? h('small', {}, sub) : null);
+
+  const kpis = h('div', { class: 'stats' },
+    tile('Rezervasyon', String(t.total), t.confirmed ? `${t.confirmed} onaylı bekliyor` : null),
+    occ.types.map(x => {
+      // Kapasiteli kaynakta süre birim ile çarpılır (20 çift krampon × 1 saat = 20 birim-saat).
+      const unit = occ.resources.some(r => r.typeId === x.id && r.capacity > 1) ? 'birim-saat' : 'saat';
+      return tile(`${x.name} doluluğu`, fmtPct(x.rate), `${hours(x.bookedMinutes)} / ${hours(x.availableMinutes)} ${unit}`);
+    }),
+    tile('İptal oranı', fmtPct(t.cancelRate), `${t.cancelled} iptal`),
+    tile('Gelmeme oranı', fmtPct(t.noShowRate), `${t.noShow} / ${t.completed + t.noShow} sonuçlanan`, t.noShowRate > 0.1 ? 'stat-warn' : ''));
+
+  return [
+    kpis,
+    h('div', { class: 'report-grid' },
+      h('section', { class: 'card' }, h('h2', {}, 'Kaynak doluluğu'),
+        h('p', { class: 'hint' }, 'Dolu süre / çalışma süresi (kapalı dönemler düşülür). Kapasiteli kaynakta birim × saat üzerinden (20 kişilik salonda 5 kişi = %25). İptaller sayılmaz.'),
+        resourceBars(occ.resources)),
+      h('section', { class: 'card' }, dailyChart(occ))),
+    h('section', { class: 'card' }, h('h2', {}, 'Yoğunluk: gün × saat'),
+      h('p', { class: 'hint' }, 'Hücre, o gün ve saatte ortalama kaç rezervasyonun sürdüğünü gösterir. Koyu = yoğun.'),
+      heatmap(act.heatmap)),
+    h('section', { class: 'card' }, h('h2', {}, 'İptal ve gelmeme (hizmete göre)'),
+      h('p', { class: 'hint' }, 'İptal oranı tüm rezervasyonlara, gelmeme oranı sonucu işaretlenenlere (geldi + gelmedi) göre.'),
+      statusTable(act))
+  ];
+}
+
+// ---------------------------------------------------------------- RAP-01: kaynak başına yatay çubuk
+function resourceBars(rows) {
+  if (!rows.length) return h('p', { class: 'empty' }, 'Kaynak yok.');
+  return h('div', { class: 'hbars', role: 'list' }, rows.map(r => {
+    const fill = css(h('span', { class: 'hbar-fill' }), { '--v': String(Math.min(1, r.rate ?? 0)) });
+    return h('div', { class: `hbar${r.isActive ? '' : ' is-inactive'}`, role: 'listitem',
+      title: `${r.name}: ${fmtPct(r.rate)} · ${hours(r.bookedMinutes)} / ${hours(r.availableMinutes)} ${r.capacity > 1 ? 'birim-saat' : 'saat'} dolu` },
+      h('span', { class: 'hbar-label' }, h('strong', {}, r.name),
+        h('small', {}, r.capacity > 1 ? `${r.typeName} · kapasite ${r.capacity}` : r.typeName)),
+      h('span', { class: 'hbar-track' }, fill),
+      h('span', { class: 'hbar-value' }, fmtPct(r.rate)));
+  }));
+}
+
+// ---------------------------------------------------------------- RAP-01: günlük doluluk (seçilen tür)
+function dailyChart(occ) {
+  const wrap = h('div', {});
+  if (!occ.types.length) return [h('h2', {}, 'Günlük doluluk'), h('p', { class: 'empty' }, 'Kaynak yok.')];
+  if (!occ.types.some(x => x.id === view.typeId)) view.typeId = occ.types[0].id;
+
+  const select = occ.types.length > 1
+    ? h('select', { 'aria-label': 'Kaynak türü' }, occ.types.map(x => h('option', { value: x.id }, x.name)))
+    : null;
+  if (select) {
+    select.value = String(view.typeId);
+    select.addEventListener('change', () => { view.typeId = Number(select.value); draw(); });
+  }
+
+  function draw() {
+    const typeName = occ.types.find(x => x.id === view.typeId)?.name ?? '';
+    const points = occ.daily.map(d => ({ date: d.date, bookings: d.bookings, rate: d.types.find(x => x.typeId === view.typeId)?.rate ?? null }));
+    const every = Math.ceil(points.length / 10);
+    const todayStr = today();
+
+    const cols = points.map((p, i) => {
+      const label = `${fmtDate(p.date, { year: false })}: ${p.rate == null ? 'kapalı' : `${fmtPct(p.rate)} dolu`} · ${p.bookings} rezervasyon`;
+      const bar = p.rate == null
+        ? h('span', { class: 'col-closed' })
+        : css(h('span', { class: `col-bar${p.date > todayStr ? ' is-future' : ''}` }), { '--v': String(Math.min(1, p.rate)) });
+      return h('div', { class: 'col', title: label, 'aria-label': label, role: 'img' }, bar,
+        h('span', { class: 'col-x' }, i % every === 0 ? `${Number(p.date.slice(8))}.${p.date.slice(5, 7)}` : ''));
+    });
+
+    const table = h('table', { class: 'table' },
+      h('thead', {}, h('tr', {}, ['Tarih', `${typeName} doluluğu`, 'Rezervasyon'].map(x => h('th', { scope: 'col' }, x)))),
+      h('tbody', {}, points.map(p => h('tr', {}, h('td', {}, fmtDate(p.date)), h('td', {}, p.rate == null ? 'Kapalı' : fmtPct(p.rate)),
+        h('td', {}, String(p.bookings))))));
+
+    replace(wrap,
+      h('div', { class: 'col-chart' },
+        h('div', { class: 'col-y', 'aria-hidden': 'true' }, ['%100', '%50', '%0'].map(x => h('span', {}, x))),
+        h('div', { class: 'col-plot' }, cols)),
+      h('p', { class: 'hint' }, 'Açık renkli sütunlar ileri tarih (şimdiye kadar alınan rezervasyonlar). Boş günler kapalı.'),
+      h('details', { class: 'table-details' }, h('summary', {}, 'Tablo olarak göster'), h('div', { class: 'table-wrap' }, table)));
+  }
+  draw();
+
+  return [h('div', { class: 'page-head' }, h('h2', {}, 'Günlük doluluk'), select), wrap];
+}
+
+// ---------------------------------------------------------------- RAP-03: ısı haritası (Pzt..Paz × saat)
+function heatmap(grid) {
+  const active = grid.flatMap(row => row.map((v, hIdx) => v > 0 ? hIdx : null)).filter(x => x != null);
+  if (!active.length) return h('p', { class: 'empty' }, 'Bu aralıkta rezervasyon yok.');
+  const first = Math.min(...active), last = Math.max(...active);
+  const max = Math.max(...grid.flat());
+  const hoursRange = Array.from({ length: last - first + 1 }, (_, i) => first + i);
+  const dayName = i => DAY_NAMES[(i + 1) % 7];
+
+  const head = h('div', { class: 'heat-row heat-head', 'aria-hidden': 'true' }, h('span', {}),
+    hoursRange.map(hr => h('span', { class: 'heat-x' }, pad(hr))));
+  const rows = grid.map((row, d) => h('div', { class: 'heat-row' },
+    h('span', { class: 'heat-y' }, DAY_SHORT[(d + 1) % 7]),
+    hoursRange.map(hr => {
+      const v = row[hr];
+      const label = `${dayName(d)} ${pad(hr)}:00–${pad(hr + 1)}:00 · ortalama ${num.format(v)} rezervasyon`;
+      return css(h('span', { class: `heat-cell${v > 0 ? '' : ' is-zero'}`, title: label, 'aria-label': label, role: 'img' }),
+        { '--v': String(max ? v / max : 0) });
+    })));
+  css(head, { '--cols': String(hoursRange.length) });
+  for (const r of rows) css(r, { '--cols': String(hoursRange.length) });
+
+  return [
+    h('div', { class: 'heatmap' }, head, rows),
+    h('div', { class: 'heat-legend' }, h('span', {}, 'Az'), h('span', { class: 'heat-scale', 'aria-hidden': 'true' }),
+      h('span', {}, `Çok (en yoğun: ortalama ${num.format(max)})`))
+  ];
+}
+
+// ---------------------------------------------------------------- RAP-02: durumlar ve oranlar
+function statusTable(act) {
+  const row = (c, strong = false) => h('tr', { class: strong ? 'row-total' : '' },
+    h('td', {}, strong ? h('strong', {}, c.name) : c.name),
+    [c.total, c.completed, c.noShow, c.cancelled, c.confirmed].map(v => h('td', { class: 'num' }, String(v))),
+    h('td', { class: 'num' }, fmtPct(c.cancelRate)),
+    h('td', { class: 'num' }, c.noShowRate > 0.1 ? h('span', { class: 'chip st-noshow' }, fmtPct(c.noShowRate)) : fmtPct(c.noShowRate)));
+  if (!act.services.length) return h('p', { class: 'empty' }, 'Bu aralıkta rezervasyon yok.');
+  return h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
+    h('thead', {}, h('tr', {}, ['Hizmet', 'Rezervasyon', 'Geldi', 'Gelmedi', 'İptal', 'Onaylı', 'İptal oranı', 'Gelmeme oranı']
+      .map((x, i) => h('th', { scope: 'col', class: i ? 'num' : '' }, x)))),
+    h('tbody', {}, act.services.map(c => row(c))),
+    h('tfoot', {}, row(act.totals, true))));
+}

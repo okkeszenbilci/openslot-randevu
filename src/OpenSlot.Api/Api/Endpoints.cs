@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using OpenSlot.Api.Auth;
 using OpenSlot.Api.Engine;
 using OpenSlot.Api.Notifications;
+using OpenSlot.Api.Templates;
 using OpenSlot.Api.Data;
 using OpenSlot.Api.Domain;
 
@@ -19,12 +20,24 @@ public static class Endpoints
             await db.Tenants.AsNoTracking().Select(t => new { t.Id, t.Name, t.Slug }).ToListAsync())
             .RequireRole(UserRole.PlatformAdmin);
 
+        // İŞL-05: yeni işletme için hazır sektör şablonları (özet: ne oluşturulacağı).
+        tenants.MapGet("/templates", () => SectorTemplates.All.Select(x => new
+        {
+            x.Key, x.Name, x.Icon, x.Description,
+            Types = x.Types,
+            Resources = x.Resources.Select(r => r.Capacity > 1 ? $"{r.Name} ({r.Capacity})" : r.Name),
+            Services = x.Services.Select(s => $"{s.Name} · {s.DurationMinutes} dk")
+        })).RequireRole(UserRole.PlatformAdmin);
+
         tenants.MapPost("/", async (CreateTenantDto dto, OpenSlotDbContext db, PasswordService passwords) =>
         {
             if (string.IsNullOrWhiteSpace(dto.Name) || dto.Name.Trim().Length > 200)
                 return Results.BadRequest(new { error = "İşletme adı zorunlu (en fazla 200 karakter)." });
             if (Validation.ValidateSlug(dto.Slug) is { } slugError)
                 return Results.BadRequest(new { error = slugError });
+            var template = SectorTemplates.Find(dto.Template);
+            if (!string.IsNullOrWhiteSpace(dto.Template) && template is null)
+                return Results.BadRequest(new { error = "Bilinmeyen sektör şablonu." });
             var slug = dto.Slug.Trim().ToLowerInvariant();
             if (await db.Tenants.AnyAsync(t => t.Slug == slug))
                 return Results.Conflict(new { error = "Bu kısa ad zaten kullanılıyor." });
@@ -46,6 +59,7 @@ public static class Endpoints
             // İşletme ve sahibi birlikte oluşur ya da hiçbiri oluşmaz.
             await using var tx = await db.Database.BeginTransactionAsync();
             var t = new Tenant { Name = dto.Name.Trim(), Slug = slug };
+            template?.ApplyTo(t);
             db.Tenants.Add(t);
             await db.SaveChangesAsync();
 
@@ -69,6 +83,7 @@ public static class Endpoints
         t.MapUsers();
         t.MapCustomers();
         t.MapNotifications();
+        t.MapReports();
 
         // İŞL-03: işletme ayarları. Personel görebilir, yalnızca işletme sahibi değiştirir.
         t.MapGet("/settings", async (HttpContext http, OpenSlotDbContext db) =>

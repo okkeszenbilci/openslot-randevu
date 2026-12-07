@@ -1,0 +1,198 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Diagnostics;
+using System.Net.Sockets;
+using System.Text;
+using Microsoft.Data.SqlClient;
+using Testcontainers.MsSql;
+
+namespace OpenSlot.IntegrationTests;
+
+/// <summary>
+/// Entegrasyon testi ortamı: Testcontainers ile gerçek bir SQL Server 2022 kapsayıcısı açılır; API, derlenmiş haliyle
+/// ayrı bir süreçte gerçek Kestrel sunucusuyla (rastgele bir yerel portta) bu veritabanına bağlanarak başlatılır.
+/// Migration'lar açılışta uygulanır. Tüm testler aynı sunucuyu paylaşır; her test kendi işletmesini (benzersiz slug)
+/// açtığı için birbirini etkilemez. Docker çalışıyor olmalı.
+/// </summary>
+public sealed class ApiFixture : IAsyncLifetime
+{
+    // Yalnızca bu test ortamına ait değerler.
+    public const string AdminEmail = "admin@integration.test";
+    public const string AdminPassword = "Admin2026test";
+    public const string OwnerPassword = "Owner2026test";
+
+    private readonly MsSqlContainer _db = new MsSqlBuilder().WithImage("mcr.microsoft.com/mssql/server:2022-latest").Build();
+    private Process? _api;
+    private readonly StringBuilder _log = new();
+    private Uri _baseUri = null!;
+    private int _seq;
+
+    public static readonly TimeZoneInfo Istanbul = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
+
+    public async Task InitializeAsync()
+    {
+        await _db.StartAsync();
+        var cs = new SqlConnectionStringBuilder(_db.GetConnectionString())
+            { InitialCatalog = "OpenSlotIntegration", TrustServerCertificate = true }.ConnectionString;
+
+        var port = FreePort();
+        _baseUri = new Uri($"http://127.0.0.1:{port}");
+        var projectDir = FindProjectDir();
+        var dll = Path.Combine(AppContext.BaseDirectory, "OpenSlot.Api.dll");
+
+        var psi = new ProcessStartInfo("dotnet", $"\"{dll}\"")
+        {
+            WorkingDirectory = projectDir, // wwwroot ve appsettings buradan okunur
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false
+        };
+        var env = psi.Environment;
+        env["ASPNETCORE_ENVIRONMENT"] = "Development";
+        env["ASPNETCORE_URLS"] = _baseUri.ToString();
+        env["DOTNET_ROLL_FORWARD"] = "Major";
+        env["ConnectionStrings__OpenSlot"] = cs;
+        env["Demo__Seed"] = "false";
+        env["Demo__EnableNaiveEndpoint"] = "false";
+        env["Jwt__Key"] = "integration-test-only-signing-key-0123456789-abcdefghijklmnop";
+        env["Bootstrap__AdminEmail"] = AdminEmail;
+        env["Bootstrap__AdminPassword"] = AdminPassword;
+        env["Notifications__WorkerEnabled"] = "false"; // giden kutusu doğrudan kontrol edilir
+        env["Notifications__Sms__Provider"] = "log";
+        env["Notifications__Email__Host"] = "";
+        env["RateLimit__LoginPerMinute"] = "100000";
+        env["RateLimit__PublicReadPerMinute"] = "100000";
+        env["RateLimit__PublicWritePerMinute"] = "100000";
+        env["Logging__LogLevel__Default"] = "Warning";
+
+        _api = Process.Start(psi)!;
+        _api.OutputDataReceived += (_, e) => { lock (_log) _log.AppendLine(e.Data); };
+        _api.ErrorDataReceived += (_, e) => { lock (_log) _log.AppendLine(e.Data); };
+        _api.BeginOutputReadLine();
+        _api.BeginErrorReadLine();
+
+        // Sunucu hazır olana kadar bekle (migration dahil).
+        using var probe = Anonymous();
+        for (var i = 0; i < 120; i++)
+        {
+            if (_api.HasExited) break;
+            try
+            {
+                var res = await probe.GetAsync("/api/t/hazir-mi/widget");
+                if (res.StatusCode == HttpStatusCode.NotFound) return;
+            }
+            catch (HttpRequestException) { /* henüz dinlemiyor */ }
+            await Task.Delay(500);
+        }
+        throw new InvalidOperationException($"API başlatılamadı:\n{_log}");
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_api is { HasExited: false })
+        {
+            _api.Kill(entireProcessTree: true);
+            await _api.WaitForExitAsync();
+        }
+        _api?.Dispose();
+        await _db.DisposeAsync();
+    }
+
+    /// <summary>Sunucu çıktısı: başarısız testte nedeni görmek için.</summary>
+    public string ServerLog { get { lock (_log) return _log.ToString(); } }
+
+    private static int FreePort()
+    {
+        var l = new TcpListener(IPAddress.Loopback, 0);
+        l.Start();
+        var port = ((IPEndPoint)l.LocalEndpoint).Port;
+        l.Stop();
+        return port;
+    }
+
+    private static string FindProjectDir()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, "src", "OpenSlot.Api");
+            if (Directory.Exists(candidate)) return candidate;
+        }
+        throw new DirectoryNotFoundException("src/OpenSlot.Api bulunamadı.");
+    }
+
+    public HttpClient Anonymous() => new() { BaseAddress = _baseUri, Timeout = TimeSpan.FromSeconds(60) };
+
+    public async Task<HttpClient> LoginAsync(string email, string password)
+    {
+        var client = Anonymous();
+        var res = await client.PostAsJsonAsync("/api/auth/login", new { email, password });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var token = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+
+    public Task<HttpClient> AdminAsync() => LoginAsync(AdminEmail, AdminPassword);
+
+    /// <summary>Şablonla yeni işletme + sahibi açar; sahibin oturumunu döner.</summary>
+    public async Task<TestTenant> CreateTenantAsync(string template, string prefix = "t")
+    {
+        var slug = $"{prefix}-{Interlocked.Increment(ref _seq)}-{Guid.NewGuid().ToString("N")[..6]}";
+        var ownerEmail = $"sahip@{slug}.test";
+        var admin = await AdminAsync();
+        var res = await admin.PostAsJsonAsync("/api/tenants", new
+        {
+            name = $"Test {slug}", slug, ownerEmail, ownerName = "Test Sahibi", ownerPassword = OwnerPassword, template
+        });
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        return new TestTenant(slug, await LoginAsync(ownerEmail, OwnerPassword), this);
+    }
+
+    /// <summary>İşletme saatine göre bugünden en az 2 gün sonraki ilk <paramref name="day"/>.</summary>
+    public static DateOnly Next(DayOfWeek day)
+    {
+        var d = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Istanbul).DateTime).AddDays(2);
+        while (d.DayOfWeek != day) d = d.AddDays(1);
+        return d;
+    }
+}
+
+[CollectionDefinition(Name)]
+public class ApiCollection : ICollectionFixture<ApiFixture>
+{
+    public const string Name = "api";
+}
+
+public record TestTenant(string Slug, HttpClient Owner, ApiFixture Fixture)
+{
+    public string Path(string p) => $"/api/t/{Slug}{p}";
+
+    public async Task<JsonElement> GetAsync(HttpClient client, string path)
+    {
+        var res = await client.GetAsync(Path(path));
+        Assert.True(res.IsSuccessStatusCode, $"GET {path} → {(int)res.StatusCode}: {await res.Content.ReadAsStringAsync()}");
+        return await res.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    public async Task<int> ServiceIdAsync(string name) =>
+        (await GetAsync(Owner, "/services")).EnumerateArray().First(s => s.GetProperty("name").GetString() == name).GetProperty("id").GetInt32();
+
+    public async Task<List<DateTime>> SlotsAsync(int serviceId, DateOnly date) =>
+        (await GetAsync(Owner, $"/services/{serviceId}/availability?date={date:yyyy-MM-dd}")).EnumerateArray()
+            .Select(s => s.GetProperty("start").GetDateTime()).ToList();
+
+    /// <summary>Widget'tan (girişsiz) rezervasyon: güncel aydınlatma metni sürümüyle.</summary>
+    public async Task<HttpResponseMessage> BookPublicAsync(int serviceId, DateTime start, string phone = "0555 111 22 33",
+        string name = "Ayşe Kaya", string? email = null, int? consentVersion = -1)
+    {
+        var client = Fixture.Anonymous();
+        if (consentVersion == -1)
+            consentVersion = (await GetAsync(client, "/widget")).GetProperty("privacyNoticeVersion").GetInt32();
+        return await client.PostAsJsonAsync(Path("/bookings"), new
+        {
+            serviceId, start, customerName = name, customerPhone = phone, customerEmail = email, consentVersion
+        });
+    }
+}

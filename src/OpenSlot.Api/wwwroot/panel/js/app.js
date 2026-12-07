@@ -3,6 +3,7 @@ import { h, field, errorBox, busy, toast, openModal } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
 import { renderBookings, resetBookingFilters } from './bookings.js';
 import { renderCustomers } from './customers.js';
+import { renderReports } from './reports.js';
 import { renderResources } from './resources.js';
 import { renderServices } from './services.js';
 import { renderSettings } from './settings.js';
@@ -16,6 +17,7 @@ const ROUTES = {
   takvim: { title: 'Takvim', render: renderCalendar },
   rezervasyonlar: { title: 'Rezervasyonlar', render: renderBookings },
   musteriler: { title: 'Müşteriler', render: renderCustomers },
+  raporlar: { title: 'Raporlar', render: renderReports },
   kaynaklar: { title: 'Kaynaklar', render: renderResources },
   hizmetler: { title: 'Hizmetler', render: renderServices },
   ayarlar: { title: 'Ayarlar', render: renderSettings }
@@ -145,8 +147,11 @@ async function renderTenantPicker() {
       h('button', { class: 'btn btn-ghost btn-block', type: 'button', onClick: logout }, 'Çıkış yap'))));
 }
 
-/** İŞL-01: platform yöneticisi işletmeyi ve işletme sahibi hesabını birlikte açar. */
-function openCreateTenant() {
+/** İŞL-01: platform yöneticisi işletmeyi ve işletme sahibi hesabını birlikte açar. İŞL-05: sektör şablonu. */
+async function openCreateTenant() {
+  let templates = [];
+  try { templates = await api('/api/tenants/templates'); } catch { /* şablonsuz devam */ }
+  const templateBox = templateChooser(templates);
   const name = h('input', { type: 'text', required: true, maxlength: 200, autocomplete: 'off' });
   const slug = h('input', { type: 'text', required: true, maxlength: 100, autocomplete: 'off', spellcheck: 'false',
     pattern: '[a-z0-9]+(-[a-z0-9]+)*', placeholder: 'ornek-isletme' });
@@ -171,20 +176,22 @@ function openCreateTenant() {
           name: name.value.trim(), slug: slug.value.trim(),
           ownerEmail: withOwner ? ownerEmail.value.trim() : null,
           ownerName: withOwner ? ownerName.value.trim() : null,
-          ownerPassword: withOwner ? ownerPassword.value : null
+          ownerPassword: withOwner ? ownerPassword.value : null,
+          template: templateBox.value() || null
         } });
         modal.close();
         toast(`"${t.name}" oluşturuldu.`, 'success');
         const s = getSession();
         s.tenant = { id: t.id, name: t.name, slug: t.slug };
         setSession(s);
-        location.hash = '#/ayarlar';
+        location.hash = templateBox.value() ? '#/takvim' : '#/ayarlar';
         await enterTenant();
       } catch (ex) { err.show(ex.message); }
     });
   } },
     field('İşletme adı', name),
     field('Kısa ad', slug, 'Adreslerde kullanılır: /api/t/kisa-ad. Küçük harf, rakam ve tire. Sonradan değiştirilemez.'),
+    templateBox.el,
     h('fieldset', { class: 'group' }, h('legend', {}, 'İşletme sahibi (isteğe bağlı)'),
       field('Ad soyad', ownerName), field('E-posta', ownerEmail),
       field('Geçici şifre', ownerPassword, 'En az 8 karakter, en az bir harf ve bir rakam.')),
@@ -192,6 +199,7 @@ function openCreateTenant() {
 
   const modal = openModal({
     title: 'Yeni işletme',
+    wide: templates.length > 0,
     body: form,
     footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Vazgeç'), save]
   });
@@ -278,3 +286,19 @@ function route() {
 
 window.addEventListener('hashchange', route);
 start();
+
+/** Sektör şablonu seçimi: "Boş işletme" + hazır şablonlar (ne oluşturulacağı özetiyle). */
+function templateChooser(templates) {
+  const options = [{ key: '', name: 'Boş işletme', icon: '📝', description: 'Kaynak ve hizmetleri kendiniz tanımlarsınız.' }, ...templates];
+  const el = h('fieldset', { class: 'group template-choice' }, h('legend', {}, 'Başlangıç şablonu'),
+    h('div', { class: 'template-grid' }, options.map((t, i) => h('label', { class: 'template-card' },
+      h('input', { type: 'radio', name: 'tenant-template', value: t.key, checked: i === 0 }),
+      h('span', { class: 'template-icon', 'aria-hidden': 'true' }, t.icon),
+      h('span', { class: 'template-text' },
+        h('strong', {}, t.name),
+        h('span', { class: 'muted' }, t.description),
+        t.resources ? h('small', {}, `Kaynaklar: ${t.resources.join(', ')}`) : null,
+        t.services ? h('small', {}, `Hizmetler: ${t.services.join(', ')}`) : null)))),
+    templates.length ? h('p', { class: 'hint' }, 'Şablon yalnızca başlangıç içindir; her şey sonra panelden değiştirilebilir.') : null);
+  return { el, value: () => el.querySelector('input:checked')?.value ?? '' };
+}

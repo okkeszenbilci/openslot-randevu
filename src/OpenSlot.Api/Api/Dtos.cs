@@ -3,7 +3,8 @@ using OpenSlot.Api.Domain;
 namespace OpenSlot.Api.Api;
 
 /// <summary>Owner* alanları verilirse işletmeyle birlikte işletme sahibi kullanıcısı da oluşturulur.</summary>
-public record CreateTenantDto(string Name, string Slug, string? OwnerEmail = null, string? OwnerName = null, string? OwnerPassword = null);
+public record CreateTenantDto(string Name, string Slug, string? OwnerEmail = null, string? OwnerName = null, string? OwnerPassword = null,
+    string? Template = null);
 
 public record CreateResourceTypeDto(string Name);
 

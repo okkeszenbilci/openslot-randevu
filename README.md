@@ -93,11 +93,28 @@ saf HTML/CSS/JS modülleri):
 - **Bildirimler:** bildirimleri açıp kapatma, hatırlatma süresi (0–168 saat önce), kanal durumu, gönderim
   kaydı (durum filtresi, mesaj içeriği) ve başarısız bildirimi elle yeniden deneme.
 - **Roller:** işletme sahibi her şeyi düzenler; personel kaynak, hizmet ve ayarları yalnızca görüntüler.
-- Platform yöneticisi önce işletme seçer veya yeni işletmeyi sahibiyle birlikte oluşturur.
+- **Raporlar:** tarih aralığı (son 7/30/90 gün, bu ay, geçen ay, önümüzdeki 14 gün veya özel). Kaynak türü
+  başına doluluk, iptal ve gelmeme oranı kutuları; kaynak başına doluluk çubukları; seçilen kaynak türü için
+  günlük doluluk grafiği (tablo görünümüyle); gün × saat yoğunluk ısı haritası; hizmet bazında durum ve oranlar.
+- Platform yöneticisi önce işletme seçer veya yeni işletmeyi sahibiyle birlikte oluşturur. Yeni işletme boş ya da
+  bir **sektör şablonuyla** açılabilir (aşağıda).
   Oturum sekme kapanınca biter (sessionStorage).
 
 Sıfırdan kurulum akışı: **Yeni işletme → Ayarlar → Kaynak türleri → Kaynaklar (çalışma saatleri) →
 Hizmetler → Takvimden rezervasyon.** Hiçbiri kod veya SQL gerektirmez.
+
+**Sektör şablonları** (İŞL-05) bu adımları tek seçimle yapar; her şey sonra panelden değiştirilebilir:
+
+| Şablon | Kaynaklar | Hizmetler |
+|---|---|---|
+| 🏥 Klinik / poliklinik | 2 doktor (hafta içi, öğle arası), 2 muayene odası (10 dk temizlik) | Muayene, Kontrol (doktor + oda) |
+| ⚽ Halı saha | 2 saha (her gün 10–23), krampon stoğu (kapasite 20) | Maç 60 / 90 dk, Maç + 10 çift krampon |
+| 💈 Berber / kuaför | 3 usta (Salı–Pazar, 5 dk hazırlık) | Saç kesimi, Sakal tıraşı, Saç + sakal |
+| 💪 Spor salonu / stüdyo | Grup stüdyosu (15 kişi), 2 eğitmen | Grup dersi, Kişisel antrenman |
+
+Şablonlar `Templates/SectorTemplates.cs` içinde veri olarak tanımlıdır; yeni sektör, listeye bir kayıt eklenerek
+eklenir.
+
 - Güvenlik: sıkı CSP (`script-src 'self'`, satır içi stil/betik yok), kullanıcı verisi yalnızca metin düğümü
   olarak eklenir (innerHTML kullanılmaz).
 
@@ -158,10 +175,23 @@ Tabloları elle kurmak istersen: `db/schema.sql`
 ### Testler
 
 ```bash
-dotnet test                                          # kural motoru birim testleri
+dotnet test tests/OpenSlot.Tests                     # birim testleri (kural motoru, raporlar, şablonlar…)
+dotnet test tests/OpenSlot.IntegrationTests          # entegrasyon testleri (Docker gerekir)
 dotnet run --project tests/OpenSlot.LoadTest -- \
   http://localhost:5080 yildiz-halisaha 2   # eşzamanlılık testi (varsayılan: 40 gün sonra 20:00, 50 istek)
 ```
+
+**Entegrasyon testleri** Testcontainers ile geçici bir SQL Server 2022 kapsayıcısı açar ve API'yi derlenmiş
+haliyle gerçek Kestrel sunucusunda (rastgele yerel port) bu veritabanına bağlayıp HTTP üzerinden sınar:
+
+- her sektör şablonuyla açılan işletmenin hemen rezervasyon alabilmesi,
+- rezervasyonun müsaitliği düşürmesi, kapasite dolunca 409, iptalin saati geri açması, kodla görüntüleme,
+- girişsiz rezervasyonda KVKK onayı zorunluluğu,
+- aynı saate 20 eş zamanlı istek: yalnızca kapasite kadar (2 saha) kabul, kapasite aşımı 0,
+- tenant ayrımı (başka işletmenin verisine 403/404), girişsiz 401, personel yetki sınırları,
+- SQL enjeksiyonu denemeleri (arama alanları ve işletme adı),
+- telefonla müşteri eşleştirme ve bildirim giden kutusu,
+- doluluk ve iptal raporunun rezervasyonlarla tutarlılığı.
 
 ---
 
@@ -174,9 +204,12 @@ src/OpenSlot.Api
 ├── Data/                      EF Core DbContext, migration'lar, demo verisi
 ├── Engine/BookingEngine.cs    ★ Rezervasyon motoru (müsaitlik + kilitli rezervasyon)
 ├── Notifications/             Giden kutusu, şablonlar, e-posta/SMS kanalları, arka plan gönderici
-└── Api/                       REST uç noktaları (Endpoints, CustomerEndpoints)
+├── Reports/ReportCalculator   Doluluk, oran ve ısı haritası hesapları (saf fonksiyonlar)
+├── Templates/SectorTemplates  Sektör şablonları
+└── Api/                       REST uç noktaları (Endpoints, CustomerEndpoints, ReportEndpoints)
 tests/
-├── OpenSlot.Tests             Kural motoru birim testleri (xUnit)
+├── OpenSlot.Tests             Birim testleri (xUnit)
+├── OpenSlot.IntegrationTests  Entegrasyon testleri (xUnit + Testcontainers + gerçek SQL Server)
 └── OpenSlot.LoadTest          Eşzamanlılık testi
 db/schema.sql                  SQL Server şeması
 ```
@@ -219,6 +252,17 @@ NotificationWorker (15–30 sn'de bir) ──▶ hatırlatma zamanı gelenleri k
   yerine sahte adaptör (`Notifications__Sms__Provider=log`) mesajı uygulama loguna yazar (telefonun son 4
   hanesiyle). Gerçek bir SMS firması, yeni bir `INotificationChannel` sınıfıyla eklenir.
 
+### Raporlar
+
+- **Doluluk (RAP-01)** = dolu süre / açık süre. Açık süre, haftalık çalışma aralıklarından kapalı dönemler
+  (kaynağa özel ve işletme geneli, çakışanlar bir kez) düşülerek bulunur. Kapasiteli kaynakta ikisi de birimle
+  çarpılır: 20 kişilik salonda 1 saatlik derse 5 kişi = %25. İptaller doluluğa girmez, "gelmedi" girer (saat
+  müşteriye ayrılmıştı). Pasif kaynak yalnızca aralıkta rezervasyonu varsa listelenir.
+- **İptal oranı (RAP-02)** = iptal / tüm rezervasyonlar; **gelmeme oranı** = gelmedi / (geldi + gelmedi),
+  yani yalnızca sonucu işaretlenenler üzerinden.
+- **Isı haritası (RAP-03)**: her hücre, o gün ve saatte ortalama kaç rezervasyonun sürdüğüdür (saat dilimine
+  düşen rezervasyon dakikası / 60, aralıktaki o gün sayısına bölünür).
+
 ### Rezervasyon akışı
 
 1. Hizmetin gereksinimlerine uyan aday kaynaklar bulunur.
@@ -246,7 +290,8 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET/POST | `/api/t/{slug}/users` | 🔑 Panel kullanıcıları |
 | PUT | `/api/t/{slug}/users/{id}` | 🔑 Ad, rol, aktiflik |
 | POST | `/api/t/{slug}/users/{id}/reset-password` | 🔑 Şifre sıfırla, kilidi kaldır |
-| GET/POST | `/api/tenants` | 🛡 İşletmeleri listele / ekle |
+| GET/POST | `/api/tenants` | 🛡 İşletmeleri listele / ekle. POST'ta isteğe bağlı `template`: `klinik`, `halisaha`, `berber`, `spor-salonu` |
+| GET | `/api/tenants/templates` | 🛡 Sektör şablonları ve ne oluşturacakları |
 | GET/PUT | `/api/t/{slug}/settings` | 👤 GET, 🔑 PUT — İşletme ayarları: ad, saat dilimi (IANA), para birimi, ana renk, logo (https), iletişim, `notificationsEnabled`, `reminderHours` (0–168) |
 | GET/POST | `/api/t/{slug}/resource-types` | 👤 GET, 🔑 POST — Kaynak türleri (GET kullanım sayılarını da döner) |
 | PUT/DELETE | `/api/t/{slug}/resource-types/{id}` | 🔑 Yeniden adlandır / sil (kaynak veya hizmet kullanıyorsa 409) |
@@ -272,6 +317,8 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | POST | `/api/t/{slug}/notifications/{id}/retry` | 🔑 Başarısız bildirimi yeniden kuyruğa al |
 | GET/POST | `/api/t/{slug}/time-offs` | 👤 GET, 🔑 POST — Kapalı dönemler (izin, bakım, tatil). `resourceId: null` = tüm işletme |
 | DELETE | `/api/t/{slug}/time-offs/{id}` | 🔑 Kapalı dönemi kaldır |
+| GET | `/api/t/{slug}/reports/occupancy?from=…&to=…` | 👤 Doluluk: kaynak, kaynak türü ve gün bazında (açık / dolu dakika, oran). Varsayılan son 30 gün, en fazla 366 gün |
+| GET | `/api/t/{slug}/reports/activity?from=…&to=…` | 👤 Durum sayıları, iptal ve gelmeme oranları (toplam + hizmet bazında), gün × saat yoğunluğu |
 | GET | `/api/t/{slug}/diagnostics/conflicts` | 🔑 (demo modunda 🌐) Kapasitesi aşılmış kaynak var mı? |
 | POST | `/api/t/{slug}/bookings/naive` | ⚠ Kilitsiz yöntem (sadece demo) |
 
@@ -311,8 +358,10 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Müşteri kartı: rezervasyon geçmişi, gelme/gelmeme sayıları, KVKK anonimleştirme
 - [ ] WhatsApp kanalı, işletmenin düzenleyebileceği bildirim şablonları
 - [x] KVKK açık rıza kaydı (aydınlatma metni sürümü, zaman, IP)
-- [ ] Raporlar: doluluk oranı, iptal oranı, en yoğun saatler
-- [ ] Hazır sektör şablonları (hastane, halı saha, berber, spor salonu)
+- [x] Raporlar: doluluk oranı, iptal ve gelmeme oranı, gün × saat yoğunluğu
+- [x] Hazır sektör şablonları (klinik, halı saha, berber, spor salonu)
+- [x] Entegrasyon testleri (gerçek SQL Server, Testcontainers)
+- [ ] Raporların CSV / Excel dışa aktarımı
 
 ## Bilinen sınırlamalar (MVP)
 

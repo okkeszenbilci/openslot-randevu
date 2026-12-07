@@ -244,6 +244,7 @@ details.more summary { cursor: pointer; font-weight: 700; color: var(--primary-d
 .nav a[data-route="takvim"]::before { content: "📅"; }
 .nav a[data-route="rezervasyonlar"]::before { content: "📋"; }
 .nav a[data-route="musteriler"]::before { content: "👥"; }
+.nav a[data-route="raporlar"]::before { content: "📊"; }
 .nav a[data-route="kaynaklar"]::before { content: "🧩"; }
 .nav a[data-route="hizmetler"]::before { content: "✨"; }
 .nav a[data-route="ayarlar"]::before { content: "⚙️"; }
@@ -396,3 +397,62 @@ details.more summary { cursor: pointer; font-weight: 700; color: var(--primary-d
   .content { padding: 1rem; }
   .tabs { border-radius: 18px; }
 }
+
+/* ------------------------------------------------------------------ Raporlar (RAP-01..03) */
+.stat small { font-size: .74rem; color: var(--muted); }
+.report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1rem; }
+.report-grid > .card { margin: 0; }
+.report > section.card, .report > .report-grid { margin-top: 1rem; }
+.report[aria-busy="true"] { opacity: .55; transition: opacity .2s; }
+
+.hbars { display: flex; flex-direction: column; gap: .55rem; }
+.hbar { display: grid; grid-template-columns: minmax(110px, 34%) 1fr 3.2rem; align-items: center; gap: .6rem; }
+.hbar.is-inactive { opacity: .6; }
+.hbar-label { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.hbar-label strong { font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hbar-label small { color: var(--muted); font-size: .75rem; }
+.hbar-track { height: 12px; background: var(--primary-soft); border-radius: 0 4px 4px 0; overflow: hidden; }
+.hbar-fill { display: block; height: 100%; width: calc(var(--v) * 100%); background: var(--primary); border-radius: 0 4px 4px 0; }
+.hbar-value { font-variant-numeric: tabular-nums; font-weight: 800; text-align: right; }
+
+.col-chart { display: grid; grid-template-columns: auto 1fr; gap: .4rem; height: 190px; }
+.col-y { display: flex; flex-direction: column; justify-content: space-between; font-size: .7rem; color: var(--muted); padding-bottom: 1.2rem; }
+.col-plot { display: flex; align-items: stretch; gap: 2px; border-bottom: 1px solid var(--border-strong);
+  background: linear-gradient(to bottom, var(--border) 1px, transparent 1px) 0 0 / 100% 50%; }
+.col { flex: 1; min-width: 3px; display: flex; flex-direction: column; justify-content: flex-end; position: relative; cursor: default; }
+.col:hover .col-bar { background: var(--primary-dark); }
+.col-bar { display: block; height: calc(var(--v) * 100%); min-height: 2px; background: var(--primary); border-radius: 4px 4px 0 0; }
+.col-bar.is-future { background: #b9a2ec; }
+.col-closed { display: block; height: 0; }
+.col-x { position: absolute; top: 100%; left: 0; font-size: .66rem; color: var(--muted); white-space: nowrap; padding-top: .2rem; }
+.col-chart + .hint { margin-top: 1.5rem; }
+.table-details summary { cursor: pointer; color: var(--primary); font-weight: 700; font-size: .85rem; }
+.table-details .table-wrap { max-height: 280px; overflow: auto; margin-top: .5rem; }
+
+.heatmap { display: flex; flex-direction: column; gap: 3px; overflow-x: auto; padding-bottom: .25rem; }
+.heat-row { display: grid; grid-template-columns: 2.6rem repeat(var(--cols), minmax(22px, 1fr)); gap: 3px; }
+.heat-x { font-size: .68rem; color: var(--muted); text-align: center; }
+.heat-y { font-size: .78rem; font-weight: 700; color: var(--muted); align-self: center; }
+.heat-cell { height: 26px; border-radius: 4px;
+  background: color-mix(in oklab, var(--primary) calc(12% + var(--v) * 88%), #f4f0ff); }
+.heat-cell.is-zero { background: #f7f5fc; }
+.heat-cell:hover { outline: 2px solid var(--text); outline-offset: 1px; }
+.heat-legend { display: flex; align-items: center; gap: .5rem; font-size: .78rem; color: var(--muted); margin-top: .6rem; }
+.heat-scale { width: 140px; height: 10px; border-radius: 4px;
+  background: linear-gradient(90deg, color-mix(in oklab, var(--primary) 12%, #f4f0ff), var(--primary)); }
+
+.table td.num, .table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table tfoot .row-total th, .table tfoot .row-total td { font-weight: 800; border-top: 2px solid var(--border-strong); }
+@media (max-width: 720px) { .hbar { grid-template-columns: 1fr 3rem; } .hbar-track { grid-column: 1 / -1; grid-row: 2; } }
+
+/* Yeni işletme: sektör şablonu seçimi (İŞL-05) */
+.template-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .6rem; }
+.template-card { display: flex; gap: .6rem; align-items: flex-start; padding: .7rem .8rem; border: 2px solid var(--border);
+  border-radius: var(--radius); cursor: pointer; background: var(--surface); transition: border-color .15s, background .15s; }
+.template-card:hover { border-color: var(--border-strong); }
+.template-card:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+.template-card input { margin-top: .3rem; accent-color: var(--primary); }
+.template-icon { font-size: 1.5rem; line-height: 1; }
+.template-text { display: flex; flex-direction: column; gap: .15rem; font-size: .85rem; }
+.template-text strong { font-size: .95rem; }
+.template-text small { color: var(--muted); font-size: .75rem; }
