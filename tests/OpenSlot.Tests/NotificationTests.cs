@@ -23,6 +23,8 @@ public class NotificationTests
     [InlineData(NotificationKind.BookingCancelled, NotificationChannelKind.Sms)]
     [InlineData(NotificationKind.Reminder, NotificationChannelKind.Email)]
     [InlineData(NotificationKind.Reminder, NotificationChannelKind.Sms)]
+    [InlineData(NotificationKind.BookingRescheduled, NotificationChannelKind.Email)]
+    [InlineData(NotificationKind.BookingRescheduled, NotificationChannelKind.Sms)]
     public void Sablon_tum_yer_tutuculari_doldurur(NotificationKind kind, NotificationChannelKind channel)
     {
         var (subject, body) = NotificationTemplates.Render(kind, channel, Data());

@@ -45,6 +45,10 @@ public static class NotificationTemplates
             "Rezervasyonunuz iptal edildi · {isletme}",
             "Merhaba {ad},\n\n{tarih} {saat} tarihli {hizmet} rezervasyonunuz iptal edildi (kod: {kod}).\n\n" +
             "Yeni bir rezervasyon için web sitemizi ziyaret edebilirsiniz.{iletisim}\n\n{isletme}"),
+        [(NotificationKind.BookingRescheduled, NotificationChannelKind.Email)] = (
+            "Rezervasyon saatiniz değişti · {isletme}",
+            "Merhaba {ad},\n\n{isletme} rezervasyonunuzun saati değiştirildi. Güncel bilgiler:\n\n" +
+            "Hizmet: {hizmet}\nTarih: {tarih}\nSaat: {saat}{kaynak}\nRezervasyon kodu: {kod} (değişmedi)" + EmailFooter),
 
         [(NotificationKind.BookingCreated, NotificationChannelKind.Sms)] = (null,
             "{isletme}: Sayın {ad}, {tarih} {baslangic} {hizmet} rezervasyonunuz alındı. Kod: {kod}"),
@@ -52,6 +56,8 @@ public static class NotificationTemplates
             "{isletme}: Hatırlatma - {tarih} {baslangic} {hizmet} rezervasyonunuz var. Kod: {kod}"),
         [(NotificationKind.BookingCancelled, NotificationChannelKind.Sms)] = (null,
             "{isletme}: {tarih} {baslangic} {hizmet} rezervasyonunuz iptal edildi. Kod: {kod}"),
+        [(NotificationKind.BookingRescheduled, NotificationChannelKind.Sms)] = (null,
+            "{isletme}: {hizmet} rezervasyonunuzun yeni saati {tarih} {baslangic}. Kod: {kod}"),
     };
 
     public static (string? Subject, string Body) Render(NotificationKind kind, NotificationChannelKind channel, NotificationData d)

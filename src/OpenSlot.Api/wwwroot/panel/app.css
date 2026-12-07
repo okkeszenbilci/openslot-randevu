@@ -456,3 +456,15 @@ details.more summary { cursor: pointer; font-weight: 700; color: var(--primary-d
 .template-text { display: flex; flex-direction: column; gap: .15rem; font-size: .85rem; }
 .template-text strong { font-size: .95rem; }
 .template-text small { color: var(--muted); font-size: .75rem; }
+
+/* İŞL-04: askıdaki işletme uyarısı */
+.callout-danger { background: #fff1f1; border-color: #f5b5b5; border-left-color: var(--danger); color: #6b1016; }
+.callout .sub { display: block; margin-top: .2rem; }
+.tenant-item.is-suspended { opacity: .75; }
+
+/* ÇAL-04: resmi tatil seçimi */
+.holiday-list { display: flex; flex-direction: column; gap: .35rem; max-height: 360px; overflow: auto; margin: .5rem 0; }
+.holiday-list label { display: grid; grid-template-columns: auto 1fr auto; gap: .6rem; align-items: center; padding: .45rem .6rem;
+  border: 1px solid var(--border); border-radius: 10px; }
+.holiday-list label.is-done { opacity: .6; }
+.holiday-list small { color: var(--muted); }

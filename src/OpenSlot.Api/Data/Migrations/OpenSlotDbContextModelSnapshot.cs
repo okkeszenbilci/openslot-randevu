@@ -251,7 +251,8 @@ namespace OpenSlot.Api.Data.Migrations
                     b.HasIndex("TenantId", "CreatedAt");
 
                     b.HasIndex("BookingId", "Kind", "Channel")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[Kind] IN (1, 2, 3)");
 
                     b.ToTable("NotificationLogs");
                 });
@@ -459,6 +460,11 @@ namespace OpenSlot.Api.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<int>("MaxBookingsPerPhonePerDay")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -495,6 +501,13 @@ namespace OpenSlot.Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<DateTime?>("SuspendedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SuspensionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("TimeZone")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -509,6 +522,8 @@ namespace OpenSlot.Api.Data.Migrations
 
                     b.ToTable("Tenants", t =>
                         {
+                            t.HasCheckConstraint("CK_Tenant_MaxBookingsPerPhone", "[MaxBookingsPerPhonePerDay] BETWEEN 0 AND 50");
+
                             t.HasCheckConstraint("CK_Tenant_NoticeVersion", "[PrivacyNoticeVersion] >= 1");
 
                             t.HasCheckConstraint("CK_Tenant_ReminderHours", "[ReminderHours] BETWEEN 0 AND 168");

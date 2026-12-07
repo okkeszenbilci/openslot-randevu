@@ -82,6 +82,14 @@
       date: 'Tarih',
       time: 'Saat',
       with: 'Kaynak',
+      suspended: 'Bu işletme şu anda çevrim içi rezervasyon kabul etmiyor.',
+      reschedule: 'Saati değiştir',
+      rescheduleTitle: 'Yeni tarih ve saat',
+      rescheduleConfirm: time => `${time} olarak değiştir`,
+      rescheduleSame: 'Bu zaten mevcut saatiniz.',
+      rescheduled: 'Rezervasyon saatiniz değiştirildi. Kodunuz aynı kaldı.',
+      rescheduleTaken: 'Bu saat az önce doldu. Lütfen başka bir saat seçin.',
+      closeReschedule: 'Vazgeç',
       duration: { d: 'gün', h: 'sa', m: 'dk' }
     },
     en: {
@@ -148,6 +156,14 @@
       date: 'Date',
       time: 'Time',
       with: 'With',
+      suspended: 'This business is not accepting online bookings at the moment.',
+      reschedule: 'Change time',
+      rescheduleTitle: 'New date and time',
+      rescheduleConfirm: time => `Change to ${time}`,
+      rescheduleSame: 'This is already your current time.',
+      rescheduled: 'Your booking time has been changed. Your code stays the same.',
+      rescheduleTaken: 'This time was just taken. Please choose another time.',
+      closeReschedule: 'Cancel',
       duration: { d: 'd', h: 'h', m: 'min' }
     }
   };
@@ -158,6 +174,12 @@
 :host { all: initial; display: block; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 15px; line-height: 1.45; color: #1e1b3a; --os-primary: #7c3aed; --os-on-primary: #fff; --os-accent: #7c3aed; }
 :host([hidden]) { display: none; }
+[hidden] { display: none !important; }
+.reschedule { margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--os-line); }
+.reschedule h3 { margin: 0 0 .6rem; font-size: 1rem; }
+.reschedule .slots { margin: .6rem 0; }
+.slot[aria-pressed="true"] { background: var(--os-primary); color: var(--os-on-primary); border-color: transparent; }
+.slot:disabled { opacity: .45; cursor: not-allowed; text-decoration: line-through; }
 *, *::before, *::after { box-sizing: border-box; }
 .box, .box * { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; letter-spacing: normal;
   text-transform: none; }
@@ -248,9 +270,9 @@ button:disabled { cursor: not-allowed; }
 .f { display: block; font-weight: 800; font-size: .88rem; margin-bottom: .25rem; color: #2e2a4f; }
 .field { margin-bottom: .8rem; }
 .hint { display: block; font-size: .78rem; color: #5f5a7d; margin-top: .25rem; }
-input[type=text], input[type=tel], input[type=email], textarea { width: 100%; font: inherit; color: inherit; padding: .65rem .8rem; border: 1.5px solid #c9c4dc;
+input[type=text], input[type=tel], input[type=email], input[type=date], textarea { width: 100%; font: inherit; color: inherit; padding: .65rem .8rem; border: 1.5px solid #c9c4dc;
   border-radius: 14px; background: #fff; min-height: 46px; }
-input[type=text]:focus, input[type=tel]:focus, input[type=email]:focus, textarea:focus { outline: none; border-color: var(--os-accent);
+input[type=text]:focus, input[type=tel]:focus, input[type=date]:focus, input[type=email]:focus, textarea:focus { outline: none; border-color: var(--os-accent);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--os-primary) 20%, transparent); }
 textarea { min-height: 64px; resize: vertical; }
 .notice { max-height: 140px; overflow: auto; white-space: pre-wrap; font-size: .82rem; color: #3b3563; background: #faf9fd;
@@ -401,7 +423,9 @@ textarea { min-height: 64px; resize: vertical; }
         this.cfg = cfg;
         this.applyBrand(cfg.primaryColor);
         this.today = todayIn(cfg.timeZone);
-        if (cfg.services.length === 1) {
+        if (cfg.suspended) {
+          this.show('suspended');
+        } else if (cfg.services.length === 1) {
           this.pickService(cfg.services[0], { skipped: true });
         } else {
           this.show('service');
@@ -479,7 +503,10 @@ textarea { min-height: 64px; resize: vertical; }
         time: () => this.viewTime(body),
         info: () => this.viewInfo(body),
         done: () => this.viewDone(body),
-        manage: () => this.viewManage(body)
+        manage: () => this.viewManage(body),
+        // Askıdaki işletme: yeni rezervasyon yok, ama müşteri mevcut rezervasyonunu görüp iptal edebilir.
+        suspended: () => add(body, h('div', { class: 'alert alert-info', role: 'status' }, t.suspended), this.contactInfo(),
+          h('div', { class: 'foot' }, h('button', { class: 'link', type: 'button', onClick: () => this.show('manage') }, t.haveCode)))
       }[s.step];
       view?.();
 
@@ -806,7 +833,8 @@ textarea { min-height: 64px; resize: vertical; }
 
     restart() {
       this.state = { step: 'loading' };
-      if (this.cfg.services.length === 1) this.pickService(this.cfg.services[0], { skipped: true });
+      if (this.cfg.suspended) this.show('suspended');
+      else if (this.cfg.services.length === 1) this.pickService(this.cfg.services[0], { skipped: true });
       else this.show('service');
     }
 
@@ -870,11 +898,93 @@ textarea { min-height: 64px; resize: vertical; }
             add(box, h('div', { class: 'alert alert-error', role: 'alert' }, ex.status === 409 ? t.tooLate : ex.message));
           }
         });
-        add(box, h('div', { class: 'actions' }, cancel));
+        const service = this.cfg.services.find(sv => sv.id === b.serviceId);
+        const move = service && !this.cfg.suspended
+          ? h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => this.openReschedule(box, b, service, lookup) }, t.reschedule)
+          : null;
+        add(box, h('div', { class: 'actions' }, move, cancel));
       } else if (b.status === 'Confirmed') {
         add(box, h('div', { class: 'alert alert-info' }, t.tooLate), this.contactInfo());
       }
       return box;
+    }
+
+    /** REZ-07: müşteri saatini değiştirir. Kod aynı kalır; seçtiği kaynak (ör. doktoru) korunur. */
+    openReschedule(box, b, service, lookup) {
+      const t = this.t;
+      // Müşterinin seçebildiği kaynak türünden rezervasyondaki kaynak: yeni saatte de o olsun.
+      const chosen = service.resourceChoice?.resources.find(r => (b.resourceIds || []).includes(r.id))?.id ?? null;
+      const rid = chosen != null ? `&resourceId=${chosen}` : '';
+      const max = addDays(this.today, service.maxAdvanceDays ?? 180);
+      const current = b.start.slice(0, 16);
+      const date = h('input', { type: 'date', id: 'os-rdate', min: this.today, max, value: b.start.slice(0, 10) < this.today ? this.today : b.start.slice(0, 10) });
+      const slotsBox = h('div', { 'aria-live': 'polite' });
+      const err = h('div', { class: 'alert alert-error', role: 'alert', hidden: true });
+      const confirm = h('button', { class: 'btn btn-primary', type: 'button', hidden: true });
+      let picked = null;
+      let req = 0;
+
+      const loadSlots = async () => {
+        picked = null;
+        confirm.hidden = true;
+        const my = ++req;
+        if (!date.value) { slotsBox.replaceChildren(); return; }
+        slotsBox.replaceChildren(h('p', { class: 'spinner', role: 'status' }, t.loading));
+        try {
+          const slots = await this.api(`/services/${service.id}/availability?date=${date.value}${rid}`);
+          if (my !== req) return;
+          if (!slots.length) { slotsBox.replaceChildren(h('p', { class: 'muted' }, t.noSlots)); return; }
+          const buttons = slots.map(sl => {
+            const same = sl.start.slice(0, 16) === current;
+            const btn = h('button', { class: 'slot', type: 'button', 'aria-pressed': 'false', disabled: same, title: same ? t.rescheduleSame : null,
+              onClick: () => {
+                picked = sl;
+                for (const x of buttons) x.setAttribute('aria-pressed', String(x === btn));
+                confirm.textContent = t.rescheduleConfirm(`${this.fmtDate(date.value, { day: 'numeric', month: 'long' })} ${timeOf(sl.start)}`);
+                confirm.hidden = false;
+                err.hidden = true;
+              } }, timeOf(sl.start));
+            return btn;
+          });
+          slotsBox.replaceChildren(h('div', { class: 'slots' }, buttons));
+        } catch (ex) {
+          if (my === req) slotsBox.replaceChildren(h('div', { class: 'alert alert-error', role: 'alert' }, ex.message));
+        }
+      };
+
+      confirm.addEventListener('click', async () => {
+        if (!picked) return;
+        confirm.disabled = true;
+        err.hidden = true;
+        try {
+          await this.api('/bookings/customer-reschedule', { method: 'POST', body: {
+            code: lookup.code, customerPhone: lookup.phone, start: picked.start, preferredResourceId: chosen
+          } });
+          const fresh = await this.api('/bookings/lookup', { method: 'POST', body: { code: lookup.code, customerPhone: lookup.phone } });
+          const card = this.bookingCard(fresh, lookup);
+          card.prepend(h('div', { class: 'alert alert-ok', role: 'status' }, `✓ ${t.rescheduled}`));
+          box.replaceWith(card);
+          this.announce(t.rescheduled);
+        } catch (ex) {
+          confirm.disabled = false;
+          err.textContent = ex.data?.code === 'too_late' ? t.tooLate : ex.status === 409 ? t.rescheduleTaken : ex.message;
+          err.hidden = false;
+          if (ex.status === 409 && ex.data?.code !== 'too_late') loadSlots();
+        }
+      });
+
+      date.addEventListener('change', loadSlots);
+      const panel = h('div', { class: 'reschedule' },
+        h('h3', {}, t.rescheduleTitle),
+        h('div', { class: 'field' }, h('label', { class: 'f', for: 'os-rdate' }, t.date), date),
+        slotsBox, err,
+        h('div', { class: 'actions' }, confirm,
+          h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => { panel.remove(); actions.hidden = false; } }, t.closeReschedule)));
+      const actions = box.querySelector('.actions');
+      if (actions) actions.hidden = true;
+      add(box, panel);
+      loadSlots();
+      date.focus();
     }
 
     announce(text) { this.live.textContent = ''; setTimeout(() => { this.live.textContent = text; }, 50); }

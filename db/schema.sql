@@ -857,3 +857,73 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207050748_AddReschedulingLimitsSuspension'
+)
+BEGIN
+    DROP INDEX [IX_NotificationLogs_BookingId_Kind_Channel] ON [NotificationLogs];
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207050748_AddReschedulingLimitsSuspension'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [MaxBookingsPerPhonePerDay] int NOT NULL DEFAULT 0;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207050748_AddReschedulingLimitsSuspension'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [SuspendedAt] datetime2 NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207050748_AddReschedulingLimitsSuspension'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [SuspensionReason] nvarchar(500) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207050748_AddReschedulingLimitsSuspension'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Tenants] ADD CONSTRAINT [CK_Tenant_MaxBookingsPerPhone] CHECK ([MaxBookingsPerPhonePerDay] BETWEEN 0 AND 50)');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207050748_AddReschedulingLimitsSuspension'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_NotificationLogs_BookingId_Kind_Channel] ON [NotificationLogs] ([BookingId], [Kind], [Channel]) WHERE [Kind] IN (1, 2, 3)');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207050748_AddReschedulingLimitsSuspension'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207050748_AddReschedulingLimitsSuspension', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

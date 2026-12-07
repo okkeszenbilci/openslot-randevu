@@ -163,6 +163,8 @@ public static class Validation
             return "Adres en fazla 500 karakter olabilir.";
         if (dto.ReminderHours is { } hours && ValidateReminderHours(hours) is { } reminderError)
             return reminderError;
+        if (dto.MaxBookingsPerPhonePerDay is { } max && ValidateDailyLimit(max) is { } limitError)
+            return limitError;
         return ValidatePrivacyNotice(dto.PrivacyNotice);
     }
 
@@ -190,6 +192,10 @@ public static class Validation
         if (!string.IsNullOrWhiteSpace(email) && ValidateEmail(email) is not null) return "Geçerli bir e-posta adresi girin.";
         return null;
     }
+
+    /// <summary>REZ-10: 0 = sınırsız.</summary>
+    public static string? ValidateDailyLimit(int max) =>
+        max is < 0 or > 50 ? "Günlük rezervasyon sınırı 0–50 arasında olmalı (0 = sınırsız)." : null;
 
     /// <summary>BİL-02: hatırlatma en fazla 7 gün önce; 0 = kapalı.</summary>
     public static string? ValidateReminderHours(int hours) =>

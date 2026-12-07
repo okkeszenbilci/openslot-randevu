@@ -131,12 +131,13 @@ async function renderTenantPicker() {
   catch (ex) { return renderFatal(ex.message); }
 
   const list = h('ul', { class: 'tenant-list' }, tenants.map(t =>
-    h('li', {}, h('button', { class: 'tenant-item', type: 'button', onClick: async () => {
+    h('li', {}, h('button', { class: `tenant-item${t.suspendedAt ? ' is-suspended' : ''}`, type: 'button', onClick: async () => {
       const s = getSession();
       s.tenant = t;
       setSession(s);
       await enterTenant();
-    } }, h('strong', {}, t.name), h('span', { class: 'muted' }, `/${t.slug}`)))));
+    } }, h('strong', {}, t.name), h('span', { class: 'muted' }, `/${t.slug}`),
+      t.suspendedAt ? h('span', { class: 'chip chip-locked' }, 'Askıda') : null))));
 
   root.replaceChildren(h('main', { class: 'login-page' },
     h('div', { class: 'login-card' },
@@ -278,6 +279,12 @@ function route() {
   }
   document.title = `${r.title} · ${ctx.session.tenant.name} · OpenSlot`;
   main.replaceChildren();
+  // İŞL-04: askıdaki işletmede her ekranın üstünde uyarı.
+  if (ctx.settings?.suspendedAt)
+    main.append(h('div', { class: 'callout callout-danger', role: 'status' },
+      h('strong', {}, 'İşletme askıya alındı. '),
+      'Widget ve panel yeni rezervasyon kabul etmiyor; mevcut rezervasyonlar ve kayıtlar görüntülenebilir.',
+      ctx.settings.suspensionReason ? h('span', { class: 'sub' }, `Gerekçe: ${ctx.settings.suspensionReason}`) : null));
   r.render(main, ctx).catch(ex => {
     if (ex instanceof ApiError && ex.status === 401) return;
     toast(ex.message, 'error');

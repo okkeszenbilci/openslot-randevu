@@ -17,8 +17,29 @@ public static class Endpoints
         var tenants = app.MapGroup("/api/tenants").WithTags("Tenants");
 
         tenants.MapGet("/", async (OpenSlotDbContext db) =>
-            await db.Tenants.AsNoTracking().Select(t => new { t.Id, t.Name, t.Slug }).ToListAsync())
+            await db.Tenants.AsNoTracking().OrderBy(t => t.Name)
+                .Select(t => new { t.Id, t.Name, t.Slug, t.SuspendedAt, t.SuspensionReason }).ToListAsync())
             .RequireRole(UserRole.PlatformAdmin);
+
+        // İŞL-04: askıya alma / yeniden etkinleştirme. Askıdaki işletme yeni rezervasyon almaz (widget ve panel);
+        // mevcut rezervasyonlar, giriş ve görüntüleme etkilenmez.
+        tenants.MapPost("/{id:int}/suspend", async (int id, SuspendTenantDto dto, OpenSlotDbContext db, TimeProvider clock) =>
+        {
+            if (dto.Reason?.Trim().Length > 500)
+                return Results.BadRequest(new { error = "Gerekçe en fazla 500 karakter olabilir." });
+            var affected = await db.Tenants.Where(t => t.Id == id).ExecuteUpdateAsync(s => s
+                .SetProperty(t => t.SuspendedAt, t => t.SuspendedAt ?? clock.GetUtcNow().UtcDateTime)
+                .SetProperty(t => t.SuspensionReason, Validation.Clean(dto.Reason)));
+            return affected == 1 ? Results.NoContent() : Results.NotFound(new { error = "İşletme bulunamadı." });
+        }).RequireRole(UserRole.PlatformAdmin);
+
+        tenants.MapPost("/{id:int}/resume", async (int id, OpenSlotDbContext db) =>
+        {
+            var affected = await db.Tenants.Where(t => t.Id == id).ExecuteUpdateAsync(s => s
+                .SetProperty(t => t.SuspendedAt, (DateTime?)null)
+                .SetProperty(t => t.SuspensionReason, (string?)null));
+            return affected == 1 ? Results.NoContent() : Results.NotFound(new { error = "İşletme bulunamadı." });
+        }).RequireRole(UserRole.PlatformAdmin);
 
         // İŞL-05: yeni işletme için hazır sektör şablonları (özet: ne oluşturulacağı).
         tenants.MapGet("/templates", () => SectorTemplates.All.Select(x => new
@@ -93,7 +114,8 @@ public static class Endpoints
                     x.Id, x.Slug, x.Name, x.TimeZone, x.Currency, x.PrimaryColor,
                     x.LogoUrl, x.ContactPhone, x.ContactEmail, x.Address,
                     x.PrivacyNotice, x.PrivacyNoticeVersion, x.AllowResourceChoice,
-                    x.NotificationsEnabled, x.ReminderHours
+                    x.NotificationsEnabled, x.ReminderHours, x.MaxBookingsPerPhonePerDay,
+                    x.SuspendedAt, x.SuspensionReason
                 }).FirstAsync()).WithTags("Ayarlar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
         t.MapPut("/settings", async (TenantSettingsDto dto, HttpContext http, OpenSlotDbContext db) =>
@@ -112,6 +134,7 @@ public static class Endpoints
             tenant.AllowResourceChoice = dto.AllowResourceChoice;
             if (dto.NotificationsEnabled is { } notify) tenant.NotificationsEnabled = notify;
             if (dto.ReminderHours is { } hours) tenant.ReminderHours = hours;
+            if (dto.MaxBookingsPerPhonePerDay is { } max) tenant.MaxBookingsPerPhonePerDay = max;
             // KVK-02: metin değişirse sürüm artar; eski rızalar hangi metni onayladıklarını korur.
             var notice = Validation.Clean(dto.PrivacyNotice);
             if (notice != tenant.PrivacyNotice)
@@ -149,6 +172,7 @@ public static class Endpoints
                 tenant.Name, tenant.Slug, tenant.LogoUrl, tenant.PrimaryColor, tenant.Currency, tenant.TimeZone,
                 tenant.ContactPhone, tenant.ContactEmail, tenant.Address,
                 tenant.PrivacyNotice, tenant.PrivacyNoticeVersion,
+                Suspended = tenant.SuspendedAt is not null,
                 // Onay e-postası gerçekten gidebiliyorsa widget isteğe bağlı e-posta alanını gösterir.
                 EmailNotifications = tenant.NotificationsEnabled
                     && channels.Any(c => c.Kind == NotificationChannelKind.Email && c.IsConfigured),
@@ -539,6 +563,16 @@ public static class Endpoints
             return error is null ? Results.NoContent() : Results.Conflict(new { error });
         }).WithTags("Rezervasyon").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
+        // REZ-07: personel saat değişikliği (atomik). Rezervasyon kodu değişmez.
+        t.MapPost("/bookings/{id:int}/reschedule", async (int id, RescheduleDto dto, HttpContext http, BookingEngine engine) =>
+            ToHttp(await engine.RescheduleAsync(http.TenantId(), id, dto.Start, dto.PreferredResourceIds), created: false))
+            .WithTags("Rezervasyon").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+
+        // REZ-07: müşteri kod + telefonla saatini değiştirir; iptal süresi (K10) geçmemiş olmalı.
+        t.MapPost("/bookings/customer-reschedule", async (CustomerRescheduleDto dto, HttpContext http, BookingEngine engine) =>
+            ToHttp(await engine.CustomerRescheduleAsync(http.TenantId(), dto.Code, dto.CustomerPhone, dto.Start, dto.PreferredResourceId), created: false))
+            .WithTags("Rezervasyon").RequireRateLimiting(RateLimits.PublicWrite);
+
         // Müşteri iptali: telefon eşleşmeli ve hizmetin iptal süresi geçmemiş olmalı (K10).
         // REZ-09: müşteri rezervasyonunu kod + telefonla görür. Telefon URL'de görünmesin diye POST.
         t.MapPost("/bookings/lookup", async (CustomerBookingDto dto, HttpContext http, BookingEngine engine) =>
@@ -548,7 +582,8 @@ public static class Endpoints
                 return Results.NotFound(new { error = "Bu kod ve telefonla eşleşen rezervasyon bulunamadı." });
             return Results.Ok(new CustomerBookingView(b.Code, b.Service!.Name, b.Start, b.End, b.Status.ToString(),
                 b.Resources.Select(r => r.Resource!.Name).ToList(), b.CustomerName,
-                await engine.CanCustomerCancelAsync(http.TenantId(), b)));
+                await engine.CanCustomerCancelAsync(http.TenantId(), b), b.ServiceId,
+                b.Resources.Select(r => r.ResourceId).ToList()));
         }).WithTags("Rezervasyon").RequireRateLimiting(RateLimits.PublicWrite);
 
         // Müşteri iptali: kod + telefon eşleşmeli ve hizmetin iptal süresi geçmemiş olmalı (K10).
@@ -601,6 +636,48 @@ public static class Endpoints
                 .OrderBy(b => b.Start).Select(b => b.Id).ToListAsync();
 
             return Results.Created($"time-offs/{off.Id}", new { off.Id, conflictingBookingIds = conflicting });
+        }).WithTags("Kapalı dönemler").RequireTenantRole(UserRole.Owner);
+
+        // ÇAL-04: resmi tatiller listesi ve hızlı ekleme (işletme geneli kapalı dönem). Eklenmiş olanlar işaretlenir.
+        t.MapGet("/time-offs/holidays", async (int? year, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var y = year ?? http.TenantNow().Year;
+            if (y is < 2000 or > 2100) return Results.BadRequest(new { error = "Geçersiz yıl." });
+            var holidays = PublicHolidays.ForYear(y);
+            var existing = await TenantWideOffsAsync(db, http.TenantId(), y);
+            var now = http.TenantNow();
+            return Results.Ok(new
+            {
+                Year = y,
+                HasReligiousHolidays = PublicHolidays.HasReligiousHolidays(y),
+                Items = holidays.Select(h => new
+                {
+                    h.Key, h.Name, h.Start, h.End, h.HalfDay,
+                    Added = existing.Contains((h.Start, h.End)),
+                    Past = h.End <= now
+                })
+            });
+        }).WithTags("Kapalı dönemler").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+
+        t.MapPost("/time-offs/holidays", async (AddHolidaysDto dto, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var tenantId = http.TenantId();
+            var selected = PublicHolidays.ForYear(dto.Year).Where(h => dto.Keys?.Contains(h.Key) == true).ToList();
+            if (selected.Count == 0) return Results.BadRequest(new { error = "En az bir tatil seçin." });
+            var existing = await TenantWideOffsAsync(db, tenantId, dto.Year);
+            var toAdd = selected.Where(h => !existing.Contains((h.Start, h.End)))
+                .Select(h => new TimeOff { TenantId = tenantId, ResourceId = null, Start = h.Start, End = h.End, Reason = h.Name })
+                .ToList();
+            db.TimeOffs.AddRange(toAdd);
+            await db.SaveChangesAsync();
+
+            // Mevcut rezervasyonlar otomatik iptal edilmez; panel bunları uyarı olarak gösterir.
+            var conflicting = new List<int>();
+            foreach (var off in toAdd)
+                conflicting.AddRange(await db.Bookings.AsNoTracking()
+                    .Where(b => b.TenantId == tenantId && b.Status == BookingStatus.Confirmed && b.Start < off.End && b.End > off.Start)
+                    .Select(b => b.Id).ToListAsync());
+            return Results.Ok(new { added = toAdd.Count, skipped = selected.Count - toAdd.Count, conflictingBookingIds = conflicting.Distinct() });
         }).WithTags("Kapalı dönemler").RequireTenantRole(UserRole.Owner);
 
         t.MapDelete("/time-offs/{id:int}", async (int id, HttpContext http, OpenSlotDbContext db) =>
@@ -660,18 +737,37 @@ public static class Endpoints
             && b.Status == BookingStatus.Confirmed && b.Start >= now);
     }
 
-    private static IResult ToHttp(BookingResult r) => r.Error switch
+    /// <summary>Yıla değen işletme geneli kapalı dönemler (aynı tatil iki kez eklenmesin).</summary>
+    private static async Task<HashSet<(DateTime, DateTime)>> TenantWideOffsAsync(OpenSlotDbContext db, int tenantId, int year)
     {
-        BookingError.None => Results.Created($"bookings/{r.Booking!.Id}",
-            new
+        var from = new DateTime(year, 1, 1);
+        var rows = await db.TimeOffs.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && x.ResourceId == null && x.End > from && x.Start < from.AddYears(1))
+            .Select(x => new { x.Start, x.End }).ToListAsync();
+        return rows.Select(x => (x.Start, x.End)).ToHashSet();
+    }
+
+    private static IResult ToHttp(BookingResult r, bool created = true)
+    {
+        if (r.Success)
+        {
+            var body = new
             {
-                r.Booking.Id, r.Booking.Code, r.Booking.Start, r.Booking.End,
+                r.Booking!.Id, r.Booking.Code, r.Booking.Start, r.Booking.End,
                 Resources = r.Booking.Resources.Select(x => new { x.ResourceId, x.Quantity })
-            }),
-        BookingError.ServiceNotFound => Results.NotFound(new { error = r.Message }),
-        BookingError.NoAvailableResource => Results.Conflict(new { error = r.Message }),
-        _ => Results.BadRequest(new { error = r.Message })
-    };
+            };
+            return created ? Results.Created($"bookings/{r.Booking.Id}", body) : Results.Ok(body);
+        }
+        return r.Error switch
+        {
+            BookingError.ServiceNotFound or BookingError.NotFound => Results.NotFound(new { error = r.Message }),
+            BookingError.NoAvailableResource => Results.Conflict(new { error = r.Message }),
+            BookingError.TooLate => Results.Conflict(new { error = r.Message, code = "too_late" }),
+            BookingError.DailyLimit => Results.Json(new { error = r.Message, code = "daily_limit" }, statusCode: StatusCodes.Status429TooManyRequests),
+            BookingError.TenantSuspended => Results.Json(new { error = r.Message, code = "tenant_suspended" }, statusCode: StatusCodes.Status403Forbidden),
+            _ => Results.BadRequest(new { error = r.Message })
+        };
+    }
 }
 
 /// <summary>/api/t/{slug} altındaki her istekte tenant'ı bulur. Yoksa 404.</summary>

@@ -29,7 +29,15 @@ public enum BookingError
     TooSoon,
     /// <summary>K9: maksimum ileri tarihten sonra.</summary>
     TooFar,
-    NoAvailableResource
+    NoAvailableResource,
+    /// <summary>REZ-10: aynı telefonla o güne ayrılan rezervasyon sınırı doldu.</summary>
+    DailyLimit,
+    /// <summary>İŞL-04: işletme askıya alınmış.</summary>
+    TenantSuspended,
+    /// <summary>REZ-07: saat değiştirilecek rezervasyon yok / değiştirilemez durumda.</summary>
+    NotFound,
+    /// <summary>K10: müşterinin değişiklik / iptal süresi geçti.</summary>
+    TooLate
 }
 
 public enum CancelOutcome
@@ -63,18 +71,27 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
     /// İşletmenin saat dilimindeki "şu an" (İŞL-03). Testlerde sahte saat verilebilsin diye
     /// TimeProvider'dan alınır.
     /// </summary>
-    private async Task<DateTime> NowAsync(int tenantId, CancellationToken ct)
+    private async Task<DateTime> NowAsync(int tenantId, CancellationToken ct) => (await RulesAsync(tenantId, ct)).Now;
+
+    /// <summary>Rezervasyon alırken gereken işletme kuralları: yerel "şu an", askı (İŞL-04), günlük sınır (REZ-10).</summary>
+    private sealed record TenantRules(DateTime Now, bool Suspended, int MaxPerPhonePerDay);
+
+    private async Task<TenantRules> RulesAsync(int tenantId, CancellationToken ct)
     {
-        var zone = await db.Tenants.AsNoTracking().Where(t => t.Id == tenantId).Select(t => t.TimeZone).FirstOrDefaultAsync(ct);
-        return TenantTime.LocalNow(clock.GetUtcNow(), zone);
+        var t = await db.Tenants.AsNoTracking().Where(t => t.Id == tenantId)
+            .Select(t => new { t.TimeZone, t.SuspendedAt, t.MaxBookingsPerPhonePerDay }).FirstOrDefaultAsync(ct);
+        return new TenantRules(TenantTime.LocalNow(clock.GetUtcNow(), t?.TimeZone), t?.SuspendedAt is not null, t?.MaxBookingsPerPhonePerDay ?? 0);
     }
+
+    public const string SuspendedMessage = "Bu işletme şu anda rezervasyon kabul etmiyor.";
 
     // ---------------------------------------------------------------------------------
     // Rezervasyon oluşturma
     // ---------------------------------------------------------------------------------
 
     /// <summary>
-    /// Çakışmaya karşı güvenli rezervasyon.
+    /// Çakışmaya karşı güvenli rezervasyon. <paramref name="consent"/> verildiyse istek müşteriden (widget) gelmiştir:
+    /// günlük telefon sınırı (REZ-10) yalnızca o zaman uygulanır; panelden personel sınırsız ekleyebilir.
     /// İlgili kaynak satırları UPDLOCK + HOLDLOCK ile kilitlenir; aynı kaynağa aynı anda gelen
     /// ikinci istek, ilki commit edilene kadar bekler ve sonra güncel veriyi görür.
     /// </summary>
@@ -116,9 +133,12 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         if (service.Requirements.Count == 0)
             return BookingResult.Fail(BookingError.InvalidRequest, "Bu hizmet için kaynak gereksinimi tanımlanmamış.");
 
+        var rules = await RulesAsync(tenantId, ct);
+        if (rules.Suspended)
+            return BookingResult.Fail(BookingError.TenantSuspended, SuspendedMessage);
         var start = req.Start;
         var end = start.AddMinutes(service.DurationMinutes);
-        var (timingError, timingMessage) = CheckTiming(service, start, await NowAsync(tenantId, ct));
+        var (timingError, timingMessage) = CheckTiming(service, start, rules.Now);
         if (timingError != BookingError.None)
             return BookingResult.Fail(timingError, timingMessage!);
 
@@ -136,6 +156,9 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         var assignment = TryAssign(service, start, end, ctx);
         if (assignment is null)
             return BookingResult.Fail(BookingError.NoAvailableResource, "Seçilen saat dolu veya çalışma saatleri dışında.");
+
+        if (consent is not null && await DailyLimitErrorAsync(tenantId, req.CustomerPhone, start, rules.MaxPerPhonePerDay, null, useLocking, ct) is { } limit)
+            return BookingResult.Fail(BookingError.DailyLimit, limit);
 
         var email = Api.Validation.Clean(req.CustomerEmail) is { } e ? Api.Validation.NormalizeEmail(e) : null;
         var booking = new Domain.Booking
@@ -189,6 +212,132 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
     {
         if (booking.Start > await NowAsync(tenantId, ct))
             await notifications.EnqueueAsync(booking, NotificationKind.BookingCancelled, ct);
+    }
+
+    // ---------------------------------------------------------------------------------
+    // REZ-07: saat değiştirme
+    // ---------------------------------------------------------------------------------
+
+    /// <summary>İşletme tarafından saat değiştirme (personel). İptal politikası uygulanmaz.</summary>
+    public Task<BookingResult> RescheduleAsync(int tenantId, int bookingId, DateTime newStart, List<int>? preferredResourceIds,
+        CancellationToken ct = default) =>
+        WithRetry(() => RescheduleCoreAsync(tenantId, bookingId, newStart, preferredResourceIds, byCustomer: false, ct), ct);
+
+    /// <summary>
+    /// Müşterinin kod + telefonla saat değiştirmesi. Değişiklik bir iptal sayıldığı için hizmetin iptal süresi (K10)
+    /// geçmemiş olmalı; yeni saatte günlük telefon sınırı (REZ-10) uygulanır.
+    /// </summary>
+    public async Task<BookingResult> CustomerRescheduleAsync(int tenantId, string? code, string? phone, DateTime newStart,
+        int? preferredResourceId = null, CancellationToken ct = default)
+    {
+        var booking = await FindForCustomerAsync(tenantId, code, phone, ct);
+        if (booking is null || booking.Status != BookingStatus.Confirmed)
+            return BookingResult.Fail(BookingError.NotFound, "Rezervasyon bulunamadı.");
+        if (!CanCustomerCancel(booking.Service!, booking.Start, await NowAsync(tenantId, ct)))
+            return BookingResult.Fail(BookingError.TooLate, "Değişiklik süresi geçti. Lütfen işletmeyle iletişime geçin.");
+        // Widget, müşterinin seçtiği kaynağı (ör. doktor) gönderir; yalnızca rezervasyonun mevcut kaynaklarından biri
+        // olabilir. Diğer türler (oda gibi) yeniden atanır.
+        if (preferredResourceId is { } pr && booking.Resources.All(r => r.ResourceId != pr))
+            return BookingResult.Fail(BookingError.InvalidRequest, "Rezervasyon bu kaynakla yapılmamış.");
+        var keep = preferredResourceId is { } p ? new List<int> { p } : null;
+        db.ChangeTracker.Clear();
+        return await WithRetry(() => RescheduleCoreAsync(tenantId, booking.Id, newStart, keep, byCustomer: true, ct), ct);
+    }
+
+    private async Task<BookingResult> WithRetry(Func<Task<BookingResult>> action, CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await action();
+            }
+            catch (Exception ex) when (IsDeadlock(ex) && attempt < MaxDeadlockRetries)
+            {
+                logger.LogWarning("Deadlock, saat değişikliği yeniden deneniyor ({Attempt})", attempt);
+                db.ChangeTracker.Clear();
+                await Task.Delay(Random.Shared.Next(20, 80), ct);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Saat değişikliği tek işlemde: rezervasyon kilitlenir, yeni saat için kaynaklar kilitlenip yeniden atanır,
+    /// rezervasyonun kendi eski kullanımı hesaba katılmaz (15 dk kaydırmak mümkündür). Yeni saat uygun değilse
+    /// hiçbir şey değişmez. Rezervasyon kaydı ve kodu aynı kalır; müşteriye "saat değişti" bildirimi gider ve
+    /// hatırlatma yeni saate göre yeniden planlanır.
+    /// </summary>
+    private async Task<BookingResult> RescheduleCoreAsync(int tenantId, int bookingId, DateTime newStart, List<int>? preferred,
+        bool byCustomer, CancellationToken ct)
+    {
+        var rules = await RulesAsync(tenantId, ct);
+        if (rules.Suspended)
+            return BookingResult.Fail(BookingError.TenantSuspended, SuspendedMessage);
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT [Id] FROM [Bookings] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {bookingId}", ct);
+        var booking = await db.Bookings.FirstOrDefaultAsync(
+            b => b.TenantId == tenantId && b.Id == bookingId && b.Status == BookingStatus.Confirmed, ct);
+        if (booking is null)
+            return BookingResult.Fail(BookingError.NotFound, "Saati değiştirilebilecek onaylı rezervasyon bulunamadı.");
+        if (booking.Start <= rules.Now)
+            return BookingResult.Fail(BookingError.InPast, "Başlamış veya geçmiş rezervasyonun saati değiştirilemez.");
+
+        var service = await LoadServiceAsync(tenantId, booking.ServiceId, ct);
+        if (service is null)
+            return BookingResult.Fail(BookingError.InvalidRequest, "Bu hizmet artık sunulmuyor; yeni rezervasyon oluşturun.");
+        var newEnd = newStart.AddMinutes(service.DurationMinutes);
+        var (timingError, timingMessage) = CheckTiming(service, newStart, rules.Now);
+        if (timingError != BookingError.None)
+            return BookingResult.Fail(timingError, timingMessage!);
+        if (newStart == booking.Start && preferred is not { Count: > 0 })
+            return BookingResult.Fail(BookingError.InvalidRequest, "Yeni saat mevcut saatle aynı.");
+
+        var candidateIds = await GetCandidateResourceIdsAsync(tenantId, service, preferred, ct);
+        if (candidateIds.Count == 0)
+            return BookingResult.Fail(BookingError.NoAvailableResource, "Uygun kaynak yok.");
+        await LockResourcesAsync(candidateIds, ct);
+        var ctx = await LoadContextAsync(tenantId, candidateIds, newStart, newEnd, ct, excludeBookingId: booking.Id);
+        var assignment = TryAssign(service, newStart, newEnd, ctx);
+        if (assignment is null)
+            return BookingResult.Fail(BookingError.NoAvailableResource, "Seçilen saat dolu veya çalışma saatleri dışında.");
+
+        if (byCustomer && newStart.Date != booking.Start.Date
+            && await DailyLimitErrorAsync(tenantId, booking.CustomerPhone, newStart, rules.MaxPerPhonePerDay, booking.Id, true, ct) is { } limit)
+            return BookingResult.Fail(BookingError.DailyLimit, limit);
+
+        // Eski kaynak kullanımı ve eski saate göre planlanmış hatırlatma silinir.
+        await db.BookingResources.Where(r => r.BookingId == booking.Id).ExecuteDeleteAsync(ct);
+        await db.NotificationLogs.Where(l => l.BookingId == booking.Id && l.Kind == NotificationKind.Reminder).ExecuteDeleteAsync(ct);
+
+        booking.Start = newStart;
+        booking.End = newEnd;
+        booking.Resources = assignment.Select(a => new BookingResource { BookingId = booking.Id, ResourceId = a.ResourceId, Quantity = a.Quantity }).ToList();
+        await notifications.EnqueueAsync(booking, NotificationKind.BookingRescheduled, ct);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return BookingResult.Ok(booking);
+    }
+
+    /// <summary>
+    /// REZ-10: aynı telefonla o güne ayrılmış (iptal edilmemiş) rezervasyon sayısı sınıra ulaştıysa hata mesajı.
+    /// Aynı telefondan eş zamanlı iki istek sınırı aşmasın diye telefon için bir uygulama kilidi alınır
+    /// (kaynak kilitleri farklı kaynaklarda olabilir).
+    /// </summary>
+    private async Task<string?> DailyLimitErrorAsync(int tenantId, string phone, DateTime start, int max, int? excludeBookingId,
+        bool useLocking, CancellationToken ct)
+    {
+        if (max <= 0) return null;
+        var key = PhoneKey(phone);
+        if (useLocking)
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"EXEC sp_getapplock @Resource = {$"openslot:phone:{tenantId}:{key}"}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000", ct);
+        var day = start.Date;
+        var count = await db.Bookings.CountAsync(b => b.TenantId == tenantId && b.Status != BookingStatus.Cancelled
+                                                       && b.Customer!.PhoneKey == key && b.Start >= day && b.Start < day.AddDays(1)
+                                                       && (excludeBookingId == null || b.Id != excludeBookingId), ct);
+        return count >= max ? $"Aynı telefon numarasıyla bir günde en fazla {max} rezervasyon yapılabilir." : null;
     }
 
     /// <summary>
@@ -491,7 +640,8 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         await db.Database.SqlQueryRaw<int>(sql, parameters).ToListAsync(ct);
     }
 
-    private async Task<EngineContext> LoadContextAsync(int tenantId, List<int> resourceIds, DateTime from, DateTime to, CancellationToken ct)
+    private async Task<EngineContext> LoadContextAsync(int tenantId, List<int> resourceIds, DateTime from, DateTime to, CancellationToken ct,
+        int? excludeBookingId = null)
     {
         var resources = await db.Resources.AsNoTracking()
             .Include(r => r.WorkingHours)
@@ -506,6 +656,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         var usage = await db.BookingResources.AsNoTracking()
             .Where(br => resourceIds.Contains(br.ResourceId)
                          && br.Booking!.Status == BookingStatus.Confirmed
+                         && (excludeBookingId == null || br.BookingId != excludeBookingId)
                          && br.Booking.Start < windowTo
                          && br.Booking.End > windowFrom)
             .Select(br => new { br.ResourceId, br.Booking!.Start, br.Booking.End, br.Quantity })

@@ -225,4 +225,173 @@ public class ApiTests(ApiFixture fx)
 
         Assert.Equal(HttpStatusCode.BadRequest, (await t.Owner.GetAsync(t.Path("/reports/occupancy?from=2026-12-10&to=2026-12-01"))).StatusCode);
     }
+
+    // ------------------------------------------------------------------ REZ-07: saat değişikliği
+
+    private static async Task<JsonElement> Lookup(TestTenant t, string code, string phone)
+    {
+        var res = await t.Fixture.Anonymous().PostAsJsonAsync(t.Path("/bookings/lookup"), new { code, customerPhone = phone });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        return await Body(res);
+    }
+
+    [Fact]
+    public async Task Saat_degisikligi_eski_saati_bosaltir_kodu_korur()
+    {
+        var t = await fx.CreateTenantAsync("berber");
+        var service = await t.ServiceIdAsync("Saç kesimi");
+        var date = ApiFixture.Next(DayOfWeek.Wednesday);
+        var slots = await t.SlotsAsync(service, date);
+        var (from, to) = (slots[0], slots[4]);
+        var booked = await Body(await t.BookPublicAsync(service, from, phone: "0555 300 00 01"));
+        var id = booked.GetProperty("id").GetInt32();
+        var code = booked.GetProperty("code").GetString()!;
+
+        var res = await t.Owner.PostAsJsonAsync(t.Path($"/bookings/{id}/reschedule"), new { start = to });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal(code, (await Body(res)).GetProperty("code").GetString());
+
+        var view = await Lookup(t, code, "0555 300 00 01");
+        Assert.Equal(to, view.GetProperty("start").GetDateTime());
+        Assert.Equal("Confirmed", view.GetProperty("status").GetString());
+
+        // Aynı saate tekrar taşımak anlamsız: 400.
+        Assert.Equal(HttpStatusCode.BadRequest, (await t.Owner.PostAsJsonAsync(t.Path($"/bookings/{id}/reschedule"), new { start = to })).StatusCode);
+
+        // Müşteriye "saat değişti" bildirimi kuyruğa girer.
+        var kinds = (await t.GetAsync(t.Owner, "/notifications")).GetProperty("items").EnumerateArray()
+            .Select(n => n.GetProperty("kind").GetString()).ToList();
+        Assert.Contains("BookingRescheduled", kinds);
+    }
+
+    [Fact]
+    public async Task Dolu_saate_tasima_409_ve_hicbir_sey_degismez()
+    {
+        var t = await fx.CreateTenantAsync("klinik");
+        var service = await t.ServiceIdAsync("Muayene"); // 2 doktor + 2 oda
+        var date = ApiFixture.Next(DayOfWeek.Monday);
+        var slots = await t.SlotsAsync(service, date);
+        Assert.Equal(HttpStatusCode.Created, (await t.BookPublicAsync(service, slots[0], phone: "0555 310 00 01")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await t.BookPublicAsync(service, slots[0], phone: "0555 310 00 02")).StatusCode);
+        var other = await Body(await t.BookPublicAsync(service, slots[3], phone: "0555 310 00 03"));
+        var id = other.GetProperty("id").GetInt32();
+
+        var res = await t.Owner.PostAsJsonAsync(t.Path($"/bookings/{id}/reschedule"), new { start = slots[0] });
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        var view = await Lookup(t, other.GetProperty("code").GetString()!, "0555 310 00 03");
+        Assert.Equal(slots[3], view.GetProperty("start").GetDateTime());
+        Assert.DoesNotContain(slots[0], await t.SlotsAsync(service, date)); // hâlâ dolu
+    }
+
+    [Fact]
+    public async Task Musteri_kod_ve_telefonla_saatini_degistirir()
+    {
+        var t = await fx.CreateTenantAsync("berber");
+        var service = await t.ServiceIdAsync("Saç kesimi");
+        var date = ApiFixture.Next(DayOfWeek.Friday);
+        var slots = await t.SlotsAsync(service, date);
+        var code = (await Body(await t.BookPublicAsync(service, slots[0], phone: "0555 320 00 01"))).GetProperty("code").GetString()!;
+        var view = await Lookup(t, code, "0555 320 00 01");
+        var resourceId = view.GetProperty("resourceIds")[0].GetInt32();
+
+        var client = fx.Anonymous();
+        var wrong = await client.PostAsJsonAsync(t.Path("/bookings/customer-reschedule"),
+            new { code, customerPhone = "0555 999 99 99", start = slots[2] });
+        Assert.Equal(HttpStatusCode.NotFound, wrong.StatusCode);
+
+        var ok = await client.PostAsJsonAsync(t.Path("/bookings/customer-reschedule"),
+            new { code, customerPhone = "+90 555 320 00 01", start = slots[2], preferredResourceId = resourceId });
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        view = await Lookup(t, code, "0555 320 00 01");
+        Assert.Equal(slots[2], view.GetProperty("start").GetDateTime());
+        Assert.Equal(resourceId, view.GetProperty("resourceIds")[0].GetInt32()); // aynı usta
+    }
+
+    // ------------------------------------------------------------------ REZ-10: telefon başına günlük sınır
+
+    [Fact]
+    public async Task Gunluk_sinir_widgeti_durdurur_personeli_durdurmaz()
+    {
+        var t = await fx.CreateTenantAsync("berber");
+        var s = await t.GetAsync(t.Owner, "/settings");
+        var put = await t.Owner.PutAsJsonAsync(t.Path("/settings"), new
+        {
+            name = s.GetProperty("name").GetString(), timeZone = s.GetProperty("timeZone").GetString(),
+            currency = s.GetProperty("currency").GetString(), primaryColor = s.GetProperty("primaryColor").GetString(),
+            allowResourceChoice = true, maxBookingsPerPhonePerDay = 1
+        });
+        Assert.Equal(HttpStatusCode.NoContent, put.StatusCode);
+        Assert.Equal(1, (await t.GetAsync(t.Owner, "/settings")).GetProperty("maxBookingsPerPhonePerDay").GetInt32());
+
+        var service = await t.ServiceIdAsync("Saç kesimi");
+        var date = ApiFixture.Next(DayOfWeek.Thursday);
+        var slots = await t.SlotsAsync(service, date);
+        Assert.Equal(HttpStatusCode.Created, (await t.BookPublicAsync(service, slots[0], phone: "0555 400 00 01")).StatusCode);
+
+        var second = await t.BookPublicAsync(service, slots[4], phone: "+90 555 400 00 01"); // aynı numara, farklı yazım
+        Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+        Assert.Equal("daily_limit", (await Body(second)).GetProperty("code").GetString());
+
+        // Başka gün ve başka numara serbest.
+        var nextDay = (await t.SlotsAsync(service, date.AddDays(1))).First();
+        Assert.Equal(HttpStatusCode.Created, (await t.BookPublicAsync(service, nextDay, phone: "0555 400 00 01")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await t.BookPublicAsync(service, slots[4], phone: "0555 400 00 02")).StatusCode);
+
+        // Personel telefonda aldığı rezervasyonu sınıra takılmadan girebilir.
+        var staff = await t.Owner.PostAsJsonAsync(t.Path("/bookings"), new
+        {
+            serviceId = service, start = slots[8], customerName = "Ayşe Kaya", customerPhone = "0555 400 00 01"
+        });
+        Assert.Equal(HttpStatusCode.Created, staff.StatusCode);
+    }
+
+    // ------------------------------------------------------------------ İŞL-04: askıya alma
+
+    [Fact]
+    public async Task Askidaki_isletme_rezervasyon_almaz_askidan_cikinca_alir()
+    {
+        var t = await fx.CreateTenantAsync("berber");
+        var service = await t.ServiceIdAsync("Saç kesimi");
+        var slot = (await t.SlotsAsync(service, ApiFixture.Next(DayOfWeek.Saturday))).First();
+        var admin = await fx.AdminAsync();
+        var tenantId = (await t.GetAsync(t.Owner, "/settings")).GetProperty("id").GetInt32();
+
+        // Yalnızca platform yöneticisi askıya alabilir.
+        Assert.Equal(HttpStatusCode.Forbidden, (await t.Owner.PostAsJsonAsync($"/api/tenants/{tenantId}/suspend", new { reason = "x" })).StatusCode);
+        Assert.True((await admin.PostAsJsonAsync($"/api/tenants/{tenantId}/suspend", new { reason = "Ödeme gecikti" })).IsSuccessStatusCode);
+
+        Assert.True((await t.GetAsync(fx.Anonymous(), "/widget")).GetProperty("suspended").GetBoolean());
+        var blocked = await t.BookPublicAsync(service, slot);
+        Assert.Equal(HttpStatusCode.Forbidden, blocked.StatusCode);
+        Assert.Equal("tenant_suspended", (await Body(blocked)).GetProperty("code").GetString());
+        Assert.Equal("Ödeme gecikti", (await t.GetAsync(t.Owner, "/settings")).GetProperty("suspensionReason").GetString());
+
+        Assert.True((await admin.PostAsync($"/api/tenants/{tenantId}/resume", null)).IsSuccessStatusCode);
+        Assert.False((await t.GetAsync(fx.Anonymous(), "/widget")).GetProperty("suspended").GetBoolean());
+        Assert.Equal(HttpStatusCode.Created, (await t.BookPublicAsync(service, slot)).StatusCode);
+    }
+
+    // ------------------------------------------------------------------ ÇAL-04: resmi tatiller
+
+    [Fact]
+    public async Task Resmi_tatiller_eklenir_tekrar_eklenmez()
+    {
+        var t = await fx.CreateTenantAsync("klinik");
+        var year = DateTime.UtcNow.Year + 1;
+        var list = await t.GetAsync(t.Owner, $"/time-offs/holidays?year={year}");
+        Assert.Contains(list.GetProperty("items").EnumerateArray(), h => h.GetProperty("key").GetString() == "23-nisan");
+
+        var res = await t.Owner.PostAsJsonAsync(t.Path("/time-offs/holidays"), new { year, keys = new[] { "23-nisan", "19-mayis" } });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal(2, (await Body(res)).GetProperty("added").GetInt32());
+
+        var again = await Body(await t.Owner.PostAsJsonAsync(t.Path("/time-offs/holidays"), new { year, keys = new[] { "23-nisan", "29-ekim" } }));
+        Assert.Equal(1, again.GetProperty("added").GetInt32());
+        Assert.Equal(1, again.GetProperty("skipped").GetInt32());
+
+        list = await t.GetAsync(t.Owner, $"/time-offs/holidays?year={year}");
+        var added = list.GetProperty("items").EnumerateArray().Where(h => h.GetProperty("added").GetBoolean())
+            .Select(h => h.GetProperty("key").GetString()).ToHashSet();
+        Assert.Equal(["19-mayis", "23-nisan", "29-ekim"], added.Order());
+    }
 }

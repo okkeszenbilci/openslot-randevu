@@ -70,7 +70,8 @@ saf HTML/CSS/JS modülleri):
   Boş bir hücreye tıklamak o saat ve kaynakla yeni rezervasyon penceresini açar.
 - **Rezervasyon ekleme:** hizmet ve tarih seçilince API'nin önerdiği boş saatler listelenir; kaynak tercihi
   verilebilir. Saat bu arada dolarsa (409) liste yenilenir.
-- **Rezervasyon detayı:** iki adımlı iptal; saati gelen rezervasyonu "Tamamlandı" / "Gelmedi" olarak işaretleme
+- **Rezervasyon detayı:** iki adımlı iptal; **saati değiştir** (REZ-07: tarih ve kaynak tercihiyle boş saatler,
+  seçip onaylayınca tek işlemde taşınır, kod aynı kalır, müşteriye "saat değişti" bildirimi gider); saati gelen rezervasyonu "Tamamlandı" / "Gelmedi" olarak işaretleme
   ve bu ikisi arasında düzeltme.
 - **Müşteriler:** rezervasyonlar telefon numarasıyla (biçimden bağımsız, son 10 hane) aynı müşteri kartında
   toplanır. Liste arama ve sıralama (son rezervasyon, ad, en çok gelen, en çok gelmeyen) sunar; kart toplam /
@@ -84,9 +85,12 @@ saf HTML/CSS/JS modülleri):
   çalışma saati düzenleyici (bir güne birden çok aralık, ör. öğle arası; Pazartesi'yi hafta içine kopyalama).
   Kaynak türleri ekleme/yeniden adlandırma/silme (kullanımdaki tür silinemez). Kapalı dönemler: kaynak veya
   tüm işletme, tüm gün ya da saat aralığı; çakışan onaylı rezervasyonlar uyarı olarak gösterilir.
+  **Resmi tatiller** (ÇAL-04) düğmesi seçilen yılın Türkiye resmi tatillerini (arifeler 13:00'ten itibaren yarım gün)
+  işletme geneli kapalı dönem olarak tek seferde ekler; eklenmiş ve geçmiş olanlar işaretlenir.
 - **Hizmetler:** süre, slot adımı, fiyat, açıklama, kaynak gereksinimleri (tür + miktar) ve rezervasyon
   kuralları (en az önceden, en fazla ileri, müşteri iptal süresi).
-- **Ayarlar:** işletme bilgileri (ad, saat dilimi, para birimi, ana renk, logo, iletişim), kullanıcılar ve
+- **Ayarlar:** işletme bilgileri (ad, saat dilimi, para birimi, ana renk, logo, iletişim), widget'tan aynı
+  telefonla günde en fazla kaç rezervasyon yapılabileceği (REZ-10; 0 = sınırsız, personel girişleri sınıra takılmaz), kullanıcılar ve
   roller (ekleme, rol/aktiflik, şifre sıfırlama / kilit açma), kendi şifresini değiştirme.
 - **Widget ve KVKK:** dile göre hazır gömme kodu (kopyala düğmesi), müşterinin kaynak seçip seçemeyeceği,
   KVKK aydınlatma metni (değiştikçe sürümü artar) ve widget'ın canlı önizlemesi.
@@ -96,6 +100,9 @@ saf HTML/CSS/JS modülleri):
 - **Raporlar:** tarih aralığı (son 7/30/90 gün, bu ay, geçen ay, önümüzdeki 14 gün veya özel). Kaynak türü
   başına doluluk, iptal ve gelmeme oranı kutuları; kaynak başına doluluk çubukları; seçilen kaynak türü için
   günlük doluluk grafiği (tablo görünümüyle); gün × saat yoğunluk ısı haritası; hizmet bazında durum ve oranlar.
+- **Askıya alma** (İŞL-04): platform yöneticisi Ayarlar'dan işletmeyi gerekçesiyle askıya alır / askıdan çıkarır.
+  Askıdaki işletme yeni rezervasyon almaz (widget "şu anda rezervasyon kabul etmiyor" der, API 403
+  `tenant_suspended`); panel açık kalır ve her ekranda uyarı gösterilir, mevcut rezervasyonlar yönetilebilir.
 - Platform yöneticisi önce işletme seçer veya yeni işletmeyi sahibiyle birlikte oluşturur. Yeni işletme boş ya da
   bir **sektör şablonuyla** açılabilir (aşağıda).
   Oturum sekme kapanınca biter (sessionStorage).
@@ -290,9 +297,10 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET/POST | `/api/t/{slug}/users` | 🔑 Panel kullanıcıları |
 | PUT | `/api/t/{slug}/users/{id}` | 🔑 Ad, rol, aktiflik |
 | POST | `/api/t/{slug}/users/{id}/reset-password` | 🔑 Şifre sıfırla, kilidi kaldır |
-| GET/POST | `/api/tenants` | 🛡 İşletmeleri listele / ekle. POST'ta isteğe bağlı `template`: `klinik`, `halisaha`, `berber`, `spor-salonu` |
+| POST | `/api/tenants/{id}/suspend`, `/api/tenants/{id}/resume` | 🛡 İşletmeyi askıya al (`{ "reason": "..." }`) / askıdan çıkar |
+| GET/POST | `/api/tenants` | 🛡 İşletmeleri listele (askı durumu dahil) / ekle. POST'ta isteğe bağlı `template`: `klinik`, `halisaha`, `berber`, `spor-salonu` |
 | GET | `/api/tenants/templates` | 🛡 Sektör şablonları ve ne oluşturacakları |
-| GET/PUT | `/api/t/{slug}/settings` | 👤 GET, 🔑 PUT — İşletme ayarları: ad, saat dilimi (IANA), para birimi, ana renk, logo (https), iletişim, `notificationsEnabled`, `reminderHours` (0–168) |
+| GET/PUT | `/api/t/{slug}/settings` | 👤 GET, 🔑 PUT — İşletme ayarları: ad, saat dilimi (IANA), para birimi, ana renk, logo (https), iletişim, `notificationsEnabled`, `reminderHours` (0–168), `maxBookingsPerPhonePerDay` (0–50, 0 = sınırsız) |
 | GET/POST | `/api/t/{slug}/resource-types` | 👤 GET, 🔑 POST — Kaynak türleri (GET kullanım sayılarını da döner) |
 | PUT/DELETE | `/api/t/{slug}/resource-types/{id}` | 🔑 Yeniden adlandır / sil (kaynak veya hizmet kullanıyorsa 409) |
 | GET/POST | `/api/t/{slug}/resources` | 👤 GET, 🔑 POST — Kaynaklar + çalışma saatleri |
@@ -304,11 +312,13 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET | `/api/t/{slug}/widget` | 🌐 Widget yapılandırması: işletme adı, renk, logo, iletişim, KVKK metni ve sürümü, `emailNotifications` (e-posta alanı gösterilsin mi), hizmetler ve seçilebilir kaynaklar |
 | GET | `/api/t/{slug}/services/{id}/availability?date=2026-12-08` | 🌐 Boş saatler (`resourceId` ile belirli bir kaynak için) |
 | GET | `/api/t/{slug}/services/{id}/available-days?from=…&to=…` | 🌐 Boş saati olan günler (en fazla 62 gün; `resourceId` isteğe bağlı) |
-| POST | `/api/t/{slug}/bookings` | 🌐 Rezervasyon oluştur. Girişsiz isteklerde `consentVersion` güncel aydınlatma metni sürümü olmalı (yoksa 400 `consent_required`). İsteğe bağlı `customerEmail` onay/hatırlatma e-postası içindir. Yanıtta 8 karakterlik rezervasyon `code` döner |
+| POST | `/api/t/{slug}/bookings` | 🌐 Rezervasyon oluştur. Girişsiz isteklerde `consentVersion` güncel aydınlatma metni sürümü olmalı (yoksa 400 `consent_required`). Askıdaki işletmede 403 `tenant_suspended`; telefon başına günlük sınır aşılırsa 429 `daily_limit`. İsteğe bağlı `customerEmail` onay/hatırlatma e-postası içindir. Yanıtta 8 karakterlik rezervasyon `code` döner |
 | POST | `/api/t/{slug}/bookings/lookup` | 🌐 Müşteri rezervasyonunu görüntüler: `{ "code": "...", "customerPhone": "..." }` |
 | GET | `/api/t/{slug}/bookings?from=…&to=…` | 👤 Rezervasyonları listele. Filtreler: `date`, `from`/`to` (dahil), `serviceId`, `resourceId`, `status`, `q` (ad/telefon), `limit` (≤2000; kesilirse `X-Truncated: true`) |
 | PATCH | `/api/t/{slug}/bookings/{id}/status` | 👤 `{ "status": "Completed" \| "NoShow" }`, saati gelmiş rezervasyon için |
 | POST | `/api/t/{slug}/bookings/{id}/cancel` | 👤 İşletme iptali (iptal politikası uygulanmaz) |
+| POST | `/api/t/{slug}/bookings/{id}/reschedule` | 👤 Saati değiştir: `{ "start": "...", "preferredResourceIds": [..] }`. Kod aynı kalır; dolu saatte 409 ve hiçbir şey değişmez |
+| POST | `/api/t/{slug}/bookings/customer-reschedule` | 🌐 Müşteri saat değişikliği: `{ "code", "customerPhone", "start", "preferredResourceId" }`, iptal süresi içinde 409 `too_late` |
 | POST | `/api/t/{slug}/bookings/customer-cancel` | 🌐 Müşteri iptali: `{ "code": "...", "customerPhone": "..." }`, iptal süresi kontrol edilir |
 | GET | `/api/t/{slug}/customers?q=…&sort=recent\|name\|visits\|noshow&page=1` | 👤 Müşteri listesi ve sayıları |
 | GET/PUT | `/api/t/{slug}/customers/{id}` | 👤 Müşteri kartı (özet + rezervasyon geçmişi) / ad ve e-posta düzelt |
@@ -317,6 +327,8 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | POST | `/api/t/{slug}/notifications/{id}/retry` | 🔑 Başarısız bildirimi yeniden kuyruğa al |
 | GET/POST | `/api/t/{slug}/time-offs` | 👤 GET, 🔑 POST — Kapalı dönemler (izin, bakım, tatil). `resourceId: null` = tüm işletme |
 | DELETE | `/api/t/{slug}/time-offs/{id}` | 🔑 Kapalı dönemi kaldır |
+| GET | `/api/t/{slug}/time-offs/holidays?year=2027` | 👤 Yılın resmi tatilleri (`added`, `past` işaretli; `hasReligiousHolidays`) |
+| POST | `/api/t/{slug}/time-offs/holidays` | 🔑 `{ "year": 2027, "keys": ["23-nisan", ...] }` seçilenleri işletme geneli kapalı dönem olarak ekler; eklenmiş olanları atlar, çakışan rezervasyonları döner |
 | GET | `/api/t/{slug}/reports/occupancy?from=…&to=…` | 👤 Doluluk: kaynak, kaynak türü ve gün bazında (açık / dolu dakika, oran). Varsayılan son 30 gün, en fazla 366 gün |
 | GET | `/api/t/{slug}/reports/activity?from=…&to=…` | 👤 Durum sayıları, iptal ve gelmeme oranları (toplam + hizmet bazında), gün × saat yoğunluğu |
 | GET | `/api/t/{slug}/diagnostics/conflicts` | 🔑 (demo modunda 🌐) Kapasitesi aşılmış kaynak var mı? |
@@ -349,10 +361,12 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Yönetim paneli: kaynak, hizmet, kapalı dönem, ayar ve kullanıcı yönetimi ekranları
 - [x] İşletme ayarları: saat dilimi ("şu an" işletme diliminde hesaplanır), para birimi, renk, logo, iletişim
 - [x] Yönetim paneli: widget kodu ve önizleme ekranı
-- [x] Web sitelerine gömülebilir rezervasyon widget'ı (`<script src=".../openslot.js">`), rezervasyon kodu ile görüntüleme/iptal
+- [x] Web sitelerine gömülebilir rezervasyon widget'ı (`<script src=".../openslot.js">`), rezervasyon kodu ile görüntüleme/iptal/saat değişikliği
+- [x] Atomik saat değişikliği (eski saat bırakılmadan yenisi kilitlenir), telefon başına günlük rezervasyon sınırı
+- [x] İşletmeyi askıya alma (platform yöneticisi)
 - [x] Kimlik doğrulama: JWT, roller (platform yöneticisi, işletme sahibi, personel), hız sınırı, hesap kilitleme
 - [ ] API anahtarı ve webhook (entegrasyon)
-- [x] Tatil ve izin günleri (kaynak bazlı ve işletme geneli kapalı dönemler)
+- [x] Tatil ve izin günleri (kaynak bazlı ve işletme geneli kapalı dönemler), Türkiye resmi tatillerini tek tıkla ekleme
 - [x] Hizmet kuralları: minimum önceden rezervasyon, maksimum ileri tarih, müşteri iptal süresi
 - [x] E-posta ve SMS bildirimleri: onay, iptal, hatırlatma (giden kutusu + yeniden deneme; SMS sağlayıcısı sahte adaptör)
 - [x] Müşteri kartı: rezervasyon geçmişi, gelme/gelmeme sayıları, KVKK anonimleştirme
@@ -369,6 +383,10 @@ POST /api/t/sehir-poliklinigi/bookings
   saat diliminde hesaplandığı için sunucunun dilimi önemli değildir. Saat dilimi sonradan değiştirilirse mevcut
   rezervasyonların saatleri kaydırılmaz (09:00 yine 09:00 kalır).
 - Gece yarısını aşan rezervasyonlar desteklenmez.
+- Dini bayram tarihleri ay takvimine göre değiştiği için `Engine/PublicHolidays.cs` içinde yıl yıl tablodadır
+  (şu an 2026 ve 2027, Diyanet takvimi). Tabloda olmayan yıl için yalnızca sabit tarihli tatiller önerilir ve panel
+  bunu belirtir.
+- Hatırlatma süresi içine taşınan rezervasyonda müşteri hem "saat değişti" hem hatırlatma mesajı alabilir.
 - Bildirim şablonları sabittir (Türkçe); işletme metni değiştiremez. SMS gerçek bir sağlayıcıya bağlı değildir.
 - Müşteri telefonun son 10 hanesiyle eşleşir; aynı numarayı paylaşan iki kişi aynı kartta görünür.
 - Kapasitesi 1'den büyük kaynaklarda, kesişen tüm rezervasyonlar birlikte sayılır. Bu temkinli

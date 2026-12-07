@@ -4,7 +4,7 @@ import { api, tenantPath, qs } from './api.js';
 import { h, replace, field, errorBox, busy, openModal, toast } from './dom.js';
 import { fmtUtc } from './time.js';
 
-const KIND = { BookingCreated: 'Onay', BookingCancelled: 'İptal', Reminder: 'Hatırlatma' };
+const KIND = { BookingCreated: 'Onay', BookingCancelled: 'İptal', Reminder: 'Hatırlatma', BookingRescheduled: 'Saat değişikliği' };
 const CHANNEL = { Email: 'E-posta', Sms: 'SMS' };
 const STATUS = {
   Pending: { label: 'Bekliyor', cls: 'st-confirmed' },

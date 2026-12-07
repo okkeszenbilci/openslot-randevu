@@ -38,8 +38,11 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.AllowResourceChoice).HasDefaultValue(true);
             e.Property(x => x.NotificationsEnabled).HasDefaultValue(true);
             e.Property(x => x.ReminderHours).HasDefaultValue(24);
+            e.Property(x => x.MaxBookingsPerPhonePerDay).HasDefaultValue(0);
+            e.Property(x => x.SuspensionReason).HasMaxLength(500);
             e.ToTable(t =>
             {
+                t.HasCheckConstraint("CK_Tenant_MaxBookingsPerPhone", "[MaxBookingsPerPhonePerDay] BETWEEN 0 AND 50");
                 t.HasCheckConstraint("CK_Tenant_NoticeVersion", "[PrivacyNoticeVersion] >= 1");
                 t.HasCheckConstraint("CK_Tenant_ReminderHours", "[ReminderHours] BETWEEN 0 AND 168");
             });
@@ -174,8 +177,9 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
                 .HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Tenant>().WithMany()
                 .HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
-            // Aynı rezervasyona aynı türde, aynı kanaldan tek bildirim (hatırlatma iki kez gitmez).
-            e.HasIndex(x => new { x.BookingId, x.Kind, x.Channel }).IsUnique();
+            // Aynı rezervasyona aynı türde, aynı kanaldan tek onay / iptal / hatırlatma (hatırlatma iki kez gitmez).
+            // Saat değişikliği (4) birden çok kez olabileceği için kapsam dışı.
+            e.HasIndex(x => new { x.BookingId, x.Kind, x.Channel }).IsUnique().HasFilter("[Kind] IN (1, 2, 3)");
             // Arka plan görevi: "zamanı gelmiş bekleyenler".
             e.HasIndex(x => new { x.Status, x.NextAttemptAt });
             e.HasIndex(x => new { x.TenantId, x.CreatedAt });

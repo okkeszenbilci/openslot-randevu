@@ -32,6 +32,13 @@ public class Tenant
     public bool NotificationsEnabled { get; set; } = true;
     public int ReminderHours { get; set; } = 24;
 
+    // REZ-10: kötüye kullanıma karşı aynı telefonun bir günde (widget'tan) yapabileceği rezervasyon sayısı. 0 = sınırsız.
+    public int MaxBookingsPerPhonePerDay { get; set; }
+
+    // İŞL-04: platform yöneticisi işletmeyi askıya alabilir; askıdaki işletme yeni rezervasyon kabul etmez.
+    public DateTime? SuspendedAt { get; set; }
+    public string? SuspensionReason { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public List<ResourceType> ResourceTypes { get; set; } = new();
@@ -278,7 +285,9 @@ public enum NotificationKind
 {
     BookingCreated = 1,
     BookingCancelled = 2,
-    Reminder = 3
+    Reminder = 3,
+    /// <summary>REZ-07: saat değişikliği. Bir rezervasyonda birden çok kez olabilir.</summary>
+    BookingRescheduled = 4
 }
 
 public enum NotificationChannelKind

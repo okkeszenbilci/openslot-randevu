@@ -65,6 +65,7 @@ function renderBusiness(body, ctx) {
   const phone = h('input', { type: 'tel', maxlength: 30, value: s.contactPhone ?? '', disabled: ro });
   const email = h('input', { type: 'email', maxlength: 256, value: s.contactEmail ?? '', disabled: ro });
   const address = h('textarea', { rows: 2, maxlength: 500, disabled: ro }, s.address ?? '');
+  const dailyLimit = h('input', { type: 'number', min: 0, max: 50, step: 1, value: s.maxBookingsPerPhonePerDay ?? 0, disabled: ro });
 
   const save = ro ? null : h('button', { class: 'btn btn-primary', type: 'submit' }, 'Kaydet');
   body.append(h('form', { class: 'card card-narrow', novalidate: true, onSubmit: e => {
@@ -81,9 +82,12 @@ function renderBusiness(body, ctx) {
       address: address.value.trim() || null,
       // Widget sekmesinde düzenlenen alanlar aynen korunur (metin değişmezse KVKK sürümü artmaz).
       privacyNotice: s.privacyNotice,
-      allowResourceChoice: s.allowResourceChoice
+      allowResourceChoice: s.allowResourceChoice,
+      maxBookingsPerPhonePerDay: Number(dailyLimit.value || 0)
     };
     if (!dto.name) return err.show('İşletme adı zorunlu.');
+    if (!Number.isInteger(dto.maxBookingsPerPhonePerDay) || dto.maxBookingsPerPhonePerDay < 0 || dto.maxBookingsPerPhonePerDay > 50)
+      return err.show('Günlük rezervasyon sınırı 0–50 arasında olmalı.');
     busy(save, async () => {
       try {
         await api(tenantPath('/settings'), { method: 'PUT', body: dto });
@@ -106,9 +110,49 @@ function renderBusiness(body, ctx) {
     h('div', { class: 'field' }, field('Logo adresi', logoUrl, 'https:// ile başlayan bir görsel adresi.'), preview),
     h('div', { class: 'field-row' }, field('Telefon', phone), field('E-posta', email)),
     field('Adres', address),
+    field('Aynı telefonla günlük en fazla rezervasyon', dailyLimit,
+      'Widget\'tan kötüye kullanıma karşı (ör. 2). 0 = sınırsız. Panelden eklenen rezervasyonlara uygulanmaz.'),
     h('p', { class: 'hint' }, `Kısa ad (adres): /${s.slug} — değiştirilemez.`),
     err.el,
     save));
+
+  if (ctx.session.user.role === 'PlatformAdmin') body.append(platformCard(ctx));
+}
+
+/** İŞL-04: yalnızca platform yöneticisi işletmeyi askıya alır / yeniden açar. */
+function platformCard(ctx) {
+  const s = ctx.settings;
+  const err = errorBox();
+  const reason = h('input', { type: 'text', maxlength: 500, placeholder: 'ör. ödeme gecikmesi' });
+  const after = async message => {
+    await ctx.loadReferenceData();
+    toast(message, 'success');
+    location.reload();
+  };
+  const action = s.suspendedAt
+    ? h('button', { class: 'btn btn-primary', type: 'button', onClick: e => busy(e.currentTarget, async () => {
+        try {
+          await api(`/api/tenants/${s.id}/resume`, { method: 'POST' });
+          await after('İşletme yeniden rezervasyon almaya başladı.');
+        } catch (ex) { err.show(ex.message); }
+      }) }, 'Askıyı kaldır')
+    : h('button', { class: 'btn btn-danger', type: 'button', onClick: e => {
+        const b = e.currentTarget;
+        if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = 'Emin misiniz? Askıya al'; return; }
+        busy(b, async () => {
+          try {
+            await api(`/api/tenants/${s.id}/suspend`, { method: 'POST', body: { reason: reason.value.trim() || null } });
+            await after('İşletme askıya alındı.');
+          } catch (ex) { err.show(ex.message); }
+        });
+      } }, 'Askıya al');
+  return h('section', { class: 'card card-narrow' },
+    h('h2', {}, 'Platform yönetimi'),
+    h('p', { class: 'muted' }, s.suspendedAt
+      ? 'Bu işletme askıda: yeni rezervasyon kabul etmiyor.'
+      : 'Askıya alınan işletme widget\'tan ve panelden yeni rezervasyon almaz; kayıtları ve girişleri korunur.'),
+    s.suspendedAt ? null : field('Gerekçe (işletme sahibine gösterilir)', reason),
+    err.el, action);
 }
 
 // ------------------------------------------------------------------ Kullanıcılar (PAN-07)

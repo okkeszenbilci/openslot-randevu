@@ -22,7 +22,9 @@ public record TenantSettingsDto(
     bool AllowResourceChoice = true,
     /// <summary>BİL-01/02. Gönderilmezse (null) mevcut değer korunur.</summary>
     bool? NotificationsEnabled = null,
-    int? ReminderHours = null);
+    int? ReminderHours = null,
+    /// <summary>REZ-10: 0 = sınırsız. Gönderilmezse mevcut değer korunur.</summary>
+    int? MaxBookingsPerPhonePerDay = null);
 
 public record WorkingHourDto(DayOfWeek DayOfWeek, TimeOnly StartTime, TimeOnly EndTime);
 
@@ -115,6 +117,18 @@ public record TimeOffView(int Id, int? ResourceId, string? ResourceName, DateTim
 /// <summary>REZ-09: müşteri kendi rezervasyonunu rezervasyon kodu + telefonla görür ve iptal eder.</summary>
 public record CustomerBookingDto(string Code, string CustomerPhone);
 
+/// <summary>REZ-07: personel saat değişikliği. Kaynak verilmezse uygun kaynak yeniden seçilir.</summary>
+public record RescheduleDto(DateTime Start, List<int>? PreferredResourceIds = null);
+
+/// <summary>REZ-07: müşterinin kod + telefonla saat değiştirmesi.</summary>
+public record CustomerRescheduleDto(string Code, string CustomerPhone, DateTime Start, int? PreferredResourceId = null);
+
+/// <summary>İŞL-04: askıya alma gerekçesi (işletme sahibine panelde gösterilir).</summary>
+public record SuspendTenantDto(string? Reason);
+
+/// <summary>ÇAL-04: seçilen resmi tatilleri işletme geneli kapalı dönem olarak ekle.</summary>
+public record AddHolidaysDto(int Year, List<string> Keys);
+
 /// <summary>Müşteriye gösterilen rezervasyon özeti (telefon ve not gibi kişisel alanlar yok).</summary>
 public record CustomerBookingView(
     string Code,
@@ -124,7 +138,10 @@ public record CustomerBookingView(
     string Status,
     List<string> Resources,
     string CustomerName,
-    bool CanCancel);
+    bool CanCancel,
+    int ServiceId = 0,
+    /// <summary>REZ-07: widget'ın saat değiştirme için kullandığı kaynaklar (müşterinin seçtiği doktor korunur).</summary>
+    List<int>? ResourceIds = null);
 
 // ------------------------------------------------------------------ Kimlik doğrulama ve kullanıcılar
 

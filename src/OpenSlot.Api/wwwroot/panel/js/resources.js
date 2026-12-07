@@ -354,6 +354,7 @@ async function renderTimeOffs(body, ctx) {
       h('p', { class: 'muted' }, 'Tatil, izin, bakım gibi dönemlerde kaynak (veya tüm işletme) rezervasyon almaz.'),
       h('div', { class: 'toolbar' },
         h('label', { class: 'check' }, past, 'Geçmişi göster'),
+        canEdit ? h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => openHolidays(load) }, 'Resmi tatiller') : null,
         canEdit ? h('button', { class: 'btn btn-primary', type: 'button', onClick: () => openTimeOffForm(ctx, load) }, '+ Kapalı dönem') : null)),
     list);
 
@@ -391,6 +392,74 @@ const fmtStamp = s => {
   const p = parseLocal(s);
   return `${fmtDate(p.date, { weekday: false })} ${fmtTime(p.min)}`;
 };
+
+/**
+ * ÇAL-04: resmi tatilleri işletme geneli kapalı dönem olarak tek seferde ekleme. Eklenmiş ve geçmiş tatiller
+ * işaretlidir; arife günleri 13:00'ten itibaren kapanır.
+ */
+function openHolidays(onSaved) {
+  const thisYear = Number(today().slice(0, 4));
+  const year = h('select', { 'aria-label': 'Yıl' }, [thisYear, thisYear + 1].map(y => h('option', { value: y }, String(y))));
+  // Yılın son resmi tatili 29 Ekim: sonrasında açılışta gelecek yıl seçili gelsin.
+  if (today() > `${thisYear}-10-29`) year.value = String(thisYear + 1);
+  const listBox = h('div', { 'aria-live': 'polite' });
+  const err = errorBox();
+  const save = h('button', { class: 'btn btn-primary', type: 'button', disabled: true }, 'Seçilenleri ekle');
+  let data = null;
+
+  const fmtRange = it => {
+    const s = parseLocal(it.start), e = parseLocal(it.end);
+    if (it.halfDay) return `${fmtDate(s.date, { year: false })} ${fmtTime(s.min)}'dan itibaren`;
+    const last = addDays(e.date, -1);
+    return last === s.date ? fmtDate(s.date, { year: false }) : `${fmtDate(s.date, { year: false, weekday: false })} – ${fmtDate(last, { year: false })}`;
+  };
+
+  async function load() {
+    err.hide();
+    replace(listBox, h('p', { class: 'muted' }, 'Yükleniyor…'));
+    try {
+      data = await api(tenantPath(`/time-offs/holidays${qs({ year: year.value })}`));
+      const boxes = data.items.map(it => {
+        const done = it.added || it.past;
+        const cb = h('input', { type: 'checkbox', value: it.key, checked: !done, disabled: done });
+        cb.addEventListener('change', sync);
+        return h('label', { class: done ? 'is-done' : '' }, cb,
+          h('span', {}, h('strong', {}, it.name), h('br'), h('small', {}, fmtRange(it))),
+          h('small', {}, it.added ? 'Eklendi' : it.past ? 'Geçti' : ''));
+      });
+      replace(listBox,
+        data.hasReligiousHolidays ? null : h('p', { class: 'callout' },
+          `${data.year} için dini bayram tarihleri henüz tabloda yok; yalnızca sabit tarihli tatiller listelendi. Bayramları "+ Kapalı dönem" ile ekleyebilirsiniz.`),
+        h('div', { class: 'holiday-list' }, boxes));
+      sync();
+    } catch (ex) { replace(listBox); err.show(ex.message); }
+  }
+
+  function sync() { save.disabled = !listBox.querySelector('input:checked:not(:disabled)'); }
+
+  save.addEventListener('click', () => busy(save, async () => {
+    err.hide();
+    const keys = [...listBox.querySelectorAll('input:checked:not(:disabled)')].map(c => c.value);
+    try {
+      const res = await api(tenantPath('/time-offs/holidays'), { method: 'POST', body: { year: Number(year.value), keys } });
+      modal.close();
+      const n = res.conflictingBookingIds.length;
+      const msg = `${res.added} resmi tatil kapalı dönem olarak eklendi.`;
+      if (n) toast(`${msg} Bu günlerde ${n} onaylı rezervasyon var (#${res.conflictingBookingIds.join(', #')}); otomatik iptal edilmez, müşterilerle görüşün.`, 'warning');
+      else toast(msg, 'success');
+      onSaved();
+    } catch (ex) { err.show(ex.message); }
+  }));
+  year.addEventListener('change', load);
+
+  const modal = openModal({
+    title: 'Resmi tatilleri ekle',
+    body: [h('p', { class: 'muted' }, 'Seçilen günler tüm işletme için kapalı olur. Arife günleri yarım gündür (13:00 sonrası).'),
+      field('Yıl', year), listBox, err.el],
+    footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Vazgeç'), save]
+  });
+  load();
+}
 
 function openTimeOffForm(ctx, onSaved) {
   const scope = h('select', {}, h('option', { value: '' }, 'Tüm işletme (resmi tatil vb.)'),

@@ -186,8 +186,13 @@ export function openBookingDetail(booking, onChanged, ctx = null) {
     act(cancel, () => api(tenantPath(`/bookings/${booking.id}/cancel`), { method: 'POST' }), 'Rezervasyon iptal edildi.');
   });
 
+  // REZ-07: henüz başlamamış onaylı rezervasyonun saati değiştirilebilir.
+  const reschedule = h('button', { class: 'btn btn-ghost', type: 'button',
+    onClick: () => { modal.close(); openReschedule(booking, onChanged); } }, 'Saati değiştir');
+
   const actions = [];
-  if (booking.status === 'Confirmed') actions.push(setStatus('Completed', 'Geldi / Tamamlandı', 'btn-success'), setStatus('NoShow', 'Gelmedi', 'btn-warning'), cancel);
+  if (booking.status === 'Confirmed') actions.push(...(started ? [] : [reschedule]),
+    setStatus('Completed', 'Geldi / Tamamlandı', 'btn-success'), setStatus('NoShow', 'Gelmedi', 'btn-warning'), cancel);
   else if (booking.status === 'Completed') actions.push(setStatus('NoShow', '"Gelmedi" olarak düzelt', 'btn-warning'));
   else if (booking.status === 'NoShow') actions.push(setStatus('Completed', '"Tamamlandı" olarak düzelt', 'btn-success'));
 
@@ -197,6 +202,82 @@ export function openBookingDetail(booking, onChanged, ctx = null) {
       ? h('p', { class: 'hint' }, '"Tamamlandı" ve "Gelmedi", rezervasyon saati geldikten sonra işaretlenebilir.') : null, err.el],
     footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Kapat'), ...actions]
   });
+}
+
+/**
+ * REZ-07: saat değiştirme. Yeni saat seçilir, sunucu tek işlemde yeni kaynakları atar; saat doluysa hiçbir şey
+ * değişmez. Kaynak tercihi: mevcut kaynaklardan biri korunabilir (ör. aynı doktor) ya da uygun olan atanır.
+ */
+function openReschedule(booking, onChanged) {
+  const start = parseLocal(booking.start);
+  const err = errorBox();
+  const dateIn = h('input', { type: 'date', value: start.date, min: today(), required: true });
+  const keep = h('select', {}, h('option', { value: '' }, 'Fark etmez (uygun kaynak atanır)'),
+    booking.resources.map(r => h('option', { value: r.resourceId }, `Yalnızca ${r.resourceName}`)));
+  const slotsBox = h('div', { class: 'slot-chips', 'aria-live': 'polite' });
+  const submit = h('button', { class: 'btn btn-primary', type: 'button', disabled: true }, 'Saati değiştir');
+  let selected = null;
+  submit.addEventListener('click', () => selected && save(submit, selected));
+
+  let req = 0;
+  async function loadSlots() {
+    const mine = ++req;
+    selected = null;
+    submit.disabled = true;
+    slotsBox.replaceChildren(h('span', { class: 'muted' }, 'Boş saatler yükleniyor…'));
+    try {
+      const slots = await api(tenantPath(`/services/${booking.serviceId}/availability${qs({ date: dateIn.value, resourceId: keep.value || null })}`));
+      if (mine !== req) return;
+      replace(slotsBox, slots.length
+        ? slots.map(sl => {
+            const t = parseLocal(sl.start);
+            const current = sl.start.slice(0, 16) === booking.start.slice(0, 16);
+            return h('button', { type: 'button', class: 'slot-chip', disabled: current, title: current ? 'Mevcut saat' : null,
+              'aria-pressed': 'false', onClick: e => {
+                for (const b of slotsBox.querySelectorAll('.slot-chip')) { b.classList.remove('is-selected'); b.setAttribute('aria-pressed', 'false'); }
+                e.currentTarget.classList.add('is-selected');
+                e.currentTarget.setAttribute('aria-pressed', 'true');
+                selected = sl.start;
+                submit.disabled = false;
+              } }, fmtTime(t.min));
+          })
+        : h('span', { class: 'muted' }, 'Bu tarihte boş saat yok.'));
+    } catch (ex) {
+      if (mine === req) slotsBox.replaceChildren(h('span', { class: 'muted' }, ex.message));
+    }
+  }
+
+  function save(button, newStart) {
+    err.hide();
+    busy(button, async () => {
+      try {
+        await api(tenantPath(`/bookings/${booking.id}/reschedule`), { method: 'POST',
+          body: { start: newStart, preferredResourceIds: keep.value ? [Number(keep.value)] : null } });
+        modal.close();
+        const n = parseLocal(newStart);
+        toast(`Rezervasyon ${fmtDate(n.date, { weekday: false })} ${fmtTime(n.min)} saatine taşındı. Müşteriye bildirim gönderilir.`, 'success');
+        onChanged?.();
+      } catch (ex) {
+        err.show(ex.message);
+        loadSlots(); // saat bu arada dolduysa listeyi yenile
+      }
+    });
+  }
+
+  dateIn.addEventListener('change', () => dateIn.value && loadSlots());
+  keep.addEventListener('change', loadSlots);
+
+  const modal = openModal({
+    title: `Saati değiştir · ${booking.customerName}`,
+    body: [
+      h('p', { class: 'muted' }, `${booking.serviceName} · şu an ${fmtDate(start.date, { weekday: false })} ${fmtTime(start.min)}. Rezervasyon kodu değişmez.`),
+      field('Yeni tarih', dateIn),
+      field('Kaynak', keep),
+      h('div', { class: 'field' }, h('span', { class: 'label' }, 'Boş saatler'), slotsBox),
+      err.el],
+    footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Vazgeç'), submit]
+  });
+  loadSlots();
 }
 
 function row(label, value) {
