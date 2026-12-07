@@ -51,6 +51,64 @@ public static class ReportEndpoints
             return Results.Ok(new OccupancyReport(start, end, resources, types, daily));
         }).WithTags("Raporlar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
+        // PAN: "Bugün" ana sayfası — günün rezervasyon sayısı, doluluk oranı, sıradaki 5 randevu, iptaller.
+        // "Bugün" ve "şu an" işletmenin saat diliminde.
+        t.MapGet("/today", async (HttpContext http, OpenSlotDbContext db) =>
+        {
+            var tid = http.TenantId();
+            var now = http.TenantNow();
+            var day = DateOnly.FromDateTime(now);
+            var dayStart = day.ToDateTime(TimeOnly.MinValue);
+            var dayEnd = dayStart.AddDays(1);
+
+            var data = await LoadAsync(db, tid, day, day);
+            var cells = data.Resources.Select(r => (r, Occ: ReportCalculator.ForDay(r, day, data.Bookings, data.TimeOffs))).ToList();
+            var types = cells.GroupBy(c => (c.r.TypeId, c.r.TypeName)).Select(g =>
+            {
+                var sum = g.Select(c => c.Occ).Aggregate(Occupancy.Zero, (a, b) => a + b);
+                return new { Id = g.Key.TypeId, Name = g.Key.TypeName, sum.AvailableMinutes, sum.BookedMinutes, sum.Rate, Resources = g.Count() };
+            }).ToList();
+
+            var todays = await db.Bookings.AsNoTracking()
+                .Where(b => b.TenantId == tid && b.Start >= dayStart && b.Start < dayEnd)
+                .OrderBy(b => b.Start).ThenBy(b => b.Id)
+                .Select(b => new TodayBooking(b.Id, b.Code, b.Start, b.End, b.Status.ToString(), b.CustomerName, b.CustomerPhone,
+                    b.Service!.Name, b.Resources.Select(r => r.Resource!.Name).ToList()))
+                .ToListAsync();
+
+            // Sıradaki 5: henüz başlamamış onaylı rezervasyonlar (bugün azsa sonraki günlerden de).
+            var next = await db.Bookings.AsNoTracking()
+                .Where(b => b.TenantId == tid && b.Status == BookingStatus.Confirmed && b.Start >= now)
+                .OrderBy(b => b.Start).ThenBy(b => b.Id).Take(5)
+                .Select(b => new TodayBooking(b.Id, b.Code, b.Start, b.End, b.Status.ToString(), b.CustomerName, b.CustomerPhone,
+                    b.Service!.Name, b.Resources.Select(r => r.Resource!.Name).ToList()))
+                .ToListAsync();
+
+            bool Is(TodayBooking b, BookingStatus st) => b.Status == st.ToString();
+            var active = todays.Where(b => !Is(b, BookingStatus.Cancelled)).ToList();
+            return Results.Ok(new
+            {
+                Date = day,
+                Now = now,
+                Counts = new
+                {
+                    Total = active.Count,
+                    Upcoming = active.Count(b => Is(b, BookingStatus.Confirmed) && b.Start >= now),
+                    InProgress = active.Count(b => Is(b, BookingStatus.Confirmed) && b.Start < now && b.End > now),
+                    // Saati geçmiş ama "Tamamlandı / Gelmedi" işaretlenmemiş: personele hatırlatma.
+                    AwaitingStatus = active.Count(b => Is(b, BookingStatus.Confirmed) && b.End <= now),
+                    Completed = active.Count(b => Is(b, BookingStatus.Completed)),
+                    NoShow = active.Count(b => Is(b, BookingStatus.NoShow)),
+                    Cancelled = todays.Count(b => Is(b, BookingStatus.Cancelled))
+                },
+                Occupancy = types,
+                InProgress = active.Where(b => Is(b, BookingStatus.Confirmed) && b.Start < now && b.End > now),
+                AwaitingStatus = active.Where(b => Is(b, BookingStatus.Confirmed) && b.End <= now),
+                Next = next,
+                Cancellations = todays.Where(b => Is(b, BookingStatus.Cancelled))
+            });
+        }).WithTags("Raporlar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+
         // RAP-02 / RAP-03: durum sayıları, iptal ve gelmeme oranları (toplam + hizmet bazında), gün × saat yoğunluğu.
         t.MapGet("/reports/activity", async (DateOnly? from, DateOnly? to, HttpContext http, OpenSlotDbContext db) =>
         {
@@ -107,6 +165,9 @@ public static class ReportEndpoints
         return new StatusCounts(0, "Toplam", total, confirmed, completed, noShow, cancelled,
             ReportCalculator.CancelRate(cancelled, total), ReportCalculator.NoShowRate(completed, noShow));
     }
+
+    private record TodayBooking(int Id, string Code, DateTime Start, DateTime End, string Status, string CustomerName,
+        string CustomerPhone, string ServiceName, List<string> Resources);
 
     private record ReportData(List<ReportResource> Resources, List<ReportBooking> Bookings, List<ReportTimeOff> TimeOffs);
 

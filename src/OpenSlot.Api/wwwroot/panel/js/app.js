@@ -1,6 +1,7 @@
 import { api, getSession, setSession, setUnauthorizedHandler, tenantPath, ApiError } from './api.js';
 import { h, field, errorBox, busy, toast, openModal } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
+import { renderToday } from './today.js';
 import { renderBookings, resetBookingFilters } from './bookings.js';
 import { renderCustomers } from './customers.js';
 import { renderReports } from './reports.js';
@@ -14,6 +15,7 @@ const root = document.getElementById('app');
 const ROLE_LABELS = { PlatformAdmin: 'Platform yöneticisi', Owner: 'İşletme sahibi', Staff: 'Personel' };
 
 const ROUTES = {
+  bugun: { title: 'Bugün', render: renderToday },
   takvim: { title: 'Takvim', render: renderCalendar },
   rezervasyonlar: { title: 'Rezervasyonlar', render: renderBookings },
   musteriler: { title: 'Müşteriler', render: renderCustomers },
@@ -271,7 +273,7 @@ function renderShell() {
 function route() {
   if (!main || !ctx.session?.tenant) return;
   const requested = location.hash.replace(/^#\/?/, '').split('?')[0];
-  const key = requested in ROUTES ? requested : 'takvim';
+  const key = requested in ROUTES ? requested : 'bugun';
   const r = ROUTES[key];
   for (const a of document.querySelectorAll('.nav a')) {
     if (a.dataset.route === key) a.setAttribute('aria-current', 'page');

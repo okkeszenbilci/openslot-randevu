@@ -65,6 +65,10 @@ docker compose up --build
 Ek bir derleme adımı olmayan, API ile aynı sunucudan servis edilen bir web arayüzü (`wwwroot/panel`,
 saf HTML/CSS/JS modülleri):
 
+- **Bugün (ana sayfa):** günün rezervasyon sayısı (sırada / devam eden), kaynak türü başına bugünkü doluluk,
+  tamamlanan / gelmeyen / iptal sayıları, sıradaki 5 randevu, şu an devam edenler ve bugünün iptalleri. Saati geçip
+  "Tamamlandı / Gelmedi" işaretlenmemiş rezervasyonlar ayrıca uyarı olarak listelenir. Satıra tıklamak rezervasyon
+  detayını açar; ekran 60 sn'de bir yenilenir.
 - **Takvim:** gün görünümünde her kaynak bir sütun, hafta görünümünde seçilen kaynağın 7 günü. Çalışma
   saati dışı ve kapalı dönemler taralı gösterilir, şu anki saat çizgisi vardır, ekran 60 sn'de bir yenilenir.
   Boş bir hücreye tıklamak o saat ve kaynakla yeni rezervasyon penceresini açar.
@@ -278,8 +282,17 @@ NotificationWorker (15–30 sn'de bir) ──▶ hatırlatma zamanı gelenleri k
 1. Hizmetin gereksinimlerine uyan aday kaynaklar bulunur.
 2. Aday kaynak satırları **Id sırasıyla** kilitlenir (sıralı kilit = deadlock önleme).
 3. Kilitten **sonra** mevcut rezervasyonlar okunur.
-4. `TryAssign` her gereksinim için çalışma saatine, kapasiteye ve tampona uyan ilk kaynağı seçer.
+4. `TryAssign` her gereksinim için çalışma saatine, kapalı dönemlere, kapasiteye ve tampona uyan ilk kaynağı seçer.
+   Kapasite, istenen aralıkta **aynı anda** kullanılan en yüksek birimle karşılaştırılır (**sweep line**, aşağıda).
 5. Rezervasyon kaydedilir, transaction commit edilir, kilit bırakılır.
+
+**Kapasiteli kaynaklarda sweep line.** Mevcut rezervasyonlar (tampon süresi kadar uzatılmış) istenen pencereye
+kırpılır; her başlangıç `+miktar`, her bitiş `−miktar` olayıdır. Olaylar zamana göre sıralanır (aynı anda biten
+önce: aralıklar yarı açık) ve akan toplamın en yüksek değeri alınır — O(n log n). Örnek: 20 kişilik salonda
+09–10 arası 15, 10–11 arası 15 kişi varken 09:30–10:30 için aynı anda en çok 15 kişi vardır; 5 kişilik grup sığar.
+Önceki temkinli hesap aralığa değen her rezervasyonu toplayıp 30 der ve gereksiz reddederdi. Kapasitesi 1 olan
+kaynakta sonuç aynıdır. `BookingEngine.PeakUsage` saf bir fonksiyondur; birim testi rastgele senaryolarda dakika dakika
+sayımla karşılaştırır.
 
 Müsaitlik listesi de aynı `TryAssign` fonksiyonunu kullanır. Böylece listede görünen ile
 rezerve edilebilen her zaman aynı kurala göre hesaplanır.
@@ -332,6 +345,7 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | DELETE | `/api/t/{slug}/time-offs/{id}` | 🔑 Kapalı dönemi kaldır |
 | GET | `/api/t/{slug}/time-offs/holidays?year=2027` | 👤 Yılın resmi tatilleri (`added`, `past` işaretli; `hasReligiousHolidays`) |
 | POST | `/api/t/{slug}/time-offs/holidays` | 🔑 `{ "year": 2027, "keys": ["23-nisan", ...] }` seçilenleri işletme geneli kapalı dönem olarak ekler; eklenmiş olanları atlar, çakışan rezervasyonları döner |
+| GET | `/api/t/{slug}/today` | 👤 Bugün ekranı: sayılar, kaynak türü doluluğu, sıradaki 5 randevu, devam eden, işaretlenmeyi bekleyen, iptaller |
 | GET | `/api/t/{slug}/reports/occupancy?from=…&to=…` | 👤 Doluluk: kaynak, kaynak türü ve gün bazında (açık / dolu dakika, oran). Varsayılan son 30 gün, en fazla 366 gün |
 | GET | `/api/t/{slug}/reports/activity?from=…&to=…` | 👤 Durum sayıları, iptal ve gelmeme oranları (toplam + hizmet bazında), gün × saat yoğunluğu |
 | GET/POST | `/api/t/{slug}/api-keys` | 🔑 API anahtarları / yeni anahtar `{ "name", "scopes": ["bookings:read", ...] }` (yanıttaki `key` bir kez gösterilir) |
@@ -413,8 +427,8 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Kaynak, kapasite, tampon süre, haftalık çalışma saatleri
 - [x] Çoklu kaynak gereksinimi (doktor + oda, saha + ekipman)
 - [x] Eşzamanlılığa dayanıklı rezervasyon + yük testi
-- [x] Müsaitlik hesaplama
-- [x] Yönetim paneli: takvim, rezervasyon ekleme/detay/durum, filtreli liste
+- [x] Müsaitlik hesaplama; kapasiteli kaynaklarda sweep line (eşzamanlı en yüksek kullanım)
+- [x] Yönetim paneli: "Bugün" ana sayfası, takvim, rezervasyon ekleme/detay/durum, filtreli liste
 - [x] Yönetim paneli: kaynak, hizmet, kapalı dönem, ayar ve kullanıcı yönetimi ekranları
 - [x] İşletme ayarları: saat dilimi ("şu an" işletme diliminde hesaplanır), para birimi, renk, logo, iletişim
 - [x] Yönetim paneli: widget kodu ve önizleme ekranı
@@ -449,8 +463,6 @@ POST /api/t/sehir-poliklinigi/bookings
 - Hatırlatma süresi içine taşınan rezervasyonda müşteri hem "saat değişti" hem hatırlatma mesajı alabilir.
 - Bildirim şablonları sabittir (Türkçe); işletme metni değiştiremez. SMS gerçek bir sağlayıcıya bağlı değildir.
 - Müşteri telefonun son 10 hanesiyle eşleşir; aynı numarayı paylaşan iki kişi aynı kartta görünür.
-- Kapasitesi 1'den büyük kaynaklarda, kesişen tüm rezervasyonlar birlikte sayılır. Bu temkinli
-  bir yaklaşımdır; sabit seanslı grup derslerinde sonuç birebir doğrudur.
 
 ## Lisans
 

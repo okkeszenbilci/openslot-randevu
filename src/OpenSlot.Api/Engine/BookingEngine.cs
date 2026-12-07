@@ -597,16 +597,43 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
     private static string FormatMinutes(int m) => m % 60 == 0 ? $"{m / 60} saat" : $"{m} dakika";
 
     /// <summary>
-    /// [start, end + tampon) aralığıyla kesişen rezervasyonların kullandığı toplam birim.
-    /// Not: Kapasite > 1 olan kaynaklarda kesişen rezervasyonlar birbirleriyle kesişmese bile
-    /// toplanır (temkinli yaklaşım). Sabit seanslı grup derslerinde sonuç birebir doğrudur.
+    /// [start, end + tampon) aralığında, kaynağın <b>aynı anda</b> kullanılan en yüksek birim sayısı (sweep line).
+    /// Mevcut her rezervasyon tampon süresi kadar uzatılmış kabul edilir (K2). Aralığa değen ama birbiriyle
+    /// kesişmeyen rezervasyonlar toplanmaz: 20 kişilik salonda 09:00–10:00'da 15, 10:00–11:00'de 15 kişi varken
+    /// 09:30–10:30 için kullanılan en çok 15'tir (eski temkinli hesap 30 der ve gereksiz reddederdi).
+    /// Kapasitesi 1 olan kaynakta sonuç değişmez: kesişen herhangi bir rezervasyon varsa doludur.
     /// </summary>
     public static int UsedCapacity(EngineContext ctx, Resource r, DateTime start, DateTime end)
     {
         var buffer = TimeSpan.FromMinutes(r.BufferMinutes);
-        return ctx.Usage[r.Id]
-            .Where(u => u.Start < end + buffer && u.End + buffer > start)
-            .Sum(u => u.Quantity);
+        return PeakUsage(ctx.Usage[r.Id].Select(u => (u.Start, u.End + buffer, u.Quantity)), start, end + buffer);
+    }
+
+    /// <summary>
+    /// Sweep line: aralıkları [from, to) penceresine kırpar, her başlangıçta +miktar, her bitişte −miktar olay üretir,
+    /// zamana göre sıralayıp (aynı anda biten önce: aralıklar yarı açık, K1) akan toplamın en yüksek değerini döner.
+    /// O(n log n). Saf fonksiyon.
+    /// </summary>
+    public static int PeakUsage(IEnumerable<(DateTime Start, DateTime End, int Quantity)> intervals, DateTime from, DateTime to)
+    {
+        var events = new List<(DateTime At, int Delta)>();
+        foreach (var (s, e, q) in intervals)
+        {
+            var cs = s > from ? s : from;
+            var ce = e < to ? e : to;
+            if (cs >= ce || q <= 0) continue; // pencereyle kesişmiyor
+            events.Add((cs, q));
+            events.Add((ce, -q));
+        }
+        events.Sort((a, b) => a.At != b.At ? a.At.CompareTo(b.At) : a.Delta.CompareTo(b.Delta));
+
+        int current = 0, peak = 0;
+        foreach (var (_, delta) in events)
+        {
+            current += delta;
+            if (current > peak) peak = current;
+        }
+        return peak;
     }
 
     // ---------------------------------------------------------------------------------

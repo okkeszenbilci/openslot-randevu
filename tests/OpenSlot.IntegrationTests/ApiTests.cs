@@ -394,4 +394,29 @@ public class ApiTests(ApiFixture fx)
             .Select(h => h.GetProperty("key").GetString()).ToHashSet();
         Assert.Equal(["19-mayis", "23-nisan", "29-ekim"], added.Order());
     }
+
+    // ------------------------------------------------------------------ Bugün (ana sayfa)
+
+    [Fact]
+    public async Task Bugun_ekrani_siradaki_randevulari_ve_dolulugu_dondurur()
+    {
+        var t = await fx.CreateTenantAsync("klinik");
+        var service = await t.ServiceIdAsync("Muayene");
+        var slots = await t.SlotsAsync(service, ApiFixture.Next(DayOfWeek.Tuesday));
+        var first = await Body(await t.BookPublicAsync(service, slots[1], phone: "0555 700 00 01", name: "İkinci Hasta"));
+        await t.BookPublicAsync(service, slots[0], phone: "0555 700 00 02", name: "Birinci Hasta");
+        var cancelled = (await Body(await t.BookPublicAsync(service, slots[2], phone: "0555 700 00 03"))).GetProperty("id").GetInt32();
+        await t.Owner.PostAsync(t.Path($"/bookings/{cancelled}/cancel"), null);
+
+        var today = await t.GetAsync(t.Owner, "/today");
+        var next = today.GetProperty("next").EnumerateArray().ToList();
+        Assert.Equal(2, next.Count); // iptal edilen sırada değil
+        Assert.Equal("Birinci Hasta", next[0].GetProperty("customerName").GetString()); // saate göre sıralı
+        Assert.Equal(first.GetProperty("code").GetString(), next[1].GetProperty("code").GetString());
+
+        // İki kaynak türü için doluluk kutusu; bugünün sayıları ileri tarihli rezervasyonları içermez.
+        var occupancy = today.GetProperty("occupancy").EnumerateArray().Select(o => o.GetProperty("name").GetString()).ToList();
+        Assert.Equal(["Doktor", "Muayene Odası"], occupancy.Order());
+        Assert.Equal(0, today.GetProperty("counts").GetProperty("total").GetInt32());
+    }
 }
