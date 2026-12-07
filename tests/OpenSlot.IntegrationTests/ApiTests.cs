@@ -371,6 +371,32 @@ public class ApiTests(ApiFixture fx)
         Assert.Equal(HttpStatusCode.Created, (await t.BookPublicAsync(service, slot)).StatusCode);
     }
 
+    [Fact]
+    public async Task Isletme_askiya_alinip_kisa_ad_onayiyla_tum_verisiyle_silinir()
+    {
+        var t = await fx.CreateTenantAsync("berber");
+        var service = await t.ServiceIdAsync("Saç kesimi");
+        var slot = (await t.SlotsAsync(service, ApiFixture.Next(DayOfWeek.Saturday))).First();
+        Assert.Equal(HttpStatusCode.Created, (await t.BookPublicAsync(service, slot)).StatusCode); // rezervasyon, müşteri, rıza, bildirim
+        await t.Owner.PostAsJsonAsync(t.Path("/time-offs/holidays"), new { year = DateTime.UtcNow.Year + 1, keys = new[] { "23-nisan" } });
+        await t.Owner.PostAsJsonAsync(t.Path("/api-keys"), new { name = "silinecek", scopes = new[] { "bookings:read" } });
+        var admin = await fx.AdminAsync();
+        var tenantId = (await t.GetAsync(t.Owner, "/settings")).GetProperty("id").GetInt32();
+
+        // Yalnızca platform yöneticisi; askıya alınmadan ve kısa ad yazılmadan silinmez.
+        Assert.Equal(HttpStatusCode.Forbidden, (await t.Owner.DeleteAsync($"/api/tenants/{tenantId}?confirm={t.Slug}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"/api/tenants/{tenantId}?confirm={t.Slug}")).StatusCode);
+        Assert.True((await admin.PostAsJsonAsync($"/api/tenants/{tenantId}/suspend", new { reason = "deneme bitti" })).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.DeleteAsync($"/api/tenants/{tenantId}?confirm=yanlis")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/tenants/{tenantId}?confirm={t.Slug}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await fx.Anonymous().GetAsync(t.Path("/widget"))).StatusCode);
+        var list = await Body(await admin.GetAsync("/api/tenants"));
+        Assert.DoesNotContain(list.EnumerateArray(), x => x.GetProperty("slug").GetString() == t.Slug);
+        // Sahibin hesabı da silindi: eski oturum geçersiz.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await t.Owner.GetAsync("/api/auth/me")).StatusCode);
+    }
+
     // ------------------------------------------------------------------ ÇAL-04: resmi tatiller
 
     [Fact]

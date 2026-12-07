@@ -10,6 +10,7 @@ module.exports = defineConfig({
   fullyParallel: true,
   reporter: [['list'], ['html', { open: 'never' }]],
   globalSetup: require.resolve('./global-setup.js'),
+  globalTeardown: require.resolve('./global-teardown.js'),
   use: {
     baseURL: process.env.OPENSLOT_URL || 'http://localhost:5080',
     locale: 'tr-TR',

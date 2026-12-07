@@ -41,6 +41,40 @@ public static class Endpoints
             return affected == 1 ? Results.NoContent() : Results.NotFound(new { error = "İşletme bulunamadı." });
         }).RequireRole(UserRole.PlatformAdmin);
 
+        // İşletmeyi tüm verisiyle kalıcı olarak siler (deneme/test işletmeleri için). Yanlışlıkla silmeye karşı
+        // iki koşul: işletme önce askıya alınmış olmalı ve kısa adı ?confirm= ile aynen yazılmalı.
+        tenants.MapDelete("/{id:int}", async (int id, string? confirm, OpenSlotDbContext db) =>
+        {
+            var tenant = await db.Tenants.AsNoTracking().Where(t => t.Id == id)
+                .Select(t => new { t.Slug, t.SuspendedAt }).FirstOrDefaultAsync();
+            if (tenant is null) return Results.NotFound(new { error = "İşletme bulunamadı." });
+            if (tenant.SuspendedAt is null)
+                return Results.Conflict(new { error = "Silmeden önce işletmeyi askıya alın.", code = "not_suspended" });
+            if (!string.Equals(confirm, tenant.Slug, StringComparison.Ordinal))
+                return Results.BadRequest(new { error = "Onay için işletmenin kısa adını yazın.", code = "confirm_required" });
+
+            // Bağımlılık sırasıyla (çocuktan ebeveyne) tek işlemde silinir.
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await db.WebhookDeliveries.Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await db.Webhooks.Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await db.ApiKeys.Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await db.NotificationLogs.Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await db.Consents.Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await db.BookingResources.Where(x => db.Bookings.Any(b => b.Id == x.BookingId && b.TenantId == id)).ExecuteDeleteAsync();
+            await db.Bookings.Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await db.Customers.Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await db.TimeOffs.Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await db.ServiceRequirements.Where(x => db.Services.Any(s => s.Id == x.ServiceId && s.TenantId == id)).ExecuteDeleteAsync();
+            await db.Services.Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await db.WorkingHours.Where(x => db.Resources.Any(r => r.Id == x.ResourceId && r.TenantId == id)).ExecuteDeleteAsync();
+            await db.Resources.Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await db.ResourceTypes.Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await db.Users.Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await db.Tenants.Where(x => x.Id == id).ExecuteDeleteAsync();
+            await tx.CommitAsync();
+            return Results.NoContent();
+        }).RequireRole(UserRole.PlatformAdmin);
+
         // İŞL-05: yeni işletme için hazır sektör şablonları (özet: ne oluşturulacağı).
         tenants.MapGet("/templates", () => SectorTemplates.All.Select(x => new
         {

@@ -227,7 +227,8 @@ npx playwright test                  # rapor: npx playwright show-report
 
 Ortam değişkenleri: `OPENSLOT_URL` (varsayılan `http://localhost:5080`), `OPENSLOT_ADMIN_EMAIL`,
 `OPENSLOT_ADMIN_PASSWORD` (varsayılan: docker-compose demo yöneticisi). Testler her çalıştırmada
-şablonla yeni bir işletme açar; demo verisine dokunmaz. Hız sınırı nedeniyle arka arkaya çalıştırmalar
+şablonla yeni bir işletme açar; demo verisine dokunmaz. Açılan işletmeler (`ui-…`) test bitince
+silinir; yarıda kalmış eski çalıştırmaların artıkları da bir sonraki çalıştırmada temizlenir. Hız sınırı nedeniyle arka arkaya çalıştırmalar
 arasında bir dakika beklemek gerekebilir.
 
 **Kabul testi:** gereksinim tablosundaki her Zorunlu madde için elle uygulanan senaryolar ve ilgili
@@ -341,6 +342,7 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | POST | `/api/t/{slug}/users/{id}/reset-password` | 🔑 Şifre sıfırla, kilidi kaldır |
 | POST | `/api/tenants/{id}/suspend`, `/api/tenants/{id}/resume` | 🛡 İşletmeyi askıya al (`{ "reason": "..." }`) / askıdan çıkar |
 | GET/POST | `/api/tenants` | 🛡 İşletmeleri listele (askı durumu dahil) / ekle. POST'ta isteğe bağlı `template`: `klinik`, `halisaha`, `berber`, `spor-salonu` |
+| DELETE | `/api/tenants/{id}?confirm={slug}` | 🛡 İşletmeyi tüm verisiyle kalıcı olarak sil. Önce askıya alınmış olmalı; `confirm` kısa adla aynı olmalı |
 | GET | `/api/tenants/templates` | 🛡 Sektör şablonları ve ne oluşturacakları |
 | GET/PUT | `/api/t/{slug}/settings` | 👤 GET, 🔑 PUT — İşletme ayarları: ad, saat dilimi (IANA), para birimi, ana renk, logo (https), iletişim, `notificationsEnabled`, `reminderHours` (0–168), `maxBookingsPerPhonePerDay` (0–50, 0 = sınırsız) |
 | GET/POST | `/api/t/{slug}/resource-types` | 👤 GET, 🔑 POST — Kaynak türleri (GET kullanım sayılarını da döner) |
