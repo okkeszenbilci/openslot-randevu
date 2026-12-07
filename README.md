@@ -191,6 +191,7 @@ Tabloları elle kurmak istersen: `db/schema.sql`
 ```bash
 dotnet test tests/OpenSlot.Tests                     # birim testleri (kural motoru, raporlar, şablonlar…)
 dotnet test tests/OpenSlot.IntegrationTests          # entegrasyon testleri (Docker gerekir)
+(cd tests/OpenSlot.UiTests && npx playwright test)   # arayüz testleri (çalışan sistem gerekir, aşağıya bakın)
 dotnet run --project tests/OpenSlot.LoadTest -- \
   http://localhost:5080 yildiz-halisaha 2   # eşzamanlılık testi (varsayılan: 40 gün sonra 20:00, 50 istek)
 ```
@@ -206,6 +207,31 @@ haliyle gerçek Kestrel sunucusunda (rastgele yerel port) bu veritabanına bağl
 - SQL enjeksiyonu denemeleri (arama alanları ve işletme adı),
 - telefonla müşteri eşleştirme ve bildirim giden kutusu,
 - doluluk ve iptal raporunun rezervasyonlarla tutarlılığı.
+
+**Arayüz testleri (Playwright)** widget'ı gerçek bir tarayıcıda, OpenSlot'tan farklı bir kökende açılan
+"müşteri sitesine" gömülü olarak uçtan uca sınar. Her test masaüstü (Chrome) ve mobil (Pixel 7) görünümde çalışır:
+
+- rezervasyon → kod → "Rezervasyonumu yönet" → iki adımlı iptal (API ile doğrulanır),
+- KVKK onayı olmadan gönderilememesi,
+- saat bu arada dolarsa "az önce doldu" mesajı ve güncel saatler,
+- sitenin saldırgan stillerinin widget'ı bozmaması (Shadow DOM), İngilizce widget, askıdaki işletme,
+- mobilde her adımda yatay taşma olmaması, ≥ 44 px dokunma hedefleri (takvim günleri ≥ 40 px), telefon alanında `type=tel`.
+
+```bash
+docker compose up -d                 # testler çalışan sisteme bağlanır
+cd tests/OpenSlot.UiTests
+npm install
+npx playwright install chromium      # ilk seferde (~150 MB)
+npx playwright test                  # rapor: npx playwright show-report
+```
+
+Ortam değişkenleri: `OPENSLOT_URL` (varsayılan `http://localhost:5080`), `OPENSLOT_ADMIN_EMAIL`,
+`OPENSLOT_ADMIN_PASSWORD` (varsayılan: docker-compose demo yöneticisi). Testler her çalıştırmada
+şablonla yeni bir işletme açar; demo verisine dokunmaz. Hız sınırı nedeniyle arka arkaya çalıştırmalar
+arasında bir dakika beklemek gerekebilir.
+
+**Kabul testi:** gereksinim tablosundaki her Zorunlu madde için elle uygulanan senaryolar ve ilgili
+otomatik testler [docs/KABUL-KONTROL-LISTESI.md](docs/KABUL-KONTROL-LISTESI.md) dosyasındadır.
 
 ---
 
@@ -447,6 +473,7 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Raporlar: doluluk oranı, iptal ve gelmeme oranı, gün × saat yoğunluğu
 - [x] Hazır sektör şablonları (klinik, halı saha, berber, spor salonu)
 - [x] Entegrasyon testleri (gerçek SQL Server, Testcontainers)
+- [x] Arayüz testleri (Playwright: widget akışı uçtan uca, mobil görünüm) ve kabul kontrol listesi
 - [ ] Raporların CSV / Excel dışa aktarımı
 
 ## Bilinen sınırlamalar (MVP)
