@@ -12,6 +12,26 @@ namespace OpenSlot.Api.Data;
 /// </summary>
 public static class DemoSeeder
 {
+    /// <summary>
+    /// Tasarım vitrini: diğer sektörlerin her biri için şablonla açılmış (rezervasyonsuz) bir örnek işletme.
+    /// Örnek sitedeki temalar sayfası (samples/ornek-site/temalar.html) bunları kullanır.
+    /// </summary>
+    public static readonly IReadOnlyList<(string Template, string Name, string Slug)> Showcase =
+    [
+        ("berber", "Usta Berber", "usta-berber"),
+        ("guzellik", "Lâl Güzellik Merkezi", "lal-guzellik"),
+        ("dis", "Gülüş Diş Kliniği", "gulus-dis"),
+        ("veteriner", "Patiler Veteriner Kliniği", "patiler-veteriner"),
+        ("danisman", "Denge Psikolojik Danışmanlık", "denge-danismanlik"),
+        ("spa", "Ada Spa & Masaj", "ada-spa"),
+        ("kort", "Set Tenis Kulübü", "set-tenis"),
+        ("dovme", "Mürekkep Dövme Stüdyosu", "murekkep-dovme"),
+        ("foto", "Kare Fotoğraf Stüdyosu", "kare-foto"),
+        ("oto", "Hızlı Oto Servis", "hizli-oto"),
+        ("egitim", "Bilgi Etüt Merkezi", "bilgi-etut"),
+        ("ofis", "Merkez Ortak Ofis", "merkez-ofis")
+    ];
+
     private const int PastDays = 56;
     private const int FutureDays = 21;
 
@@ -45,7 +65,7 @@ public static class DemoSeeder
         // Doktorların öğle arası var (iki ayrı çalışma aralığı).
         var hastane = new Tenant
         {
-            Name = "Şehir Polikliniği", Slug = "sehir-poliklinigi", PrimaryColor = "#0F766E",
+            Name = "Şehir Polikliniği", Slug = "sehir-poliklinigi", Theme = "klinik", PrimaryColor = "#0F766E",
             ContactPhone = "0212 555 00 00", ContactEmail = "randevu@sehirpoliklinigi.test", Address = "Örnek Mah. Sağlık Cad. No: 1, İstanbul",
             ReminderHours = 24
         };
@@ -68,7 +88,7 @@ public static class DemoSeeder
         // 2 saha. "Maç + Krampon" paketi = 1 saha + 10 çift krampon (stokta 30 çift).
         var halisaha = new Tenant
         {
-            Name = "Yıldız Halı Saha", Slug = "yildiz-halisaha", PrimaryColor = "#15803D",
+            Name = "Yıldız Halı Saha", Slug = "yildiz-halisaha", Theme = "halisaha", PrimaryColor = "#15803D",
             ContactPhone = "0216 444 12 34", ContactEmail = "rezervasyon@yildizhalisaha.test", Address = "Yıldız Mah. Spor Sok. No: 7, Kadıköy / İstanbul",
             ReminderHours = 3
         };
@@ -96,7 +116,7 @@ public static class DemoSeeder
         // Grup dersi: salon kapasitesi 20 kişi, her üye 1 yer kaplar.
         var salon = new Tenant
         {
-            Name = "FitLife Spor Salonu", Slug = "fitlife", PrimaryColor = "#7C3AED",
+            Name = "FitLife Spor Salonu", Slug = "fitlife", Theme = "spor", PrimaryColor = "#84CC16",
             ContactPhone = "0232 333 45 67", ContactEmail = "merhaba@fitlife.test", Address = "Alsancak Mah. Kordon Cad. No: 21, İzmir",
             ReminderHours = 12
         };
@@ -189,12 +209,22 @@ public static class DemoSeeder
         SeedGym(db, salon, [yogaStudyo, pilatesSalonu, elif, burak, selin], timeOffs, nowUtc, yoga, pilates, pt);
         await db.SaveChangesAsync();
 
+        // ================================================================ Tasarım vitrini (rezervasyonsuz)
+        var showcase = Showcase.Select(x =>
+        {
+            var tenant = new Tenant { Name = x.Name, Slug = x.Slug };
+            (Templates.SectorTemplates.Find(x.Template) ?? throw new InvalidOperationException(x.Template)).ApplyTo(tenant);
+            return tenant;
+        }).ToList();
+        db.Tenants.AddRange(showcase);
+        await db.SaveChangesAsync();
+
         // ================================================================ Panel kullanıcıları
         if (string.IsNullOrEmpty(demoUserPassword)) return;
         if (Validation.ValidatePassword(demoUserPassword) is { } error)
             throw new InvalidOperationException($"Demo:UserPassword geçersiz: {error}");
 
-        foreach (var tenant in new[] { hastane, halisaha, salon })
+        foreach (var tenant in new[] { hastane, halisaha, salon }.Concat(showcase))
         {
             foreach (var (prefix, name, role) in new[] { ("sahip", "İşletme Sahibi", UserRole.Owner), ("personel", "Personel", UserRole.Staff) })
             {

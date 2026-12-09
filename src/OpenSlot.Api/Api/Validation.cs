@@ -177,6 +177,8 @@ public static class Validation
             return "Para birimi 3 harfli ISO kodu olmalı (ör. TRY, EUR).";
         if (dto.PrimaryColor is null || !ColorPattern.IsMatch(dto.PrimaryColor.Trim()))
             return "Ana renk #RRGGBB biçiminde olmalı.";
+        if (dto.Theme is not null && Templates.WidgetThemes.Find(dto.Theme) is null)
+            return "Bilinmeyen widget tasarımı.";
         if (!string.IsNullOrWhiteSpace(dto.LogoUrl))
         {
             var url = dto.LogoUrl.Trim();

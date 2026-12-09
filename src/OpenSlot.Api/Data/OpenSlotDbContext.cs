@@ -38,6 +38,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.Currency).HasMaxLength(3).IsRequired().HasDefaultValue("TRY");
             e.Property(x => x.LogoUrl).HasMaxLength(500);
             e.Property(x => x.PrimaryColor).HasMaxLength(7).IsRequired().HasDefaultValue("#2563EB");
+            e.Property(x => x.Theme).HasMaxLength(30).IsRequired().HasDefaultValue("modern");
             e.Property(x => x.ContactPhone).HasMaxLength(30);
             e.Property(x => x.ContactEmail).HasMaxLength(256);
             e.Property(x => x.Address).HasMaxLength(500);

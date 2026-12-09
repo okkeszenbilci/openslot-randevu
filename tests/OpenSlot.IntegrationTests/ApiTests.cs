@@ -307,6 +307,37 @@ public class ApiTests(ApiFixture fx)
         Assert.Equal(resourceId, view.GetProperty("resourceIds")[0].GetInt32()); // aynı usta
     }
 
+    // ------------------------------------------------------------------ Sektöre özel widget tasarımı
+
+    [Fact]
+    public async Task Sablon_tasarimi_getirir_isletme_tasarimini_degistirebilir()
+    {
+        var anon = fx.Anonymous();
+        var themes = await Body(await anon.GetAsync("/api/widget-themes"));
+        Assert.Contains(themes.EnumerateArray(), x => x.GetProperty("key").GetString() == "guzellik");
+
+        var t = await fx.CreateTenantAsync("veteriner");
+        Assert.Equal("veteriner", (await Body(await anon.GetAsync(t.Path("/widget")))).GetProperty("theme").GetString());
+
+        var s = await t.GetAsync(t.Owner, "/settings");
+        Assert.Equal("veteriner", s.GetProperty("theme").GetString());
+        object Settings(string? theme) => new
+        {
+            name = s.GetProperty("name").GetString(), timeZone = s.GetProperty("timeZone").GetString(),
+            currency = s.GetProperty("currency").GetString(), primaryColor = "#BE185D", allowResourceChoice = true, theme
+        };
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await t.Owner.PutAsJsonAsync(t.Path("/settings"), Settings("yok-boyle"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await t.Owner.PutAsJsonAsync(t.Path("/settings"), Settings("GUZELLIK"))).StatusCode);
+        var widget = await Body(await anon.GetAsync(t.Path("/widget")));
+        Assert.Equal("guzellik", widget.GetProperty("theme").GetString());
+        Assert.Equal("#BE185D", widget.GetProperty("primaryColor").GetString());
+
+        // Tasarım gönderilmeyen kayıtlar (ör. KVKK sekmesi) mevcut tasarımı korur.
+        Assert.Equal(HttpStatusCode.NoContent, (await t.Owner.PutAsJsonAsync(t.Path("/settings"), Settings(null))).StatusCode);
+        Assert.Equal("guzellik", (await t.GetAsync(t.Owner, "/settings")).GetProperty("theme").GetString());
+    }
+
     // ------------------------------------------------------------------ REZ-10: telefon başına günlük sınır
 
     [Fact]

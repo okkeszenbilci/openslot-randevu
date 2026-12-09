@@ -58,6 +58,7 @@ docker compose up --build
 - Yönetim paneli: http://localhost:5080/panel/ (aşağıdaki demo hesaplarıyla giriş yapın)
 - Swagger arayüzü: http://localhost:5080/swagger
 - Widget'ın gömülü olduğu örnek işletme sitesi: http://localhost:8081 (`samples/ornek-site`)
+- 15 sektörün tasarımlarını yan yana gösteren vitrin: http://localhost:8081/temalar.html
 - Demo e-posta kutusu (Mailpit): http://localhost:8025 — onay, iptal ve hatırlatma e-postaları buraya düşer
 
 ### İşletmenin kendi kendine kaydı
@@ -140,8 +141,8 @@ saf HTML/CSS/JS modülleri):
 - **Ayarlar:** işletme bilgileri (ad, saat dilimi, para birimi, ana renk, logo, iletişim), widget'tan aynı
   telefonla günde en fazla kaç rezervasyon yapılabileceği (REZ-10; 0 = sınırsız, personel girişleri sınıra takılmaz), kullanıcılar ve
   roller (ekleme, rol/aktiflik, şifre sıfırlama / kilit açma), kendi şifresini değiştirme.
-- **Widget ve KVKK:** dile göre hazır gömme kodu (kopyala düğmesi), müşterinin kaynak seçip seçemeyeceği,
-  KVKK aydınlatma metni (değiştikçe sürümü artar) ve widget'ın canlı önizlemesi.
+- **Tasarım ve widget:** sektöre özel widget tasarımı (aşağıda), dile göre hazır gömme kodu (kopyala düğmesi),
+  müşterinin kaynak seçip seçemeyeceği, KVKK aydınlatma metni (değiştikçe sürümü artar) ve widget'ın canlı önizlemesi.
 - **Bildirimler:** bildirimleri açıp kapatma, hatırlatma süresi (0–168 saat önce), kanal durumu, gönderim
   kaydı (durum filtresi, mesaj içeriği) ve başarısız bildirimi elle yeniden deneme. **Mesaj şablonları** (BİL-04):
   her tür × kanal (e-posta, SMS, WhatsApp) için işletmenin kendi metni; değişken çipleri (`{ad}`, `{tarih}`,
@@ -179,9 +180,49 @@ Hizmetler → Takvimden rezervasyon.** Hiçbiri kod veya SQL gerektirmez.
 | ⚽ Halı saha | 2 saha (her gün 10–23), krampon stoğu (kapasite 20) | Maç 60 / 90 dk, Maç + 10 çift krampon |
 | 💈 Berber / kuaför | 3 usta (Salı–Pazar, 5 dk hazırlık) | Saç kesimi, Sakal tıraşı, Saç + sakal |
 | 💪 Spor salonu / stüdyo | Grup stüdyosu (15 kişi), 2 eğitmen | Grup dersi, Kişisel antrenman |
+| 🦷 Diş kliniği | 2 diş hekimi, 2 ünit (15 dk sterilizasyon), Cumartesi yarım gün | Muayene, Diş taşı temizliği, Dolgu, Kanal tedavisi (hekim + ünit) |
+| 🐾 Veteriner kliniği | 2 veteriner hekim, pet kuaför masası | Muayene, Aşı, Kontrol, Pet kuaför |
+| 🧠 Psikolog / danışmanlık | 2 danışman, 2 görüşme odası; en az 1 gün önceden | Bireysel, Çift / aile (danışman + oda), Online (yalnız danışman) |
+| 💅 Güzellik merkezi | 3 uzman, 2 kabin | Manikür, Pedikür, Kaş & kirpik, Cilt bakımı ve Lazer (uzman + kabin) |
+| 💆 Spa & masaj | 3 terapist, 2 masaj odası, hamam (4 kişi) | Klasik / aromaterapi / sıcak taş masajı, Hamam + köpük |
+| 🎾 Tenis / padel kortu | 2 tenis kortu, padel kortu, antrenör | Kort kiralama, Padel 90 dk, Özel ders (kort + antrenör) |
+| 🖋️ Dövme / piercing stüdyosu | 2 sanatçı (30 dk sterilizasyon), piercing uzmanı | Tasarım görüşmesi, Küçük / büyük dövme seansı, Piercing |
+| 📷 Fotoğraf stüdyosu | 2 stüdyo, 2 fotoğrafçı | Vesikalık, Portre, Ürün çekimi, Fotoğrafçısız stüdyo kiralama |
+| 🚗 Oto servis / yıkama | 2 yıkama hattı, 2 usta, 2 lift | Yıkama, Detaylı temizlik, Periyodik bakım ve Lastik (usta + lift) |
+| 📚 Eğitim / özel ders | 2 öğretmen, etüt dersliği (8 öğrenci) | Birebir, Online, Grup etüdü |
+| 🏢 Ortak çalışma / toplantı odası | 2 toplantı odası, ortak alan (20 masa) | Toplantı odası 1 saat / yarım gün, Günlük masa |
 
 Şablonlar `Templates/SectorTemplates.cs` içinde veri olarak tanımlıdır; yeni sektör, listeye bir kayıt eklenerek
 eklenir.
+
+**Sektöre özel tasarım.** Her şablon kendi widget tasarımıyla gelir; işletme sahibi tasarımı **Ayarlar → Tasarım ve
+widget** bölümünden değiştirebilir (seçince önizleme hemen değişir, kaydedince sitedeki widget yeni görünümle açılır).
+Tasarımlar yalnızca renk değil; yazı tipi, köşe biçimi, başlık süslemesi, kart ve saat düğmesi biçimi de farklıdır:
+
+| Tasarım | Görünüm |
+|---|---|
+| Modern | Canlı degrade başlık, yumuşak köşeler (varsayılan, her işletmeye uyar) |
+| Klinik | Beyaz ve ferah, tıbbi artı simgesi, ince çizgiler, köşeli düğmeler |
+| Diş kliniği | Nane yeşili, dalgalı başlık, kabarcık köşeler, yuvarlak gün düğmeleri |
+| Veteriner | Krem zemin, pati izleri, kesikli çerçeveli kartlar, tombul düğmeler |
+| Danışmanlık / terapi | Kum tonları, serif yazı, gölgesiz ve bol boşluklu sade liste |
+| Berber | Kömür başlıkta berber direği şeridi, eski usul büyük harfler, keskin gölgeli kartlar |
+| Güzellik merkezi | Pudra pembesi, altın çizgiler, italik serif başlık, yuvarlak saatler |
+| Spa & masaj | Toprak tonları, yaprak motifi, çakıl taşı gibi organik köşeler |
+| Spor salonu | Koyu tema, neon vurgu, eğik düğmeler, kalın büyük harfler |
+| Halı saha | Saha çizgili başlık, skorbord gibi saat düğmeleri |
+| Tenis / padel kortu | Mavi kort ve beyaz çizgiler, tenis topu sarısı vurgular |
+| Dövme stüdyosu | Siyah mürekkep zemin, gotik başlık, çift çerçeveli kartlar, damga gibi saatler |
+| Fotoğraf stüdyosu | Film şeridi başlık, polaroid kartlar, daktilo yazısı |
+| Oto servis / yıkama | Çelik gri, sarı-siyah ikaz şeridi, plaka gibi saat düğmeleri |
+| Eğitim / özel ders | Kara tahta başlık, çizgili defter zemini, yapışkan not kartları |
+| Ofis / toplantı odası | Mavi kopya ızgara zemin, düz kurumsal görünüm, bölmeli ilerleme çubuğu |
+
+Tasarımlar widget'ın CSS'inde (`.t-…` sınıfları) yalnızca sistem yazı tipleriyle yapılır: dış kaynaktan yazı tipi
+yüklenmez (KVKK, hız). Ana renk her tasarımda işletmenin rengidir; yazı ve bağlantı renkleri zemine göre yeterli
+kontrast (4,5:1) yoksa otomatik koyulaşır. Gömme koduna `data-theme="berber"` (ya da etikete `theme="…"`)
+eklenerek kayıtlı tasarımın yerine başka biri denenebilir. Demo verisi her sektör için rezervasyonsuz bir örnek
+işletme de açar (`usta-berber`, `lal-guzellik`, `gulus-dis`…; sahip hesabı `sahip@{kısa-ad}.test`).
 
 - Güvenlik: sıkı CSP (`script-src 'self'`, satır içi stil/betik yok), kullanıcı verisi yalnızca metin düğümü
   olarak eklenir (innerHTML kullanılmaz).
@@ -420,10 +461,10 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET | `/api/signup/slug?value=` | 🌐 Kısa ad uygun mu |
 | POST | `/api/signup` | 🌐 Kayıt isteği: `{ businessName, slug, template?, ownerName, email, password, acceptTerms }` → 202, doğrulama e-postası. 409 `slug_taken`, 429 `too_soon`, 503 `signup_disabled` |
 | POST | `/api/signup/verify` | 🌐 `{ "token": "..." }` → 201, işletme + işletme sahibi oluşur. 400 `invalid_token` (geçersiz, kullanılmış ya da süresi dolmuş) |
-| GET/POST | `/api/tenants` | 🛡 İşletmeleri listele (askı durumu dahil) / ekle. POST'ta isteğe bağlı `template`: `klinik`, `halisaha`, `berber`, `spor-salonu` |
+| GET/POST | `/api/tenants` | 🛡 İşletmeleri listele (askı durumu dahil) / ekle. POST'ta isteğe bağlı `template`: `klinik`, `halisaha`, `berber`, `spor-salonu`, `dis`, `veteriner`, `danisman`, `guzellik`, `spa`, `kort`, `dovme`, `foto`, `oto`, `egitim`, `ofis` |
 | DELETE | `/api/tenants/{id}?confirm={slug}` | 🛡 İşletmeyi tüm verisiyle kalıcı olarak sil. Önce askıya alınmış olmalı; `confirm` kısa adla aynı olmalı |
 | GET | `/api/tenants/templates` | 🛡 Sektör şablonları ve ne oluşturacakları |
-| GET/PUT | `/api/t/{slug}/settings` | 👤 GET, 🔑 PUT — İşletme ayarları: ad, saat dilimi (IANA), para birimi, ana renk, logo (https), iletişim, `notificationsEnabled`, `reminderHours` (0–168), `maxBookingsPerPhonePerDay` (0–50, 0 = sınırsız), `dataRetentionMonths` (0 veya 6–120) |
+| GET/PUT | `/api/t/{slug}/settings` | 👤 GET, 🔑 PUT — İşletme ayarları: ad, saat dilimi (IANA), para birimi, ana renk, logo (https), iletişim, `notificationsEnabled`, `reminderHours` (0–168), `maxBookingsPerPhonePerDay` (0–50, 0 = sınırsız), `dataRetentionMonths` (0 veya 6–120), `theme` (widget tasarımı; gönderilmezse korunur) |
 | GET/POST | `/api/t/{slug}/resource-types` | 👤 GET, 🔑 POST — Kaynak türleri (GET kullanım sayılarını da döner) |
 | PUT/DELETE | `/api/t/{slug}/resource-types/{id}` | 🔑 Yeniden adlandır / sil (kaynak veya hizmet kullanıyorsa 409) |
 | GET/POST | `/api/t/{slug}/resources` | 👤 GET, 🔑 POST — Kaynaklar + çalışma saatleri |
@@ -432,7 +473,8 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET/POST | `/api/t/{slug}/services` | 🌐 GET, 🔑 POST — Hizmetler + gereksinimleri (`?includeInactive=true` pasifleri de getirir) |
 | PUT | `/api/t/{slug}/services/{id}` | 🔑 Hizmeti düzenle / pasife al |
 | DELETE | `/api/t/{slug}/services/{id}` | 🔑 Hiç kullanılmamışsa sil, rezervasyon geçmişi varsa pasife al |
-| GET | `/api/t/{slug}/widget` | 🌐 Widget yapılandırması: işletme adı, renk, logo, iletişim, KVKK metni ve sürümü, `emailNotifications` (e-posta alanı gösterilsin mi), hizmetler ve seçilebilir kaynaklar |
+| GET | `/api/widget-themes` | 🌐 Widget tasarımları: anahtar, ad, açıklama, önerilen renk |
+| GET | `/api/t/{slug}/widget` | 🌐 Widget yapılandırması: işletme adı, renk, tasarım (`theme`), logo, iletişim, KVKK metni ve sürümü, `emailNotifications` (e-posta alanı gösterilsin mi), hizmetler ve seçilebilir kaynaklar |
 | GET | `/api/t/{slug}/services/{id}/availability?date=2026-12-08` | 🌐 Boş saatler (`resourceId` ile belirli bir kaynak için) |
 | GET | `/api/t/{slug}/services/{id}/available-days?from=…&to=…` | 🌐 Boş saati olan günler (en fazla 62 gün; `resourceId` isteğe bağlı) |
 | GET | `/api/t/{slug}/services/{id}/full-days?from=…&to=…` | 🌐 Dolu günler: çalışılan ama boş saati kalmamış (bekleme listesine açık) |
@@ -566,6 +608,7 @@ POST /api/t/sehir-poliklinigi/bookings
 
 - [x] Çok kiracılı (multi-tenant) veri modeli
 - [x] İşletmenin kendi kendine kaydı (e-posta doğrulamalı, sektör şablonuyla)
+- [x] 15 sektör şablonu ve her sektöre özel widget tasarımı
 - [x] Kaynak, kapasite, tampon süre, haftalık çalışma saatleri
 - [x] Çoklu kaynak gereksinimi (doktor + oda, saha + ekipman)
 - [x] Eşzamanlılığa dayanıklı rezervasyon + yük testi

@@ -12,7 +12,7 @@ const ROLE_OPTIONS = [['Owner', 'İşletme sahibi'], ['Staff', 'Personel']];
 const roleLabel = r => ROLE_OPTIONS.find(([k]) => k === r)?.[1] ?? r;
 
 export async function renderSettings(main, ctx) {
-  const items = [['business', 'İşletme'], ['widget', 'Widget ve KVKK'],
+  const items = [['business', 'İşletme'], ['widget', 'Tasarım ve widget'],
     ...(ctx.canEdit ? [['notifications', 'Bildirimler'], ['users', 'Kullanıcılar'], ['integrations', 'Entegrasyon'], ['privacy', 'KVKK ve denetim']] : []), ['account', 'Hesabım']];
   if (!items.some(([k]) => k === view.tab)) view.tab = 'business';
   const body = h('div');

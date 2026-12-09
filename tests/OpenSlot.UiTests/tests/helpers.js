@@ -42,7 +42,7 @@ async function createTenant(request, template = 'berber') {
  * Widget'ı "başka bir site" gibi gömer: ayrı bir kökende (127.0.0.1:<port>) sayfa sunulur,
  * widget betiği OpenSlot sunucusundan yüklenir. Sayfa, widget'ı bozmaya çalışan saldırgan stiller içerir.
  */
-async function openHostPage(page, baseURL, slug, { lang = 'tr' } = {}) {
+async function openHostPage(page, baseURL, slug, { lang = 'tr', theme = null } = {}) {
   const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Müşteri sitesi</title>
@@ -53,7 +53,7 @@ async function openHostPage(page, baseURL, slug, { lang = 'tr' } = {}) {
   input { border: 4px dashed orange; }
 </style></head>
 <body><h1>Müşterinin sitesi</h1>
-<script src="${baseURL}/widget/openslot.js" data-tenant="${slug}" data-lang="${lang}" async></script>
+<script src="${baseURL}/widget/openslot.js" data-tenant="${slug}" data-lang="${lang}"${theme ? ` data-theme="${theme}"` : ''} async></script>
 </body></html>`;
   const pagePath = `/${slug}-${lang}-${Math.random().toString(36).slice(2, 8)}.html`;
   hostPages.set(pagePath, html);

@@ -26,7 +26,9 @@ public record TenantSettingsDto(
     /// <summary>REZ-10: 0 = sınırsız. Gönderilmezse mevcut değer korunur.</summary>
     int? MaxBookingsPerPhonePerDay = null,
     /// <summary>KVK-04: 0 = kapalı. Gönderilmezse mevcut değer korunur.</summary>
-    int? DataRetentionMonths = null);
+    int? DataRetentionMonths = null,
+    /// <summary>Widget tasarımı (WidgetThemes). Gönderilmezse mevcut değer korunur.</summary>
+    string? Theme = null);
 
 public record WorkingHourDto(DayOfWeek DayOfWeek, TimeOnly StartTime, TimeOnly EndTime);
 

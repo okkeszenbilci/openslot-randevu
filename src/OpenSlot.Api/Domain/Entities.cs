@@ -14,6 +14,8 @@ public class Tenant
     public string Currency { get; set; } = "TRY";
     public string? LogoUrl { get; set; }
     public string PrimaryColor { get; set; } = "#2563EB";
+    /// <summary>Widget tasarımı (Templates/WidgetThemes): yazı tipi, köşeler, başlık süslemesi. Renk ayrıca seçilir.</summary>
+    public string Theme { get; set; } = "modern";
     public string? ContactPhone { get; set; }
     public string? ContactEmail { get; set; }
     public string? Address { get; set; }

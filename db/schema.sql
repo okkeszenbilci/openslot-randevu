@@ -1583,3 +1583,28 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261209124739_AddTenantTheme'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [Theme] nvarchar(30) NOT NULL DEFAULT N'modern';
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261209124739_AddTenantTheme'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261209124739_AddTenantTheme', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

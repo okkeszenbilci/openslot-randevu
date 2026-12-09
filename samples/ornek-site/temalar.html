@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenSlot — sektöre özel widget tasarımları</title>
+  <!--
+    Her sektör için hazır örnek işletme (demo verisindeki vitrin işletmeleri) kendi tasarımıyla gösterilir.
+    Widget'lar gerçektir: buradan alınan rezervasyonlar ilgili işletmenin takvimine düşer.
+  -->
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #0f172a; background: #eef0f6; }
+    header { padding: 2.2rem clamp(1rem, 4vw, 3rem) 1.4rem; background: #0f172a; color: #f8fafc; }
+    header h1 { margin: 0 0 .4rem; font-size: clamp(1.6rem, 4vw, 2.4rem); }
+    header p { margin: 0; max-width: 70ch; color: #cbd5e1; }
+    header a { color: #fde68a; }
+    .filters { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1.1rem; }
+    .filters a { color: #e2e8f0; text-decoration: none; font-size: .85rem; padding: .3rem .7rem; border-radius: 999px; background: rgb(255 255 255 / 10%); }
+    .filters a:hover { background: rgb(255 255 255 / 22%); }
+    main { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 1.6rem;
+      padding: 1.8rem clamp(1rem, 4vw, 3rem) 3rem; max-width: 1500px; margin: 0 auto; }
+    section { scroll-margin-top: 1rem; }
+    section h2 { font-size: 1rem; margin: 0 0 .15rem; display: flex; gap: .4rem; align-items: center; }
+    section p { margin: 0 0 .7rem; font-size: .85rem; color: #475569; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Her sektöre ayrı tasarım</h1>
+    <p>Aynı rezervasyon motoru, 15 farklı görünüm. İşletme tasarımını panelde <strong>Widget → Tasarım</strong> bölümünden seçer;
+      yeni işletme sektör şablonuyla açılınca tasarım da otomatik gelir. <a href="index.html">← Örnek siteye dön</a></p>
+    <nav class="filters" aria-label="Sektörler"></nav>
+  </header>
+  <main></main>
+
+  <script src="http://localhost:5080/widget/openslot.js" async></script>
+  <script>
+    // Sektör → demo verisindeki örnek işletme. Sıra: sitede görünme sırası.
+    const SHOWCASE = [
+      ['berber', 'Berber', 'usta-berber'],
+      ['guzellik', 'Güzellik merkezi', 'lal-guzellik'],
+      ['klinik', 'Klinik / poliklinik', 'sehir-poliklinigi'],
+      ['dis', 'Diş kliniği', 'gulus-dis'],
+      ['veteriner', 'Veteriner', 'patiler-veteriner'],
+      ['danisman', 'Psikolog / danışmanlık', 'denge-danismanlik'],
+      ['spa', 'Spa & masaj', 'ada-spa'],
+      ['spor', 'Spor salonu', 'fitlife'],
+      ['halisaha', 'Halı saha', 'yildiz-halisaha'],
+      ['kort', 'Tenis / padel kortu', 'set-tenis'],
+      ['dovme', 'Dövme stüdyosu', 'murekkep-dovme'],
+      ['foto', 'Fotoğraf stüdyosu', 'kare-foto'],
+      ['oto', 'Oto servis / yıkama', 'hizli-oto'],
+      ['egitim', 'Eğitim / özel ders', 'bilgi-etut'],
+      ['ofis', 'Ortak çalışma / toplantı odası', 'merkez-ofis']
+    ];
+    const main = document.querySelector('main');
+    const nav = document.querySelector('.filters');
+    fetch('http://localhost:5080/api/widget-themes').then(r => r.json()).catch(() => []).then(themes => {
+      for (const [key, label, slug] of SHOWCASE) {
+        const info = themes.find(t => t.key === key);
+        const link = document.createElement('a');
+        link.href = `#${key}`; link.textContent = label;
+        nav.append(link);
+
+        const section = document.createElement('section');
+        section.id = key;
+        const h2 = document.createElement('h2'); h2.textContent = label;
+        const p = document.createElement('p'); p.textContent = info?.description ?? '';
+        // Tasarımı öznitelikle vermeye gerek yok: işletmenin kayıtlı tasarımı kullanılır.
+        const widget = document.createElement('openslot-booking');
+        widget.setAttribute('tenant', slug);
+        widget.setAttribute('lang', 'tr');
+        section.append(h2, p, widget);
+        main.append(section);
+      }
+    });
+  </script>
+</body>
+</html>

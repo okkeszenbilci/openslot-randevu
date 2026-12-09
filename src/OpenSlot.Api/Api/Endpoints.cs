@@ -16,6 +16,10 @@ public static class Endpoints
         // İŞL-01: yalnızca platform yöneticisi işletme listeler ve ekler.
         var tenants = app.MapGroup("/api/tenants").WithTags("Tenants");
 
+        // Widget tasarımları: panelin tasarım seçicisi ve örnek site bu listeyi kullanır (herkese açık, statik).
+        app.MapGet("/api/widget-themes", () => WidgetThemes.All.Select(x => new { x.Key, x.Name, x.Description, x.Color, x.Swatch, x.Dark }))
+            .WithTags("Widget").RequireRateLimiting(RateLimits.PublicRead);
+
         tenants.MapGet("/", async (OpenSlotDbContext db) =>
             await db.Tenants.AsNoTracking().OrderBy(t => t.Name)
                 .Select(t => new { t.Id, t.Name, t.Slug, t.SuspendedAt, t.SuspensionReason }).ToListAsync())
@@ -81,7 +85,7 @@ public static class Endpoints
         // İŞL-05: yeni işletme için hazır sektör şablonları (özet: ne oluşturulacağı).
         tenants.MapGet("/templates", () => SectorTemplates.All.Select(x => new
         {
-            x.Key, x.Name, x.Icon, x.Description,
+            x.Key, x.Name, x.Icon, x.Description, x.Theme,
             Types = x.Types,
             Resources = x.Resources.Select(r => r.Capacity > 1 ? $"{r.Name} ({r.Capacity})" : r.Name),
             Services = x.Services.Select(s => $"{s.Name} · {s.DurationMinutes} dk")
@@ -151,7 +155,7 @@ public static class Endpoints
             await db.Tenants.AsNoTracking().Where(x => x.Id == http.TenantId())
                 .Select(x => new
                 {
-                    x.Id, x.Slug, x.Name, x.TimeZone, x.Currency, x.PrimaryColor,
+                    x.Id, x.Slug, x.Name, x.TimeZone, x.Currency, x.PrimaryColor, x.Theme,
                     x.LogoUrl, x.ContactPhone, x.ContactEmail, x.Address,
                     x.PrivacyNotice, x.PrivacyNoticeVersion, x.AllowResourceChoice,
                     x.NotificationsEnabled, x.ReminderHours, x.MaxBookingsPerPhonePerDay, x.DataRetentionMonths,
@@ -176,6 +180,7 @@ public static class Endpoints
             if (dto.ReminderHours is { } hours) tenant.ReminderHours = hours;
             if (dto.MaxBookingsPerPhonePerDay is { } max) tenant.MaxBookingsPerPhonePerDay = max;
             if (dto.DataRetentionMonths is { } months) tenant.DataRetentionMonths = months;
+            if (dto.Theme is { } theme) tenant.Theme = WidgetThemes.Find(theme)!.Key;
             // KVK-02: metin değişirse sürüm artar; eski rızalar hangi metni onayladıklarını korur.
             var notice = Validation.Clean(dto.PrivacyNotice);
             if (notice != tenant.PrivacyNotice)
@@ -210,7 +215,7 @@ public static class Endpoints
 
             return Results.Ok(new
             {
-                tenant.Name, tenant.Slug, tenant.LogoUrl, tenant.PrimaryColor, tenant.Currency, tenant.TimeZone,
+                tenant.Name, tenant.Slug, tenant.LogoUrl, tenant.PrimaryColor, tenant.Theme, tenant.Currency, tenant.TimeZone,
                 tenant.ContactPhone, tenant.ContactEmail, tenant.Address,
                 tenant.PrivacyNotice, tenant.PrivacyNoticeVersion,
                 Suspended = tenant.SuspendedAt is not null,

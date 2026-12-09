@@ -99,7 +99,8 @@ test('saat bu arada dolarsa "az önce doldu" denir ve güncel saatler gösterili
 
 test('sayfanın stilleri widget\'ı bozmaz (Shadow DOM)', async ({ page, request, baseURL }) => {
   const t = await createTenant(request);
-  const widget = await openHostPage(page, baseURL, t.slug);
+  // Berber tasarımı köşeleri bilerek düz yapar; yalıtımı yuvarlak köşeli genel tasarımla ölçüyoruz.
+  const widget = await openHostPage(page, baseURL, t.slug, { theme: 'modern' });
   const card = widget.getByRole('button', { name: /Saç kesimi/ });
   await expect(card).toBeVisible();
   const style = await card.evaluate(el => {
@@ -112,6 +113,19 @@ test('sayfanın stilleri widget\'ı bozmaz (Shadow DOM)', async ({ page, request
   // Widget'ın stilleri de sayfaya sızmaz.
   const hostH1 = await page.locator('h1').evaluate(el => getComputedStyle(el).fontFamily);
   expect(hostH1).toContain('Georgia');
+});
+
+test('işletmenin seçtiği sektör tasarımı uygulanır', async ({ page, request, baseURL }) => {
+  const t = await createTenant(request);
+  const widget = await openHostPage(page, baseURL, t.slug);
+  await expect(widget.getByRole('button', { name: /Saç kesimi/ })).toBeVisible();
+  const look = await widget.evaluate(el => {
+    const box = el.shadowRoot.querySelector('.box');
+    const h2 = el.shadowRoot.querySelector('h2');
+    return { theme: box.dataset.theme, lang: box.lang, transform: getComputedStyle(h2).textTransform };
+  });
+  // Berber şablonuyla açılan işletme berber tasarımıyla gelir; büyük harfler Türkçe kurallarıyla (lang="tr").
+  expect(look).toEqual({ theme: 'berber', lang: 'tr', transform: 'uppercase' });
 });
 
 test('İngilizce widget', async ({ page, request, baseURL }) => {

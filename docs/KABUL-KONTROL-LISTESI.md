@@ -102,7 +102,7 @@ ve aynı davranışı sınayan otomatik test (varsa). Sonuç sütunu test eden k
 
 | Kod | Senaryo | Beklenen sonuç | Otomatik test | Sonuç | Not |
 |---|---|---|---|---|---|
-| WİD-01 | Panel → Ayarlar → **Widget ve KVKK**: kodu kopyalayın, boş bir HTML dosyasına yapıştırıp tarayıcıda açın (ya da 8081'deki örnek siteye bakın). | Tek `<script … data-tenant="…">` satırıyla widget çalışır. | UI/tüm `widget.spec.js` (widget başka bir kökende gömülü sayfada yüklenir) | ☐ | |
+| WİD-01 | Panel → Ayarlar → **Tasarım ve widget**: kodu kopyalayın, boş bir HTML dosyasına yapıştırıp tarayıcıda açın (ya da 8081'deki örnek siteye bakın). | Tek `<script … data-tenant="…">` satırıyla widget çalışır. | UI/tüm `widget.spec.js` (widget başka bir kökende gömülü sayfada yüklenir) | ☐ | |
 | WİD-02 | Polikliniğin widget'ında akışı baştan sona izleyin. | Sıra: hizmet → (isteğe bağlı) doktor → tarih → saat → bilgiler → onay. Her adımda geri dönülebilir. | UI/`müşteri rezervasyon yapar…` | ☐ | |
 | WİD-03 | Telefonda (veya tarayıcı geliştirici araçlarında 375 px) akışı tamamlayın. Masaüstünde fare kullanmadan yalnızca Tab / Enter / Boşluk ile bir rezervasyon yapın. | Yatay kaydırma olmaz; düğmeler parmakla rahat basılır. Odak her adımda görünür ve akış klavyeyle tamamlanır. | UI/`mobile.spec.js` (taşma, ≥44 px hedefler — takvim günleri ≥40 px, `type=tel`) | ☐ | |
 
@@ -187,6 +187,7 @@ Sürüm 1.0'a son eklenen "Gelecek" maddeleri:
 | KVK-04 | Ayarlar → KVKK ve denetim: saklama süresi seçilir, etkilenecek müşteri sayısı görünür, "Şimdi uygula" çalışır. | ☐ |
 | KVK-05 | Aynı ekranda yapılan değişiklikler, girişler ve personelin yetkisiz denemesi (403) listelenir. | ☐ |
 | Kayıt | Giriş ekranı → "Ücretsiz kayıt olun": berber şablonuyla kayıt olunur, Mailpit'teki bağlantı açılınca giriş yapılır ve hizmetler hazırdır; bağlantı ikinci kez açılınca "geçersiz" der. | ☐ |
+| Tasarım | http://localhost:8081/temalar.html: 15 sektörün widget'ı birbirinden farklı görünür. Panel → Ayarlar → **Tasarım ve widget**'ta başka bir tasarıma tıklanınca önizleme değişir; kaydedince örnek sitedeki widget yeni tasarımla açılır. | ☐ |
 
 ## İmza
 

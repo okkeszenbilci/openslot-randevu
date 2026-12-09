@@ -2,7 +2,8 @@
 import { api, tenantPath } from './api.js';
 import { h, field, errorBox, busy, toast } from './dom.js';
 
-const view = { lang: 'tr' };
+const view = { lang: 'tr', theme: null };
+let themeList = null;
 
 /** Widget betiğini panelde bir kez yükler (CSP: aynı kaynaktan, script-src 'self'). */
 let widgetScript = null;
@@ -52,13 +53,103 @@ export function renderWidget(body, ctx) {
   body.append(h('section', { class: 'card' },
     h('h2', {}, 'Sitenize ekleyin'),
     h('p', { class: 'muted' }, 'Aşağıdaki tek satırı web sitenizde widget\'ın görünmesini istediğiniz yere yapıştırın. ' +
-      'Widget, sitenizin stillerinden etkilenmez; renk ve logo İşletme ayarlarından otomatik gelir.'),
+      'Widget, sitenizin stillerinden etkilenmez; tasarım yukarıdan, renk ve logo İşletme ayarlarından otomatik gelir.'),
     h('div', { class: 'inline-form' }, field('Dil', lang)),
     field('Tek satırlık kod', snippet),
     h('div', { class: 'toolbar' }, copy1),
     h('details', { class: 'more' }, h('summary', {}, 'Konumu kendim belirlemek istiyorum'),
       h('p', { class: 'hint' }, 'Betiği bir kez ekleyip widget\'ı sayfanın istediğiniz yerine etiketle koyabilirsiniz:'),
       tagSnippet, h('div', { class: 'toolbar' }, copy2))));
+
+  // ---------------------------------------------------------------- Tasarım (sektöre özel tema)
+  const roTheme = !ctx.canEdit;
+  view.theme = view.theme && view.theme !== s.theme ? view.theme : null;
+  const themeGrid = h('div', { class: 'theme-grid', role: 'radiogroup', 'aria-label': 'Widget tasarımı' });
+  const useColor = h('input', { type: 'checkbox', checked: true, disabled: roTheme });
+  const colorNote = h('span', {});
+  const themeErr = errorBox();
+  const themeSave = roTheme ? null : h('button', { class: 'btn btn-primary', type: 'button', disabled: true }, 'Tasarımı kaydet');
+  const selected = () => view.theme ?? s.theme ?? 'modern';
+  const pendingColor = () => {
+    const t = themeList?.find(x => x.key === selected());
+    return useColor.checked && t && view.theme ? t.color : null;
+  };
+  const syncThemeUi = () => {
+    for (const card of themeGrid.children) {
+      const on = card.dataset.key === selected();
+      card.setAttribute('aria-checked', String(on));
+      card.tabIndex = on ? 0 : -1;
+    }
+    const t = themeList?.find(x => x.key === selected());
+    colorNote.textContent = t ? `Temanın önerdiği ana rengi de kullan (${t.color})` : '';
+    if (themeSave) themeSave.disabled = !view.theme;
+  };
+  const pickTheme = key => {
+    view.theme = key === s.theme ? null : key;
+    syncThemeUi();
+    mountPreview();
+  };
+  useColor.addEventListener('change', mountPreview);
+  themeGrid.addEventListener('keydown', e => {
+    if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(e.key) || roTheme) return;
+    e.preventDefault();
+    const cards = [...themeGrid.children];
+    const i = cards.findIndex(c => c.dataset.key === selected());
+    const next = cards[(i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : cards.length - 1)) % cards.length];
+    pickTheme(next.dataset.key);
+    next.focus();
+  });
+  themeSave?.addEventListener('click', () => {
+    themeErr.hide();
+    busy(themeSave, async () => {
+      try {
+        const color = pendingColor();
+        await api(tenantPath('/settings'), { method: 'PUT', body: {
+          name: s.name, timeZone: s.timeZone, currency: s.currency, primaryColor: color ?? s.primaryColor,
+          logoUrl: s.logoUrl, contactPhone: s.contactPhone, contactEmail: s.contactEmail, address: s.address,
+          privacyNotice: s.privacyNotice, allowResourceChoice: s.allowResourceChoice, theme: selected()
+        } });
+        await ctx.loadReferenceData();
+        view.theme = null;
+        Object.assign(s, ctx.settings);
+        syncThemeUi();
+        mountPreview();
+        toast('Tasarım kaydedildi. Sitenizdeki widget yeni görünümle açılır.', 'success');
+      } catch (ex) { themeErr.show(ex.message); }
+    });
+  });
+
+  const themeCard = t => {
+    const mini = h('span', { class: 'theme-mini', 'aria-hidden': 'true' },
+      h('span', { class: 'theme-mini-head' }), h('span', { class: 'theme-mini-line' }), h('span', { class: 'theme-mini-line short' }),
+      h('span', { class: 'theme-mini-dot' }));
+    mini.style.setProperty('--sw-bg', t.swatch[0]);
+    mini.style.setProperty('--sw-head', t.swatch[1]);
+    mini.style.setProperty('--sw-accent', t.swatch[2]);
+    mini.style.setProperty('--sw-ink', t.dark ? '#f4f4f5' : '#1f2937');
+    const card = h('div', { class: 'theme-card', role: 'radio', 'data-key': t.key, 'aria-disabled': roTheme ? 'true' : null,
+      onClick: () => { if (!roTheme) pickTheme(t.key); },
+      onKeydown: e => { if (!roTheme && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); pickTheme(t.key); } } },
+      mini,
+      h('span', { class: 'theme-text' }, h('strong', {}, t.name), h('span', { class: 'muted' }, t.description)));
+    return card;
+  };
+  const loadThemes = async () => {
+    themeList ??= await api('/api/widget-themes');
+    themeGrid.replaceChildren(...themeList.map(themeCard));
+    syncThemeUi();
+  };
+  loadThemes().catch(ex => themeErr.show(ex.message));
+
+  body.prepend(h('section', { class: 'card' },
+    h('h2', {}, 'Tasarım'),
+    h('p', { class: 'muted' }, 'Widget\'ın görünümünü sektörünüze göre seçin. Her tasarımın yazı tipi, köşeleri, başlık süslemesi ve ' +
+      'saat düğmeleri farklıdır. Seçince aşağıdaki önizleme hemen değişir; kaydedene kadar müşterileriniz eski görünümü görür.'),
+    roTheme ? h('p', { class: 'hint' }, 'Tasarımı yalnızca işletme sahibi değiştirebilir.') : null,
+    themeGrid,
+    roTheme ? null : h('label', { class: 'check' }, useColor, colorNote),
+    themeErr.el,
+    themeSave ? h('div', { class: 'toolbar' }, themeSave) : null));
 
   // ---------------------------------------------------------------- Ayarlar (KVKK, kaynak seçimi)
   const ro = !ctx.canEdit;
@@ -80,6 +171,7 @@ export function renderWidget(body, ctx) {
           privacyNotice: notice.value.trim() || null,
           allowResourceChoice: allowChoice.checked
         } });
+        Object.assign(s, ctx.settings);
         await ctx.loadReferenceData();
         const after = ctx.settings.privacyNoticeVersion;
         toast(after !== before
@@ -112,6 +204,9 @@ export function renderWidget(body, ctx) {
       el.setAttribute('tenant', s.slug);
       el.setAttribute('lang', lang.value);
       el.setAttribute('api', origin);
+      if (view.theme) el.setAttribute('theme', view.theme);
+      const color = pendingColor();
+      if (color) el.setAttribute('color', color);
       stage.replaceChildren(el);
     }).catch(ex => stage.replaceChildren(h('p', { class: 'form-error', role: 'alert' }, ex.message)));
   }
