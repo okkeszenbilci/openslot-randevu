@@ -4,23 +4,25 @@ using OpenSlot.Api.Auth;
 using OpenSlot.Api.Data;
 using OpenSlot.Api.Domain;
 using OpenSlot.Api.Notifications;
+using OpenSlot.Api.Privacy;
 
 namespace OpenSlot.Api.Api;
 
 public static class CustomerEndpoints
 {
-    public const string AnonymousName = "Anonim müşteri";
+    public const string AnonymousName = CustomerPrivacy.AnonymousName;
 
     // ------------------------------------------------------------------ Müşteri kartı (MÜŞ-01/02, KVK-03)
 
     public static void MapCustomers(this RouteGroupBuilder t)
     {
-        // Liste: ad, telefon (biçimden bağımsız) veya e-postaya göre arama; sayfalı.
-        t.MapGet("/customers", async (string? q, string? sort, int? page, int? pageSize, HttpContext http, OpenSlotDbContext db) =>
+        // Liste: ad, telefon (biçimden bağımsız) veya e-postaya göre arama; sayfalı. blocked=true: yalnızca engelliler.
+        t.MapGet("/customers", async (string? q, string? sort, int? page, int? pageSize, bool? blocked, HttpContext http, OpenSlotDbContext db) =>
         {
             var tid = http.TenantId();
             var now = http.TenantNow();
             var query = db.Customers.AsNoTracking().Where(c => c.TenantId == tid);
+            if (blocked == true) query = query.Where(c => c.BlockedAt != null);
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var term = q.Trim();
@@ -52,7 +54,7 @@ public static class CustomerEndpoints
             var one = db.Customers.AsNoTracking().Where(c => c.TenantId == tid && c.Id == id);
             var summary = await one.Select(Summary(http.TenantNow())).FirstOrDefaultAsync();
             if (summary is null) return Results.NotFound(new { error = "Müşteri bulunamadı." });
-            var dates = await one.Select(c => new { c.CreatedAt, c.AnonymizedAt }).FirstAsync();
+            var dates = await one.Select(c => new { c.CreatedAt, c.AnonymizedAt, c.Note, c.BlockedAt, c.BlockReason }).FirstAsync();
 
             var bookings = await db.Bookings.AsNoTracking()
                 .Where(b => b.TenantId == tid && b.CustomerId == id)
@@ -60,10 +62,11 @@ public static class CustomerEndpoints
                 .Select(b => new BookingView(b.Id, b.ServiceId, b.Service!.Name, b.Start, b.End, b.CustomerName,
                     b.CustomerPhone, b.Note, b.Status.ToString(),
                     b.Resources.Select(r => new BookingResourceView(r.ResourceId, r.Resource!.Name, r.Quantity)).ToList(),
-                    b.CreatedAt, b.Code, b.CustomerId, b.CustomerEmail))
+                    b.CreatedAt, b.Code, b.CustomerId, b.CustomerEmail, b.CancelReason))
                 .ToListAsync();
             var consents = await db.Consents.CountAsync(c => c.TenantId == tid && c.Booking!.CustomerId == id);
-            return Results.Ok(new CustomerCardView(summary, dates.CreatedAt, dates.AnonymizedAt, consents, bookings));
+            return Results.Ok(new CustomerCardView(summary, dates.CreatedAt, dates.AnonymizedAt, consents, bookings,
+                dates.Note, dates.BlockedAt, dates.BlockReason));
         }).WithTags("Müşteriler").RequireTenantRole(UserRole.Owner, UserRole.Staff).AllowApiKey(ApiScopes.CustomersRead);
 
         // Ad / e-posta düzeltme. Geçmiş rezervasyonlardaki ad, alındığı haliyle kalır.
@@ -81,6 +84,39 @@ public static class CustomerEndpoints
             return Results.NoContent();
         }).WithTags("Müşteriler").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
+        // MÜŞ-03: personel içi not. Müşteriye hiçbir yerde gösterilmez.
+        t.MapPut("/customers/{id:int}/note", async (int id, CustomerNoteDto dto, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var note = Validation.Clean(dto.Note);
+            if (note?.Length > 2000) return Results.BadRequest(new { error = "Not en fazla 2000 karakter olabilir." });
+            var affected = await db.Customers.Where(c => c.TenantId == http.TenantId() && c.Id == id && c.AnonymizedAt == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Note, note));
+            return affected == 1 ? Results.NoContent() : Results.NotFound(new { error = "Müşteri bulunamadı veya anonimleştirilmiş." });
+        }).WithTags("Müşteriler").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+
+        // MÜŞ-04: engelle / engeli kaldır. Engelli müşteri widget'tan (ve API anahtarı olmadan) rezervasyon yapamaz;
+        // mevcut rezervasyonları etkilenmez, personel panelden rezervasyon ekleyebilir.
+        t.MapPost("/customers/{id:int}/block", async (int id, BlockCustomerDto dto, HttpContext http, OpenSlotDbContext db, TimeProvider clock) =>
+        {
+            var reason = Validation.Clean(dto.Reason);
+            if (reason?.Length > 500) return Results.BadRequest(new { error = "Gerekçe en fazla 500 karakter olabilir." });
+            var now = clock.GetUtcNow().UtcDateTime;
+            var affected = await db.Customers.Where(c => c.TenantId == http.TenantId() && c.Id == id && c.AnonymizedAt == null)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(c => c.BlockedAt, c => c.BlockedAt ?? now)
+                    .SetProperty(c => c.BlockReason, reason));
+            return affected == 1 ? Results.NoContent() : Results.NotFound(new { error = "Müşteri bulunamadı veya anonimleştirilmiş." });
+        }).WithTags("Müşteriler").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+
+        t.MapPost("/customers/{id:int}/unblock", async (int id, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var affected = await db.Customers.Where(c => c.TenantId == http.TenantId() && c.Id == id)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(c => c.BlockedAt, (DateTime?)null)
+                    .SetProperty(c => c.BlockReason, (string?)null));
+            return affected == 1 ? Results.NoContent() : Results.NotFound(new { error = "Müşteri bulunamadı." });
+        }).WithTags("Müşteriler").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+
         // KVK-03: müşteri talebiyle kişisel verileri anonimleştir. Rezervasyonlar ve durumları (istatistik) korunur;
         // ad, telefon, e-posta, notlar, bildirim içerikleri ve rıza kayıtlarındaki IP silinir. Geri alınamaz.
         t.MapPost("/customers/{id:int}/anonymize", async (int id, HttpContext http, OpenSlotDbContext db, TimeProvider clock) =>
@@ -90,34 +126,21 @@ public static class CustomerEndpoints
             var customer = await db.Customers.FirstOrDefaultAsync(c => c.TenantId == tid && c.Id == id);
             if (customer is null) return Results.NotFound(new { error = "Müşteri bulunamadı." });
             if (customer.AnonymizedAt is not null) return Results.NoContent();
-            if (await db.Bookings.AnyAsync(b => b.CustomerId == id && b.Status == BookingStatus.Confirmed && b.End > now))
+            if (await db.Bookings.AnyAsync(b => b.CustomerId == id && (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Pending) && b.End > now))
                 return Results.Conflict(new { error = "Müşterinin ileri tarihli onaylı rezervasyonu var. Önce bunları iptal edin." });
 
             await using var tx = await db.Database.BeginTransactionAsync();
-            customer.Name = AnonymousName;
-            customer.Phone = "";
-            customer.Email = null;
-            customer.PhoneKey = $"anon-{customer.Id}";
-            customer.AnonymizedAt = clock.GetUtcNow().UtcDateTime;
-            await db.SaveChangesAsync();
-
-            var bookingIds = db.Bookings.Where(b => b.TenantId == tid && b.CustomerId == id).Select(b => b.Id);
-            await db.Bookings.Where(b => b.TenantId == tid && b.CustomerId == id).ExecuteUpdateAsync(s => s
-                .SetProperty(b => b.CustomerName, AnonymousName)
-                .SetProperty(b => b.CustomerPhone, "")
-                .SetProperty(b => b.CustomerEmail, (string?)null)
-                .SetProperty(b => b.Note, (string?)null));
-            await db.NotificationLogs.Where(l => bookingIds.Contains(l.BookingId)).ExecuteUpdateAsync(s => s
-                .SetProperty(l => l.Recipient, "(silindi)")
-                .SetProperty(l => l.Subject, (string?)null)
-                .SetProperty(l => l.Body, "(KVKK talebiyle anonimleştirildi)")
-                .SetProperty(l => l.Status, l => l.Status == NotificationStatus.Pending ? NotificationStatus.Failed : l.Status)
-                .SetProperty(l => l.LastError, l => l.Status == NotificationStatus.Pending ? "Müşteri verisi anonimleştirildi." : l.LastError));
-            await db.Consents.Where(c => bookingIds.Contains(c.BookingId)).ExecuteUpdateAsync(s => s
-                .SetProperty(c => c.IpAddress, (string?)null));
+            await CustomerPrivacy.AnonymizeAsync(db, tid, customer, clock.GetUtcNow().UtcDateTime);
             await tx.CommitAsync();
             return Results.NoContent();
         }).WithTags("Müşteriler").RequireTenantRole(UserRole.Owner);
+    }
+
+    private static bool TryParseTemplateKey(string? kind, string? channel, out NotificationKind k, out NotificationChannelKind ch)
+    {
+        ch = default;
+        return Enum.TryParse(kind, ignoreCase: true, out k) && Enum.IsDefined(k)
+               && Enum.TryParse(channel, ignoreCase: true, out ch) && Enum.IsDefined(ch);
     }
 
     /// <summary>Kart özeti: sayılar rezervasyonlardan hesaplanır (MÜŞ-02).</summary>
@@ -127,10 +150,11 @@ public static class CustomerEndpoints
         c.Bookings.Count(b => b.Status == BookingStatus.Completed),
         c.Bookings.Count(b => b.Status == BookingStatus.NoShow),
         c.Bookings.Count(b => b.Status == BookingStatus.Cancelled),
-        c.Bookings.Count(b => b.Status == BookingStatus.Confirmed && b.Start >= now),
+        c.Bookings.Count(b => (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Pending) && b.Start >= now),
         c.Bookings.Where(b => b.Status == BookingStatus.Completed).Max(b => (DateTime?)b.Start),
-        c.Bookings.Where(b => b.Status == BookingStatus.Confirmed && b.Start >= now).Min(b => (DateTime?)b.Start),
-        c.AnonymizedAt != null);
+        c.Bookings.Where(b => (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Pending) && b.Start >= now).Min(b => (DateTime?)b.Start),
+        c.AnonymizedAt != null,
+        c.BlockedAt != null);
 
     // ------------------------------------------------------------------ Bildirimler (BİL-01..05)
 
@@ -144,11 +168,73 @@ public static class CustomerEndpoints
             if (status is { } st) query = query.Where(l => l.Status == st);
             var items = await query.OrderByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id)
                 .Take(Math.Clamp(limit ?? 100, 1, 500))
-                .Select(l => new NotificationLogView(l.Id, l.BookingId, l.Booking!.Code, l.Kind.ToString(), l.Channel.ToString(),
+                .Select(l => new NotificationLogView(l.Id, l.BookingId, l.Booking != null ? l.Booking.Code : null, l.Kind.ToString(), l.Channel.ToString(),
                     l.Recipient, l.Subject, l.Body, l.Status.ToString(), l.Attempts, l.LastError, l.CreatedAt, l.SentAt, l.NextAttemptAt))
                 .ToListAsync();
-            var channelViews = channels.Select(c => new NotificationChannelView(c.Kind.ToString(), c.DisplayName, c.IsConfigured)).ToList();
+            // Tür başına bir satır: yapılandırılmış sağlayıcı (ör. Netgsm) varsa o, yoksa ilk seçenek "kapalı" olarak.
+            var channelViews = channels.GroupBy(c => c.Kind).OrderBy(g => g.Key)
+                .Select(g => g.FirstOrDefault(c => c.IsConfigured) ?? g.First())
+                .Select(c => new NotificationChannelView(c.Kind.ToString(), c.DisplayName, c.IsConfigured)).ToList();
             return Results.Ok(new NotificationsView(channelViews, items));
+        }).WithTags("Bildirimler").RequireTenantRole(UserRole.Owner);
+
+        // BİL-04: bildirim şablonları. Her tür × kanal için işletmenin metni (yoksa varsayılan).
+        t.MapGet("/notification-templates", async (HttpContext http, OpenSlotDbContext db) =>
+        {
+            var custom = await db.NotificationTemplates.AsNoTracking().Where(x => x.TenantId == http.TenantId())
+                .ToDictionaryAsync(x => (x.Kind, x.Channel));
+            var items = Enum.GetValues<NotificationKind>().SelectMany(kind => Enum.GetValues<NotificationChannelKind>().Select(channel =>
+            {
+                var def = NotificationTemplates.Default(kind, channel);
+                custom.TryGetValue((kind, channel), out var c);
+                return new NotificationTemplateView(kind.ToString(), channel.ToString(), c?.Subject ?? def.Subject, c?.Body ?? def.Body,
+                    c is not null, def.Subject, def.Body, c?.UpdatedAt,
+                    channel == NotificationChannelKind.Email ? NotificationTemplates.MaxEmailBodyLength : NotificationTemplates.MaxSmsBodyLength);
+            })).ToList();
+            return Results.Ok(new NotificationTemplatesView(
+                NotificationTemplates.Placeholders.Select(p => new PlaceholderView(p.Key, p.Description)).ToList(), items));
+        }).WithTags("Bildirimler").RequireTenantRole(UserRole.Owner);
+
+        t.MapPut("/notification-templates/{kind}/{channel}", async (string kind, string channel, NotificationTemplateDto dto,
+            HttpContext http, OpenSlotDbContext db, TimeProvider clock) =>
+        {
+            if (!TryParseTemplateKey(kind, channel, out var k, out var ch))
+                return Results.NotFound(new { error = "Şablon bulunamadı." });
+            if (NotificationTemplates.Validate(ch, dto.Subject, dto.Body) is { } error)
+                return Results.BadRequest(new { error });
+            var tid = http.TenantId();
+            var row = await db.NotificationTemplates.FirstOrDefaultAsync(x => x.TenantId == tid && x.Kind == k && x.Channel == ch);
+            if (row is null) db.NotificationTemplates.Add(row = new NotificationTemplateOverride { TenantId = tid, Kind = k, Channel = ch });
+            row.Subject = ch == NotificationChannelKind.Email ? dto.Subject!.Trim() : null;
+            row.Body = dto.Body!.Trim().Replace("\r\n", "\n");
+            row.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        }).WithTags("Bildirimler").RequireTenantRole(UserRole.Owner);
+
+        // Varsayılana dön.
+        t.MapDelete("/notification-templates/{kind}/{channel}", async (string kind, string channel, HttpContext http, OpenSlotDbContext db) =>
+        {
+            if (!TryParseTemplateKey(kind, channel, out var k, out var ch))
+                return Results.NotFound(new { error = "Şablon bulunamadı." });
+            await db.NotificationTemplates.Where(x => x.TenantId == http.TenantId() && x.Kind == k && x.Channel == ch).ExecuteDeleteAsync();
+            return Results.NoContent();
+        }).WithTags("Bildirimler").RequireTenantRole(UserRole.Owner);
+
+        // Kaydetmeden önce örnek verilerle önizleme.
+        t.MapPost("/notification-templates/preview", async (NotificationTemplatePreviewDto dto, HttpContext http, OpenSlotDbContext db) =>
+        {
+            if (!TryParseTemplateKey(dto.Kind, dto.Channel, out var k, out var ch))
+                return Results.NotFound(new { error = "Şablon bulunamadı." });
+            if (NotificationTemplates.Validate(ch, dto.Subject, dto.Body) is { } error)
+                return Results.BadRequest(new { error });
+            var tenant = await db.Tenants.AsNoTracking().Where(x => x.Id == http.TenantId())
+                .Select(x => new { x.Name, x.ContactPhone, x.Address }).FirstAsync();
+            var start = http.TenantNow().Date.AddDays(1).AddHours(14).AddMinutes(30);
+            var sample = new NotificationData(tenant.Name, "Ayşe Yılmaz", "Örnek hizmet", start, start.AddMinutes(30), "AB12CD34",
+                ["Örnek kaynak"], tenant.ContactPhone, tenant.Address);
+            var (subject, body) = NotificationTemplates.Render(k, ch, sample, (dto.Subject, dto.Body!));
+            return Results.Ok(new { subject, body, length = body.Length });
         }).WithTags("Bildirimler").RequireTenantRole(UserRole.Owner);
 
         // BİL-05: başarısız bildirimi elle yeniden kuyruğa al.

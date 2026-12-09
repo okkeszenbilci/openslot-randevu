@@ -21,6 +21,10 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<Webhook> Webhooks => Set<Webhook>();
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
+    public DbSet<NotificationTemplateOverride> NotificationTemplates => Set<NotificationTemplateOverride>();
+    public DbSet<SpecialHour> SpecialHours => Set<SpecialHour>();
+    public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -48,6 +52,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
                 t.HasCheckConstraint("CK_Tenant_MaxBookingsPerPhone", "[MaxBookingsPerPhonePerDay] BETWEEN 0 AND 50");
                 t.HasCheckConstraint("CK_Tenant_NoticeVersion", "[PrivacyNoticeVersion] >= 1");
                 t.HasCheckConstraint("CK_Tenant_ReminderHours", "[ReminderHours] BETWEEN 0 AND 168");
+                t.HasCheckConstraint("CK_Tenant_Retention", "[DataRetentionMonths] BETWEEN 0 AND 120");
             });
         });
 
@@ -71,6 +76,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
         {
             e.Property(x => x.Name).HasMaxLength(200).IsRequired();
             e.Property(x => x.Description).HasMaxLength(1000);
+            e.Property(x => x.PhotoUrl).HasMaxLength(500);
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("CK_Resource_Capacity", "[Capacity] >= 1");
@@ -148,6 +154,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.HasIndex(x => x.CustomerId);
             e.Property(x => x.Code).HasMaxLength(12).IsUnicode(false).IsRequired();
             e.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+            e.Property(x => x.CancelReason).HasMaxLength(500);
             e.ToTable(t => t.HasCheckConstraint("CK_Booking_Range", "[End] > [Start]"));
             e.HasOne(x => x.Service).WithMany()
                 .HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Restrict);
@@ -162,9 +169,56 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.Phone).HasMaxLength(30).IsRequired();
             e.Property(x => x.Name).HasMaxLength(200).IsRequired();
             e.Property(x => x.Email).HasMaxLength(256);
+            e.Property(x => x.Note).HasMaxLength(2000);
+            e.Property(x => x.BlockReason).HasMaxLength(500);
             e.HasIndex(x => new { x.TenantId, x.PhoneKey }).IsUnique();
             e.HasOne<Tenant>().WithMany()
                 .HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        b.Entity<AuditLog>(e =>
+        {
+            e.Property(x => x.Actor).HasMaxLength(256).IsRequired();
+            e.Property(x => x.Action).HasMaxLength(200).IsUnicode(false).IsRequired();
+            e.Property(x => x.Path).HasMaxLength(400).IsRequired();
+            e.Property(x => x.EntityId).HasMaxLength(50);
+            e.Property(x => x.IpAddress).HasMaxLength(45);
+            e.HasIndex(x => new { x.TenantId, x.CreatedAt });
+            e.HasIndex(x => x.CreatedAt);
+        });
+
+        b.Entity<WaitlistEntry>(e =>
+        {
+            e.Property(x => x.CustomerName).HasMaxLength(200).IsRequired();
+            e.Property(x => x.CustomerPhone).HasMaxLength(30).IsRequired();
+            e.Property(x => x.PhoneKey).HasMaxLength(40).IsUnicode(false).IsRequired();
+            e.Property(x => x.CustomerEmail).HasMaxLength(256);
+            e.Property(x => x.IpAddress).HasMaxLength(45);
+            e.Property(x => x.Status).HasConversion<byte>();
+            e.HasIndex(x => new { x.TenantId, x.ServiceId, x.Date, x.PhoneKey }).IsUnique();
+            e.HasIndex(x => new { x.Status, x.Date });
+            e.HasOne(x => x.Service).WithMany().HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        b.Entity<SpecialHour>(e =>
+        {
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.HasIndex(x => new { x.TenantId, x.Date });
+            e.HasOne(x => x.Resource).WithMany().HasForeignKey(x => x.ResourceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
+            e.ToTable(t => t.HasCheckConstraint("CK_SpecialHour_Range", "[EndTime] > [StartTime]"));
+        });
+
+        b.Entity<NotificationTemplateOverride>(e =>
+        {
+            e.ToTable("NotificationTemplates");
+            e.Property(x => x.Kind).HasConversion<byte>();
+            e.Property(x => x.Channel).HasConversion<byte>();
+            e.Property(x => x.Subject).HasMaxLength(200);
+            e.Property(x => x.Body).HasMaxLength(4000).IsRequired();
+            e.HasIndex(x => new { x.TenantId, x.Kind, x.Channel }).IsUnique();
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<NotificationLog>(e =>
@@ -178,11 +232,17 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.LastError).HasMaxLength(1000);
             e.HasOne(x => x.Booking).WithMany()
                 .HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.WaitlistEntry).WithMany()
+                .HasForeignKey(x => x.WaitlistEntryId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.WaitlistEntryId);
+            // Bildirim ya bir rezervasyona ya bir bekleme kaydına aittir (REZ-11).
+            e.ToTable(t => t.HasCheckConstraint("CK_NotificationLog_Target",
+                "([BookingId] IS NOT NULL AND [WaitlistEntryId] IS NULL) OR ([BookingId] IS NULL AND [WaitlistEntryId] IS NOT NULL)"));
             e.HasOne<Tenant>().WithMany()
                 .HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
             // Aynı rezervasyona aynı türde, aynı kanaldan tek onay / iptal / hatırlatma (hatırlatma iki kez gitmez).
             // Saat değişikliği (4) birden çok kez olabileceği için kapsam dışı.
-            e.HasIndex(x => new { x.BookingId, x.Kind, x.Channel }).IsUnique().HasFilter("[Kind] IN (1, 2, 3)");
+            e.HasIndex(x => new { x.BookingId, x.Kind, x.Channel }).IsUnique().HasFilter("[Kind] IN (1, 2, 3, 5)");
             // Arka plan görevi: "zamanı gelmiş bekleyenler".
             e.HasIndex(x => new { x.Status, x.NextAttemptAt });
             e.HasIndex(x => new { x.TenantId, x.CreatedAt });
@@ -203,6 +263,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
         {
             e.Property(x => x.Url).HasMaxLength(500).IsRequired();
             e.Property(x => x.Events).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Secret).HasMaxLength(100).IsUnicode(false).IsRequired();
             e.HasIndex(x => x.TenantId);
             e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
         });

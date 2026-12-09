@@ -1,6 +1,6 @@
 // Mobil görünüm: dar ekranda yatay kaydırma olmamalı, dokunma hedefleri yeterince büyük olmalı.
 const { test, expect } = require('@playwright/test');
-const { createTenant, openHostPage } = require('./helpers');
+const { createTenant, openHostPage, visibleText } = require('./helpers');
 
 test.describe('mobil görünüm', () => {
   test.skip(({ isMobile }) => !isMobile, 'yalnızca mobil projede');
@@ -46,7 +46,7 @@ test.describe('mobil görünüm', () => {
     await minHeight(submit, 44, 'onay düğmesi');
     await submit.tap();
 
-    await expect(widget.getByText('Rezervasyonunuz alındı')).toBeVisible();
+    await expect(visibleText(widget, 'Rezervasyonunuz alındı')).toBeVisible();
     await noOverflow('onay');
     await page.screenshot({ path: 'test-results/mobil-onay.png', fullPage: true });
   });

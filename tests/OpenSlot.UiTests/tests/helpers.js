@@ -63,4 +63,12 @@ async function openHostPage(page, baseURL, slug, { lang = 'tr' } = {}) {
   return widget;
 }
 
-module.exports = { createTenant, openHostPage };
+/**
+ * Widget'ta görünen metin. Ekran okuyucu duyuru bölgesi (.sr, aria-live) aynı metni ~50 ms sonra yazar;
+ * onu dışlamazsak getByText iki öğe bulur ve strict mode hatası rastgele oluşur.
+ */
+function visibleText(widget, text) {
+  return widget.getByText(text).and(widget.locator(':not(.sr)'));
+}
+
+module.exports = { createTenant, openHostPage, visibleText };

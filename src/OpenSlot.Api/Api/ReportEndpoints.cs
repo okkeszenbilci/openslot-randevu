@@ -17,38 +17,7 @@ public static class ReportEndpoints
         t.MapGet("/reports/occupancy", async (DateOnly? from, DateOnly? to, HttpContext http, OpenSlotDbContext db) =>
         {
             if (Range(http, from, to) is not { } range) return RangeError();
-            var (start, end, _) = range;
-            var data = await LoadAsync(db, http.TenantId(), start, end);
-            var byDay = data.Bookings.GroupBy(b => DateOnly.FromDateTime(b.Start)).ToDictionary(g => g.Key, g => g.ToList());
-            var days = ReportCalculator.Days(start, end).ToList();
-
-            // Her kaynak × gün bir kez hesaplanır; kaynak, tür ve gün toplamları buradan çıkar.
-            var cells = data.Resources.ToDictionary(r => r.Id, r => days.Select(d =>
-                ReportCalculator.ForDay(r, d, byDay.GetValueOrDefault(d) ?? [], data.TimeOffs)).ToArray());
-
-            var resources = data.Resources.Select(r =>
-            {
-                var sum = cells[r.Id].Aggregate(Occupancy.Zero, (a, b) => a + b);
-                return new OccupancyRow(r.Id, r.Name, r.TypeId, r.TypeName, r.Capacity, r.IsActive,
-                    sum.AvailableMinutes, sum.BookedMinutes, sum.Rate);
-            }).ToList();
-
-            var types = data.Resources.GroupBy(r => (r.TypeId, r.TypeName)).Select(g =>
-            {
-                var sum = g.SelectMany(r => cells[r.Id]).Aggregate(Occupancy.Zero, (a, b) => a + b);
-                return new OccupancyRow(g.Key.TypeId, g.Key.TypeName, g.Key.TypeId, g.Key.TypeName, g.Sum(r => r.Capacity), true,
-                    sum.AvailableMinutes, sum.BookedMinutes, sum.Rate);
-            }).ToList();
-
-            var daily = days.Select((d, i) => new DailyOccupancy(d,
-                byDay.GetValueOrDefault(d)?.Count(b => ReportCalculator.Occupies(b.Status)) ?? 0,
-                data.Resources.GroupBy(r => r.TypeId).Select(g =>
-                {
-                    var sum = g.Select(r => cells[r.Id][i]).Aggregate(Occupancy.Zero, (a, b) => a + b);
-                    return new TypeRate(g.Key, sum.Rate);
-                }).ToList())).ToList();
-
-            return Results.Ok(new OccupancyReport(start, end, resources, types, daily));
+            return Results.Ok(await OccupancyAsync(db, http.TenantId(), range.From, range.To));
         }).WithTags("Raporlar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
         // PAN: "Bugün" ana sayfası — günün rezervasyon sayısı, doluluk oranı, sıradaki 5 randevu, iptaller.
@@ -62,7 +31,7 @@ public static class ReportEndpoints
             var dayEnd = dayStart.AddDays(1);
 
             var data = await LoadAsync(db, tid, day, day);
-            var cells = data.Resources.Select(r => (r, Occ: ReportCalculator.ForDay(r, day, data.Bookings, data.TimeOffs))).ToList();
+            var cells = data.Resources.Select(r => (r, Occ: ReportCalculator.ForDay(r, day, data.Bookings, data.TimeOffs, data.Special))).ToList();
             var types = cells.GroupBy(c => (c.r.TypeId, c.r.TypeName)).Select(g =>
             {
                 var sum = g.Select(c => c.Occ).Aggregate(Occupancy.Zero, (a, b) => a + b);
@@ -84,6 +53,14 @@ public static class ReportEndpoints
                     b.Service!.Name, b.Resources.Select(r => r.Resource!.Name).ToList()))
                 .ToListAsync();
 
+            // HİZ-07: onay bekleyen talepler (tarihten bağımsız, en eskisi önce): personelin karar vermesi gerekir.
+            var pendingQuery = db.Bookings.AsNoTracking().Where(b => b.TenantId == tid && b.Status == BookingStatus.Pending && b.End > now);
+            var pendingCount = await pendingQuery.CountAsync();
+            var pending = await pendingQuery.OrderBy(b => b.Start).ThenBy(b => b.Id).Take(10)
+                .Select(b => new TodayBooking(b.Id, b.Code, b.Start, b.End, b.Status.ToString(), b.CustomerName, b.CustomerPhone,
+                    b.Service!.Name, b.Resources.Select(r => r.Resource!.Name).ToList()))
+                .ToListAsync();
+
             bool Is(TodayBooking b, BookingStatus st) => b.Status == st.ToString();
             var active = todays.Where(b => !Is(b, BookingStatus.Cancelled)).ToList();
             return Results.Ok(new
@@ -99,8 +76,10 @@ public static class ReportEndpoints
                     AwaitingStatus = active.Count(b => Is(b, BookingStatus.Confirmed) && b.End <= now),
                     Completed = active.Count(b => Is(b, BookingStatus.Completed)),
                     NoShow = active.Count(b => Is(b, BookingStatus.NoShow)),
-                    Cancelled = todays.Count(b => Is(b, BookingStatus.Cancelled))
+                    Cancelled = todays.Count(b => Is(b, BookingStatus.Cancelled)),
+                    PendingApproval = pendingCount
                 },
+                PendingApproval = pending,
                 Occupancy = types,
                 InProgress = active.Where(b => Is(b, BookingStatus.Confirmed) && b.Start < now && b.End > now),
                 AwaitingStatus = active.Where(b => Is(b, BookingStatus.Confirmed) && b.End <= now),
@@ -113,30 +92,125 @@ public static class ReportEndpoints
         t.MapGet("/reports/activity", async (DateOnly? from, DateOnly? to, HttpContext http, OpenSlotDbContext db) =>
         {
             if (Range(http, from, to) is not { } range) return RangeError();
+            return Results.Ok(await ActivityAsync(db, http.TenantId(), range.From, range.To));
+        }).WithTags("Raporlar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+
+        // RAP-04: raporların ve rezervasyon listesinin CSV olarak dışa aktarılması (Excel ile açılır).
+        t.MapGet("/reports/export", async (string kind, DateOnly? from, DateOnly? to, HttpContext http, OpenSlotDbContext db) =>
+        {
+            if (Range(http, from, to) is not { } range) return RangeError();
             var (start, end, _) = range;
             var tid = http.TenantId();
-            var data = await LoadAsync(db, tid, start, end);
-            var services = await db.Services.AsNoTracking().Where(s => s.TenantId == tid)
-                .Select(s => new { s.Id, s.Name }).ToDictionaryAsync(s => s.Id, s => s.Name);
-
-            var total = Counts(data.Bookings);
-            var perService = data.Bookings.GroupBy(b => b.ServiceId)
-                .Select(g => Counts(g) with { Id = g.Key, Name = services.GetValueOrDefault(g.Key) ?? $"#{g.Key}" })
-                .OrderByDescending(c => c.Total).ToList();
-
-            // Isı haritası: o gün-saatte ortalama kaç rezervasyon sürüyor (aralıktaki o günlerin sayısına bölünür).
-            var grid = ReportCalculator.Heatmap(data.Bookings);
-            var weekdayCount = new int[7];
-            foreach (var d in ReportCalculator.Days(start, end)) weekdayCount[((int)d.DayOfWeek + 6) % 7]++;
-            var heat = Enumerable.Range(0, 7).Select(day => Enumerable.Range(0, 24)
-                .Select(h => weekdayCount[day] == 0 ? 0 : Math.Round(grid[day, h] / weekdayCount[day], 2)).ToArray()).ToArray();
-
-            return Results.Ok(new ActivityReport(start, end, total, perService, heat));
+            var csv = new Csv();
+            switch (kind)
+            {
+                case "resources":
+                {
+                    var r = await OccupancyAsync(db, tid, start, end);
+                    csv.Row("Kaynak", "Tür", "Kapasite", "Aktif", "Çalışma (saat)", "Dolu (saat)", "Doluluk (%)");
+                    foreach (var x in r.Resources)
+                        csv.Row(x.Name, x.TypeName, x.Capacity, x.IsActive ? "Evet" : "Hayır",
+                            Math.Round(x.AvailableMinutes / 60.0, 2), Math.Round(x.BookedMinutes / 60.0, 2), Csv.Percent(x.Rate));
+                    break;
+                }
+                case "daily":
+                {
+                    var r = await OccupancyAsync(db, tid, start, end);
+                    csv.Row(["Tarih", "Rezervasyon", .. r.Types.Select(x => $"{x.Name} doluluğu (%)")]);
+                    foreach (var d in r.Daily)
+                        csv.Row([d.Date, d.Bookings, .. r.Types.Select(x => (object?)Csv.Percent(d.Types.FirstOrDefault(y => y.TypeId == x.Id)?.Rate))]);
+                    break;
+                }
+                case "services":
+                {
+                    var r = await ActivityAsync(db, tid, start, end);
+                    csv.Row("Hizmet", "Rezervasyon", "Geldi", "Gelmedi", "İptal", "Onaylı", "İptal oranı (%)", "Gelmeme oranı (%)");
+                    foreach (var c in r.Services.Append(r.Totals))
+                        csv.Row(c.Name, c.Total, c.Completed, c.NoShow, c.Cancelled, c.Confirmed, Csv.Percent(c.CancelRate), Csv.Percent(c.NoShowRate));
+                    break;
+                }
+                case "bookings":
+                {
+                    var s = start.ToDateTime(TimeOnly.MinValue);
+                    var e = end.AddDays(1).ToDateTime(TimeOnly.MinValue);
+                    var rows = await db.Bookings.AsNoTracking()
+                        .Where(b => b.TenantId == tid && b.Start >= s && b.Start < e)
+                        .OrderBy(b => b.Start).ThenBy(b => b.Id)
+                        .Select(b => new { b.Code, b.Start, b.End, Service = b.Service!.Name, b.Status, b.CustomerName, b.CustomerPhone,
+                            b.CustomerEmail, b.Note, b.CreatedAt, Resources = b.Resources.Select(r => r.Resource!.Name).ToList() })
+                        .ToListAsync();
+                    csv.Row("Kod", "Başlangıç", "Bitiş", "Hizmet", "Kaynaklar", "Durum", "Müşteri", "Telefon", "E-posta", "Not", "Oluşturulma (UTC)");
+                    foreach (var b in rows)
+                        csv.Row(b.Code, b.Start, b.End, b.Service, string.Join(", ", b.Resources), StatusName(b.Status),
+                            b.CustomerName, b.CustomerPhone, b.CustomerEmail, b.Note, b.CreatedAt);
+                    break;
+                }
+                default:
+                    return Results.BadRequest(new { error = "Geçersiz rapor türü: resources, daily, services veya bookings olmalı." });
+            }
+            var file = $"openslot-{kind}-{start:yyyyMMdd}-{end:yyyyMMdd}.csv";
+            return Results.File(csv.ToBytes(), "text/csv; charset=utf-8", file);
         }).WithTags("Raporlar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
     }
 
+    public static async Task<OccupancyReport> OccupancyAsync(OpenSlotDbContext db, int tid, DateOnly start, DateOnly end)
+    {
+        var data = await LoadAsync(db, tid, start, end);
+        var byDay = data.Bookings.GroupBy(b => DateOnly.FromDateTime(b.Start)).ToDictionary(g => g.Key, g => g.ToList());
+        var days = ReportCalculator.Days(start, end).ToList();
+
+        // Her kaynak × gün bir kez hesaplanır; kaynak, tür ve gün toplamları buradan çıkar.
+        var cells = data.Resources.ToDictionary(r => r.Id, r => days.Select(d =>
+            ReportCalculator.ForDay(r, d, byDay.GetValueOrDefault(d) ?? [], data.TimeOffs, data.Special)).ToArray());
+
+        var resources = data.Resources.Select(r =>
+        {
+            var sum = cells[r.Id].Aggregate(Occupancy.Zero, (a, b) => a + b);
+            return new OccupancyRow(r.Id, r.Name, r.TypeId, r.TypeName, r.Capacity, r.IsActive,
+                sum.AvailableMinutes, sum.BookedMinutes, sum.Rate);
+        }).ToList();
+
+        var types = data.Resources.GroupBy(r => (r.TypeId, r.TypeName)).Select(g =>
+        {
+            var sum = g.SelectMany(r => cells[r.Id]).Aggregate(Occupancy.Zero, (a, b) => a + b);
+            return new OccupancyRow(g.Key.TypeId, g.Key.TypeName, g.Key.TypeId, g.Key.TypeName, g.Sum(r => r.Capacity), true,
+                sum.AvailableMinutes, sum.BookedMinutes, sum.Rate);
+        }).ToList();
+
+        var daily = days.Select((d, i) => new DailyOccupancy(d,
+            byDay.GetValueOrDefault(d)?.Count(b => ReportCalculator.Occupies(b.Status)) ?? 0,
+            data.Resources.GroupBy(r => r.TypeId).Select(g =>
+            {
+                var sum = g.Select(r => cells[r.Id][i]).Aggregate(Occupancy.Zero, (a, b) => a + b);
+                return new TypeRate(g.Key, sum.Rate);
+            }).ToList())).ToList();
+
+        return new OccupancyReport(start, end, resources, types, daily);
+    }
+
+    public static async Task<ActivityReport> ActivityAsync(OpenSlotDbContext db, int tid, DateOnly start, DateOnly end)
+    {
+        var data = await LoadAsync(db, tid, start, end);
+        var services = await db.Services.AsNoTracking().Where(s => s.TenantId == tid)
+            .Select(s => new { s.Id, s.Name }).ToDictionaryAsync(s => s.Id, s => s.Name);
+
+        var total = Counts(data.Bookings);
+        var perService = data.Bookings.GroupBy(b => b.ServiceId)
+            .Select(g => Counts(g) with { Id = g.Key, Name = services.GetValueOrDefault(g.Key) ?? $"#{g.Key}" })
+            .OrderByDescending(c => c.Total).ToList();
+
+        // Isı haritası: o gün-saatte ortalama kaç rezervasyon sürüyor (aralıktaki o günlerin sayısına bölünür).
+        var grid = ReportCalculator.Heatmap(data.Bookings);
+        var weekdayCount = new int[7];
+        foreach (var d in ReportCalculator.Days(start, end)) weekdayCount[((int)d.DayOfWeek + 6) % 7]++;
+        var heat = Enumerable.Range(0, 7).Select(day => Enumerable.Range(0, 24)
+            .Select(h => weekdayCount[day] == 0 ? 0 : Math.Round(grid[day, h] / weekdayCount[day], 2)).ToArray()).ToArray();
+
+        return new ActivityReport(start, end, total, perService, heat);
+    }
+
     /// <summary>Varsayılan: son 30 gün (bugün dahil). En fazla <see cref="MaxDays"/> gün.</summary>
-    private static (DateOnly From, DateOnly To, int Days)? Range(HttpContext http, DateOnly? from, DateOnly? to)
+    internal static (DateOnly From, DateOnly To, int Days)? Range(HttpContext http, DateOnly? from, DateOnly? to)
     {
         var today = DateOnly.FromDateTime(http.TenantNow());
         var end = to ?? (from?.AddDays(29) ?? today);
@@ -145,8 +219,18 @@ public static class ReportEndpoints
         return days is < 1 or > MaxDays ? null : (start, end, days);
     }
 
-    private static IResult RangeError() =>
+    internal static IResult RangeError() =>
         Results.BadRequest(new { error = $"Geçersiz tarih aralığı: bitiş başlangıçtan önce olamaz, en fazla {MaxDays} gün." });
+
+    public static string StatusName(BookingStatus s) => s switch
+    {
+        BookingStatus.Confirmed => "Onaylı",
+        BookingStatus.Completed => "Tamamlandı",
+        BookingStatus.NoShow => "Gelmedi",
+        BookingStatus.Cancelled => "İptal",
+        BookingStatus.Pending => "Onay bekliyor",
+        _ => s.ToString()
+    };
 
     private static StatusCounts Counts(IEnumerable<ReportBooking> bookings)
     {
@@ -156,7 +240,7 @@ public static class ReportEndpoints
             total++;
             switch (b.Status)
             {
-                case BookingStatus.Confirmed: confirmed++; break;
+                case BookingStatus.Confirmed or BookingStatus.Pending: confirmed++; break; // henüz gerçekleşmemiş
                 case BookingStatus.Completed: completed++; break;
                 case BookingStatus.NoShow: noShow++; break;
                 case BookingStatus.Cancelled: cancelled++; break;
@@ -169,7 +253,7 @@ public static class ReportEndpoints
     private record TodayBooking(int Id, string Code, DateTime Start, DateTime End, string Status, string CustomerName,
         string CustomerPhone, string ServiceName, List<string> Resources);
 
-    private record ReportData(List<ReportResource> Resources, List<ReportBooking> Bookings, List<ReportTimeOff> TimeOffs);
+    private record ReportData(List<ReportResource> Resources, List<ReportBooking> Bookings, List<ReportTimeOff> TimeOffs, List<Engine.SpecialHourSlot> Special);
 
     /// <summary>Aralıktaki rezervasyonlar (başlangıç gününe göre), kapalı dönemler ve kaynaklar.</summary>
     private static async Task<ReportData> LoadAsync(OpenSlotDbContext db, int tid, DateOnly from, DateOnly to)
@@ -189,6 +273,11 @@ public static class ReportEndpoints
             .Select(x => new ReportTimeOff(x.ResourceId, x.Start, x.End))
             .ToListAsync();
 
+        var special = await db.SpecialHours.AsNoTracking()
+            .Where(x => x.TenantId == tid && x.Date >= from && x.Date <= to)
+            .Select(x => new Engine.SpecialHourSlot(x.ResourceId, x.Date, x.StartTime, x.EndTime))
+            .ToListAsync();
+
         // Pasif kaynak yalnızca aralıkta rezervasyonu varsa rapora girer.
         var used = bookings.SelectMany(b => b.Resources.Select(r => r.ResourceId)).ToHashSet();
         var resources = (await db.Resources.AsNoTracking()
@@ -205,7 +294,7 @@ public static class ReportEndpoints
                 r.Hours.Select(h => (h.DayOfWeek, h.StartTime, h.EndTime)).ToList()))
             .ToList();
 
-        return new ReportData(resources, bookings, timeOffs);
+        return new ReportData(resources, bookings, timeOffs, special);
     }
 }
 

@@ -14,6 +14,10 @@ builder.Services.AddDbContext<OpenSlotDbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("OpenSlot")));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<BookingEngine>();
+builder.Services.AddScoped<WaitlistNotifier>();
+// KVK-04: saklama süresi (otomatik anonimleştirme).
+builder.Services.AddScoped<OpenSlot.Api.Privacy.RetentionService>();
+builder.Services.AddHostedService<OpenSlot.Api.Privacy.RetentionWorker>();
 
 // ------------------------------------------------------------------ Bildirimler (BİL-01..05)
 // Kanallar eklenti (adapter): yapılandırılmış olanlar kullanılır. E-posta: Notifications__Email__Host;
@@ -21,6 +25,12 @@ builder.Services.AddScoped<BookingEngine>();
 builder.Services.Configure<OpenSlot.Api.Notifications.NotificationOptions>(builder.Configuration.GetSection("Notifications"));
 builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.SmtpEmailChannel>();
 builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.LogSmsChannel>();
+// BİL-03: gerçek SMS (Notifications__Sms__Provider=netgsm) ve WhatsApp (Notifications__WhatsApp__Provider=cloud | log).
+builder.Services.AddHttpClient(nameof(OpenSlot.Api.Notifications.NetgsmSmsChannel), c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddHttpClient(nameof(OpenSlot.Api.Notifications.CloudWhatsAppChannel), c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.NetgsmSmsChannel>();
+builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.LogWhatsAppChannel>();
+builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.CloudWhatsAppChannel>();
 builder.Services.AddScoped<OpenSlot.Api.Notifications.NotificationOutbox>();
 builder.Services.AddHostedService<OpenSlot.Api.Notifications.NotificationWorker>();
 // ENT-02: webhook giden kutusu ve gönderim görevi.
@@ -144,6 +154,7 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.UseAudit(); // KVK-05
 
 // Veritabanını oluştur (migration'lar), ilk platform yöneticisini aç ve istenirse demo veriyi yükle.
 using (var scope = app.Services.CreateScope())

@@ -50,8 +50,18 @@ export async function renderToday(main, ctx) {
           bookingList(d.awaitingStatus, d.date, { compact: true }))
       : null;
 
+    // HİZ-07: karar bekleyen talepler en üstte.
+    const pending = c.pendingApproval
+      ? h('section', { class: 'callout callout-pending' },
+          h('strong', {}, `${c.pendingApproval} rezervasyon talebi onayınızı bekliyor.`),
+          c.pendingApproval > d.pendingApproval.length ? h('span', { class: 'muted' }, ` İlk ${d.pendingApproval.length} tanesi:`) : null,
+          bookingList(d.pendingApproval, d.date, { compact: true }),
+          c.pendingApproval > d.pendingApproval.length ? h('a', { href: '#/rezervasyonlar?status=Pending' }, 'Tümünü listede gör →') : null)
+      : null;
+
     return [
       stats,
+      pending,
       awaiting,
       h('div', { class: 'today-grid' },
         h('section', { class: 'card' },

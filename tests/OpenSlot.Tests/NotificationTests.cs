@@ -14,6 +14,56 @@ public class NotificationTests
         "Şehir Polikliniği", "Ayşe Kaya", "Genel Muayene", Start, Start.AddMinutes(30), "AB12CD34",
         resources ?? ["Dr. Ahmet"], "0212 555 00 00", "Bağdat Cd. 1");
 
+    // ------------------------------------------------------------------ İşletmenin şablonu (BİL-04)
+
+    [Fact]
+    public void Isletme_sablonu_varsayilanin_yerine_gecer()
+    {
+        var (subject, body) = NotificationTemplates.Render(NotificationKind.BookingCreated, NotificationChannelKind.Email, Data(),
+            ("Randevunuz: {tarih}", "Sevgili {ad}, kodunuz {kod}."));
+        Assert.Equal("Randevunuz: 8 Aralık 2026 Salı", subject);
+        Assert.Equal("Sevgili Ayşe Kaya, kodunuz AB12CD34.", body);
+    }
+
+    [Fact]
+    public void Sms_sablonunda_konu_kullanilmaz() =>
+        Assert.Null(NotificationTemplates.Render(NotificationKind.Reminder, NotificationChannelKind.Sms, Data(), ("Konu", "{kod}")).Subject);
+
+    [Fact]
+    public void Konuya_degerden_satir_sonu_giremez()
+    {
+        var d = Data() with { CustomerName = "Ayşe\r\nBcc: kotu@ornek.test" };
+        var (subject, _) = NotificationTemplates.Render(NotificationKind.BookingCreated, NotificationChannelKind.Email, d, ("Merhaba {ad}", "x"));
+        Assert.NotNull(subject);
+        Assert.DoesNotContain('\n', subject);
+        Assert.DoesNotContain('\r', subject);
+    }
+
+    [Theory]
+    [InlineData(NotificationChannelKind.Sms, null, "Kod: {kod}", true)]
+    [InlineData(NotificationChannelKind.Sms, null, "", false)]
+    [InlineData(NotificationChannelKind.Sms, null, "Merhaba {isim}", false)]
+    [InlineData(NotificationChannelKind.Email, "", "Kod: {kod}", false)]
+    [InlineData(NotificationChannelKind.Email, "İki\nsatır", "Kod: {kod}", false)]
+    [InlineData(NotificationChannelKind.Email, "Randevu {tarih}", "Merhaba {ad}, {saat} {kaynak}{iletisim}", true)]
+    public void Sablon_dogrulamasi(NotificationChannelKind channel, string? subject, string body, bool valid) =>
+        Assert.Equal(valid, NotificationTemplates.Validate(channel, subject, body) is null);
+
+    [Fact]
+    public void Sms_sablonu_uzunluk_siniri() =>
+        Assert.NotNull(NotificationTemplates.Validate(NotificationChannelKind.Sms, null, new string('a', NotificationTemplates.MaxSmsBodyLength + 1)));
+
+    [Fact]
+    public void Varsayilan_sablonlar_kendi_dogrulamasindan_gecer()
+    {
+        foreach (var kind in Enum.GetValues<NotificationKind>())
+        foreach (var channel in Enum.GetValues<NotificationChannelKind>())
+        {
+            var (subject, body) = NotificationTemplates.Default(kind, channel);
+            Assert.Null(NotificationTemplates.Validate(channel, subject, body));
+        }
+    }
+
     // ------------------------------------------------------------------ Şablonlar (BİL-01/02)
 
     [Theory]
@@ -172,5 +222,24 @@ public class NotificationTests
     public void Hatirlatma_suresi_sinirlari(int hours, bool valid)
     {
         Assert.Equal(valid, Validation.ValidateReminderHours(hours) is null);
+    }
+
+    [Fact]
+    public void Her_tur_ve_kanal_icin_varsayilan_sablon_var()
+    {
+        foreach (var kind in Enum.GetValues<NotificationKind>())
+        foreach (var channel in Enum.GetValues<NotificationChannelKind>())
+            Assert.False(string.IsNullOrWhiteSpace(NotificationTemplates.Render(kind, channel, Data()).Body));
+    }
+
+    [Fact]
+    public void Onay_bekleyen_ve_bekleme_listesi_mesajlari()
+    {
+        var (_, pending) = NotificationTemplates.Render(NotificationKind.BookingPending, NotificationChannelKind.Sms, Data());
+        Assert.Contains("onay bekleniyor", pending);
+        var waitlist = Data() with { Code = "", Resources = [] };
+        var (subject, body) = NotificationTemplates.Render(NotificationKind.WaitlistSlotOpened, NotificationChannelKind.Email, waitlist);
+        Assert.Contains("yer açıldı", subject);
+        Assert.Contains("ilk rezervasyon yapan alır", body);
     }
 }

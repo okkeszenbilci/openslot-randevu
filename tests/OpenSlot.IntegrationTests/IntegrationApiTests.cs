@@ -1,3 +1,4 @@
+using OpenSlot.Api.Integrations;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
@@ -10,6 +11,8 @@ public sealed class WebhookReceiver : IDisposable
 {
     private readonly HttpListener _listener = new();
     public ConcurrentQueue<(string Event, JsonElement Body)> Received { get; } = new();
+    /// <summary>ENT-03: ham gövde ve imza başlığı (imza ham gövde üzerinden doğrulanır).</summary>
+    public ConcurrentQueue<(string Raw, string? Signature)> Raw { get; } = new();
     public string Url { get; }
     public int StatusCode { get; set; } = 200;
 
@@ -25,7 +28,9 @@ public sealed class WebhookReceiver : IDisposable
                 HttpListenerContext ctx;
                 try { ctx = await _listener.GetContextAsync(); } catch { return; }
                 using var reader = new StreamReader(ctx.Request.InputStream);
-                var body = JsonDocument.Parse(await reader.ReadToEndAsync()).RootElement.Clone();
+                var raw = await reader.ReadToEndAsync();
+                Raw.Enqueue((raw, ctx.Request.Headers["X-OpenSlot-Signature"]));
+                var body = JsonDocument.Parse(raw).RootElement.Clone();
                 Received.Enqueue((ctx.Request.Headers["X-OpenSlot-Event"] ?? "", body));
                 ctx.Response.StatusCode = StatusCode;
                 ctx.Response.Close();
@@ -158,9 +163,37 @@ public class IntegrationApiTests(ApiFixture fx)
     }
 
     [Fact]
-    public async Task Basarisiz_webhook_kaydedilir_ve_elle_yeniden_gonderilir()
+    public async Task Gecici_hatada_otomatik_yeniden_denenir_ve_imza_dogrulanir()
     {
-        using var receiver = new WebhookReceiver { StatusCode = 500 };
+        using var receiver = new WebhookReceiver { StatusCode = 503 };
+        var t = await fx.CreateTenantAsync("berber");
+        var created = await Body(await t.Owner.PostAsJsonAsync(t.Path("/webhooks"), new { url = receiver.Url, events = new[] { "booking.created" } }));
+        var hookId = created.GetProperty("id").GetInt32();
+        var secret = created.GetProperty("secret").GetString()!;
+        Assert.StartsWith("whsec_", secret);
+        Assert.DoesNotContain("whsec_", (await t.GetAsync(t.Owner, "/webhooks")).ToString()); // listede gösterilmez
+
+        Assert.Equal(HttpStatusCode.Accepted, (await t.Owner.PostAsync(t.Path($"/webhooks/{hookId}/test"), null)).StatusCode);
+        await receiver.WaitForAsync("ping");
+        var waiting = await WaitForStatusAsync(t, "Pending", d => d.GetProperty("attempts").GetInt32() == 1);
+        Assert.Equal(503, waiting.GetProperty("responseStatus").GetInt32());
+
+        receiver.StatusCode = 200; // alıcı düzeldi: elle müdahale olmadan gönderilir
+        var sent = await WaitForStatusAsync(t, "Sent");
+        Assert.Equal(2, sent.GetProperty("attempts").GetInt32());
+
+        // Her istek imzalı ve imza ham gövdeyle doğrulanır; yenilenen anahtarla eski imza geçmez.
+        Assert.All(receiver.Raw, r => Assert.True(WebhookSignature.Verify(secret, r.Signature, r.Raw, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5))));
+        var rotated = (await Body(await t.Owner.PostAsync(t.Path($"/webhooks/{hookId}/rotate-secret"), null))).GetProperty("secret").GetString()!;
+        Assert.NotEqual(secret, rotated);
+        var first = receiver.Raw.First();
+        Assert.False(WebhookSignature.Verify(rotated, first.Signature, first.Raw, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5)));
+    }
+
+    [Fact]
+    public async Task Kalici_hatada_vazgecilir_ve_elle_yeniden_gonderilir()
+    {
+        using var receiver = new WebhookReceiver { StatusCode = 404 };
         var t = await fx.CreateTenantAsync("berber");
         Assert.Equal(HttpStatusCode.BadRequest,
             (await t.Owner.PostAsJsonAsync(t.Path("/webhooks"), new { url = "ftp://ornek.com", events = new[] { "booking.created" } })).StatusCode);
@@ -170,7 +203,8 @@ public class IntegrationApiTests(ApiFixture fx)
         Assert.Equal(HttpStatusCode.Accepted, (await t.Owner.PostAsync(t.Path($"/webhooks/{hookId}/test"), null)).StatusCode);
         await receiver.WaitForAsync("ping");
         var delivery = await WaitForStatusAsync(t, "Failed");
-        Assert.Equal(500, delivery.GetProperty("responseStatus").GetInt32());
+        Assert.Equal(404, delivery.GetProperty("responseStatus").GetInt32());
+        Assert.Equal(1, delivery.GetProperty("attempts").GetInt32()); // 404 kalıcı: yeniden denenmez
 
         receiver.StatusCode = 204;
         var id = delivery.GetProperty("id").GetInt64();
@@ -180,12 +214,12 @@ public class IntegrationApiTests(ApiFixture fx)
         Assert.Equal(2, again.GetProperty("attempts").GetInt32());
     }
 
-    private static async Task<JsonElement> WaitForStatusAsync(TestTenant t, string status)
+    private static async Task<JsonElement> WaitForStatusAsync(TestTenant t, string status, Func<JsonElement, bool>? match = null)
     {
         for (var i = 0; i < 60; i++)
         {
             var d = (await t.GetAsync(t.Owner, "/webhooks/deliveries")).EnumerateArray().FirstOrDefault();
-            if (d.ValueKind == JsonValueKind.Object && d.GetProperty("status").GetString() == status) return d;
+            if (d.ValueKind == JsonValueKind.Object && d.GetProperty("status").GetString() == status && (match?.Invoke(d) ?? true)) return d;
             await Task.Delay(250);
         }
         throw new TimeoutException($"Gönderim '{status}' olmadı.");

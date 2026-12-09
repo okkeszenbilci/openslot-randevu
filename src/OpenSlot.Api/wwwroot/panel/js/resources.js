@@ -15,7 +15,8 @@ export async function renderResources(main, ctx) {
     tabs([
       ['resources', 'Kaynaklar'],
       ['types', 'Kaynak türleri'],
-      ['timeoffs', 'Kapalı dönemler']
+      ['timeoffs', 'Kapalı dönemler'],
+      ['special', 'Özel günler']
     ], view.tab, key => { view.tab = key; show(); }),
     body);
 
@@ -23,6 +24,7 @@ export async function renderResources(main, ctx) {
     replace(body);
     if (view.tab === 'types') return renderTypes(body, ctx, show);
     if (view.tab === 'timeoffs') return renderTimeOffs(body, ctx);
+    if (view.tab === 'special') return renderSpecialHours(body, ctx);
     return renderResourceList(body, ctx, show);
   }
   await show();
@@ -57,7 +59,9 @@ function renderResourceList(body, ctx, refresh) {
       .map(t => h('th', { scope: 'col' }, t)))),
     h('tbody', {}, ctx.resources.map(r => h('tr', { class: r.isActive ? '' : 'is-inactive' },
       h('td', {}, String(r.sortOrder)),
-      h('td', {}, h('strong', {}, r.name), r.description ? h('span', { class: 'sub' }, r.description) : null),
+      h('td', {}, h('div', { class: 'resource-name' },
+        r.photoUrl ? h('img', { class: 'resource-thumb', src: r.photoUrl, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : null,
+        h('div', {}, h('strong', {}, r.name), r.description ? h('span', { class: 'sub' }, r.description) : null))),
       h('td', {}, r.type),
       h('td', {}, String(r.capacity)),
       h('td', { class: 'nowrap' }, r.bufferMinutes ? `${r.bufferMinutes} dk` : '—'),
@@ -101,6 +105,16 @@ function openResourceForm(ctx, resource, onSaved) {
   const buffer = h('input', { type: 'number', min: 0, max: 1440, step: 5, value: resource?.bufferMinutes ?? 0, disabled: ro });
   const sortOrder = h('input', { type: 'number', min: -1000, max: 1000, step: 1, value: resource?.sortOrder ?? 0, disabled: ro });
   const description = h('textarea', { rows: 2, maxlength: 1000, disabled: ro }, resource?.description ?? '');
+  const photoUrl = h('input', { type: 'url', maxlength: 500, placeholder: 'https://…/dr-ayse.jpg', value: resource?.photoUrl ?? '', disabled: ro });
+  const photoPreview = h('img', { class: 'resource-photo-preview', alt: 'Fotoğraf önizlemesi', hidden: true });
+  const showPreview = () => {
+    const v = photoUrl.value.trim();
+    photoPreview.hidden = !v.startsWith('https://');
+    if (!photoPreview.hidden) photoPreview.src = v;
+  };
+  photoPreview.addEventListener('error', () => { photoPreview.hidden = true; });
+  photoUrl.addEventListener('change', showPreview);
+  showPreview();
   const active = h('input', { type: 'checkbox', checked: resource?.isActive ?? true, disabled: ro });
   const hours = workingHoursEditor(resource?.workingHours ?? defaultHours(), ro);
 
@@ -111,6 +125,9 @@ function openResourceForm(ctx, resource, onSaved) {
       field('Tampon (dk)', buffer, 'Her rezervasyondan sonra boşluk.'),
       field('Sıra', sortOrder, 'Küçük olan önce listelenir.')),
     field('Açıklama', description),
+    h('div', { class: 'photo-field' },
+      field('Fotoğraf adresi', photoUrl, 'İsteğe bağlı, https. Widget\'ta kaynak seçilirken gösterilir (ör. doktor fotoğrafı).'),
+      photoPreview),
     editing ? h('label', { class: 'check' }, active, 'Aktif (pasif kaynak yeni rezervasyon almaz)') : null,
     h('fieldset', { class: 'group' }, h('legend', {}, 'Haftalık çalışma saatleri'), hours.el),
     err.el);
@@ -138,6 +155,7 @@ function openResourceForm(ctx, resource, onSaved) {
       bufferMinutes: Number(buffer.value || 0),
       sortOrder: Number(sortOrder.value || 0),
       description: description.value.trim() || null,
+      photoUrl: photoUrl.value.trim() || null,
       isActive: active.checked,
       workingHours: wh.list
     };
@@ -513,3 +531,112 @@ function openTimeOffForm(ctx, onSaved) {
   });
 }
 
+
+// ------------------------------------------------------------------ Özel günler (ÇAL-05)
+
+const hm = t => t.slice(0, 5);
+
+async function renderSpecialHours(body, ctx) {
+  const canEdit = ctx.canEdit;
+  const past = h('input', { type: 'checkbox', checked: view.showPast });
+  const list = h('div', { class: 'table-wrap', 'aria-busy': 'true' });
+  past.addEventListener('change', () => { view.showPast = past.checked; load(); });
+
+  body.append(
+    h('div', { class: 'page-head' },
+      h('p', { class: 'muted' }, 'Belirli bir tarihte farklı çalışma saati (ör. arife günü yarım gün, cumartesi ek mesai). ' +
+        'İşletme geneli saat, kaynakların o günkü normal saatlerini daraltır; kaynağa özel saat ise o günün saatlerinin yerine geçer.'),
+      h('div', { class: 'toolbar' },
+        h('label', { class: 'check' }, past, 'Geçmişi göster'),
+        canEdit ? h('button', { class: 'btn btn-primary', type: 'button', onClick: () => openSpecialForm(ctx, null, load) }, '+ Özel gün') : null)),
+    list);
+
+  async function load() {
+    list.setAttribute('aria-busy', 'true');
+    try {
+      const rows = await api(tenantPath(`/special-hours${qs({ from: view.showPast ? '' : today() })}`));
+      replace(list, rows.length ? h('table', { class: 'table' },
+        h('thead', {}, h('tr', {}, ['Tarih', 'Kapsam', 'Çalışma saatleri', 'Açıklama', ''].map(t => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, rows.map(r => h('tr', {},
+          h('td', { class: 'nowrap' }, fmtDate(r.date)),
+          h('td', {}, r.resourceName ?? h('strong', {}, 'Tüm işletme')),
+          h('td', { class: 'nowrap' }, r.intervals.map(i => `${hm(i.start)}–${hm(i.end)}`).join(', ')),
+          h('td', {}, r.note ?? ''),
+          h('td', {}, canEdit ? h('div', { class: 'row-actions' },
+            h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openSpecialForm(ctx, r, load) }, 'Düzenle'),
+            confirmButton('Sil', 'Emin misiniz?', async btn => {
+              await busy(btn, async () => {
+                try {
+                  await api(tenantPath(`/special-hours${qs({ date: r.date, resourceId: r.resourceId ?? '' })}`), { method: 'DELETE' });
+                  toast('Özel gün silindi; normal saatler geçerli.', 'success');
+                  load();
+                } catch (ex) { toast(ex.message, 'error'); }
+              });
+            }, 'btn-ghost btn-sm')) : null)))))
+        : h('p', { class: 'empty' }, view.showPast ? 'Özel gün yok.' : 'Yaklaşan özel gün yok.'));
+    } catch (ex) {
+      replace(list, h('p', { class: 'form-error', role: 'alert' }, ex.message));
+    } finally {
+      list.setAttribute('aria-busy', 'false');
+    }
+  }
+  await load();
+}
+
+function openSpecialForm(ctx, existing, onSaved) {
+  const scope = h('select', { disabled: !!existing }, h('option', { value: '' }, 'Tüm işletme'),
+    ctx.resources.filter(r => r.isActive || r.id === existing?.resourceId).map(r => h('option', { value: r.id }, `${r.name} — ${r.type}`)));
+  const date = h('input', { type: 'date', required: true, value: existing?.date ?? today(), disabled: !!existing });
+  const note = h('input', { type: 'text', maxlength: 200, value: existing?.note ?? '', placeholder: 'ör. Kurban Bayramı arifesi' });
+  if (existing) scope.value = existing.resourceId ?? '';
+  const rows = h('div', { class: 'special-ranges' });
+  const err = errorBox();
+
+  const addRow = (start = '09:00', end = '13:00') => {
+    const s = h('input', { type: 'time', step: 300, value: start, 'aria-label': 'Başlangıç' });
+    const e = h('input', { type: 'time', step: 300, value: end, 'aria-label': 'Bitiş' });
+    const row = h('div', { class: 'special-range' }, s, h('span', {}, '–'), e,
+      h('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'aria-label': 'Aralığı kaldır',
+        onClick: () => { if (rows.children.length > 1) row.remove(); } }, '✕'));
+    rows.append(row);
+  };
+  (existing?.intervals ?? [{ start: '09:00', end: '13:00' }]).forEach(i => addRow(hm(i.start), hm(i.end)));
+
+  const save = h('button', { class: 'btn btn-primary', type: 'submit', form: 'special-form' }, 'Kaydet');
+  const form = h('form', { id: 'special-form', novalidate: true, onSubmit: ev => {
+    ev.preventDefault();
+    err.hide();
+    if (!date.value) return err.show('Tarih seçin.');
+    const intervals = [...rows.querySelectorAll('.special-range')].map(r => {
+      const [s, e] = r.querySelectorAll('input');
+      return { start: s.value, end: e.value };
+    });
+    if (intervals.some(i => !i.start || !i.end)) return err.show('Saatleri doldurun.');
+    busy(save, async () => {
+      try {
+        const res = await api(tenantPath('/special-hours'), { method: 'PUT', body: {
+          resourceId: scope.value ? Number(scope.value) : null, date: date.value,
+          intervals: intervals.map(i => ({ start: `${i.start}:00`, end: `${i.end}:00` })), note: note.value.trim() || null
+        } });
+        modal.close();
+        const n = res.conflictingBookingIds.length;
+        if (n) toast(`Özel gün kaydedildi. Bu saatlerin dışında ${n} onaylı rezervasyon var ` +
+          `(#${res.conflictingBookingIds.join(', #')}); otomatik iptal edilmez, müşterilerle görüşün.`, 'warning');
+        else toast('Özel gün kaydedildi.', 'success');
+        onSaved();
+      } catch (ex) { err.show(ex.message); }
+    });
+  } },
+    h('div', { class: 'field-row' }, field('Kapsam', scope), field('Tarih', date)),
+    h('fieldset', { class: 'group' }, h('legend', {}, 'Çalışma aralıkları'), rows,
+      h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => addRow('14:00', '18:00') }, '+ Aralık ekle')),
+    h('p', { class: 'hint' }, 'Günü tamamen kapatmak için "Kapalı dönemler" sekmesini kullanın.'),
+    field('Açıklama', note),
+    err.el);
+
+  const modal = openModal({
+    title: existing ? 'Özel günü düzenle' : 'Yeni özel gün',
+    body: form,
+    footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Vazgeç'), save]
+  });
+}

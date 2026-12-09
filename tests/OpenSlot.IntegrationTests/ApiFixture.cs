@@ -29,6 +29,18 @@ public sealed class ApiFixture : IAsyncLifetime
     private Uri _baseUri = null!;
     private int _seq;
 
+    /// <summary>Testin API'nin yapamadığı bir durumu (ör. 14 ay önceki rezervasyon) kurması için doğrudan SQL.</summary>
+    public string ConnectionString { get; private set; } = "";
+
+    public async Task ExecuteSqlAsync(string sql, params (string Name, object Value)[] args)
+    {
+        await using var conn = new SqlConnection(ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new SqlCommand(sql, conn);
+        foreach (var (name, value) in args) cmd.Parameters.AddWithValue(name, value);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
     public static readonly TimeZoneInfo Istanbul = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
 
     public async Task InitializeAsync()
@@ -36,6 +48,7 @@ public sealed class ApiFixture : IAsyncLifetime
         await _db.StartAsync();
         var cs = new SqlConnectionStringBuilder(_db.GetConnectionString())
             { InitialCatalog = "OpenSlotIntegration", TrustServerCertificate = true }.ConnectionString;
+        ConnectionString = cs;
 
         var port = FreePort();
         _baseUri = new Uri($"http://127.0.0.1:{port}");
@@ -60,6 +73,7 @@ public sealed class ApiFixture : IAsyncLifetime
         env["Bootstrap__AdminEmail"] = AdminEmail;
         env["Bootstrap__AdminPassword"] = AdminPassword;
         env["Notifications__WorkerEnabled"] = "false"; // giden kutusu doğrudan kontrol edilir
+        env["Privacy__RetentionWorkerEnabled"] = "false"; // KVK-04: testte elle çalıştırılır
         env["Notifications__Sms__Provider"] = "log";
         env["Notifications__Email__Host"] = "";
         env["RateLimit__LoginPerMinute"] = "100000";
@@ -70,6 +84,7 @@ public sealed class ApiFixture : IAsyncLifetime
         env["Webhooks__AllowHttp"] = "true";
         env["Webhooks__AllowPrivateNetworks"] = "true";
         env["Webhooks__WorkerIntervalSeconds"] = "1";
+        env["Webhooks__RetrySchedule"] = "2,2"; // ENT-03: testte yeniden deneme saniyeler içinde
 
         _api = Process.Start(psi)!;
         _api.OutputDataReceived += (_, e) => { lock (_log) _log.AppendLine(e.Data); };

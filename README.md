@@ -74,32 +74,53 @@ saf HTML/CSS/JS modülleri):
   Boş bir hücreye tıklamak o saat ve kaynakla yeni rezervasyon penceresini açar.
 - **Rezervasyon ekleme:** hizmet ve tarih seçilince API'nin önerdiği boş saatler listelenir; kaynak tercihi
   verilebilir. Saat bu arada dolarsa (409) liste yenilenir.
+- **Onay bekleyen talepler** (HİZ-07): "Onay gerektirir" işaretli hizmette widget'tan gelen rezervasyon
+  "Onay bekliyor" durumunda oluşur ve saati tutar. Bugün ekranının en üstünde listelenir; detaydan **Onayla**
+  (müşteriye onay mesajı) veya gerekçeyle **Reddet** (müşteriye iptal mesajı, gerekçe yalnızca panelde). Panelden
+  eklenen rezervasyon doğrudan onaylıdır.
 - **Rezervasyon detayı:** iki adımlı iptal; **saati değiştir** (REZ-07: tarih ve kaynak tercihiyle boş saatler,
   seçip onaylayınca tek işlemde taşınır, kod aynı kalır, müşteriye "saat değişti" bildirimi gider); saati gelen rezervasyonu "Tamamlandı" / "Gelmedi" olarak işaretleme
   ve bu ikisi arasında düzeltme.
 - **Müşteriler:** rezervasyonlar telefon numarasıyla (biçimden bağımsız, son 10 hane) aynı müşteri kartında
   toplanır. Liste arama ve sıralama (son rezervasyon, ad, en çok gelen, en çok gelmeyen) sunar; kart toplam /
   geldi / gelmedi / iptal / yaklaşan sayılarını ve tüm rezervasyon geçmişini gösterir. Ad ve e-posta
-  düzeltilebilir. Sık gelmeyen müşteri işaretlenir (yalnızca görsel uyarı).
+  düzeltilebilir. Sık gelmeyen müşteri işaretlenir (yalnızca görsel uyarı). Personel notu eklenebilir (MÜŞ-03);
+  işletme sahibi müşteriyi gerekçesiyle **engelleyebilir** (MÜŞ-04): engelli telefon widget'tan rezervasyon ve
+  bekleme kaydı yapamaz (403 `customer_blocked`, gerekçe müşteriye gösterilmez), personel yine ekleyebilir.
 - **KVKK silme talebi:** işletme sahibi müşteriyi anonimleştirebilir. Ad, telefon, e-posta, notlar, bildirim
   içerikleri ve rıza kayıtlarındaki IP silinir; rezervasyonlar ve durumları istatistik için kalır. İleri tarihli
   onaylı rezervasyonu olan müşteri önce iptal edilmelidir. Geri alınamaz.
 - **Rezervasyonlar listesi:** tarih aralığı, hizmet, kaynak, durum ve müşteri adı/telefonuna göre filtre.
+  **Bekleme listesi** (REZ-11) düğmesi dolu günlere yazılan müşterileri ve durumlarını (bekliyor / haber verildi /
+  rezervasyon yaptı) gösterir.
 - **Kaynaklar:** kaynak listesi ve formu (ad, tür, kapasite, tampon, sıra, açıklama, aktiflik); gün gün
   çalışma saati düzenleyici (bir güne birden çok aralık, ör. öğle arası; Pazartesi'yi hafta içine kopyalama).
   Kaynak türleri ekleme/yeniden adlandırma/silme (kullanımdaki tür silinemez). Kapalı dönemler: kaynak veya
   tüm işletme, tüm gün ya da saat aralığı; çakışan onaylı rezervasyonlar uyarı olarak gösterilir.
   **Resmi tatiller** (ÇAL-04) düğmesi seçilen yılın Türkiye resmi tatillerini (arifeler 13:00'ten itibaren yarım gün)
   işletme geneli kapalı dönem olarak tek seferde ekler; eklenmiş ve geçmiş olanlar işaretlenir.
+  Kaynağa isteğe bağlı fotoğraf adresi (https) verilebilir; widget'ta kaynak seçerken gösterilir (KAY-05).
+  **Özel günler** (ÇAL-05): belirli bir tarihte farklı çalışma saati (ör. arife 09:00–13:00, cumartesi ek mesai;
+  birden çok aralık olabilir). İşletme geneli özel saat kaynakların o günkü normal saatlerini **daraltır** (o gün
+  çalışmayan kaynak kapalı kalır); kaynağa özel özel saat o günün saatlerinin **yerine geçer** (kapalı günü açabilir).
+  Müsaitlik, rezervasyon ve doluluk raporu bunu dikkate alır; yeni saatlerin dışında kalan rezervasyonlar uyarı olarak
+  gösterilir. Günü tamamen kapatmak için kapalı dönem kullanılır.
 - **Hizmetler:** süre, slot adımı, fiyat, açıklama, kaynak gereksinimleri (tür + miktar) ve rezervasyon
-  kuralları (en az önceden, en fazla ileri, müşteri iptal süresi).
+  kuralları (en az önceden, en fazla ileri, müşteri iptal süresi, onay gerektirir).
 - **Ayarlar:** işletme bilgileri (ad, saat dilimi, para birimi, ana renk, logo, iletişim), widget'tan aynı
   telefonla günde en fazla kaç rezervasyon yapılabileceği (REZ-10; 0 = sınırsız, personel girişleri sınıra takılmaz), kullanıcılar ve
   roller (ekleme, rol/aktiflik, şifre sıfırlama / kilit açma), kendi şifresini değiştirme.
 - **Widget ve KVKK:** dile göre hazır gömme kodu (kopyala düğmesi), müşterinin kaynak seçip seçemeyeceği,
   KVKK aydınlatma metni (değiştikçe sürümü artar) ve widget'ın canlı önizlemesi.
 - **Bildirimler:** bildirimleri açıp kapatma, hatırlatma süresi (0–168 saat önce), kanal durumu, gönderim
-  kaydı (durum filtresi, mesaj içeriği) ve başarısız bildirimi elle yeniden deneme.
+  kaydı (durum filtresi, mesaj içeriği) ve başarısız bildirimi elle yeniden deneme. **Mesaj şablonları** (BİL-04):
+  her tür × kanal (e-posta, SMS, WhatsApp) için işletmenin kendi metni; değişken çipleri (`{ad}`, `{tarih}`,
+  `{kod}`…), örnek verili önizleme, bilinmeyen değişken uyarısı ve "Varsayılana dön".
+- **KVKK ve denetim** (KVK-04/05, yalnızca işletme sahibi): kişisel veri **saklama süresi** (kapalı veya 6 ay – 10 yıl):
+  son rezervasyonundan bu süre geçen müşteri günde birkaç kez otomatik anonimleştirilir; ekran kaç müşterinin
+  etkileneceğini önceden gösterir ve "Şimdi uygula" ile elle çalıştırılabilir. **Denetim kaydı**: panelden ve API
+  anahtarıyla yapılan her değişiklik, CSV dışa aktarımları, giriş denemeleri ve yetkisiz denemeler (403) kim, ne
+  zaman, hangi IP'den bilgisiyle; kullanıcıya ve tarihe göre filtre, sayfalama.
 - **Entegrasyon** (ENT-01/02): API anahtarı oluşturma (yetki seçerek; anahtar yalnızca bir kez gösterilir, sunucuda
   SHA-256 özeti tutulur), iptal etme ve son kullanım zamanı. Webhook ekleme/düzenleme/durdurma, "Test gönder",
   gönderim kaydı (HTTP kodu, süre, gönderilen JSON gövde) ve başarısız gönderimi elle yeniden gönderme.
@@ -107,6 +128,9 @@ saf HTML/CSS/JS modülleri):
 - **Raporlar:** tarih aralığı (son 7/30/90 gün, bu ay, geçen ay, önümüzdeki 14 gün veya özel). Kaynak türü
   başına doluluk, iptal ve gelmeme oranı kutuları; kaynak başına doluluk çubukları; seçilen kaynak türü için
   günlük doluluk grafiği (tablo görünümüyle); gün × saat yoğunluk ısı haritası; hizmet bazında durum ve oranlar.
+  **CSV indir** (RAP-04): kaynak doluluğu, günlük doluluk, hizmet bazında durumlar ve rezervasyon listesi; `;`
+  ayraçlı, UTF-8 BOM'lu (Excel Türkçe karakterleri doğru açar), formül enjeksiyonuna karşı `= + - @` ile başlayan
+  hücreler etkisizleştirilir.
 - **Askıya alma** (İŞL-04): platform yöneticisi Ayarlar'dan işletmeyi gerekçesiyle askıya alır / askıdan çıkarır.
   Askıdaki işletme yeni rezervasyon almaz (widget "şu anda rezervasyon kabul etmiyor" der, API 403
   `tenant_suspended`); panel açık kalır ve her ekranda uyarı gösterilir, mevcut rezervasyonlar yönetilebilir.
@@ -207,6 +231,13 @@ haliyle gerçek Kestrel sunucusunda (rastgele yerel port) bu veritabanına bağl
 - SQL enjeksiyonu denemeleri (arama alanları ve işletme adı),
 - telefonla müşteri eşleştirme ve bildirim giden kutusu,
 - doluluk ve iptal raporunun rezervasyonlarla tutarlılığı.
+- müşteri notu ve engellenen müşterinin widget'tan reddedilmesi, CSV dışa aktarım (BOM, formül etkisizleştirme),
+- webhook HMAC imzası ve geçici hatada yeniden deneme,
+- özel gün saatlerinin müsaitliği daraltması ve kapalı günü açması,
+- onay gerektiren hizmette talebin "Onay bekliyor" kalması, onay/ret ve bildirimleri,
+- dolu güne bekleme listesi kaydı ve iptal sonrası "yer açıldı" mesajı,
+- saklama süresi dolan müşterinin anonimleştirilmesi (yenisi korunur),
+- denetim kaydının değişiklikleri, girişleri ve yetkisiz denemeleri tutması.
 
 **Arayüz testleri (Playwright)** widget'ı gerçek bir tarayıcıda, OpenSlot'tan farklı bir kökende açılan
 "müşteri sitesine" gömülü olarak uçtan uca sınar. Her test masaüstü (Chrome) ve mobil (Pixel 7) görünümde çalışır:
@@ -282,16 +313,28 @@ NotificationWorker (15–30 sn'de bir) ──▶ hatırlatma zamanı gelenleri k
 
 - **Giden kutusu (outbox):** bildirim, rezervasyon değişikliğiyle aynı işlemde yazılır. Rezervasyon kaydedilip
   bildirimi kaybolmaz; SMTP çökse bile rezervasyon alınır.
-- **Mesajlar:** onay, iptal (yalnızca ileri tarihli rezervasyonlar) ve hatırlatma. E-posta yalnızca adresini
-  bırakan müşteriye, SMS her müşteriye gider. Şablonlar Türkçedir (`Notifications/NotificationTemplates.cs`).
+- **Mesajlar:** onay, iptal (yalnızca ileri tarihli rezervasyonlar), hatırlatma, saat değişikliği, "talebiniz onay
+  bekliyor" (HİZ-07) ve bekleme listesine "yer açıldı" (REZ-11). E-posta yalnızca adresini bırakan müşteriye; SMS ve
+  WhatsApp her müşteriye gider. Varsayılan metinler `Notifications/NotificationTemplates.cs` içindedir; işletme
+  panelden kendi metnini yazabilir (BİL-04).
 - **Hatırlatma:** başlangıçtan `ReminderHours` saat önce gönderilir. Bu pencere açıldıktan sonra alınan
   rezervasyona hatırlatma gitmez (müşteri az önce onay aldı). Her rezervasyona en fazla bir hatırlatma.
 - **Yeniden deneme:** 1, 5, 15, 60 dakika arayla; 5 denemeden sonra "Başarısız". Birden çok sunucu
   çalışırsa her kayıt kısa süreli bir kira ile tek sunucuda gönderilir.
 - **Kanallar (adaptör):** `INotificationChannel`. E-posta SMTP ile (`Notifications__Email__Host`, `__Port`,
-  `__EnableSsl`, `__UserName`, `__Password`, `__From`); Docker'da Mailpit'e gider. SMS için gerçek sağlayıcı
-  yerine sahte adaptör (`Notifications__Sms__Provider=log`) mesajı uygulama loguna yazar (telefonun son 4
-  hanesiyle). Gerçek bir SMS firması, yeni bir `INotificationChannel` sınıfıyla eklenir.
+  `__EnableSsl`, `__UserName`, `__Password`, `__From`); Docker'da Mailpit'e gider. Her türden aynı anda bir
+  sağlayıcı açık olur (BİL-03):
+
+  | Kanal | Ayar | Not |
+  |---|---|---|
+  | SMS (sahte) | `Notifications__Sms__Provider=log` | Uygulama loguna yazar (telefonun son 4 hanesi). Docker demosunda açık |
+  | SMS (Netgsm) | `…__Sms__Provider=netgsm`, `…__Sms__Netgsm__UserCode`, `__Password`, `__Header` (onaylı başlık) | HTTP GET API (`__BaseUrl`, varsayılan `https://api.netgsm.com.tr/sms/send/get`). `00` yanıtı başarı; diğer kodlar Türkçe hata ile yeniden denenir |
+  | WhatsApp (sahte) | `Notifications__WhatsApp__Provider=log` | Docker demosunda açık |
+  | WhatsApp (Meta Cloud API) | `…__WhatsApp__Provider=cloud`, `__PhoneNumberId`, `__AccessToken`, isteğe bağlı `__TemplateName`, `__TemplateLanguage` (tr), `__ApiVersion` | `POST graph.facebook.com/{sürüm}/{PhoneNumberId}/messages`. Müşteri son 24 saatte yazmadıysa Meta yalnızca onaylı şablona izin verir: `TemplateName` verilirse mesaj metni şablonun tek değişkenine (`{{1}}`) tek satır olarak konur |
+
+  Gizli değerler (şifre, token) ortam değişkeniyle verilir; istek adresleri loglanmaz. Netgsm ve WhatsApp sınıfları
+  birim testlerinde sahte HTTP ile sınanır; gerçek hesapla denenmemiştir, hesabınızın güncel belgesiyle
+  karşılaştırın. Yeni bir sağlayıcı, `INotificationChannel` uygulayan bir sınıfla eklenir.
 
 ### Raporlar
 
@@ -344,7 +387,7 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET/POST | `/api/tenants` | 🛡 İşletmeleri listele (askı durumu dahil) / ekle. POST'ta isteğe bağlı `template`: `klinik`, `halisaha`, `berber`, `spor-salonu` |
 | DELETE | `/api/tenants/{id}?confirm={slug}` | 🛡 İşletmeyi tüm verisiyle kalıcı olarak sil. Önce askıya alınmış olmalı; `confirm` kısa adla aynı olmalı |
 | GET | `/api/tenants/templates` | 🛡 Sektör şablonları ve ne oluşturacakları |
-| GET/PUT | `/api/t/{slug}/settings` | 👤 GET, 🔑 PUT — İşletme ayarları: ad, saat dilimi (IANA), para birimi, ana renk, logo (https), iletişim, `notificationsEnabled`, `reminderHours` (0–168), `maxBookingsPerPhonePerDay` (0–50, 0 = sınırsız) |
+| GET/PUT | `/api/t/{slug}/settings` | 👤 GET, 🔑 PUT — İşletme ayarları: ad, saat dilimi (IANA), para birimi, ana renk, logo (https), iletişim, `notificationsEnabled`, `reminderHours` (0–168), `maxBookingsPerPhonePerDay` (0–50, 0 = sınırsız), `dataRetentionMonths` (0 veya 6–120) |
 | GET/POST | `/api/t/{slug}/resource-types` | 👤 GET, 🔑 POST — Kaynak türleri (GET kullanım sayılarını da döner) |
 | PUT/DELETE | `/api/t/{slug}/resource-types/{id}` | 🔑 Yeniden adlandır / sil (kaynak veya hizmet kullanıyorsa 409) |
 | GET/POST | `/api/t/{slug}/resources` | 👤 GET, 🔑 POST — Kaynaklar + çalışma saatleri |
@@ -356,9 +399,15 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET | `/api/t/{slug}/widget` | 🌐 Widget yapılandırması: işletme adı, renk, logo, iletişim, KVKK metni ve sürümü, `emailNotifications` (e-posta alanı gösterilsin mi), hizmetler ve seçilebilir kaynaklar |
 | GET | `/api/t/{slug}/services/{id}/availability?date=2026-12-08` | 🌐 Boş saatler (`resourceId` ile belirli bir kaynak için) |
 | GET | `/api/t/{slug}/services/{id}/available-days?from=…&to=…` | 🌐 Boş saati olan günler (en fazla 62 gün; `resourceId` isteğe bağlı) |
+| GET | `/api/t/{slug}/services/{id}/full-days?from=…&to=…` | 🌐 Dolu günler: çalışılan ama boş saati kalmamış (bekleme listesine açık) |
+| POST | `/api/t/{slug}/waitlist` | 🌐 Bekleme listesine yazıl: `{ serviceId, date, customerName, customerPhone, customerEmail?, consentVersion }`. Gün dolu değilse 409 `has_slots`; mesaj kanalı yoksa 409 `waitlist_unavailable` |
+| GET | `/api/t/{slug}/waitlist?includeClosed=true` | 👤 Bekleme listesi (bugünden itibaren) |
+| DELETE | `/api/t/{slug}/waitlist/{id}` | 👤 Bekleme kaydını kaldır |
 | POST | `/api/t/{slug}/bookings` | 🌐 Rezervasyon oluştur. Girişsiz isteklerde `consentVersion` güncel aydınlatma metni sürümü olmalı (yoksa 400 `consent_required`). Askıdaki işletmede 403 `tenant_suspended`; telefon başına günlük sınır aşılırsa 429 `daily_limit`. İsteğe bağlı `customerEmail` onay/hatırlatma e-postası içindir. Yanıtta 8 karakterlik rezervasyon `code` döner |
 | POST | `/api/t/{slug}/bookings/lookup` | 🌐 Müşteri rezervasyonunu görüntüler: `{ "code": "...", "customerPhone": "..." }` |
 | GET | `/api/t/{slug}/bookings?from=…&to=…` | 👤 Rezervasyonları listele. Filtreler: `date`, `from`/`to` (dahil), `serviceId`, `resourceId`, `status`, `q` (ad/telefon), `limit` (≤2000; kesilirse `X-Truncated: true`) |
+| POST | `/api/t/{slug}/bookings/{id}/approve` | 👤 Onay bekleyen talebi onayla (müşteriye onay mesajı, `booking.confirmed` webhook'u) |
+| POST | `/api/t/{slug}/bookings/{id}/reject` | 👤 Talebi reddet `{ "reason": "..." }` (gerekçe yalnızca panelde; müşteriye iptal mesajı) |
 | PATCH | `/api/t/{slug}/bookings/{id}/status` | 👤 `{ "status": "Completed" \| "NoShow" }`, saati gelmiş rezervasyon için |
 | POST | `/api/t/{slug}/bookings/{id}/cancel` | 👤 İşletme iptali (iptal politikası uygulanmaz) |
 | POST | `/api/t/{slug}/bookings/{id}/reschedule` | 👤 Saati değiştir: `{ "start": "...", "preferredResourceIds": [..] }`. Kod aynı kalır; dolu saatte 409 ve hiçbir şey değişmez |
@@ -367,15 +416,28 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET | `/api/t/{slug}/customers?q=…&sort=recent\|name\|visits\|noshow&page=1` | 👤 Müşteri listesi ve sayıları |
 | GET/PUT | `/api/t/{slug}/customers/{id}` | 👤 Müşteri kartı (özet + rezervasyon geçmişi) / ad ve e-posta düzelt |
 | POST | `/api/t/{slug}/customers/{id}/anonymize` | 🔑 KVKK: kişisel verileri sil (ileri tarihli onaylı rezervasyon varsa 409) |
+| PUT | `/api/t/{slug}/customers/{id}/note` | 👤 Personel notu `{ "note": "..." }` |
+| POST | `/api/t/{slug}/customers/{id}/block`, `/unblock` | 🔑 Müşteriyi engelle `{ "reason": "..." }` / engeli kaldır. Liste `?blocked=true` ile yalnızca engellileri getirir |
+| GET | `/api/t/{slug}/notification-templates` | 🔑 Tüm tür × kanal şablonları (varsayılan + işletmenin metni) ve değişkenler |
+| PUT/DELETE | `/api/t/{slug}/notification-templates/{kind}/{channel}` | 🔑 Şablonu kaydet `{ subject?, body }` / varsayılana dön |
+| POST | `/api/t/{slug}/notification-templates/preview` | 🔑 Örnek verilerle önizleme |
+| GET | `/api/t/{slug}/privacy/retention` | 🔑 Saklama süresi önizlemesi (kaç müşteri anonimleştirilecek) |
+| POST | `/api/t/{slug}/privacy/retention/run` | 🔑 Saklama süresini şimdi uygula |
+| GET | `/api/t/{slug}/audit?from=&to=&q=&page=` | 🔑 Denetim kaydı (sayfa başına 50, en yeni önce) |
 | GET | `/api/t/{slug}/notifications?status=Failed&limit=100` | 🔑 Kanal durumu ve gönderim kaydı |
 | POST | `/api/t/{slug}/notifications/{id}/retry` | 🔑 Başarısız bildirimi yeniden kuyruğa al |
 | GET/POST | `/api/t/{slug}/time-offs` | 👤 GET, 🔑 POST — Kapalı dönemler (izin, bakım, tatil). `resourceId: null` = tüm işletme |
 | DELETE | `/api/t/{slug}/time-offs/{id}` | 🔑 Kapalı dönemi kaldır |
+| GET | `/api/t/{slug}/special-hours?from=&to=` | 👤 Özel günler (tarih × kapsam başına aralık listesi) |
+| PUT | `/api/t/{slug}/special-hours` | 🔑 `{ "resourceId": null, "date": "2026-12-31", "intervals": [{ "start": "09:00", "end": "13:00" }], "note": "Arife" }` o günün aralıklarının yerine geçer; saat dışı kalan rezervasyonları döner |
+| DELETE | `/api/t/{slug}/special-hours?date=&resourceId=` | 🔑 Özel günü kaldır (normal saatler geçerli) |
 | GET | `/api/t/{slug}/time-offs/holidays?year=2027` | 👤 Yılın resmi tatilleri (`added`, `past` işaretli; `hasReligiousHolidays`) |
 | POST | `/api/t/{slug}/time-offs/holidays` | 🔑 `{ "year": 2027, "keys": ["23-nisan", ...] }` seçilenleri işletme geneli kapalı dönem olarak ekler; eklenmiş olanları atlar, çakışan rezervasyonları döner |
 | GET | `/api/t/{slug}/today` | 👤 Bugün ekranı: sayılar, kaynak türü doluluğu, sıradaki 5 randevu, devam eden, işaretlenmeyi bekleyen, iptaller |
 | GET | `/api/t/{slug}/reports/occupancy?from=…&to=…` | 👤 Doluluk: kaynak, kaynak türü ve gün bazında (açık / dolu dakika, oran). Varsayılan son 30 gün, en fazla 366 gün |
 | GET | `/api/t/{slug}/reports/activity?from=…&to=…` | 👤 Durum sayıları, iptal ve gelmeme oranları (toplam + hizmet bazında), gün × saat yoğunluğu |
+| GET | `/api/t/{slug}/reports/export?kind=resources\|daily\|services\|bookings&from=…&to=…` | 👤 CSV dışa aktarım (denetim kaydına yazılır) |
+| POST | `/api/t/{slug}/webhooks/{id}/rotate-secret` | 🔑 İmza anahtarını yenile (yeni anahtar bir kez gösterilir) |
 | GET/POST | `/api/t/{slug}/api-keys` | 🔑 API anahtarları / yeni anahtar `{ "name", "scopes": ["bookings:read", ...] }` (yanıttaki `key` bir kez gösterilir) |
 | POST | `/api/t/{slug}/api-keys/{id}/revoke` | 🔑 Anahtarı iptal et (hemen geçersiz olur) |
 | GET/POST | `/api/t/{slug}/webhooks` | 🔑 Webhook'lar (son gönderim durumuyla) / ekle `{ "url", "events": ["booking.created", ...], "isActive" }` |
@@ -407,8 +469,9 @@ Geçersiz veya iptal edilmiş anahtar 401, yetkisi olmayan uç nokta 403 alır.
 
 ### Webhook'lar (ENT-02)
 
-`booking.created`, `booking.cancelled` ve `booking.rescheduled` olaylarında, olaya abone etkin her webhook adresine
-JSON gövdeli `POST` gönderilir (başlıklar: `X-OpenSlot-Event`, `X-OpenSlot-Delivery`):
+`booking.created`, `booking.cancelled`, `booking.rescheduled` ve `booking.confirmed` (onay bekleyen talep onaylandı)
+olaylarında, olaya abone etkin her webhook adresine JSON gövdeli `POST` gönderilir (başlıklar: `X-OpenSlot-Event`,
+`X-OpenSlot-Delivery`, `X-OpenSlot-Timestamp`, `X-OpenSlot-Signature`):
 
 ```json
 {
@@ -426,12 +489,26 @@ JSON gövdeli `POST` gönderilir (başlıklar: `X-OpenSlot-Event`, `X-OpenSlot-D
 ```
 
 - Olay, rezervasyon değişikliğiyle **aynı işlemde** giden kutusuna (`WebhookDeliveries`) yazılır; arka plan görevi
-  gönderir. 2xx dışı yanıt veya zaman aşımı (10 sn) "Başarısız" olarak kaydedilir ve panelden elle yeniden gönderilir.
+  gönderir.
+- **Otomatik yeniden deneme** (ENT-03): bağlantı hatası, zaman aşımı (10 sn), 5xx, 408 ve 429 yanıtları
+  1 dk, 5 dk, 30 dk, 2 sa ve 6 sa sonra tekrar denenir (`Webhooks__RetrySchedule`, saniye). Diğer 4xx yanıtlar
+  kalıcı hata sayılır ve hemen "Başarısız" olur. Başarısız gönderim panelden elle yeniden gönderilebilir.
+- **HMAC imzası** (ENT-03): her webhook'un `whsec_…` gizli anahtarı vardır (oluşturulurken ve "Anahtarı yenile"de
+  bir kez gösterilir). `X-OpenSlot-Signature: t=<unix saniye>,v1=<hex>`; `v1 = HMAC-SHA256(anahtar, "{t}.{ham gövde}")`.
+  Alıcı, ham gövde üzerinden imzayı sabit zamanlı karşılaştırmalı ve `t` eskiyse (ör. 5 dk) reddetmelidir (replay):
+
+  ```csharp
+  var parts = header.Split(',').Select(p => p.Split('=', 2)).ToDictionary(p => p[0], p => p[1]);
+  var t = long.Parse(parts["t"]);
+  if (Math.Abs(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - t) > 300) return Unauthorized();
+  var mac = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes($"{t}.{rawBody}"));
+  var ok = CryptographicOperations.FixedTimeEquals(
+      Encoding.ASCII.GetBytes(Convert.ToHexString(mac).ToLowerInvariant()), Encoding.ASCII.GetBytes(parts["v1"]));
+  ```
 - **SSRF koruması:** üretimde yalnızca `https://` adresler kabul edilir ve istek, yerel/özel ağ adreslerine
   (127.0.0.1, 10.x, 192.168.x, 169.254.x bulut metadata…) bağlantı anında engellenir; yönlendirmeler izlenmez.
   Yerel demoda (`docker-compose.yml`) `Webhooks__AllowHttp` ve `Webhooks__AllowPrivateNetworks` açıktır; örnek alıcı
   `http://localhost:8080/demo/webhook-inbox` adresidir, gelenler http://localhost:5080/demo/webhook-inbox adresinde görünür.
-- HMAC imzası ve artan aralıklarla otomatik yeniden deneme (ENT-03) sonraki sürümdedir.
 
 Örnek rezervasyon isteği:
 
@@ -465,18 +542,23 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] İşletmeyi askıya alma (platform yöneticisi)
 - [x] Kimlik doğrulama: JWT, roller (platform yöneticisi, işletme sahibi, personel), hız sınırı, hesap kilitleme
 - [x] API anahtarı (yetki kapsamlı, hash'li, iptal edilebilir) ve webhook (giden kutusu, gönderim kaydı, SSRF koruması)
-- [ ] Webhook HMAC imzası ve otomatik yeniden deneme
+- [x] Webhook HMAC imzası ve otomatik yeniden deneme (geçici hatalarda artan aralıklarla)
 - [x] Tatil ve izin günleri (kaynak bazlı ve işletme geneli kapalı dönemler), Türkiye resmi tatillerini tek tıkla ekleme
 - [x] Hizmet kuralları: minimum önceden rezervasyon, maksimum ileri tarih, müşteri iptal süresi
 - [x] E-posta ve SMS bildirimleri: onay, iptal, hatırlatma (giden kutusu + yeniden deneme; SMS sağlayıcısı sahte adaptör)
 - [x] Müşteri kartı: rezervasyon geçmişi, gelme/gelmeme sayıları, KVKK anonimleştirme
-- [ ] WhatsApp kanalı, işletmenin düzenleyebileceği bildirim şablonları
+- [x] Netgsm SMS ve WhatsApp Cloud API kanalları, işletmenin düzenleyebileceği bildirim şablonları
 - [x] KVKK açık rıza kaydı (aydınlatma metni sürümü, zaman, IP)
 - [x] Raporlar: doluluk oranı, iptal ve gelmeme oranı, gün × saat yoğunluğu
 - [x] Hazır sektör şablonları (klinik, halı saha, berber, spor salonu)
 - [x] Entegrasyon testleri (gerçek SQL Server, Testcontainers)
 - [x] Arayüz testleri (Playwright: widget akışı uçtan uca, mobil görünüm) ve kabul kontrol listesi
-- [ ] Raporların CSV / Excel dışa aktarımı
+- [x] Raporların CSV dışa aktarımı (Excel uyumlu)
+- [x] Müşteri notu ve engelleme, kaynak fotoğrafı
+- [x] Belirli tarihler için özel çalışma saatleri (arife, ek mesai)
+- [x] Onay gerektiren hizmetler ("Onay bekliyor" durumu)
+- [x] Dolu günler için bekleme listesi ("yer açıldı" mesajı)
+- [x] KVKK: kişisel veri saklama süresi (otomatik anonimleştirme) ve denetim kaydı
 
 ## Bilinen sınırlamalar (MVP)
 
@@ -490,7 +572,13 @@ POST /api/t/sehir-poliklinigi/bookings
 - Webhook gövdesi müşterinin adını ve telefonunu içerir (işletmenin kendi sistemine gider); adresi tanımlarken
   alıcının güvenilir olduğundan emin olun.
 - Hatırlatma süresi içine taşınan rezervasyonda müşteri hem "saat değişti" hem hatırlatma mesajı alabilir.
-- Bildirim şablonları sabittir (Türkçe); işletme metni değiştiremez. SMS gerçek bir sağlayıcıya bağlı değildir.
+- Netgsm ve WhatsApp adaptörleri gerçek hesapla denenmemiştir (sahte HTTP ile birim testli). WhatsApp'ta işletmenin
+  başlattığı mesaj için Meta onaylı şablon gerekir; varsayılan metinler SMS metinleriyle aynıdır.
+- Bekleme listesinde yer tutulmaz: yer açılınca bekleyenlerin hepsine bir kez mesaj gider, ilk rezervasyon yapan
+  alır. Liste hizmet ve gün bazındadır (belirli kaynak / saat seçilemez).
+- Onay bekleyen talepler kendiliğinden düşmez; saati geçen talep onaylanamaz, personel reddetmelidir.
+- Denetim kaydı uygulama içinden silinmez; uzun vadeli arşivleme veritabanı yöneticisinin işidir. İstek gövdeleri
+  kaydedilmez (yalnızca kim, ne, hangi kayıt, ne zaman, IP).
 - Müşteri telefonun son 10 hanesiyle eşleşir; aynı numarayı paylaşan iki kişi aynı kartta görünür.
 
 ## Lisans

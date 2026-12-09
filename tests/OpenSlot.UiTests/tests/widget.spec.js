@@ -1,6 +1,6 @@
 // Widget akışı uçtan uca (WİD-01..06, REZ-09, KVK-01). Her test "masaüstü" ve "mobil" projelerinde çalışır.
 const { test, expect } = require('@playwright/test');
-const { createTenant, openHostPage } = require('./helpers');
+const { createTenant, openHostPage, visibleText } = require('./helpers');
 
 /** Hizmet → usta → ilk boş gün → ilk boş saat adımlarını geçer; seçilen saatin metnini döner. */
 async function pickSlot(widget, { service = 'Saç kesimi', resource = 'Fark etmez' } = {}) {
@@ -39,7 +39,7 @@ test('müşteri rezervasyon yapar, kodla bulur ve iptal eder', async ({ page, re
   await fillInfo(widget);
   await widget.getByRole('button', { name: 'Rezervasyonu onayla' }).click();
 
-  await expect(widget.getByText('Rezervasyonunuz alındı')).toBeVisible();
+  await expect(visibleText(widget, 'Rezervasyonunuz alındı')).toBeVisible();
   const code = (await widget.locator('.code').textContent()).trim();
   expect(code).toMatch(/^[A-Z0-9]{8}$/);
   await expect(widget.getByRole('link', { name: 'Takvime ekle (.ics)' })).toHaveAttribute('href', /^blob:/);
@@ -54,7 +54,7 @@ test('müşteri rezervasyon yapar, kodla bulur ve iptal eder', async ({ page, re
   const cancel = widget.getByRole('button', { name: 'Rezervasyonu iptal et' });
   await cancel.click();
   await widget.getByRole('button', { name: 'Emin misiniz? İptal et' }).click();
-  await expect(widget.getByText('Rezervasyonunuz iptal edildi.')).toBeVisible();
+  await expect(visibleText(widget, 'Rezervasyonunuz iptal edildi.')).toBeVisible();
 
   const after = await (await request.get(t.path('/bookings?from=2020-01-01&to=2030-12-31'), { headers: t.auth })).json();
   expect(after.find(b => b.code === code).status).toBe('Cancelled');
@@ -92,7 +92,7 @@ test('saat bu arada dolarsa "az önce doldu" denir ve güncel saatler gösterili
   expect(taken.status()).toBe(201);
 
   await widget.getByRole('button', { name: 'Rezervasyonu onayla' }).click();
-  await expect(widget.getByText('Bu saat az önce doldu. Lütfen güncel boş saatlerden birini seçin.')).toBeVisible();
+  await expect(visibleText(widget, 'Bu saat az önce doldu. Lütfen güncel boş saatlerden birini seçin.')).toBeVisible();
   await expect(widget.getByRole('heading', { name: 'Saat seçin' })).toBeVisible();
   await expect(widget.locator('button.slot').first()).toBeVisible();
   await expect(widget.getByRole('button', { name: startText.trim().slice(0, 5), exact: true })).toHaveCount(0);
@@ -129,7 +129,7 @@ test('askıdaki işletmede rezervasyon akışı açılmaz', async ({ page, reque
     headers: { Authorization: `Bearer ${t.adminToken}` }, data: { reason: 'UI testi' } });
   expect(res.ok()).toBeTruthy();
   const widget = await openHostPage(page, baseURL, t.slug);
-  await expect(widget.getByText('Bu işletme şu anda çevrim içi rezervasyon kabul etmiyor.')).toBeVisible();
+  await expect(visibleText(widget, 'Bu işletme şu anda çevrim içi rezervasyon kabul etmiyor.')).toBeVisible();
   await expect(widget.getByRole('button', { name: /Saç kesimi/ })).toHaveCount(0);
   await expect(widget.getByRole('button', { name: 'Rezervasyon kodum var' })).toBeVisible();
 });

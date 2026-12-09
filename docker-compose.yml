@@ -34,6 +34,8 @@ services:
       Notifications__Email__EnableSsl: "false"
       Notifications__Email__From: "OpenSlot <bildirim@openslot.test>"
       Notifications__Sms__Provider: log
+      # BİL-03: sahte WhatsApp (log). Gerçek için: cloud + Notifications__WhatsApp__PhoneNumberId / __AccessToken (+ __TemplateName)
+      Notifications__WhatsApp__Provider: log
       Notifications__WorkerIntervalSeconds: "15"
       # ENT-02: yerel demo için webhook'lar http ve yerel adreslere de gönderilebilir (örnek alıcı:
       # http://localhost:8080/demo/webhook-inbox). Üretimde ikisi de kapalı kalmalı (yalnızca https, SSRF koruması).

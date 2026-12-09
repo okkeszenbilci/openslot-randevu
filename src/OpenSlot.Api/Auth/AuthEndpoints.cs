@@ -15,29 +15,38 @@ public static class AuthEndpoints
         var auth = app.MapGroup("/api/auth").WithTags("Kimlik doğrulama");
 
         // YET-01, YET-02, YET-06
-        auth.MapPost("/login", async (LoginDto dto, OpenSlotDbContext db, PasswordService passwords,
+        auth.MapPost("/login", async (LoginDto dto, HttpContext http, OpenSlotDbContext db, PasswordService passwords,
             TokenService tokens, TimeProvider clock) =>
         {
             var email = Validation.NormalizeEmail(dto.Email);
             var now = clock.GetUtcNow().UtcDateTime;
             var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email);
 
+            // KVK-05: her giriş denemesi denetim kaydına yazılır.
             if (user is null || !user.IsActive)
             {
                 passwords.VerifyDummy(dto.Password ?? "");
+                Audit.Login(db, http, email, user, 401);
+                await db.SaveChangesAsync();
                 return Error(401, "E-posta veya şifre hatalı.");
             }
             if (LoginPolicy.IsLockedOut(user, now))
+            {
+                Audit.Login(db, http, email, user, 423);
+                await db.SaveChangesAsync();
                 return LockedOut(user, now);
+            }
 
             if (!passwords.Verify(user, dto.Password ?? ""))
             {
                 var lockedNow = LoginPolicy.RegisterFailure(user, now);
+                Audit.Login(db, http, email, user, lockedNow ? 423 : 401);
                 await db.SaveChangesAsync();
                 return lockedNow ? LockedOut(user, now) : Error(401, "E-posta veya şifre hatalı.");
             }
 
             LoginPolicy.RegisterSuccess(user, now);
+            Audit.Login(db, http, email, user, 200);
             await db.SaveChangesAsync();
             var (token, expiresAt) = tokens.Create(user);
             return Results.Ok(new { token, expiresAt, user = ToView(user) });

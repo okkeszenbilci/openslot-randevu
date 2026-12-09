@@ -24,7 +24,9 @@ public record TenantSettingsDto(
     bool? NotificationsEnabled = null,
     int? ReminderHours = null,
     /// <summary>REZ-10: 0 = sınırsız. Gönderilmezse mevcut değer korunur.</summary>
-    int? MaxBookingsPerPhonePerDay = null);
+    int? MaxBookingsPerPhonePerDay = null,
+    /// <summary>KVK-04: 0 = kapalı. Gönderilmezse mevcut değer korunur.</summary>
+    int? DataRetentionMonths = null);
 
 public record WorkingHourDto(DayOfWeek DayOfWeek, TimeOnly StartTime, TimeOnly EndTime);
 
@@ -35,7 +37,8 @@ public record CreateResourceDto(
     int BufferMinutes = 0,
     List<WorkingHourDto>? WorkingHours = null,
     string? Description = null,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    string? PhotoUrl = null);
 
 /// <summary>
 /// Kaynağın tamamını değiştirir (PUT). WorkingHours gönderilirse mevcut saatlerin yerine geçer;
@@ -49,7 +52,8 @@ public record UpdateResourceDto(
     bool IsActive,
     List<WorkingHourDto>? WorkingHours = null,
     string? Description = null,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    string? PhotoUrl = null);
 
 public record RequirementDto(int ResourceTypeId, int Quantity = 1);
 
@@ -65,7 +69,8 @@ public record CreateServiceDto(
     int? MaxAdvanceDays = null,
     int CancelNoticeMinutes = 0,
     decimal? Price = null,
-    string? Description = null);
+    string? Description = null,
+    bool RequiresApproval = false);
 
 /// <summary>Hizmetin tamamını değiştirir (PUT). Gereksinimler gönderilen liste ile değiştirilir.</summary>
 public record UpdateServiceDto(
@@ -78,7 +83,8 @@ public record UpdateServiceDto(
     int? MaxAdvanceDays = null,
     int CancelNoticeMinutes = 0,
     decimal? Price = null,
-    string? Description = null);
+    string? Description = null,
+    bool RequiresApproval = false);
 
 /// <summary>
 /// DELETE sonucu. Rezervasyon geçmişi olan kayıt silinmez, pasife alınır (KAY-04).
@@ -102,7 +108,11 @@ public record BookingView(
     DateTime CreatedAt,
     string Code = "",
     int? CustomerId = null,
-    string? CustomerEmail = null);
+    string? CustomerEmail = null,
+    string? CancelReason = null);
+
+/// <summary>HİZ-07: talebin reddi; gerekçe yalnızca kayıtta kalır (müşteriye iptal bildirimi gider).</summary>
+public record RejectBookingDto(string? Reason = null);
 
 /// <summary>REZ-08: personel rezervasyonu "Tamamlandı" veya "Gelmedi" olarak işaretler.</summary>
 public record UpdateBookingStatusDto(BookingStatus Status);
@@ -112,7 +122,18 @@ public record ConflictView(int ResourceId, string ResourceName, int Capacity, in
 /// <summary>Kapalı dönem (K11). ResourceId null ise tüm işletme kapalıdır (resmi tatil gibi).</summary>
 public record CreateTimeOffDto(int? ResourceId, DateTime Start, DateTime End, string? Reason = null);
 
+/// <summary>ÇAL-05: bir gün (ve kapsam) için özel çalışma aralıkları; kaydedildiğinde o günün eski aralıklarının yerine geçer.</summary>
+public record SpecialHoursDto(int? ResourceId, DateOnly Date, List<TimeRangeDto>? Intervals, string? Note = null);
+public record TimeRangeDto(TimeOnly Start, TimeOnly End);
+public record SpecialHoursView(int? ResourceId, string? ResourceName, DateOnly Date, string? Note, List<TimeRangeDto> Intervals);
+
 public record TimeOffView(int Id, int? ResourceId, string? ResourceName, DateTime Start, DateTime End, string? Reason);
+
+/// <summary>REZ-11: widget'tan bekleme listesine yazılma (KVKK onayıyla).</summary>
+public record JoinWaitlistDto(int ServiceId, DateOnly Date, string CustomerName, string CustomerPhone, string? CustomerEmail = null,
+    int? ConsentVersion = null);
+public record WaitlistView(int Id, int ServiceId, string ServiceName, DateOnly Date, string CustomerName, string CustomerPhone,
+    string? CustomerEmail, string Status, DateTime CreatedAt, DateTime? NotifiedAt);
 
 /// <summary>REZ-09: müşteri kendi rezervasyonunu rezervasyon kodu + telefonla görür ve iptal eder.</summary>
 public record CustomerBookingDto(string Code, string CustomerPhone);
@@ -171,7 +192,8 @@ public record CustomerListItem(
     int Upcoming,
     DateTime? LastVisit,
     DateTime? NextBooking,
-    bool Anonymized);
+    bool Anonymized,
+    bool Blocked);
 
 public record CustomerListView(int Total, List<CustomerListItem> Items);
 
@@ -180,9 +202,14 @@ public record CustomerCardView(
     DateTime CreatedAt,
     DateTime? AnonymizedAt,
     int ConsentCount,
-    List<BookingView> Bookings);
+    List<BookingView> Bookings,
+    string? Note,
+    DateTime? BlockedAt,
+    string? BlockReason);
 
 public record UpdateCustomerDto(string Name, string? Email);
+public record CustomerNoteDto(string? Note);
+public record BlockCustomerDto(string? Reason);
 
 // ------------------------------------------------------------------ Bildirimler (BİL-01..05)
 
@@ -190,8 +217,8 @@ public record NotificationChannelView(string Kind, string Name, bool Configured)
 
 public record NotificationLogView(
     int Id,
-    int BookingId,
-    string BookingCode,
+    int? BookingId,
+    string? BookingCode,
     string Kind,
     string Channel,
     string Recipient,
@@ -205,3 +232,12 @@ public record NotificationLogView(
     DateTime NextAttemptAt);
 
 public record NotificationsView(List<NotificationChannelView> Channels, List<NotificationLogView> Items);
+
+// ------------------------------------------------------------------ Bildirim şablonları (BİL-04)
+
+public record NotificationTemplateDto(string? Subject, string? Body);
+public record NotificationTemplatePreviewDto(string Kind, string Channel, string? Subject, string? Body);
+public record PlaceholderView(string Key, string Description);
+public record NotificationTemplateView(string Kind, string Channel, string? Subject, string Body, bool Custom,
+    string? DefaultSubject, string DefaultBody, DateTime? UpdatedAt, int MaxLength);
+public record NotificationTemplatesView(List<PlaceholderView> Placeholders, List<NotificationTemplateView> Items);

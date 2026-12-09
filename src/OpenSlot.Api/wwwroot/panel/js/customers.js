@@ -1,11 +1,12 @@
-// Müşteriler: telefonla eşleşen müşteri kartları (MÜŞ-01/02) ve KVKK anonimleştirme (KVK-03).
+// Müşteriler: telefonla eşleşen müşteri kartları (MÜŞ-01/02), personel notu (MÜŞ-03), engelleme (MÜŞ-04)
+// ve KVKK anonimleştirme (KVK-03).
 import { api, tenantPath, qs } from './api.js';
 import { h, replace, field, errorBox, busy, openModal, toast, confirmButton } from './dom.js';
 import { parseLocal, fmtDate, fmtTime, fmtDateTime, fmtUtc } from './time.js';
 import { statusChip, openBookingDetail } from './booking-modals.js';
 
 const PAGE_SIZE = 50;
-const view = { q: '', sort: 'recent', page: 1 };
+const view = { q: '', sort: 'recent', page: 1, blocked: false };
 
 const SORTS = [['recent', 'Son rezervasyon'], ['name', 'Ada göre'], ['visits', 'En çok gelen'], ['noshow', 'En çok gelmeyen']];
 
@@ -17,12 +18,15 @@ export async function renderCustomers(main, ctx) {
     'aria-label': 'Müşteri ara', maxlength: 100 });
   const sort = h('select', { 'aria-label': 'Sıralama' }, SORTS.map(([k, l]) => h('option', { value: k }, l)));
   sort.value = view.sort;
+  const blockedOnly = h('input', { type: 'checkbox', checked: view.blocked });
+  blockedOnly.addEventListener('change', () => { view.blocked = blockedOnly.checked; view.page = 1; load(); });
   const count = h('span', { class: 'muted', 'aria-live': 'polite' });
   const tableBox = h('div', { class: 'table-wrap' });
   const pager = h('div', { class: 'pager' });
 
   main.append(
-    h('div', { class: 'page-head' }, h('h1', {}, 'Müşteriler'), h('div', { class: 'toolbar' }, search, sort)),
+    h('div', { class: 'page-head' }, h('h1', {}, 'Müşteriler'), h('div', { class: 'toolbar' }, search, sort,
+      h('label', { class: 'check' }, blockedOnly, 'Yalnızca engelliler'))),
     h('p', { class: 'hint' }, 'Rezervasyonlar telefon numarasıyla (biçimden bağımsız) aynı müşteri kartında toplanır.'),
     count, tableBox, pager);
 
@@ -38,7 +42,7 @@ export async function renderCustomers(main, ctx) {
     const mine = ++req;
     tableBox.setAttribute('aria-busy', 'true');
     try {
-      const res = await api(tenantPath(`/customers${qs({ q: view.q || null, sort: view.sort, page: view.page, pageSize: PAGE_SIZE })}`));
+      const res = await api(tenantPath(`/customers${qs({ q: view.q || null, sort: view.sort, page: view.page, pageSize: PAGE_SIZE, blocked: view.blocked || null })}`));
       if (mine !== req) return;
       count.textContent = res.total ? `${res.total} müşteri` : '';
       replace(tableBox, res.items.length ? table(res.items) : h('p', { class: 'empty' }, view.q ? 'Aramayla eşleşen müşteri yok.' : 'Henüz müşteri yok.'));
@@ -60,7 +64,9 @@ export async function renderCustomers(main, ctx) {
       h('thead', {}, h('tr', {}, ['Müşteri', 'Telefon', 'Rezervasyon', 'Geldi', 'Gelmedi', 'İptal', 'Son ziyaret', 'Sıradaki', '']
         .map(t => h('th', { scope: 'col' }, t)))),
       h('tbody', {}, items.map(c => h('tr', { class: c.anonymized ? 'is-inactive' : '' },
-        h('td', {}, h('strong', {}, c.name), c.email ? h('span', { class: 'sub' }, c.email) : null),
+        h('td', {}, h('strong', {}, c.name),
+          c.blocked ? h('span', { class: 'chip chip-blocked', title: 'Widget\'tan rezervasyon yapamaz' }, 'Engelli') : null,
+          c.email ? h('span', { class: 'sub' }, c.email) : null),
         h('td', { class: 'nowrap' }, c.phone || '—'),
         h('td', {}, String(c.total)),
         h('td', {}, String(c.completed)),
@@ -124,6 +130,57 @@ export async function openCustomerCard(ctx, id, onChanged) {
     } }, field('Ad', name), field('E-posta', email, 'Onay ve hatırlatma e-postaları bu adrese gider.'), save);
   }
 
+  // MÜŞ-03: personel içi not (müşteri görmez).
+  let noteForm = null;
+  if (!c.anonymized) {
+    const note = h('textarea', { rows: 3, maxlength: 2000, placeholder: 'Ör. Sabah saatlerini tercih ediyor; aramadan önce mesaj atın.' });
+    note.value = card.note ?? '';
+    const saveNote = h('button', { class: 'btn btn-ghost btn-sm', type: 'submit' }, 'Notu kaydet');
+    noteForm = h('form', { class: 'note-form', novalidate: true, onSubmit: e => {
+      e.preventDefault();
+      err.hide();
+      busy(saveNote, async () => {
+        try {
+          await api(tenantPath(`/customers/${id}/note`), { method: 'PUT', body: { note: note.value.trim() || null } });
+          toast('Not kaydedildi.', 'success');
+          onChanged?.();
+        } catch (ex) { err.show(ex.message); }
+      });
+    } }, field('Personel notu', note, 'Yalnızca panelde görünür; müşteriye gösterilmez.'), saveNote);
+  }
+
+  // MÜŞ-04: engelle / engeli kaldır. Engelli müşteri widget'tan rezervasyon yapamaz; panelden eklenebilir.
+  let blockBox = null;
+  if (!c.anonymized) {
+    if (card.blockedAt) {
+      const unblock = h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => busy(unblock, async () => {
+        try {
+          await api(tenantPath(`/customers/${id}/unblock`), { method: 'POST' });
+          toast('Engel kaldırıldı.', 'success');
+          reopen();
+        } catch (ex) { err.show(ex.message); }
+      }) }, 'Engeli kaldır');
+      blockBox = h('div', { class: 'callout callout-danger' },
+        h('strong', {}, `Engelli müşteri (${fmtUtc(card.blockedAt)})`),
+        h('p', {}, card.blockReason ? `Gerekçe: ${card.blockReason}` : 'Gerekçe girilmemiş.'),
+        h('p', { class: 'muted' }, 'Widget\'tan rezervasyon yapamaz; panelden rezervasyon ekleyebilirsiniz.'),
+        unblock);
+    } else {
+      const reason = h('input', { type: 'text', maxlength: 500,
+        placeholder: isFrequentNoShow(c) ? `Ör. ${c.noShow} kez randevusuna gelmedi` : 'Gerekçe (isteğe bağlı)' });
+      const blockBtn = confirmButton('Müşteriyi engelle', 'Engellemeyi onayla', btn => busy(btn, async () => {
+        err.hide();
+        try {
+          await api(tenantPath(`/customers/${id}/block`), { method: 'POST', body: { reason: reason.value.trim() || null } });
+          toast('Müşteri engellendi; widget\'tan rezervasyon yapamayacak.', 'success');
+          reopen();
+        } catch (ex) { err.show(ex.message); }
+      }), 'btn-ghost');
+      blockBox = h('details', { class: 'block-details' }, h('summary', {}, 'Engelle (widget\'tan rezervasyonu durdur)'),
+        h('div', { class: 'inline-form' }, field('Gerekçe', reason, 'Müşteriye gösterilmez.'), blockBtn));
+    }
+  }
+
   const history = card.bookings.length
     ? h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
         h('thead', {}, h('tr', {}, ['Tarih', 'Saat', 'Hizmet', 'Kaynak', 'Durum', 'Kod'].map(t => h('th', { scope: 'col' }, t)))),
@@ -160,10 +217,12 @@ export async function openCustomerCard(ctx, id, onChanged) {
     title: c.anonymized ? 'Anonim müşteri' : c.name,
     wide: true,
     body: [
-      isFrequentNoShow(c) ? h('p', { class: 'callout' }, `Bu müşteri ${c.noShow} kez randevusuna gelmedi.`) : null,
-      stats, info, editForm, err.el,
+      isFrequentNoShow(c) && !card.blockedAt ? h('p', { class: 'callout' }, `Bu müşteri ${c.noShow} kez randevusuna gelmedi.`) : null,
+      card.blockedAt ? blockBox : null,
+      stats, info, editForm, noteForm, err.el,
       h('h3', { class: 'section-title' }, `Rezervasyon geçmişi (${card.bookings.length})`),
-      history],
+      history,
+      card.blockedAt ? null : blockBox],
     footer: [anonymize ? h('span', { class: 'spacer' }, anonymize) : null,
       h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Kapat')]
   });

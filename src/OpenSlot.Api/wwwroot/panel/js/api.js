@@ -49,6 +49,29 @@ export async function api(path, { method = 'GET', body, auth = true, raw = false
   return raw ? { data, headers: res.headers } : data;
 }
 
+/**
+ * Dosya indirme (RAP-04 CSV): yetkili istekle alınır, tarayıcıya sunucunun verdiği adla kaydettirilir.
+ * Doğrudan <a href> kullanılamaz çünkü token başlıkta gider.
+ */
+export async function download(path) {
+  let res;
+  try {
+    res = await fetch(path, { headers: session?.token ? { Authorization: `Bearer ${session.token}` } : {} });
+  } catch {
+    throw new ApiError(0, 'Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.');
+  }
+  if (res.status === 401 && session) { onUnauthorized(); throw new ApiError(401, 'Oturumunuzun süresi doldu.'); }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new ApiError(res.status, data?.error ?? `İndirilemedi (${res.status}).`);
+  }
+  const name = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'openslot.csv';
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement('a'), { href: url, download: decodeURIComponent(name) });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /** Seçili işletmenin uç noktası: tenantPath('/bookings') → /api/t/{slug}/bookings */
 export const tenantPath = path => `/api/t/${encodeURIComponent(session.tenant.slug)}${path}`;
 

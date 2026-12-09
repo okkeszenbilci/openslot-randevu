@@ -1062,3 +1062,450 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207070147_AddCustomerNoteAndBlock'
+)
+BEGIN
+    ALTER TABLE [Customers] ADD [BlockReason] nvarchar(500) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207070147_AddCustomerNoteAndBlock'
+)
+BEGIN
+    ALTER TABLE [Customers] ADD [BlockedAt] datetime2 NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207070147_AddCustomerNoteAndBlock'
+)
+BEGIN
+    ALTER TABLE [Customers] ADD [Note] nvarchar(2000) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207070147_AddCustomerNoteAndBlock'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207070147_AddCustomerNoteAndBlock', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207070458_AddResourcePhoto'
+)
+BEGIN
+    ALTER TABLE [Resources] ADD [PhotoUrl] nvarchar(500) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207070458_AddResourcePhoto'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207070458_AddResourcePhoto', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093233_AddNotificationTemplates'
+)
+BEGIN
+    CREATE TABLE [NotificationTemplates] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [Kind] tinyint NOT NULL,
+        [Channel] tinyint NOT NULL,
+        [Subject] nvarchar(200) NULL,
+        [Body] nvarchar(4000) NOT NULL,
+        [UpdatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_NotificationTemplates] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_NotificationTemplates_Tenants_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [Tenants] ([Id]) ON DELETE CASCADE
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093233_AddNotificationTemplates'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_NotificationTemplates_TenantId_Kind_Channel] ON [NotificationTemplates] ([TenantId], [Kind], [Channel]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093233_AddNotificationTemplates'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207093233_AddNotificationTemplates', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093510_AddWebhookSecret'
+)
+BEGIN
+    ALTER TABLE [Webhooks] ADD [Secret] varchar(100) NOT NULL DEFAULT '';
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093510_AddWebhookSecret'
+)
+BEGIN
+    UPDATE Webhooks SET Secret = 'whsec_' + LOWER(CONVERT(varchar(64), HASHBYTES('SHA2_256', CONVERT(varchar(36), NEWID()) + CONVERT(varchar(36), NEWID())), 2)) WHERE Secret = ''
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207093510_AddWebhookSecret'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207093510_AddWebhookSecret', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207094039_AddSpecialHours'
+)
+BEGIN
+    CREATE TABLE [SpecialHours] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [ResourceId] int NULL,
+        [Date] date NOT NULL,
+        [StartTime] time NOT NULL,
+        [EndTime] time NOT NULL,
+        [Note] nvarchar(200) NULL,
+        CONSTRAINT [PK_SpecialHours] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_SpecialHour_Range] CHECK ([EndTime] > [StartTime]),
+        CONSTRAINT [FK_SpecialHours_Resources_ResourceId] FOREIGN KEY ([ResourceId]) REFERENCES [Resources] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_SpecialHours_Tenants_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [Tenants] ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207094039_AddSpecialHours'
+)
+BEGIN
+    CREATE INDEX [IX_SpecialHours_ResourceId] ON [SpecialHours] ([ResourceId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207094039_AddSpecialHours'
+)
+BEGIN
+    CREATE INDEX [IX_SpecialHours_TenantId_Date] ON [SpecialHours] ([TenantId], [Date]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207094039_AddSpecialHours'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207094039_AddSpecialHours', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207094443_AddBookingApproval'
+)
+BEGIN
+    DROP INDEX [IX_NotificationLogs_BookingId_Kind_Channel] ON [NotificationLogs];
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207094443_AddBookingApproval'
+)
+BEGIN
+    ALTER TABLE [Services] ADD [RequiresApproval] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207094443_AddBookingApproval'
+)
+BEGIN
+    ALTER TABLE [Bookings] ADD [CancelReason] nvarchar(500) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207094443_AddBookingApproval'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_NotificationLogs_BookingId_Kind_Channel] ON [NotificationLogs] ([BookingId], [Kind], [Channel]) WHERE [Kind] IN (1, 2, 3, 5)');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207094443_AddBookingApproval'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207094443_AddBookingApproval', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207095146_AddWaitlist'
+)
+BEGIN
+    DECLARE @var0 sysname;
+    SELECT @var0 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[NotificationLogs]') AND [c].[name] = N'BookingId');
+    IF @var0 IS NOT NULL EXEC(N'ALTER TABLE [NotificationLogs] DROP CONSTRAINT [' + @var0 + '];');
+    ALTER TABLE [NotificationLogs] ALTER COLUMN [BookingId] int NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207095146_AddWaitlist'
+)
+BEGIN
+    ALTER TABLE [NotificationLogs] ADD [WaitlistEntryId] int NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207095146_AddWaitlist'
+)
+BEGIN
+    CREATE TABLE [WaitlistEntries] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [ServiceId] int NOT NULL,
+        [Date] date NOT NULL,
+        [CustomerName] nvarchar(200) NOT NULL,
+        [CustomerPhone] nvarchar(30) NOT NULL,
+        [PhoneKey] varchar(40) NOT NULL,
+        [CustomerEmail] nvarchar(256) NULL,
+        [ConsentVersion] int NOT NULL,
+        [IpAddress] nvarchar(45) NULL,
+        [Status] tinyint NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [NotifiedAt] datetime2 NULL,
+        CONSTRAINT [PK_WaitlistEntries] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_WaitlistEntries_Services_ServiceId] FOREIGN KEY ([ServiceId]) REFERENCES [Services] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_WaitlistEntries_Tenants_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [Tenants] ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207095146_AddWaitlist'
+)
+BEGIN
+    CREATE INDEX [IX_NotificationLogs_WaitlistEntryId] ON [NotificationLogs] ([WaitlistEntryId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207095146_AddWaitlist'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [NotificationLogs] ADD CONSTRAINT [CK_NotificationLog_Target] CHECK (([BookingId] IS NOT NULL AND [WaitlistEntryId] IS NULL) OR ([BookingId] IS NULL AND [WaitlistEntryId] IS NOT NULL))');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207095146_AddWaitlist'
+)
+BEGIN
+    CREATE INDEX [IX_WaitlistEntries_ServiceId] ON [WaitlistEntries] ([ServiceId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207095146_AddWaitlist'
+)
+BEGIN
+    CREATE INDEX [IX_WaitlistEntries_Status_Date] ON [WaitlistEntries] ([Status], [Date]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207095146_AddWaitlist'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_WaitlistEntries_TenantId_ServiceId_Date_PhoneKey] ON [WaitlistEntries] ([TenantId], [ServiceId], [Date], [PhoneKey]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207095146_AddWaitlist'
+)
+BEGIN
+    ALTER TABLE [NotificationLogs] ADD CONSTRAINT [FK_NotificationLogs_WaitlistEntries_WaitlistEntryId] FOREIGN KEY ([WaitlistEntryId]) REFERENCES [WaitlistEntries] ([Id]) ON DELETE CASCADE;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207095146_AddWaitlist'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207095146_AddWaitlist', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207095656_AddRetentionAndAudit'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [DataRetentionMonths] int NOT NULL DEFAULT 0;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207095656_AddRetentionAndAudit'
+)
+BEGIN
+    CREATE TABLE [AuditLogs] (
+        [Id] bigint NOT NULL IDENTITY,
+        [TenantId] int NULL,
+        [UserId] int NULL,
+        [ApiKeyId] int NULL,
+        [Actor] nvarchar(256) NOT NULL,
+        [Action] varchar(200) NOT NULL,
+        [Path] nvarchar(400) NOT NULL,
+        [EntityId] nvarchar(50) NULL,
+        [StatusCode] int NOT NULL,
+        [IpAddress] nvarchar(45) NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_AuditLogs] PRIMARY KEY ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207095656_AddRetentionAndAudit'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Tenants] ADD CONSTRAINT [CK_Tenant_Retention] CHECK ([DataRetentionMonths] BETWEEN 0 AND 120)');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207095656_AddRetentionAndAudit'
+)
+BEGIN
+    CREATE INDEX [IX_AuditLogs_CreatedAt] ON [AuditLogs] ([CreatedAt]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207095656_AddRetentionAndAudit'
+)
+BEGIN
+    CREATE INDEX [IX_AuditLogs_TenantId_CreatedAt] ON [AuditLogs] ([TenantId], [CreatedAt]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207095656_AddRetentionAndAudit'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207095656_AddRetentionAndAudit', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

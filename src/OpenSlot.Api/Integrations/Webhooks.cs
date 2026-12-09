@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,47 @@ public class WebhookOptions
     /// bulut metadata adresi…) gidemez (SSRF koruması). Yerel demo ve testlerde açılır.
     /// </summary>
     public bool AllowPrivateNetworks { get; set; }
+    /// <summary>
+    /// ENT-03: başarısız gönderimden sonra beklenecek süreler (saniye, virgülle). Varsayılan 1 dk, 5 dk, 30 dk, 2 sa, 6 sa:
+    /// ilk deneme + 5 yeniden deneme. Sonra kayıt "Başarısız" olur; panelden elle yeniden gönderilebilir.
+    /// </summary>
+    public string RetrySchedule { get; set; } = "60,300,1800,7200,21600";
+
+    public TimeSpan[] RetryDelays() => RetrySchedule.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(x => int.TryParse(x, out var s) && s > 0 ? TimeSpan.FromSeconds(s) : (TimeSpan?)null)
+        .OfType<TimeSpan>().ToArray();
+}
+
+/// <summary>
+/// ENT-03: HMAC-SHA256 imzası. Alıcı, gövdenin OpenSlot'tan geldiğini ve yolda değişmediğini doğrular.
+/// Başlık: <c>X-OpenSlot-Signature: t=1765000000,v1=&lt;hex&gt;</c>; imzalanan metin <c>"{t}.{gövde}"</c>.
+/// Zaman damgası imzaya dahil olduğu için eski bir isteğin tekrar gönderilmesi (replay) alıcıda reddedilebilir.
+/// </summary>
+public static class WebhookSignature
+{
+    public const string Header = "X-OpenSlot-Signature";
+    public const string SecretPrefix = "whsec_";
+
+    public static string NewSecret() => SecretPrefix + Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+
+    public static string Compute(string secret, long timestamp, string payload)
+    {
+        var mac = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes($"{timestamp}.{payload}"));
+        return Convert.ToHexString(mac).ToLowerInvariant();
+    }
+
+    public static string HeaderValue(string secret, long timestamp, string payload) => $"t={timestamp},v1={Compute(secret, timestamp, payload)}";
+
+    /// <summary>Alıcı tarafı doğrulama (README'deki örnekle aynı). Sabit zamanlı karşılaştırma yapar.</summary>
+    public static bool Verify(string secret, string? header, string payload, DateTimeOffset now, TimeSpan tolerance)
+    {
+        if (string.IsNullOrEmpty(header)) return false;
+        var parts = header.Split(',').Select(p => p.Split('=', 2)).Where(p => p.Length == 2).ToLookup(p => p[0].Trim(), p => p[1].Trim());
+        if (!long.TryParse(parts["t"].FirstOrDefault(), out var t)) return false;
+        if ((now - DateTimeOffset.FromUnixTimeSeconds(t)).Duration() > tolerance) return false;
+        var expected = Encoding.ASCII.GetBytes(Compute(secret, t, payload));
+        return parts["v1"].Any(v => CryptographicOperations.FixedTimeEquals(expected, Encoding.ASCII.GetBytes(v)));
+    }
 }
 
 /// <summary>ENT-02: webhook olayları.</summary>
@@ -31,6 +73,8 @@ public static class WebhookEvents
     public const string BookingCreated = "booking.created";
     public const string BookingCancelled = "booking.cancelled";
     public const string BookingRescheduled = "booking.rescheduled";
+    /// <summary>HİZ-07: onay bekleyen talep işletme tarafından onaylandı.</summary>
+    public const string BookingConfirmed = "booking.confirmed";
     /// <summary>Panelden "Test gönder": adresin çalıştığını denemek için.</summary>
     public const string Ping = "ping";
 
@@ -38,7 +82,8 @@ public static class WebhookEvents
     {
         [BookingCreated] = "Rezervasyon oluşturuldu",
         [BookingCancelled] = "Rezervasyon iptal edildi",
-        [BookingRescheduled] = "Rezervasyon saati değişti"
+        [BookingRescheduled] = "Rezervasyon saati değişti",
+        [BookingConfirmed] = "Onay bekleyen talep onaylandı"
     };
 
     public static IReadOnlyList<string> Parse(string events) => events.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -57,6 +102,16 @@ public static class WebhookRules
         if (!string.IsNullOrEmpty(uri.UserInfo)) return "Adreste kullanıcı adı/şifre olamaz.";
         return null;
     }
+
+    /// <summary>
+    /// ENT-03: başarısız gönderim yeniden denenmeli mi? Ağ hatası, zaman aşımı, 5xx, 408 ve 429 geçicidir.
+    /// Diğer 4xx (ör. 404, 410: adres yanlış) kalıcı kabul edilir: tekrar denemek sonucu değiştirmez.
+    /// </summary>
+    public static bool IsTransient(int? status) => status is null or >= 500 or 408 or 429;
+
+    /// <summary>attemptsSoFar: bu deneme dahil yapılan deneme sayısı. Yeniden denenecekse bekleme süresi, yoksa null.</summary>
+    public static TimeSpan? NextRetry(int? status, int attemptsSoFar, IReadOnlyList<TimeSpan> schedule) =>
+        IsTransient(status) && attemptsSoFar >= 1 && attemptsSoFar <= schedule.Count ? schedule[attemptsSoFar - 1] : null;
 
     public static string? ValidateEvents(IReadOnlyCollection<string>? events)
     {
@@ -176,7 +231,7 @@ public class WebhookSender
 
     public record Result(bool Ok, int? Status, int DurationMs, string? Error);
 
-    public async Task<Result> SendAsync(string url, long deliveryId, string evt, string payload, CancellationToken ct)
+    public async Task<Result> SendAsync(string url, string secret, long deliveryId, string evt, string payload, long timestamp, CancellationToken ct)
     {
         var sw = Stopwatch.StartNew();
         try
@@ -187,6 +242,8 @@ public class WebhookSender
             };
             req.Headers.Add("X-OpenSlot-Event", evt);
             req.Headers.Add("X-OpenSlot-Delivery", deliveryId.ToString());
+            req.Headers.Add("X-OpenSlot-Timestamp", timestamp.ToString());
+            req.Headers.Add(WebhookSignature.Header, WebhookSignature.HeaderValue(secret, timestamp, payload));
             using var res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
             var code = (int)res.StatusCode;
             return res.IsSuccessStatusCode
@@ -202,8 +259,8 @@ public class WebhookSender
 }
 
 /// <summary>
-/// Bekleyen webhook kayıtlarını gönderir. Tek deneme yapılır; başarısız kayıt panelden elle yeniden gönderilebilir.
-/// (Artan aralıklarla otomatik yeniden deneme ve HMAC imzası ENT-03 kapsamında, sonraki sürümde.)
+/// Bekleyen webhook kayıtlarını gönderir (HMAC imzalı). Geçici hatada artan aralıklarla yeniden dener (ENT-03);
+/// deneme hakkı biten veya kalıcı hata alan kayıt "Başarısız" olur ve panelden elle yeniden gönderilebilir.
 /// </summary>
 public class WebhookWorker(IServiceScopeFactory scopes, IOptions<WebhookOptions> options, WebhookSender sender,
     TimeProvider clock, ILogger<WebhookWorker> logger) : BackgroundService
@@ -230,10 +287,11 @@ public class WebhookWorker(IServiceScopeFactory scopes, IOptions<WebhookOptions>
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<OpenSlotDbContext>();
         var now = clock.GetUtcNow().UtcDateTime;
+        var delays = options.Value.RetryDelays();
         var due = await db.WebhookDeliveries.AsNoTracking()
             .Where(d => d.Status == WebhookDeliveryStatus.Pending && d.NextAttemptAt <= now)
             .OrderBy(d => d.NextAttemptAt).Take(BatchSize)
-            .Select(d => new { d.Id, d.NextAttemptAt, d.Attempts, d.Event, d.Payload, d.Webhook!.Url })
+            .Select(d => new { d.Id, d.NextAttemptAt, d.Attempts, d.Event, d.Payload, d.Webhook!.Url, d.Webhook.Secret })
             .ToListAsync(ct);
 
         foreach (var d in due)
@@ -244,16 +302,24 @@ public class WebhookWorker(IServiceScopeFactory scopes, IOptions<WebhookOptions>
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.NextAttemptAt, now + Lease), ct);
             if (leased != 1) continue;
 
-            var r = await sender.SendAsync(d.Url, d.Id, d.Event, d.Payload, ct);
+            var r = await sender.SendAsync(d.Url, d.Secret, d.Id, d.Event, d.Payload, clock.GetUtcNow().ToUnixTimeSeconds(), ct);
             var error = r.Error is { Length: > 1000 } e ? e[..1000] : r.Error;
+            var attempts = d.Attempts + 1;
+            var retryIn = r.Ok ? null : WebhookRules.NextRetry(r.Status, attempts, delays);
+            var after = clock.GetUtcNow().UtcDateTime;
+            var status = r.Ok ? WebhookDeliveryStatus.Sent
+                : retryIn is null ? WebhookDeliveryStatus.Failed : WebhookDeliveryStatus.Pending;
+            var next = after + (retryIn ?? TimeSpan.Zero);
             await db.WebhookDeliveries.Where(x => x.Id == d.Id).ExecuteUpdateAsync(s => s
-                .SetProperty(x => x.Status, r.Ok ? WebhookDeliveryStatus.Sent : WebhookDeliveryStatus.Failed)
-                .SetProperty(x => x.Attempts, d.Attempts + 1)
+                .SetProperty(x => x.Status, status)
+                .SetProperty(x => x.NextAttemptAt, next)
+                .SetProperty(x => x.Attempts, attempts)
                 .SetProperty(x => x.ResponseStatus, r.Status)
                 .SetProperty(x => x.DurationMs, r.DurationMs)
                 .SetProperty(x => x.LastError, error)
                 .SetProperty(x => x.SentAt, clock.GetUtcNow().UtcDateTime), ct);
-            if (!r.Ok) logger.LogWarning("Webhook #{Id} gönderilemedi: {Error}", d.Id, error);
+            if (!r.Ok) logger.LogWarning("Webhook #{Id} gönderilemedi ({Attempt}. deneme{Retry}): {Error}", d.Id, attempts,
+                retryIn is { } w2 ? $", {w2.TotalMinutes:0.#} dk sonra yeniden denenecek" : ", vazgeçildi", error);
         }
     }
 }

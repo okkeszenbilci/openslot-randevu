@@ -1,11 +1,11 @@
-// Ayarlar → Bildirimler: bildirim ve hatırlatma ayarı (BİL-01/02), kanal durumu (BİL-03), gönderim logu ve
-// yeniden deneme (BİL-05).
+// Ayarlar → Bildirimler: bildirim ve hatırlatma ayarı (BİL-01/02), kanal durumu (BİL-03), mesaj şablonları (BİL-04),
+// gönderim logu ve yeniden deneme (BİL-05).
 import { api, tenantPath, qs } from './api.js';
 import { h, replace, field, errorBox, busy, openModal, toast } from './dom.js';
 import { fmtUtc } from './time.js';
 
-const KIND = { BookingCreated: 'Onay', BookingCancelled: 'İptal', Reminder: 'Hatırlatma', BookingRescheduled: 'Saat değişikliği' };
-const CHANNEL = { Email: 'E-posta', Sms: 'SMS' };
+const KIND = { BookingCreated: 'Onay', BookingCancelled: 'İptal', Reminder: 'Hatırlatma', BookingRescheduled: 'Saat değişikliği', BookingPending: 'Onay bekliyor', WaitlistSlotOpened: 'Bekleme listesi' };
+const CHANNEL = { Email: 'E-posta', Sms: 'SMS', WhatsApp: 'WhatsApp' };
 const STATUS = {
   Pending: { label: 'Bekliyor', cls: 'st-confirmed' },
   Sent: { label: 'Gönderildi', cls: 'st-completed' },
@@ -53,7 +53,14 @@ export async function renderNotifications(body, ctx) {
   const refresh = h('button', { class: 'btn btn-ghost btn-sm', type: 'button' }, 'Yenile');
   const logBox = h('div', { class: 'table-wrap' });
 
+  // BİL-04: mesaj şablonları (yalnızca işletme sahibi düzenler).
+  const templatesBox = h('div', {});
+  const templatesSection = ctx.canEdit ? h('section', { class: 'card' }, h('h2', {}, 'Mesaj şablonları'),
+    h('p', { class: 'hint' }, 'Müşteriye giden metinleri kendi üslubunuzla yazabilirsiniz. Değiştirmediğiniz şablonlarda varsayılan metin kullanılır.'),
+    templatesBox) : null;
+
   body.append(form,
+    templatesSection,
     h('section', { class: 'card' }, h('h2', {}, 'Kanallar'), channelsBox,
       h('p', { class: 'hint' }, 'Kanallar sunucu ortam değişkenleriyle açılır: Notifications__Email__Host (SMTP) ve Notifications__Sms__Provider. ' +
         'E-posta yalnızca adresini bırakan müşterilere, SMS her müşteriye gider.')),
@@ -104,7 +111,7 @@ export async function renderNotifications(body, ctx) {
           h('td', {}, KIND[n.kind] ?? n.kind),
           h('td', {}, CHANNEL[n.channel] ?? n.channel),
           h('td', {}, n.recipient),
-          h('td', {}, h('code', {}, n.bookingCode)),
+          h('td', {}, n.bookingCode ? h('code', {}, n.bookingCode) : h('span', { class: 'muted' }, 'bekleme listesi')),
           h('td', {}, h('span', { class: `chip ${STATUS[n.status]?.cls ?? ''}`, title: n.lastError ?? null }, STATUS[n.status]?.label ?? n.status)),
           h('td', {}, String(n.attempts)),
           h('td', {}, h('div', { class: 'row-actions' }, retry)));
@@ -115,7 +122,100 @@ export async function renderNotifications(body, ctx) {
       })));
   }
 
-  await load();
+  async function loadTemplates() {
+    if (!templatesSection) return;
+    try {
+      const res = await api(tenantPath('/notification-templates'));
+      replace(templatesBox, h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
+        h('thead', {}, h('tr', {}, ['Mesaj', 'Kanal', 'Metin', 'Durum', ''].map(t => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, res.items.map(item => h('tr', {},
+          h('td', {}, KIND[item.kind] ?? item.kind),
+          h('td', {}, CHANNEL[item.channel] ?? item.channel),
+          h('td', { class: 'template-snippet' }, (item.subject ?? item.body).slice(0, 80)),
+          h('td', {}, h('span', { class: `chip ${item.custom ? 'chip-active' : 'chip-inactive'}` }, item.custom ? 'Özel' : 'Varsayılan')),
+          h('td', {}, h('div', { class: 'row-actions' }, h('button', { class: 'btn btn-ghost btn-sm', type: 'button',
+            onClick: () => openTemplateEditor(item, res.placeholders, loadTemplates) }, 'Düzenle')))))))));
+    } catch (ex) {
+      replace(templatesBox, h('p', { class: 'form-error' }, ex.message));
+    }
+  }
+
+  await Promise.all([load(), loadTemplates()]);
+}
+
+/** BİL-04: şablon düzenleyici. Değişken düğmeleri imlecin olduğu yere ekler; önizleme örnek verilerle doldurur. */
+function openTemplateEditor(item, placeholders, onSaved) {
+  const err = errorBox();
+  const isEmail = item.channel === 'Email';
+  const subject = isEmail ? h('input', { type: 'text', maxlength: 200, value: item.subject ?? '' }) : null;
+  const text = h('textarea', { rows: isEmail ? 12 : 5, maxlength: item.maxLength, class: 'template-body' });
+  text.value = item.body;
+  const counter = h('small', { class: 'muted' });
+  const updateCounter = () => { counter.textContent = `${text.value.length} / ${item.maxLength} karakter`; };
+  text.addEventListener('input', updateCounter);
+  updateCounter();
+
+  let lastFocus = text;
+  subject?.addEventListener('focus', () => { lastFocus = subject; });
+  text.addEventListener('focus', () => { lastFocus = text; });
+  const insert = key => {
+    const el = lastFocus;
+    const [a, b] = [el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length];
+    el.value = el.value.slice(0, a) + key + el.value.slice(b);
+    el.focus();
+    el.selectionStart = el.selectionEnd = a + key.length;
+    updateCounter();
+  };
+  const chips = h('div', { class: 'placeholder-chips' }, placeholders.map(p =>
+    h('button', { class: 'chip chip-btn', type: 'button', title: p.description, onClick: () => insert(p.key) }, p.key)));
+
+  const preview = h('div', { class: 'template-preview', hidden: true });
+  const previewBtn = h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => busy(previewBtn, async () => {
+    err.hide();
+    try {
+      const r = await api(tenantPath('/notification-templates/preview'), { method: 'POST',
+        body: { kind: item.kind, channel: item.channel, subject: subject?.value ?? null, body: text.value } });
+      replace(preview, h('strong', {}, 'Önizleme (örnek verilerle)'),
+        r.subject ? h('p', {}, h('span', { class: 'muted' }, 'Konu: '), r.subject) : null,
+        h('pre', { class: 'message-body' }, r.body),
+        item.channel === 'Sms' && r.length > 160 ? h('p', { class: 'hint' }, `${r.length} karakter: SMS birden çok parça olarak gönderilir.`) : null);
+      preview.hidden = false;
+    } catch (ex) { err.show(ex.message); }
+  }) }, 'Önizle');
+
+  const save = h('button', { class: 'btn btn-primary', type: 'button', onClick: () => busy(save, async () => {
+    err.hide();
+    try {
+      await api(tenantPath(`/notification-templates/${item.kind}/${item.channel}`), { method: 'PUT',
+        body: { subject: subject?.value ?? null, body: text.value } });
+      toast('Şablon kaydedildi.', 'success');
+      modal.close();
+      onSaved();
+    } catch (ex) { err.show(ex.message); }
+  }) }, 'Kaydet');
+
+  const reset = item.custom ? h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => busy(reset, async () => {
+    try {
+      await api(tenantPath(`/notification-templates/${item.kind}/${item.channel}`), { method: 'DELETE' });
+      toast('Varsayılan şablona dönüldü.', 'success');
+      modal.close();
+      onSaved();
+    } catch (ex) { err.show(ex.message); }
+  }) }, 'Varsayılana dön') : null;
+
+  const modal = openModal({
+    title: `${KIND[item.kind] ?? item.kind} · ${CHANNEL[item.channel] ?? item.channel} şablonu`,
+    wide: true,
+    body: [
+      isEmail ? field('Konu', subject) : null,
+      field('Mesaj', text),
+      counter,
+      h('p', { class: 'hint' }, 'Değişken eklemek için tıklayın (imlecin olduğu yere eklenir):'),
+      chips,
+      err.el,
+      preview],
+    footer: [reset ? h('span', { class: 'spacer' }, reset) : null, previewBtn, save]
+  });
 }
 
 function showMessage(n) {

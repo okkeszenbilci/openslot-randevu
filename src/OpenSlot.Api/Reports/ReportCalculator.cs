@@ -31,14 +31,15 @@ public static class ReportCalculator
     public static bool Occupies(BookingStatus s) => s != BookingStatus.Cancelled;
 
     /// <summary>Kaynağın bir gündeki açık dakikası (kapalı dönemler düşülür).</summary>
-    public static long AvailableMinutes(ReportResource r, DateOnly day, IReadOnlyList<ReportTimeOff> timeOffs)
+    public static long AvailableMinutes(ReportResource r, DateOnly day, IReadOnlyList<ReportTimeOff> timeOffs,
+        IReadOnlyList<Engine.SpecialHourSlot>? special = null)
     {
         var dayStart = day.ToDateTime(TimeOnly.MinValue);
         var offs = timeOffs
             .Where(t => (t.ResourceId is null || t.ResourceId == r.Id) && t.Start < dayStart.AddDays(1) && t.End > dayStart)
             .ToList();
         long total = 0;
-        foreach (var h in r.Hours.Where(h => h.Day == day.DayOfWeek))
+        foreach (var h in Engine.WorkingDay.Intervals(r.Id, r.Hours, day, special ?? [])) // ÇAL-05: özel günler dahil
         {
             var from = day.ToDateTime(h.Start);
             var to = day.ToDateTime(h.End);
@@ -65,7 +66,8 @@ public static class ReportCalculator
     }
 
     /// <summary>Kaynağın bir gündeki doluluğu (dakika × birim).</summary>
-    public static Occupancy ForDay(ReportResource r, DateOnly day, IReadOnlyList<ReportBooking> bookings, IReadOnlyList<ReportTimeOff> timeOffs)
+    public static Occupancy ForDay(ReportResource r, DateOnly day, IReadOnlyList<ReportBooking> bookings, IReadOnlyList<ReportTimeOff> timeOffs,
+        IReadOnlyList<Engine.SpecialHourSlot>? special = null)
     {
         var dayStart = day.ToDateTime(TimeOnly.MinValue);
         var dayEnd = dayStart.AddDays(1);
@@ -77,7 +79,7 @@ public static class ReportCalculator
                 if (rid == r.Id)
                     booked += (long)(Min(b.End, dayEnd) - Max(b.Start, dayStart)).TotalMinutes * qty;
         }
-        return new Occupancy(AvailableMinutes(r, day, timeOffs) * r.Capacity, booked);
+        return new Occupancy(AvailableMinutes(r, day, timeOffs, special) * r.Capacity, booked);
     }
 
     public static IEnumerable<DateOnly> Days(DateOnly from, DateOnly to)

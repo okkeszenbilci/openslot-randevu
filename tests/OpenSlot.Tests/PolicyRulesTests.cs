@@ -163,7 +163,16 @@ public class StatusChangeTests
         Assert.NotNull(BookingEngine.CheckStatusChange(BookingStatus.Cancelled, BookingStatus.Completed, Start, Start.AddHours(1)));
     }
 
+    [Fact]
+    public void Onay_bekleyen_talep_once_onaylanmali()
+    {
+        Assert.Contains("onaylanmalı", BookingEngine.CheckStatusChange(BookingStatus.Pending, BookingStatus.Completed, Start, Start.AddHours(1)));
+        Assert.True(BookingEngine.IsActiveStatus(BookingStatus.Pending));
+        Assert.False(BookingEngine.IsActiveStatus(BookingStatus.Cancelled));
+    }
+
     [Theory]
+    [InlineData(BookingStatus.Pending)]    // onay bekleyene geri dönülmez
     [InlineData(BookingStatus.Confirmed)]  // geri alma kapasiteyi aşabilir
     [InlineData(BookingStatus.Cancelled)]  // iptal ayrı uç noktadan
     public void Yalnizca_tamamlandi_veya_gelmedi_hedeflenebilir(BookingStatus target)

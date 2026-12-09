@@ -103,7 +103,8 @@ public static class IntegrationEndpoints
             };
             db.Webhooks.Add(hook);
             await db.SaveChangesAsync();
-            return Results.Created($"webhooks/{hook.Id}", new { hook.Id });
+            // ENT-03: imza anahtarı yalnızca burada (ve yenilenirken) gösterilir.
+            return Results.Created($"webhooks/{hook.Id}", new { hook.Id, hook.Secret });
         }).WithTags("Entegrasyon").RequireTenantRole(UserRole.Owner);
 
         t.MapPut("/webhooks/{id:int}", async (int id, WebhookDto dto, HttpContext http, OpenSlotDbContext db, IOptions<WebhookOptions> options) =>
@@ -123,6 +124,15 @@ public static class IntegrationEndpoints
             await db.Webhooks.Where(w => w.Id == id && w.TenantId == http.TenantId()).ExecuteDeleteAsync() == 1
                 ? Results.NoContent() : Results.NotFound(new { error = "Webhook bulunamadı." }))
             .WithTags("Entegrasyon").RequireTenantRole(UserRole.Owner);
+
+        // ENT-03: imza anahtarını yenile (sızdıysa). Eski anahtarla imzalı bekleyen gönderim kalmaz: imza gönderim anında atılır.
+        t.MapPost("/webhooks/{id:int}/rotate-secret", async (int id, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var secret = WebhookSignature.NewSecret();
+            var n = await db.Webhooks.Where(w => w.Id == id && w.TenantId == http.TenantId())
+                .ExecuteUpdateAsync(s => s.SetProperty(w => w.Secret, secret));
+            return n == 1 ? Results.Ok(new { secret }) : Results.NotFound(new { error = "Webhook bulunamadı." });
+        }).WithTags("Entegrasyon").RequireTenantRole(UserRole.Owner);
 
         t.MapPost("/webhooks/{id:int}/test", async (int id, HttpContext http, OpenSlotDbContext db, WebhookOutbox outbox) =>
         {
@@ -144,7 +154,7 @@ public static class IntegrationEndpoints
                 .Select(d => new
                 {
                     d.Id, d.WebhookId, Url = d.Webhook!.Url, d.Event, Status = d.Status.ToString(), d.Attempts,
-                    d.ResponseStatus, d.DurationMs, d.LastError, d.CreatedAt, d.SentAt, d.Payload
+                    d.ResponseStatus, d.DurationMs, d.LastError, d.CreatedAt, d.SentAt, d.Payload, d.NextAttemptAt
                 }).ToListAsync());
         }).WithTags("Entegrasyon").RequireTenantRole(UserRole.Owner);
 

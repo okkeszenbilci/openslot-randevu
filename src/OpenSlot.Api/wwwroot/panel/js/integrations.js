@@ -1,4 +1,5 @@
-// Ayarlar → Entegrasyon: API anahtarları (ENT-01) ve webhook'lar (ENT-02). Yalnızca işletme sahibi.
+// Ayarlar → Entegrasyon: API anahtarları (ENT-01), webhook'lar (ENT-02) ve HMAC imzası / yeniden deneme (ENT-03).
+// Yalnızca işletme sahibi.
 import { api, tenantPath, qs } from './api.js';
 import { h, replace, field, errorBox, busy, openModal, toast, confirmButton } from './dom.js';
 import { fmtUtc } from './time.js';
@@ -39,8 +40,10 @@ export async function renderIntegrations(body) {
       h('div', { class: 'page-head' }, h('h2', {}, "Webhook'lar"),
         h('button', { class: 'btn btn-primary', type: 'button', onClick: () => openWebhookForm(options, null, loadAll) }, '+ Webhook')),
       h('p', { class: 'hint' },
-        'Seçilen olaylarda adresinize JSON gövdeli bir POST isteği gönderilir (başlıklar: X-OpenSlot-Event, X-OpenSlot-Delivery). ',
-        '2xx dışındaki yanıtlar "Başarısız" sayılır ve aşağıdan elle yeniden gönderilebilir.'),
+        'Seçilen olaylarda adresinize JSON gövdeli bir POST isteği gönderilir (başlıklar: X-OpenSlot-Event, X-OpenSlot-Delivery, X-OpenSlot-Signature). ',
+        'İstek, webhook\'a özel gizli anahtarla HMAC-SHA256 imzalanır: t=<zaman>,v1=HMAC("<zaman>.<gövde>"). ',
+        'Ağ hatası, zaman aşımı, 5xx, 408 ve 429 yanıtlarında 1 dk, 5 dk, 30 dk, 2 sa ve 6 sa sonra otomatik yeniden denenir; ',
+        'diğer 4xx yanıtlar ve deneme hakkı bitenler "Başarısız" olur ve aşağıdan elle yeniden gönderilebilir.'),
       location.hostname === 'localhost'
         ? h('p', { class: 'callout' }, h('strong', {}, 'Yerel demo: '),
           'örnek alıcı adresi http://localhost:8080/demo/webhook-inbox — gelenler ',
@@ -100,6 +103,14 @@ export async function renderIntegrations(body) {
               } catch (ex) { toast(ex.message, 'error'); }
             }) }, 'Test gönder'),
             h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openWebhookForm(options, w, loadAll) }, 'Düzenle'),
+            confirmButton('Anahtarı yenile', 'Eski anahtar geçersiz olur — yenile', async b => {
+              await busy(b, async () => {
+                try {
+                  const res = await api(tenantPath(`/webhooks/${w.id}/rotate-secret`), { method: 'POST' });
+                  showSecretOnce(res.secret, w.url);
+                } catch (ex) { toast(ex.message, 'error'); }
+              });
+            }, 'btn-ghost btn-sm'),
             confirmButton('Sil', 'Emin misiniz?', async b => {
               await busy(b, async () => {
                 try {
@@ -135,7 +146,9 @@ export async function renderIntegrations(body) {
             h('td', { class: 'nowrap' }, fmtUtc(d.sentAt ?? d.createdAt)),
             h('td', {}, h('code', {}, d.event)),
             h('td', { class: 'url-cell' }, d.url),
-            h('td', {}, h('span', { class: `chip ${DELIVERY[d.status]?.cls ?? ''}`, title: d.lastError ?? null }, DELIVERY[d.status]?.label ?? d.status)),
+            h('td', {}, h('span', { class: `chip ${DELIVERY[d.status]?.cls ?? ''}`, title: d.lastError ?? null }, DELIVERY[d.status]?.label ?? d.status),
+              d.status === 'Pending' && d.attempts > 0
+                ? h('span', { class: 'sub' }, `${d.attempts}. deneme başarısız · sıradaki ${fmtUtc(d.nextAttemptAt)}`) : null),
             h('td', {}, d.responseStatus != null ? String(d.responseStatus) : '—'),
             h('td', { class: 'nowrap' }, d.durationMs != null ? `${d.durationMs} ms` : '—'),
             h('td', {}, h('div', { class: 'row-actions' }, retry)));
@@ -209,10 +222,11 @@ function openWebhookForm(options, hook, onSaved) {
     err.hide();
     try {
       const body = { url: url.value, events: checkedValues(events), isActive: active.checked };
-      await api(tenantPath(hook ? `/webhooks/${hook.id}` : '/webhooks'), { method: hook ? 'PUT' : 'POST', body });
+      const res = await api(tenantPath(hook ? `/webhooks/${hook.id}` : '/webhooks'), { method: hook ? 'PUT' : 'POST', body });
       modal.close();
       toast(hook ? 'Webhook güncellendi.' : 'Webhook eklendi. "Test gönder" ile adresi deneyebilirsiniz.', 'success');
       onSaved();
+      if (!hook && res?.secret) showSecretOnce(res.secret, body.url);
     } catch (ex) { err.show(ex.message); }
   }));
   const modal = openModal({
@@ -223,6 +237,28 @@ function openWebhookForm(options, hook, onSaved) {
     footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Vazgeç'), save]
   });
   url.focus();
+}
+
+/** ENT-03: imza anahtarı yalnızca oluşturulurken / yenilenirken gösterilir. */
+function showSecretOnce(secret, url) {
+  const input = h('input', { type: 'text', id: 'webhook-secret', readonly: true, value: secret, class: 'mono' });
+  const copy = h('button', { class: 'btn btn-primary btn-sm', type: 'button' }, 'Kopyala');
+  copy.addEventListener('click', async () => {
+    input.select();
+    try { await navigator.clipboard.writeText(secret); } catch { document.execCommand?.('copy'); }
+    copy.textContent = 'Kopyalandı ✓';
+  });
+  const modal = openModal({
+    title: 'Webhook imza anahtarı',
+    body: [
+      h('p', { class: 'callout callout-danger' }, h('strong', {}, 'Anahtarı şimdi kopyalayın. '),
+        'Bu pencere kapandıktan sonra panelde bir daha gösterilmez; gerekirse "Anahtarı yenile" ile yenisini alırsınız.'),
+      h('div', { class: 'field' }, h('label', { for: 'webhook-secret' }, url), h('div', { class: 'key-row' }, input, copy)),
+      h('p', { class: 'hint' }, 'Alıcı tarafta doğrulama: X-OpenSlot-Signature başlığındaki t ve v1 değerlerini alın; ',
+        'HMAC-SHA256(anahtar, t + "." + ham gövde) sonucunun onaltılık hali v1 ile aynı olmalı ve t 5 dakikadan eski olmamalı.')],
+    footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Kopyaladım, kapat')]
+  });
+  input.select();
 }
 
 function showDelivery(d, eventLabel) {
@@ -237,7 +273,8 @@ function showDelivery(d, eventLabel) {
         [h('dt', {}, 'Durum'), h('dd', {}, `${DELIVERY[d.status]?.label ?? d.status} · ${d.attempts} deneme`)],
         d.responseStatus != null ? [h('dt', {}, 'Yanıt'), h('dd', {}, `HTTP ${d.responseStatus} · ${d.durationMs} ms`)] : null,
         [h('dt', {}, 'Oluşturuldu'), h('dd', {}, fmtUtc(d.createdAt))],
-        d.sentAt ? [h('dt', {}, 'Gönderildi'), h('dd', {}, fmtUtc(d.sentAt))] : null,
+        d.sentAt ? [h('dt', {}, d.status === 'Sent' ? 'Gönderildi' : 'Son deneme'), h('dd', {}, fmtUtc(d.sentAt))] : null,
+        d.status === 'Pending' && d.attempts > 0 ? [h('dt', {}, 'Sıradaki deneme'), h('dd', {}, fmtUtc(d.nextAttemptAt))] : null,
         d.lastError ? [h('dt', {}, 'Hata'), h('dd', { class: 'error-text' }, d.lastError)] : null),
       h('pre', { class: 'message-body' }, pretty)],
     footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Kapat')]

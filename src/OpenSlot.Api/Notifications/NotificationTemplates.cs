@@ -15,8 +15,8 @@ public record NotificationData(
     string? Address);
 
 /// <summary>
-/// Bildirim metinleri. Değişkenler BİL-04'teki adlandırmayla ({ad}, {saat}, {hizmet} ...) yazıldı;
-/// işletmenin şablonları düzenleyebilmesi (BİL-04) ileride eklendiğinde bu sabit şablonlar varsayılan olur.
+/// Bildirim metinleri. Buradaki sabit şablonlar varsayılandır; işletme her tür × kanal için kendi metnini
+/// yazabilir (BİL-04, NotificationTemplateOverrides tablosu). Değişkenler: {ad}, {saat}, {hizmet} ...
 /// Saf fonksiyon: birim testi kolay.
 /// </summary>
 public static class NotificationTemplates
@@ -50,19 +50,83 @@ public static class NotificationTemplates
             "Merhaba {ad},\n\n{isletme} rezervasyonunuzun saati değiştirildi. Güncel bilgiler:\n\n" +
             "Hizmet: {hizmet}\nTarih: {tarih}\nSaat: {saat}{kaynak}\nRezervasyon kodu: {kod} (değişmedi)" + EmailFooter),
 
+        [(NotificationKind.BookingPending, NotificationChannelKind.Email)] = (
+            "Talebiniz alındı, onay bekleniyor · {isletme}",
+            "Merhaba {ad},\n\n{isletme} için rezervasyon talebiniz alındı. İşletme onayladığında size ayrıca bilgi verilecek; " +
+            "o zamana kadar saatiniz sizin için ayrılmıştır.\n\n" +
+            "Hizmet: {hizmet}\nTarih: {tarih}\nSaat: {saat}{kaynak}\nRezervasyon kodu: {kod}" + EmailFooter),
+
+        [(NotificationKind.WaitlistSlotOpened, NotificationChannelKind.Email)] = (
+            "{tarih} için yer açıldı · {isletme}",
+            "Merhaba {ad},\n\nBekleme listesine yazıldığınız {tarih} günü için {hizmet} randevusunda yer açıldı " +
+            "(ilk boş saat: {baslangic}).\n\nYer sizin için ayrılmadı: ilk rezervasyon yapan alır. " +
+            "Web sitemizden hemen rezervasyon yapabilirsiniz.{iletisim}\n\n{isletme}"),
+
         [(NotificationKind.BookingCreated, NotificationChannelKind.Sms)] = (null,
             "{isletme}: Sayın {ad}, {tarih} {baslangic} {hizmet} rezervasyonunuz alındı. Kod: {kod}"),
         [(NotificationKind.Reminder, NotificationChannelKind.Sms)] = (null,
             "{isletme}: Hatırlatma - {tarih} {baslangic} {hizmet} rezervasyonunuz var. Kod: {kod}"),
         [(NotificationKind.BookingCancelled, NotificationChannelKind.Sms)] = (null,
             "{isletme}: {tarih} {baslangic} {hizmet} rezervasyonunuz iptal edildi. Kod: {kod}"),
+        [(NotificationKind.BookingPending, NotificationChannelKind.Sms)] = (null,
+            "{isletme}: Sayın {ad}, {tarih} {baslangic} {hizmet} talebiniz alındı, onay bekleniyor. Kod: {kod}"),
+        [(NotificationKind.WaitlistSlotOpened, NotificationChannelKind.Sms)] = (null,
+            "{isletme}: {tarih} {hizmet} için yer açıldı (ilk boş saat {baslangic}). İlk rezervasyon yapan alır."),
         [(NotificationKind.BookingRescheduled, NotificationChannelKind.Sms)] = (null,
             "{isletme}: {hizmet} rezervasyonunuzun yeni saati {tarih} {baslangic}. Kod: {kod}"),
     };
 
-    public static (string? Subject, string Body) Render(NotificationKind kind, NotificationChannelKind channel, NotificationData d)
+    /// <summary>BİL-04: şablonda kullanılabilecek değişkenler ve açıklamaları (panelde gösterilir).</summary>
+    public static readonly IReadOnlyList<(string Key, string Description)> Placeholders =
+    [
+        ("{ad}", "Müşterinin adı"),
+        ("{isletme}", "İşletme adı"),
+        ("{hizmet}", "Hizmet adı"),
+        ("{tarih}", "Tarih (8 Aralık 2026 Salı)"),
+        ("{baslangic}", "Başlangıç saati (14:30)"),
+        ("{saat}", "Saat aralığı (14:30 – 15:00)"),
+        ("{kod}", "Rezervasyon kodu"),
+        ("{kaynak}", "Yer / görevli satırı (varsa)"),
+        ("{iletisim}", "İşletmenin iletişim satırı (varsa)"),
+    ];
+
+    public const int MaxSubjectLength = 200;
+    public const int MaxEmailBodyLength = 4000;
+    /// <summary>SMS: 3 parçalı (Türkçe karakterle ~200, değişkenler dolunca uzar) üst sınırı.</summary>
+    public const int MaxSmsBodyLength = 480;
+
+    public static (string? Subject, string Body) Default(NotificationKind kind, NotificationChannelKind channel) =>
+        Templates[(kind, BaseChannel(channel))];
+
+    /// <summary>WhatsApp'ın ayrı varsayılan metni yok: kısa SMS metni kullanılır (işletme kendi şablonunu yazabilir).</summary>
+    private static NotificationChannelKind BaseChannel(NotificationChannelKind c) =>
+        c == NotificationChannelKind.WhatsApp ? NotificationChannelKind.Sms : c;
+
+    private static readonly System.Text.RegularExpressions.Regex PlaceholderPattern = new(@"\{[^{}\s]{1,30}\}");
+
+    /// <summary>BİL-04: işletmenin yazdığı şablonu doğrular. Bilinmeyen değişken (yazım hatası) reddedilir.</summary>
+    public static string? Validate(NotificationChannelKind channel, string? subject, string? body)
     {
-        var (subject, body) = Templates[(kind, channel)];
+        if (string.IsNullOrWhiteSpace(body)) return "Mesaj metni boş olamaz.";
+        var max = channel == NotificationChannelKind.Email ? MaxEmailBodyLength : MaxSmsBodyLength;
+        if (body.Trim().Length > max) return $"Mesaj metni en fazla {max} karakter olabilir.";
+        if (channel == NotificationChannelKind.Email)
+        {
+            if (string.IsNullOrWhiteSpace(subject)) return "E-posta konusu boş olamaz.";
+            if (subject.Trim().Length > MaxSubjectLength) return $"Konu en fazla {MaxSubjectLength} karakter olabilir.";
+            if (subject.Contains('\n') || subject.Contains('\r')) return "Konu tek satır olmalı.";
+        }
+        var known = Placeholders.Select(p => p.Key).ToHashSet();
+        var unknown = PlaceholderPattern.Matches($"{subject} {body}").Select(m => m.Value).Where(v => !known.Contains(v)).Distinct().ToList();
+        return unknown.Count > 0 ? $"Bilinmeyen değişken: {string.Join(", ", unknown)}. Kullanılabilenler: {string.Join(" ", known)}" : null;
+    }
+
+    /// <param name="custom">BİL-04: işletmenin bu tür × kanal için yazdığı şablon; yoksa varsayılan kullanılır.</param>
+    public static (string? Subject, string Body) Render(NotificationKind kind, NotificationChannelKind channel, NotificationData d,
+        (string? Subject, string Body)? custom = null)
+    {
+        var (subject, body) = custom ?? Templates[(kind, BaseChannel(channel))];
+        if (channel != NotificationChannelKind.Email) subject = null;
         var contact = string.Join(" · ", new[] { d.ContactPhone, d.Address }.Where(x => !string.IsNullOrWhiteSpace(x)));
         var values = new Dictionary<string, string>
         {
@@ -76,7 +140,9 @@ public static class NotificationTemplates
             ["{kaynak}"] = d.Resources.Count > 0 ? $"\nYer / görevli: {string.Join(", ", d.Resources)}" : "",
             ["{iletisim}"] = contact.Length > 0 ? $"\nİletişim: {contact}" : "",
         };
-        return (subject is null ? null : Fill(subject, values), Fill(body, values));
+        // Konu başlığa yazılır: değerlerden (ör. müşteri adı) satır sonu gelse bile tek satıra indirilir.
+        var filledSubject = subject is null ? null : string.Join(' ', Fill(subject, values).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)).Trim();
+        return (filledSubject, Fill(body, values));
     }
 
     private static string Fill(string template, Dictionary<string, string> values)

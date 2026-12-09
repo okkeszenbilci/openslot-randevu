@@ -1,5 +1,7 @@
 /* OpenSlot yönetim paneli — canlı ve renkli tema.
    Metin/arka plan kontrastları WCAG 2.1 AA (≥ 4.5:1) hedeflenerek seçildi. */
+/* Bileşen stilleri (ör. .btn { display: inline-flex }) hidden özniteliğini ezmesin. */
+[hidden] { display: none !important; }
 :root {
   --bg: #f6f4ff;
   --surface: #ffffff;
@@ -28,6 +30,7 @@
   --st-confirmed-bg: #ede4ff;  --st-confirmed-fg: #4c1d95;  --st-confirmed-bd: #7c3aed;
   --st-completed-bg: #dcfce7;  --st-completed-fg: #14532d;  --st-completed-bd: #16a34a;
   --st-noshow-bg:    #ffedd5;  --st-noshow-fg:    #7c2d12;  --st-noshow-bd:    #f97316;
+  --st-pending-bg:   #fef9c3;  --st-pending-fg:   #713f12;  --st-pending-bd:   #ca8a04;
   --st-cancelled-bg: #f1f0f5;  --st-cancelled-fg: #5f5a7d;  --st-cancelled-bd: #b4aecb;
 
   --radius: 12px;
@@ -273,6 +276,7 @@ details.more summary { cursor: pointer; font-weight: 700; color: var(--primary-d
 .st-confirmed { background: var(--st-confirmed-bg); color: var(--st-confirmed-fg); border-color: var(--st-confirmed-bd); }
 .st-completed { background: var(--st-completed-bg); color: var(--st-completed-fg); border-color: var(--st-completed-bd); }
 .st-noshow    { background: var(--st-noshow-bg);    color: var(--st-noshow-fg);    border-color: var(--st-noshow-bd); }
+.st-pending   { background: var(--st-pending-bg);   color: var(--st-pending-fg);   border-color: var(--st-pending-bd); border-style: dashed; }
 .st-cancelled { background: var(--st-cancelled-bg); color: var(--st-cancelled-fg); border-color: var(--st-cancelled-bd); text-decoration: line-through; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 1rem; list-style: none; padding: 0; margin: 0 0 .85rem; font-size: .85rem; color: var(--muted); }
@@ -500,3 +504,42 @@ details.more summary { cursor: pointer; font-weight: 700; color: var(--primary-d
 .today-list.compact .today-item { padding: .4rem .6rem; }
 .today-list.compact .today-time strong { font-size: .95rem; }
 .callout .today-list { margin-top: .6rem; }
+
+/* MÜŞ-03/04: müşteri notu ve engelleme */
+.chip-blocked { background: #fff1f1; color: #9b1c1c; border-color: #f5b5b5; margin-left: .4rem; }
+.note-form { display: flex; flex-direction: column; gap: .5rem; margin-top: 1rem; }
+.note-form textarea { width: 100%; resize: vertical; }
+.note-form .btn { align-self: flex-start; }
+.block-details { margin-top: 1.25rem; border-top: 1px solid var(--border); padding-top: .75rem; }
+.block-details summary { cursor: pointer; color: var(--danger); font-weight: 600; }
+.block-details .inline-form { margin-top: .75rem; align-items: flex-end; }
+.callout-danger p { margin: .25rem 0; }
+
+/* KAY-05: kaynak fotoğrafı */
+.resource-name { display: flex; align-items: center; gap: .6rem; }
+.resource-thumb { width: 36px; height: 36px; border-radius: 10px; object-fit: cover; flex: none; background: var(--border); }
+.photo-field { display: flex; gap: 1rem; align-items: flex-end; }
+.photo-field > :first-child { flex: 1; }
+.resource-photo-preview { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; border: 1px solid var(--border); }
+.resource-photo-preview[hidden] { display: none; }
+
+/* BİL-04: mesaj şablonları */
+.template-snippet { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted, #6b6785); }
+.template-body { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; resize: vertical; }
+.placeholder-chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .75rem; }
+.chip-btn { cursor: pointer; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.chip-btn:hover, .chip-btn:focus-visible { border-color: var(--border-strong); background: var(--border); }
+.template-preview { margin-top: 1rem; border-top: 1px solid var(--border); padding-top: .75rem; }
+.template-preview[hidden] { display: none; }
+
+/* ÇAL-05: özel günler */
+.special-ranges { display: grid; gap: .4rem; margin-bottom: .6rem; }
+.special-range { display: flex; align-items: center; gap: .5rem; }
+.special-range input { width: auto; }
+
+/* HİZ-07: onay bekleyen talepler */
+.callout-pending { border-color: var(--st-pending-bd); background: var(--st-pending-bg); }
+
+/* KVK-04/05 */
+.form-actions { display: flex; gap: .5rem; justify-content: flex-end; flex-wrap: wrap; margin-top: .75rem; }
+tr.is-warning td { background: #fff7e0; }

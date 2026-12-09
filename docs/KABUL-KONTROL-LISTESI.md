@@ -171,6 +171,22 @@ Zorunlu değildir ama sürüm 1.0'da tamamlanmıştır. Kısaca denenebilir:
 - ENT-01/02: API anahtarı ve webhook.
 - KVK-02/03: rıza kaydı, anonimleştirme.
 
+Sürüm 1.0'a son eklenen "Gelecek" maddeleri:
+
+| Madde | Elle doğrulama | Sonuç |
+|---|---|---|
+| RAP-04 | Raporlar → "CSV indir": dosya Excel'de Türkçe karakterlerle açılır. | ☐ |
+| MÜŞ-03/04 | Müşteri kartına not yazılır; engellenen müşterinin telefonuyla widget'tan rezervasyon reddedilir, personel ekleyebilir. | ☐ |
+| KAY-05 | Kaynağa fotoğraf adresi verilir; widget'ta kaynak seçiminde görünür. | ☐ |
+| BİL-04 | Bildirimler → Mesaj şablonları: metin değiştirilir, önizlenir, "Varsayılana dön" çalışır. | ☐ |
+| BİL-03 | Docker loglarında `WhatsApp (log)` satırları görünür; Netgsm/WhatsApp Cloud yalnızca ayarla açılır. | ☐ |
+| ENT-03 | Webhook gönderiminde `X-OpenSlot-Signature` başlığı var; alıcı 500 dönünce gönderim "yeniden denenecek" olur. | ☐ |
+| ÇAL-05 | Kaynaklar → Özel günler: 31 Aralık 09:00–13:00 eklenir; widget'ta o gün yalnızca öğleden önce saat çıkar. | ☐ |
+| HİZ-07 | Hizmette "Onay gerektirir" açılır; widget'tan gelen talep "Onay bekliyor" olur, Bugün ekranında görünür, onaylanır/reddedilir. | ☐ |
+| REZ-11 | Dolu gün widget'ta taralı görünür, bekleme listesine yazılınca iptal sonrası "yer açıldı" bildirimi gider. | ☐ |
+| KVK-04 | Ayarlar → KVKK ve denetim: saklama süresi seçilir, etkilenecek müşteri sayısı görünür, "Şimdi uygula" çalışır. | ☐ |
+| KVK-05 | Aynı ekranda yapılan değişiklikler, girişler ve personelin yetkisiz denemesi (403) listelenir. | ☐ |
+
 ## İmza
 
 | | Ad soyad | Tarih | İmza |

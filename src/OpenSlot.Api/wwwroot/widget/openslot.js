@@ -36,6 +36,14 @@
       nextMonth: 'Sonraki ay',
       noDaysInMonth: 'Bu ayda boş gün yok.',
       dayFull: 'dolu',
+      dayFullWaitlist: 'dolu, bekleme listesine yazılabilirsiniz',
+      fullDaysHint: 'Çizgili günler dolu: birine dokunup bekleme listesine yazılabilirsiniz.',
+      waitlistTitle: 'Bekleme listesi',
+      waitlistIntro: d => `${d} dolu. Bu gün için bir iptal olursa size mesaj göndereceğiz; ilk rezervasyon yapan alır.`,
+      waitlistJoin: 'Bekleme listesine yazıl',
+      waitlistDone: n => `Bekleme listesine yazıldınız${n > 1 ? ` (sırada ${n}. kişisiniz)` : ''}. Yer açılırsa size haber vereceğiz.`,
+      waitlistHasSlots: 'Bu gün için boş saat açıldı; hemen rezervasyon yapabilirsiniz.',
+      waitlistConsent: 'Aydınlatma metnini okudum; yer açıldığında bilgilendirilmem için verilerimin işlenmesine açık rıza veriyorum.',
       chooseTime: 'Saat seçin',
       morning: 'Sabah',
       afternoon: 'Öğleden sonra',
@@ -72,11 +80,15 @@
       find: 'Rezervasyonu bul',
       notFound: 'Bu kod ve telefonla eşleşen rezervasyon bulunamadı.',
       statusLabel: 'Durum',
-      status: { Confirmed: 'Onaylı', Cancelled: 'İptal edildi', Completed: 'Tamamlandı', NoShow: 'Gelinmedi' },
+      status: { Confirmed: 'Onaylı', Cancelled: 'İptal edildi', Completed: 'Tamamlandı', NoShow: 'Gelinmedi', Pending: 'Onay bekliyor' },
+      pendingTitle: 'Talebiniz alındı, işletmenin onayı bekleniyor',
+      pendingText: 'Saatiniz sizin için ayrıldı. İşletme onayladığında bilgilendirileceksiniz; durumu kodunuzla buradan da görebilirsiniz.',
+      approvalNote: 'Bu hizmet işletmenin onayıyla kesinleşir.',
       cancel: 'Rezervasyonu iptal et',
       cancelConfirm: 'Emin misiniz? İptal et',
       cancelled: 'Rezervasyonunuz iptal edildi.',
       tooLate: 'İptal süresi geçti. Lütfen işletmeyle iletişime geçin.',
+      blocked: 'Bu telefon numarasıyla çevrimiçi rezervasyon yapılamıyor. Lütfen işletmeyle iletişime geçin.',
       contact: 'İletişim',
       service: 'Hizmet',
       date: 'Tarih',
@@ -110,6 +122,14 @@
       nextMonth: 'Next month',
       noDaysInMonth: 'No available days this month.',
       dayFull: 'full',
+      dayFullWaitlist: 'full, you can join the waiting list',
+      fullDaysHint: 'Striped days are full: tap one to join the waiting list.',
+      waitlistTitle: 'Waiting list',
+      waitlistIntro: d => `${d} is full. If someone cancels, we will message you; the first to book gets the spot.`,
+      waitlistJoin: 'Join the waiting list',
+      waitlistDone: n => `You are on the waiting list${n > 1 ? ` (number ${n} in line)` : ''}. We will let you know if a spot opens.`,
+      waitlistHasSlots: 'A time has opened up for this day; you can book right away.',
+      waitlistConsent: 'I have read the privacy notice and consent to the processing of my data to be notified when a spot opens.',
       chooseTime: 'Choose a time',
       morning: 'Morning',
       afternoon: 'Afternoon',
@@ -146,11 +166,15 @@
       find: 'Find booking',
       notFound: 'No booking matches this code and phone number.',
       statusLabel: 'Status',
-      status: { Confirmed: 'Confirmed', Cancelled: 'Cancelled', Completed: 'Completed', NoShow: 'Missed' },
+      status: { Confirmed: 'Confirmed', Cancelled: 'Cancelled', Completed: 'Completed', NoShow: 'Missed', Pending: 'Awaiting approval' },
+      pendingTitle: 'Request received, awaiting approval',
+      pendingText: 'Your time is held for you. You will be notified once the business approves; you can also check the status here with your code.',
+      approvalNote: 'This service is confirmed after the business approves it.',
       cancel: 'Cancel booking',
       cancelConfirm: 'Are you sure? Cancel',
       cancelled: 'Your booking has been cancelled.',
       tooLate: 'The cancellation period has passed. Please contact the business.',
+      blocked: 'Online booking is not available for this phone number. Please contact the business.',
       contact: 'Contact',
       service: 'Service',
       date: 'Date',
@@ -226,6 +250,9 @@ button:disabled { cursor: not-allowed; }
 .card .meta { display: flex; flex-wrap: wrap; gap: .4rem; font-size: .8rem; margin-top: .4rem; }
 .card .meta > * { background: var(--os-tint); color: #2e2a4f; padding: .1rem .55rem; border-radius: 999px; font-weight: 700; }
 .card .desc { display: block; font-size: .85rem; color: #5f5a7d; margin-top: .3rem; }
+.card.has-photo { display: flex; align-items: center; gap: .85rem; }
+.card .photo { width: 56px; height: 56px; flex: none; border-radius: 12px; object-fit: cover; background: #f1f0f5; }
+.card-text { display: block; min-width: 0; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 48px; padding: .6rem 1.1rem; border-radius: 999px;
   border: 1.5px solid transparent; font-weight: 800; text-decoration: none; }
 .btn-primary { color: var(--os-on-primary); width: 100%; background: linear-gradient(125deg, var(--os-primary), var(--os-primary-2));
@@ -250,6 +277,8 @@ button:disabled { cursor: not-allowed; }
 .day:hover:not(:disabled) { background: var(--os-primary); color: var(--os-on-primary); border-color: transparent; transform: scale(1.06); }
 .day:disabled { background: transparent; color: #b4aecb; border-color: transparent; text-decoration: line-through; font-weight: 500; }
 .day.blank { visibility: hidden; }
+.day.full { background: repeating-linear-gradient(135deg, var(--os-tint) 0 4px, transparent 4px 8px); color: #6b6591; border-style: dashed; border-color: var(--os-line); font-weight: 600; }
+.small { font-size: .85em; }
 .day.today { box-shadow: inset 0 0 0 2px #f59e0b; }
 .group { margin-bottom: .95rem; }
 .group h3 { display: flex; align-items: center; gap: .4rem; font-size: .85rem; color: #2e2a4f; margin: 0 0 .45rem; font-weight: 800; }
@@ -503,6 +532,7 @@ textarea { min-height: 64px; resize: vertical; }
         time: () => this.viewTime(body),
         info: () => this.viewInfo(body),
         done: () => this.viewDone(body),
+        waitlist: () => this.viewWaitlist(body),
         manage: () => this.viewManage(body),
         // Askıdaki işletme: yeni rezervasyon yok, ama müşteri mevcut rezervasyonunu görüp iptal edebilir.
         suspended: () => add(body, h('div', { class: 'alert alert-info', role: 'status' }, t.suspended), this.contactInfo(),
@@ -588,8 +618,12 @@ textarea { min-height: 64px; resize: vertical; }
         h('button', { class: 'card', type: 'button', 'aria-pressed': String(this.state.resourceId == null), onClick: () => pick(null) },
           h('strong', {}, t.anyResource), h('span', { class: 'desc' }, t.anyResourceHint)),
         choice.resources.map(r => h('button', {
-          class: 'card', type: 'button', 'aria-pressed': String(this.state.resourceId === r.id), onClick: () => pick(r.id)
-        }, h('strong', {}, r.name), r.description ? h('span', { class: 'desc' }, r.description) : null))));
+          class: r.photoUrl ? 'card has-photo' : 'card', type: 'button', 'aria-pressed': String(this.state.resourceId === r.id), onClick: () => pick(r.id)
+        },
+          // KAY-05: fotoğraf süs amaçlıdır (ad zaten yazılı): alt boş. Yüklenemezse kaldırılır.
+          r.photoUrl ? h('img', { class: 'photo', src: r.photoUrl, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer',
+            onError: e => { e.target.remove(); } }) : null,
+          h('span', { class: 'card-text' }, h('strong', {}, r.name), r.description ? h('span', { class: 'desc' }, r.description) : null)))));
     }
 
     maxDate() {
@@ -664,6 +698,23 @@ textarea { min-height: 64px; resize: vertical; }
         }
         status.textContent = open.size ? '' : t.noDaysInMonth;
         if (!open.size && nextAllowed) add(status, ' ', h('button', { class: 'link', type: 'button', onClick: () => go(1) }, t.nextMonth + ' ›'));
+        // REZ-11: dolu günler tıklanabilir; bekleme listesine götürür (kaynak seçilmişse liste hizmet geneli içindir).
+        if (!this.cfg.waitlist) return;
+        this.api(`/services/${s.service.id}/full-days?from=${from}&to=${to}`).then(full => {
+          if (req !== this.dateReq || s.step !== 'date' || !full.length) return;
+          const set = new Set(full);
+          for (const b of buttons) {
+            if (!b.disabled || !b.dataset.inRange || !set.has(b.dataset.date)) continue;
+            // Klon: takvimin "saat seç" dinleyicisi taşınmaz.
+            const fb = b.cloneNode(true);
+            fb.disabled = false;
+            fb.classList.add('full');
+            fb.setAttribute('aria-label', `${this.fmtDate(b.dataset.date)} (${t.dayFullWaitlist})`);
+            fb.addEventListener('click', () => { s.date = fb.dataset.date; this.show('waitlist'); });
+            b.replaceWith(fb);
+          }
+          add(body, h('p', { class: 'muted small' }, t.fullDaysHint));
+        }).catch(() => { /* bekleme listesi isteğe bağlı */ });
       }).catch(ex => {
         if (req === this.dateReq) { status.className = 'alert alert-error'; status.textContent = ex.message; }
       });
@@ -749,7 +800,7 @@ textarea { min-height: 64px; resize: vertical; }
           s.booking = { ...booking, phone: phone.value.trim(), name: name.value.trim(), email: withEmail ? email.value.trim() || null : null };
           s.form = null;
           this.show('done');
-          this.announce(t.doneTitle);
+          this.announce(booking.status === 'Pending' ? t.pendingTitle : t.doneTitle);
         } catch (ex) {
           submit.disabled = false;
           submit.removeAttribute('aria-busy');
@@ -761,12 +812,13 @@ textarea { min-height: 64px; resize: vertical; }
             try { this.cfg = await this.api('/widget'); } catch { /* mevcut metinle devam */ }
             this.show('info', { info: t.noticeChanged });
           } else {
-            err.textContent = ex.message;
+            err.textContent = ex.data?.code === 'customer_blocked' ? t.blocked : ex.message;
             err.hidden = false;
           }
         }
       } },
         this.summary(),
+        s.service.requiresApproval ? h('p', { class: 'muted' }, t.approvalNote) : null,
         h('div', { class: 'field' }, h('label', { class: 'f', for: 'os-name' }, t.name), name),
         h('div', { class: 'field' }, h('label', { class: 'f', for: 'os-phone' }, t.phone), phone),
         withEmail ? h('div', { class: 'field' }, h('label', { class: 'f', for: 'os-email' }, t.email), email,
@@ -779,6 +831,59 @@ textarea { min-height: 64px; resize: vertical; }
       add(body, this.backBar(), this.title(t.yourInfo), formEl);
     }
 
+    // REZ-11: dolu güne bekleme listesi. Yer tutulmaz; iptal olursa bekleyenlerin hepsine bir kez mesaj gider.
+    viewWaitlist(body) {
+      const t = this.t;
+      const s = this.state;
+      const form = s.form || (s.form = { name: '', phone: '', email: '', note: '' });
+      const name = h('input', { type: 'text', id: 'os-wname', autocomplete: 'name', maxlength: 200, required: true, value: form.name });
+      const phone = h('input', { type: 'tel', id: 'os-wphone', autocomplete: 'tel', inputmode: 'tel', maxlength: 30, required: true, value: form.phone });
+      const withEmail = this.cfg.emailNotifications === true;
+      const email = h('input', { type: 'email', id: 'os-wemail', autocomplete: 'email', maxlength: 256, value: form.email ?? '' });
+      const consent = h('input', { type: 'checkbox', id: 'os-wconsent', required: true });
+      const err = h('div', { class: 'alert alert-error', role: 'alert', hidden: true });
+      const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, t.waitlistJoin);
+      const noticeText = this.cfg.privacyNotice || t.defaultNotice(this.cfg.name);
+      const box = h('div');
+      const formEl = h('form', { novalidate: true, onSubmit: async e => {
+        e.preventDefault();
+        err.hidden = true;
+        Object.assign(form, { name: name.value, phone: phone.value, email: email.value });
+        if (!name.value.trim() || !phone.value.trim()) { err.textContent = t.required; err.hidden = false; return; }
+        if (withEmail && email.value.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.value.trim())) { err.textContent = t.invalidEmail; err.hidden = false; return; }
+        if (!consent.checked) { err.textContent = t.consentRequired; err.hidden = false; consent.focus(); return; }
+        submit.disabled = true;
+        try {
+          const res = await this.api('/waitlist', { method: 'POST', body: {
+            serviceId: s.service.id, date: s.date, customerName: name.value.trim(), customerPhone: phone.value.trim(),
+            customerEmail: withEmail ? email.value.trim() || null : null, consentVersion: this.cfg.privacyNoticeVersion
+          } });
+          box.replaceChildren(h('div', { class: 'alert alert-ok', role: 'status' }, `✓ ${t.waitlistDone(res.waiting ?? 1)}`),
+            h('div', { class: 'actions' }, h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => this.restart() }, t.newBooking)));
+          this.announce(t.waitlistDone(res.waiting ?? 1));
+        } catch (ex) {
+          submit.disabled = false;
+          if (ex.data?.code === 'has_slots') { this.show('time', { info: t.waitlistHasSlots }); return; }
+          if (ex.data?.code === 'consent_required') { try { this.cfg = await this.api('/widget'); } catch { /* */ } }
+          err.textContent = ex.data?.code === 'customer_blocked' ? t.blocked : ex.data?.code === 'consent_required' ? t.noticeChanged : ex.message;
+          err.hidden = false;
+        }
+      } },
+        h('div', { class: 'field' }, h('label', { class: 'f', for: 'os-wname' }, t.name), name),
+        h('div', { class: 'field' }, h('label', { class: 'f', for: 'os-wphone' }, t.phone), phone),
+        withEmail ? h('div', { class: 'field' }, h('label', { class: 'f', for: 'os-wemail' }, t.email), email) : null,
+        h('div', { class: 'f', id: 'os-wnotice-title' }, t.privacyTitle),
+        h('div', { class: 'notice', tabindex: '0', role: 'region', 'aria-labelledby': 'os-wnotice-title' }, noticeText),
+        h('label', { class: 'check' }, consent, h('span', {}, t.waitlistConsent)),
+        err, submit);
+      box.append(formEl);
+      add(body,
+        h('div', { class: 'backbar' }, h('button', { class: 'back', type: 'button', onClick: () => this.show('date') }, `‹ ${t.back}`)),
+        this.title(t.waitlistTitle),
+        h('p', { class: 'muted' }, t.waitlistIntro(this.fmtDate(s.date))),
+        box);
+    }
+
     // 6) Onay: kod, özet, .ics, yönet/iptal
     viewDone(body) {
       const t = this.t;
@@ -786,7 +891,9 @@ textarea { min-height: 64px; resize: vertical; }
       const b = s.booking;
       const cancelNotice = s.service.cancelNoticeMinutes;
       add(body, 
-        h('div', { class: 'alert alert-ok', role: 'status' }, `✓ ${t.doneTitle}`),
+        b.status === 'Pending'
+          ? h('div', { class: 'alert alert-info', role: 'status' }, h('strong', {}, t.pendingTitle), h('br'), t.pendingText)
+          : h('div', { class: 'alert alert-ok', role: 'status' }, `✓ ${t.doneTitle}`),
         this.title(t.codeLabel),
         h('div', { class: 'code', 'aria-label': `${t.codeLabel}: ${b.code.split('').join(' ')}` }, b.code),
         h('p', { class: 'muted' }, t.codeHint),
@@ -884,7 +991,9 @@ textarea { min-height: 64px; resize: vertical; }
           b.resources.length ? [h('dt', {}, t.with), h('dd', {}, b.resources.join(', '))] : null,
           h('dt', {}, t.statusLabel), h('dd', {}, t.status[b.status] ?? b.status)));
 
-      if (b.status === 'Confirmed' && b.canCancel) {
+      const active = b.status === 'Confirmed' || b.status === 'Pending';
+      if (b.status === 'Pending') add(box, h('div', { class: 'alert alert-info' }, t.pendingText));
+      if (active && b.canCancel) {
         const cancel = h('button', { class: 'btn btn-danger', type: 'button' }, t.cancel);
         cancel.addEventListener('click', async () => {
           if (!cancel.dataset.confirm) { cancel.dataset.confirm = '1'; cancel.textContent = t.cancelConfirm; return; }
@@ -903,7 +1012,7 @@ textarea { min-height: 64px; resize: vertical; }
           ? h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => this.openReschedule(box, b, service, lookup) }, t.reschedule)
           : null;
         add(box, h('div', { class: 'actions' }, move, cancel));
-      } else if (b.status === 'Confirmed') {
+      } else if (active) {
         add(box, h('div', { class: 'alert alert-info' }, t.tooLate), this.contactInfo());
       }
       return box;

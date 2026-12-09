@@ -1,7 +1,8 @@
-// Raporlar: kaynak doluluğu (RAP-01), iptal ve gelmeme oranları (RAP-02), gün × saat yoğunluğu (RAP-03).
+// Raporlar: kaynak doluluğu (RAP-01), iptal ve gelmeme oranları (RAP-02), gün × saat yoğunluğu (RAP-03),
+// CSV dışa aktarım (RAP-04).
 // Grafikler saf HTML/CSS: boyutlar CSSOM ile atanır (CSP satır içi stile izin vermez).
-import { api, tenantPath, qs } from './api.js';
-import { h, replace, css } from './dom.js';
+import { api, tenantPath, qs, download } from './api.js';
+import { h, replace, css, toast } from './dom.js';
 import { today, addDays, fmtDate, DAY_SHORT, DAY_NAMES, pad } from './time.js';
 
 const pct = new Intl.NumberFormat('tr-TR', { style: 'percent', maximumFractionDigits: 0 });
@@ -17,6 +18,13 @@ const PRESETS = [
   ['lastMonth', 'Geçen ay', t => { const end = addDays(t.slice(0, 8) + '01', -1); return [end.slice(0, 8) + '01', end]; }],
   ['next14', 'Önümüzdeki 14 gün', t => [t, addDays(t, 13)]],
   ['custom', 'Özel aralık', null]
+];
+
+const EXPORTS = [
+  ['resources', 'Kaynak doluluğu'],
+  ['daily', 'Günlük doluluk'],
+  ['services', 'İptal ve gelmeme (hizmete göre)'],
+  ['bookings', 'Rezervasyon listesi']
 ];
 
 const view = { preset: 'last30', from: null, to: null, typeId: null };
@@ -43,8 +51,22 @@ export async function renderReports(main) {
     load();
   });
 
+  // RAP-04: seçili tarih aralığı için CSV (Excel'de doğrudan açılır).
+  const exportSel = h('select', { 'aria-label': 'CSV olarak indir' },
+    h('option', { value: '' }, '⬇ CSV indir…'),
+    EXPORTS.map(([k, l]) => h('option', { value: k }, l)));
+  exportSel.addEventListener('change', async () => {
+    const kind = exportSel.value;
+    if (!kind) return;
+    exportSel.disabled = true;
+    try { await download(tenantPath(`/reports/export${qs({ kind, from: view.from, to: view.to })}`)); }
+    catch (ex) { toast(ex.message, 'error'); }
+    finally { exportSel.value = ''; exportSel.disabled = false; }
+  });
+
   main.append(
-    h('div', { class: 'page-head' }, h('h1', {}, 'Raporlar'), h('div', { class: 'toolbar' }, preset, from, h('span', { class: 'muted' }, '–'), to)),
+    h('div', { class: 'page-head' }, h('h1', {}, 'Raporlar'),
+      h('div', { class: 'toolbar' }, preset, from, h('span', { class: 'muted' }, '–'), to, exportSel)),
     body);
 
   let req = 0;

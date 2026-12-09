@@ -74,6 +74,16 @@ public static class Validation
         return null;
     }
 
+    /// <summary>KAY-05 / İŞL-03: görsel adresi isteğe bağlı; verilirse https ve en fazla 500 karakter.</summary>
+    public static string? ValidateImageUrl(string? url, string label)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return null;
+        var u = url.Trim();
+        return u.Length > 500 || !Uri.TryCreate(u, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
+            ? $"{label} https:// ile başlayan geçerli bir adres olmalı (en fazla 500 karakter)."
+            : null;
+    }
+
     public static string? ValidateDescription(string? description) =>
         description?.Trim().Length > 1000 ? "Açıklama en fazla 1000 karakter olabilir." : null;
 
@@ -92,6 +102,24 @@ public static class Validation
         if (end <= start)
             return "Kapalı dönemin bitişi başlangıçtan sonra olmalı.";
         if (reason?.Trim().Length > 200)
+            return "Açıklama en fazla 200 karakter olabilir.";
+        return null;
+    }
+
+    /// <summary>ÇAL-05: özel gün aralıkları — en az bir aralık, her biri geçerli, birbiriyle çakışmayan.</summary>
+    public static string? ValidateSpecialHours(IReadOnlyList<TimeRangeDto>? intervals, string? note)
+    {
+        if (intervals is null || intervals.Count == 0)
+            return "En az bir çalışma aralığı girin. Günü tamamen kapatmak için kapalı dönem ekleyin.";
+        if (intervals.Count > 6)
+            return "Bir gün için en fazla 6 aralık girilebilir.";
+        if (intervals.Any(i => i.End <= i.Start))
+            return "Aralığın bitişi başlangıçtan sonra olmalı.";
+        var ordered = intervals.OrderBy(i => i.Start).ToList();
+        for (var i = 1; i < ordered.Count; i++)
+            if (ordered[i].Start < ordered[i - 1].End)
+                return "Aralıklar çakışıyor.";
+        if (note?.Trim().Length > 200)
             return "Açıklama en fazla 200 karakter olabilir.";
         return null;
     }
@@ -165,6 +193,8 @@ public static class Validation
             return reminderError;
         if (dto.MaxBookingsPerPhonePerDay is { } max && ValidateDailyLimit(max) is { } limitError)
             return limitError;
+        if (dto.DataRetentionMonths is { } months && ValidateRetentionMonths(months) is { } retentionError)
+            return retentionError;
         return ValidatePrivacyNotice(dto.PrivacyNotice);
     }
 
@@ -196,6 +226,10 @@ public static class Validation
     /// <summary>REZ-10: 0 = sınırsız.</summary>
     public static string? ValidateDailyLimit(int max) =>
         max is < 0 or > 50 ? "Günlük rezervasyon sınırı 0–50 arasında olmalı (0 = sınırsız)." : null;
+
+    /// <summary>KVK-04: 0 (kapalı) veya 6–120 ay. Çok kısa süre, ileri tarihli işlemleri ve muhasebeyi zorlaştırır.</summary>
+    public static string? ValidateRetentionMonths(int months) =>
+        months is 0 or (>= 6 and <= 120) ? null : "Saklama süresi 6–120 ay olmalı (0 = otomatik silme kapalı).";
 
     /// <summary>BİL-02: hatırlatma en fazla 7 gün önce; 0 = kapalı.</summary>
     public static string? ValidateReminderHours(int hours) =>

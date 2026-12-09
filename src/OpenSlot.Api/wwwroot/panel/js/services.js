@@ -50,6 +50,7 @@ function rulesSummary(s) {
   const parts = [];
   if (s.minNoticeMinutes) parts.push(`En az ${fmtDuration(s.minNoticeMinutes)} önce`);
   if (s.maxAdvanceDays) parts.push(`En fazla ${s.maxAdvanceDays} gün ileri`);
+  if (s.requiresApproval) parts.push('Onay gerektirir');
   if (s.cancelNoticeMinutes) parts.push(`İptal: ${fmtDuration(s.cancelNoticeMinutes)} öncesine kadar`);
   return parts.length ? h('span', { class: 'sub' }, parts.join(' · ')) : h('span', { class: 'muted' }, '—');
 }
@@ -69,6 +70,7 @@ function openServiceForm(ctx, service, onSaved) {
   const maxAdvance = num(service?.maxAdvanceDays, { min: 1, max: 3650, placeholder: 'Sınırsız' });
   const cancelNotice = num(service?.cancelNoticeMinutes ?? 0, { min: 0, max: 525600 });
   const active = h('input', { type: 'checkbox', checked: service?.isActive ?? true, disabled: ro });
+  const approval = h('input', { type: 'checkbox', checked: service?.requiresApproval ?? false, disabled: ro });
 
   // Gereksinimler: tür + miktar satırları.
   const reqBox = h('div');
@@ -103,7 +105,9 @@ function openServiceForm(ctx, service, onSaved) {
       h('div', { class: 'field-row-3' },
         field('En az önceden (dk)', minNotice, '0 = sınır yok. 120 = en az 2 saat önce.'),
         field('En fazla ileri (gün)', maxAdvance, 'Boş = sınır yok.'),
-        field('Müşteri iptali (dk önce)', cancelNotice, '0 = başlangıca kadar iptal edebilir.'))),
+        field('Müşteri iptali (dk önce)', cancelNotice, '0 = başlangıca kadar iptal edebilir.')),
+      h('label', { class: 'check' }, approval, 'Onay gerektirir'),
+      h('p', { class: 'hint' }, 'Açıksa widget\'tan gelen rezervasyonlar "Onay bekliyor" olarak oluşur ve saati tutar; siz onaylayınca kesinleşir. Panelden eklenenler doğrudan onaylıdır.')),
     editing ? h('label', { class: 'check' }, active, 'Aktif (pasif hizmet müşteriye listelenmez)') : null,
     err.el);
 
@@ -133,7 +137,8 @@ function openServiceForm(ctx, service, onSaved) {
       requirements,
       minNoticeMinutes: Number(minNotice.value || 0),
       maxAdvanceDays: maxAdvance.value === '' ? null : Number(maxAdvance.value),
-      cancelNoticeMinutes: Number(cancelNotice.value || 0)
+      cancelNoticeMinutes: Number(cancelNotice.value || 0),
+      requiresApproval: approval.checked
     };
     if (!body.name) return err.show('Hizmet adı zorunlu.');
     if (!(body.durationMinutes > 0) || !(body.slotStepMinutes > 0)) return err.show('Süre ve adım pozitif olmalı.');

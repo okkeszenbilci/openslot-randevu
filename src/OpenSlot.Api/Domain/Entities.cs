@@ -35,6 +35,9 @@ public class Tenant
     // REZ-10: kötüye kullanıma karşı aynı telefonun bir günde (widget'tan) yapabileceği rezervasyon sayısı. 0 = sınırsız.
     public int MaxBookingsPerPhonePerDay { get; set; }
 
+    // KVK-04: son rezervasyonundan bu kadar ay geçen müşteri otomatik anonimleştirilir. 0 = kapalı (elle).
+    public int DataRetentionMonths { get; set; }
+
     // İŞL-04: platform yöneticisi işletmeyi askıya alabilir; askıdaki işletme yeni rezervasyon kabul etmez.
     public DateTime? SuspendedAt { get; set; }
     public string? SuspensionReason { get; set; }
@@ -65,8 +68,10 @@ public class Resource
     public int ResourceTypeId { get; set; }
     public string Name { get; set; } = "";
 
-    // KAY-05: panelde ve widget'ta gösterilen açıklama; küçük SortOrder önce listelenir.
+    // KAY-05: panelde ve widget'ta gösterilen açıklama ve fotoğraf; küçük SortOrder önce listelenir.
     public string? Description { get; set; }
+    /// <summary>KAY-05: fotoğraf adresi (yalnızca https; dosya sunucuya yüklenmez, işletmenin sitesindeki görsel).</summary>
+    public string? PhotoUrl { get; set; }
     public int SortOrder { get; set; }
 
     /// <summary>Aynı anda kaç birim kullanılabilir. Doktor = 1, yoga salonu = 20, krampon = 10.</summary>
@@ -117,6 +122,9 @@ public class Service
 
     /// <summary>K10: Müşteri, başlangıca en az bu kadar dakika kala iptal edebilir (0 = her zaman). İşletme her zaman iptal edebilir.</summary>
     public int CancelNoticeMinutes { get; set; }
+
+    /// <summary>HİZ-07: müşteri (widget) rezervasyonu "Onay bekliyor" olarak oluşur; işletme onaylayınca kesinleşir.</summary>
+    public bool RequiresApproval { get; set; }
 
     public bool IsActive { get; set; } = true;
 
@@ -198,7 +206,9 @@ public enum BookingStatus
     Confirmed = 1,
     Cancelled = 2,
     Completed = 3,
-    NoShow = 4
+    NoShow = 4,
+    /// <summary>HİZ-07: onay gerektiren hizmette widget'tan gelen talep. Kapasiteyi tutar; işletme onaylar veya reddeder.</summary>
+    Pending = 5
 }
 
 public class Booking
@@ -226,6 +236,9 @@ public class Booking
 
     public BookingStatus Status { get; set; } = BookingStatus.Confirmed;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>HİZ-07: reddedilen talebin gerekçesi (yalnızca panelde görünür).</summary>
+    public string? CancelReason { get; set; }
 
     public Service? Service { get; set; }
     public List<BookingResource> Resources { get; set; } = new();
@@ -278,7 +291,45 @@ public class Customer
     /// <summary>KVK-03: kişisel verileri anonimleştirildiyse zamanı (UTC). İstatistik korunur.</summary>
     public DateTime? AnonymizedAt { get; set; }
 
+    /// <summary>MÜŞ-03: personel içi not (müşteri görmez).</summary>
+    public string? Note { get; set; }
+    /// <summary>MÜŞ-04: engellendiyse zamanı (UTC). Engelli müşteri widget'tan rezervasyon yapamaz; panelden yapılabilir.</summary>
+    public DateTime? BlockedAt { get; set; }
+    public string? BlockReason { get; set; }
+
     public List<Booking> Bookings { get; set; } = new();
+}
+
+/// <summary>
+/// ÇAL-05: belirli bir tarih için özel çalışma aralığı (ör. arife yarım gün, hafta sonu ek mesai).
+/// ResourceId null: işletme geneli, kaynakların normal saatlerini daraltır. Dolu: o kaynağın o günkü saatlerinin yerine geçer.
+/// Aynı (kaynak, tarih) için birden çok satır = birden çok aralık (öğle arası).
+/// </summary>
+public class SpecialHour
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int? ResourceId { get; set; }
+    public DateOnly Date { get; set; }
+    public TimeOnly StartTime { get; set; }
+    public TimeOnly EndTime { get; set; }
+    public string? Note { get; set; }
+
+    public Resource? Resource { get; set; }
+}
+
+/// <summary>
+/// BİL-04: işletmenin bir bildirim türü × kanal için yazdığı metin. Kayıt yoksa varsayılan şablon kullanılır.
+/// </summary>
+public class NotificationTemplateOverride
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public NotificationKind Kind { get; set; }
+    public NotificationChannelKind Channel { get; set; }
+    public string? Subject { get; set; }
+    public string Body { get; set; } = "";
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
 
 public enum NotificationKind
@@ -287,13 +338,54 @@ public enum NotificationKind
     BookingCancelled = 2,
     Reminder = 3,
     /// <summary>REZ-07: saat değişikliği. Bir rezervasyonda birden çok kez olabilir.</summary>
-    BookingRescheduled = 4
+    BookingRescheduled = 4,
+    /// <summary>HİZ-07: talep alındı, işletmenin onayı bekleniyor. Onaylanınca BookingCreated gider; reddedilince BookingCancelled.</summary>
+    BookingPending = 5,
+    /// <summary>REZ-11: bekleme listesindeki müşteriye "yer açıldı" (rezervasyona değil bekleme kaydına bağlı).</summary>
+    WaitlistSlotOpened = 6
+}
+
+public enum WaitlistStatus
+{
+    /// <summary>Yer açılmasını bekliyor.</summary>
+    Waiting = 1,
+    /// <summary>Yer açıldı mesajı gönderildi (bir kez; ilk rezervasyon yapan alır).</summary>
+    Notified = 2,
+    /// <summary>Müşteri o gün için rezervasyon yaptı.</summary>
+    Booked = 3
+}
+
+/// <summary>
+/// REZ-11: dolu bir gün için bekleme listesi. Bir iptal / ret / saat değişikliği o günde yer açarsa bekleyenlerin
+/// hepsine bir kez "yer açıldı" mesajı gider; ilk rezervasyon yapan alır (yer tutulmaz). Widget'tan KVKK onayıyla alınır.
+/// </summary>
+public class WaitlistEntry
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int ServiceId { get; set; }
+    public DateOnly Date { get; set; }
+    public string CustomerName { get; set; } = "";
+    public string CustomerPhone { get; set; } = "";
+    /// <summary>Telefonun yalnızca rakamlı son 10 hanesi (aynı kişi aynı güne iki kez yazılmasın).</summary>
+    public string PhoneKey { get; set; } = "";
+    public string? CustomerEmail { get; set; }
+    /// <summary>KVK-01: onaylanan aydınlatma metni sürümü ve IP.</summary>
+    public int ConsentVersion { get; set; }
+    public string? IpAddress { get; set; }
+    public WaitlistStatus Status { get; set; } = WaitlistStatus.Waiting;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? NotifiedAt { get; set; }
+
+    public Service? Service { get; set; }
 }
 
 public enum NotificationChannelKind
 {
     Email = 1,
-    Sms = 2
+    Sms = 2,
+    /// <summary>BİL-03: WhatsApp Business (Cloud API). Varsayılan metinleri SMS ile aynıdır.</summary>
+    WhatsApp = 3
 }
 
 public enum NotificationStatus
@@ -314,7 +406,9 @@ public class NotificationLog
 {
     public int Id { get; set; }
     public int TenantId { get; set; }
-    public int BookingId { get; set; }
+    /// <summary>Rezervasyon bildirimi; bekleme listesi mesajında boştur (<see cref="WaitlistEntryId"/> dolu).</summary>
+    public int? BookingId { get; set; }
+    public int? WaitlistEntryId { get; set; }
     public NotificationKind Kind { get; set; }
     public NotificationChannelKind Channel { get; set; }
 
@@ -331,6 +425,7 @@ public class NotificationLog
     public DateTime? SentAt { get; set; }
 
     public Booking? Booking { get; set; }
+    public WaitlistEntry? WaitlistEntry { get; set; }
 }
 
 /// <summary>
@@ -362,6 +457,11 @@ public class Webhook
     public string Url { get; set; } = "";
     /// <summary>Boşlukla ayrılmış olay adları, ör. "booking.created booking.cancelled".</summary>
     public string Events { get; set; } = "";
+    /// <summary>
+    /// ENT-03: HMAC imza anahtarı (whsec_…). İmza için düz hali gerekir; bu yüzden özeti değil kendisi saklanır
+    /// (API anahtarının aksine). Panelde yalnızca oluşturulurken ve yenilenirken bir kez gösterilir.
+    /// </summary>
+    public string Secret { get; set; } = Integrations.WebhookSignature.NewSecret();
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
@@ -390,4 +490,26 @@ public class WebhookDelivery
     public DateTime? SentAt { get; set; }
 
     public Webhook? Webhook { get; set; }
+}
+
+/// <summary>
+/// KVK-05: denetim kaydı. Panelden / API anahtarıyla yapılan her değişiklik (ve kişisel veri dışa aktarımı) kim, ne zaman,
+/// hangi IP'den bilgisiyle tutulur. İstek gövdesi saklanmaz (kişisel veri içermesin). İşletme silinse de kayıt kalır
+/// (yabancı anahtar yok). Kayıtlar yalnızca eklenir; uygulamada güncelleme / silme yolu yoktur.
+/// </summary>
+public class AuditLog
+{
+    public long Id { get; set; }
+    public int? TenantId { get; set; }
+    public int? UserId { get; set; }
+    public int? ApiKeyId { get; set; }
+    /// <summary>Kullanıcının e-postası, "API anahtarı #3" veya giriş denemesindeki e-posta.</summary>
+    public string Actor { get; set; } = "";
+    /// <summary>Uç nokta şablonu: "POST /api/t/{slug}/bookings/{id}/cancel".</summary>
+    public string Action { get; set; } = "";
+    public string Path { get; set; } = "";
+    public string? EntityId { get; set; }
+    public int StatusCode { get; set; }
+    public string? IpAddress { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

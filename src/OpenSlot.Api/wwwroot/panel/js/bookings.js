@@ -1,6 +1,6 @@
 // PAN-05: tarih, hizmet, kaynak, durum ve müşteriye göre filtrelenebilir rezervasyon listesi.
 import { api, tenantPath, qs } from './api.js';
-import { h, field } from './dom.js';
+import { h, field, replace, openModal, toast, busy, confirmButton } from './dom.js';
 import { parseLocal, fmtTime, fmtDate, addDays, today } from './time.js';
 import { openBookingDetail, openCreateBooking, statusChip, STATUS } from './booking-modals.js';
 
@@ -12,6 +12,12 @@ export function resetBookingFilters() {
 }
 
 export async function renderBookings(main, ctx) {
+  // "Bugün" ekranındaki "Tümünü listede gör" bağlantısı: #/rezervasyonlar?status=Pending (önümüzdeki 90 gün).
+  const params = new URLSearchParams(location.hash.split('?')[1] ?? '');
+  if (params.get('status') === 'Pending') {
+    Object.assign(filters, { from: today(), to: addDays(today(), 90), serviceId: '', resourceId: '', status: 'Pending', q: '' });
+    history.replaceState(null, '', '#/rezervasyonlar');
+  }
   if (!filters.from) Object.assign(filters, { from: today(), to: addDays(today(), 6) });
   const from = h('input', { type: 'date', value: filters.from, required: true });
   const to = h('input', { type: 'date', value: filters.to, required: true });
@@ -48,6 +54,7 @@ export async function renderBookings(main, ctx) {
     h('div', { class: 'page-head' },
       h('h1', {}, 'Rezervasyonlar'),
       h('div', { class: 'toolbar' },
+        h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => openWaitlist() }, 'Bekleme listesi'),
         h('button', { type: 'button', class: 'btn btn-primary', onClick: () => openCreateBooking(ctx, { date: filters.from }, load) }, '+ Yeni rezervasyon'))),
     form, summary, tableBox);
 
@@ -89,4 +96,47 @@ export async function renderBookings(main, ctx) {
   }
 
   await load();
+}
+
+// REZ-11: dolu günler için bekleme listesi. Yer açılınca (iptal, ret, saat değişikliği) bekleyenlere bir kez mesaj gider.
+const WAIT_STATUS = {
+  Waiting: { label: 'Bekliyor', cls: 'st-pending' },
+  Notified: { label: 'Haber verildi', cls: 'st-confirmed' },
+  Booked: { label: 'Rezervasyon yaptı', cls: 'st-completed' }
+};
+
+function openWaitlist() {
+  const box = h('div', { class: 'table-wrap', 'aria-busy': 'true' }, h('p', { class: 'muted' }, 'Yükleniyor…'));
+  async function load() {
+    try {
+      const rows = await api(tenantPath('/waitlist'));
+      replace(box, rows.length ? h('table', { class: 'table' },
+        h('thead', {}, h('tr', {}, ['Tarih', 'Hizmet', 'Müşteri', 'Durum', ''].map(t => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, rows.map(w => h('tr', {},
+          h('td', { class: 'nowrap' }, fmtDate(w.date)),
+          h('td', {}, w.serviceName),
+          h('td', {}, w.customerName, h('span', { class: 'sub' },
+            h('a', { href: `tel:${w.customerPhone.replace(/[^\d+]/g, '')}` }, w.customerPhone), w.customerEmail ? ` · ${w.customerEmail}` : '')),
+          h('td', {}, h('span', { class: `chip ${WAIT_STATUS[w.status]?.cls ?? ''}` }, WAIT_STATUS[w.status]?.label ?? w.status)),
+          h('td', {}, h('div', { class: 'row-actions' }, confirmButton('Kaldır', 'Emin misiniz?', async btn => {
+            await busy(btn, async () => {
+              try {
+                await api(tenantPath(`/waitlist/${w.id}`), { method: 'DELETE' });
+                toast('Bekleme kaydı kaldırıldı.', 'success');
+                load();
+              } catch (ex) { toast(ex.message, 'error'); }
+            });
+          }, 'btn-ghost btn-sm')))))))
+        : h('p', { class: 'empty' }, 'Bekleyen kimse yok.'));
+    } catch (ex) {
+      replace(box, h('p', { class: 'form-error', role: 'alert' }, ex.message));
+    } finally { box.setAttribute('aria-busy', 'false'); }
+  }
+  const modal = openModal({
+    title: 'Bekleme listesi',
+    wide: true,
+    body: [h('p', { class: 'muted' }, 'Müşteriler widget\'ta dolu günlere bekleme listesi bırakır. O gün yer açılınca bekleyenlerin hepsine bir kez mesaj gider; ilk rezervasyon yapan alır. Rezervasyon yapan otomatik olarak "Rezervasyon yaptı" olur.'), box],
+    footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Kapat')]
+  });
+  load();
 }

@@ -70,6 +70,7 @@ public class IntegrationFeatureTests
     public void Yetki_ve_olay_listeleri_bos_degil()
     {
         Assert.Contains(ApiScopes.BookingsWrite, ApiScopes.All.Keys);
-        Assert.Equal(3, WebhookEvents.All.Count);
+        Assert.Equal(4, WebhookEvents.All.Count);
+        Assert.Contains(WebhookEvents.BookingConfirmed, WebhookEvents.All.Keys); // HİZ-07
     }
 }

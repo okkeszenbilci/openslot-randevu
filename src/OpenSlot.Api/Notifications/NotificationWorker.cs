@@ -40,7 +40,18 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<OpenSlotDbContext>();
         await EnqueueRemindersAsync(db, scope.ServiceProvider.GetRequiredService<NotificationOutbox>(), ct);
+        await CheckWaitlistsAsync(db, scope.ServiceProvider.GetRequiredService<WaitlistNotifier>(), ct);
         await SendDueAsync(db, scope.ServiceProvider.GetServices<INotificationChannel>().ToList(), ct);
+    }
+
+    /// <summary>REZ-11: bekleyen kaydı olan işletmelerde yer açıldı mı? (İptal anındaki kontrolün yedeği.)</summary>
+    private static async Task CheckWaitlistsAsync(OpenSlotDbContext db, WaitlistNotifier notifier, CancellationToken ct)
+    {
+        var tenantIds = await db.WaitlistEntries.AsNoTracking()
+            .Where(w => w.Status == WaitlistStatus.Waiting)
+            .Select(w => w.TenantId).Distinct().ToListAsync(ct);
+        foreach (var id in tenantIds)
+            await notifier.CheckTenantAsync(id, ct);
     }
 
     private async Task EnqueueRemindersAsync(OpenSlotDbContext db, NotificationOutbox outbox, CancellationToken ct)

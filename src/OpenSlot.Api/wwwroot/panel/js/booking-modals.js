@@ -5,6 +5,7 @@ import { parseLocal, toLocal, fmtTime, fmtDate, timeToMin, isPast, today } from 
 import { openCustomerCard } from './customers.js';
 
 export const STATUS = {
+  Pending: { label: 'Onay bekliyor', cls: 'st-pending' },
   Confirmed: { label: 'Onaylı', cls: 'st-confirmed' },
   Completed: { label: 'Tamamlandı', cls: 'st-completed' },
   NoShow: { label: 'Gelmedi', cls: 'st-noshow' },
@@ -151,6 +152,7 @@ export function openBookingDetail(booking, onChanged, ctx = null) {
       ? h('a', { href: `tel:${booking.customerPhone.replace(/[^\d+]/g, '')}` }, booking.customerPhone) : '—'),
     booking.customerEmail ? row('E-posta', h('a', { href: `mailto:${booking.customerEmail}` }, booking.customerEmail)) : null,
     booking.note ? row('Not', booking.note) : null,
+    booking.cancelReason ? row('Ret gerekçesi', booking.cancelReason) : null,
     row('Rezervasyon kodu', h('code', {}, booking.code)),
     row('Kayıt', `#${booking.id}`));
 
@@ -190,15 +192,33 @@ export function openBookingDetail(booking, onChanged, ctx = null) {
   const reschedule = h('button', { class: 'btn btn-ghost', type: 'button',
     onClick: () => { modal.close(); openReschedule(booking, onChanged); } }, 'Saati değiştir');
 
+  // HİZ-07: onay bekleyen talep. Ret gerekçesi isteğe bağlıdır ve yalnızca panelde görünür.
+  const reasonBox = h('div', { hidden: true });
+  const reason = h('input', { type: 'text', maxlength: 500, placeholder: 'ör. O saatte uygun doktor yok' });
+  reasonBox.append(field('Ret gerekçesi (isteğe bağlı, müşteriye gösterilmez)', reason));
+  const approve = h('button', { class: 'btn btn-success', type: 'button', disabled: started,
+    title: started ? 'Saati geçmiş talep onaylanamaz' : null }, 'Onayla');
+  approve.addEventListener('click', () => act(approve,
+    () => api(tenantPath(`/bookings/${booking.id}/approve`), { method: 'POST' }), 'Talep onaylandı; müşteriye bildirildi.'));
+  const reject = h('button', { class: 'btn btn-danger', type: 'button' }, 'Reddet');
+  reject.addEventListener('click', () => {
+    if (reasonBox.hidden) { reasonBox.hidden = false; reject.textContent = 'Reddi onayla'; reason.focus(); return; }
+    act(reject, () => api(tenantPath(`/bookings/${booking.id}/reject`), { method: 'POST', body: { reason: reason.value.trim() || null } }),
+      'Talep reddedildi; müşteriye bildirildi.');
+  });
+
   const actions = [];
-  if (booking.status === 'Confirmed') actions.push(...(started ? [] : [reschedule]),
+  if (booking.status === 'Pending') actions.push(...(started ? [] : [reschedule]), reject, approve);
+  else if (booking.status === 'Confirmed') actions.push(...(started ? [] : [reschedule]),
     setStatus('Completed', 'Geldi / Tamamlandı', 'btn-success'), setStatus('NoShow', 'Gelmedi', 'btn-warning'), cancel);
   else if (booking.status === 'Completed') actions.push(setStatus('NoShow', '"Gelmedi" olarak düzelt', 'btn-warning'));
   else if (booking.status === 'NoShow') actions.push(setStatus('Completed', '"Tamamlandı" olarak düzelt', 'btn-success'));
 
   const modal = openModal({
     title: `${booking.customerName} · ${fmtTime(start.min)}`,
-    body: [dl, !started && booking.status === 'Confirmed'
+    body: [dl, booking.status === 'Pending'
+      ? h('p', { class: 'callout' }, 'Bu talep onayınızı bekliyor. Saat müşteri için ayrıldı; onaylayınca müşteriye onay mesajı, reddedince iptal mesajı gider.') : null,
+      reasonBox, !started && booking.status === 'Confirmed'
       ? h('p', { class: 'hint' }, '"Tamamlandı" ve "Gelmedi", rezervasyon saati geldikten sonra işaretlenebilir.') : null, err.el],
     footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Kapat'), ...actions]
   });

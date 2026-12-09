@@ -1,0 +1,190 @@
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using OpenSlot.Api.Auth;
+using OpenSlot.Api.Data;
+using OpenSlot.Api.Domain;
+using OpenSlot.Api.Privacy;
+
+namespace OpenSlot.Api.Api;
+
+/// <summary>
+/// KVK-05: denetim kaydı. Giriş yapmış kullanıcının (veya API anahtarının) her değişikliği ve kişisel veri dışa
+/// aktarımı, uç nokta sonuçlandıktan sonra ayrı bir kapsamda kaydedilir: asıl işlemin değişiklik izleyicisine
+/// dokunulmaz. Gövde saklanmaz. Yetkisiz deneme (403) de kaydedilir; doğrulama hataları (400, 409) kaydedilmez.
+/// Müşterinin widget'tan yaptığı işlemler (girişsiz) kapsam dışıdır: onların izi rezervasyon ve rıza kaydındadır.
+/// </summary>
+public static partial class Audit
+{
+    [GeneratedRegex(@":[a-zA-Z]+(\([^)]*\))?\}")]
+    private static partial Regex RouteConstraint();
+
+    public static IApplicationBuilder UseAudit(this IApplicationBuilder app) => app.Use(async (ctx, next) =>
+    {
+        await next();
+        if (ctx.GetEndpoint() is not RouteEndpoint ep || ctx.User.Identity?.IsAuthenticated != true) return;
+        var method = ctx.Request.Method;
+        var pattern = RouteConstraint().Replace(ep.RoutePattern.RawText ?? "", "}");
+        var write = method is "POST" or "PUT" or "PATCH" or "DELETE";
+        var export = method == "GET" && pattern.EndsWith("/reports/export", StringComparison.Ordinal);
+        if (!write && !export) return;
+        if (pattern.EndsWith("/notification-templates/preview", StringComparison.Ordinal)) return; // salt okuma
+        var status = ctx.Response.StatusCode;
+        if (status >= 400 && status != StatusCodes.Status403Forbidden) return;
+
+        try
+        {
+            var tenantId = ctx.Items.TryGetValue("TenantId", out var tid) && tid is int t ? t
+                : pattern.StartsWith("/api/tenants/{id}", StringComparison.Ordinal) && int.TryParse(ctx.Request.RouteValues["id"]?.ToString(), out var routeTenant) ? routeTenant
+                : int.TryParse(ctx.User.FindFirst(Claims.TenantId)?.Value, out var own) ? own // ör. şifre değiştirme
+                : (int?)null;
+            using var scope = ctx.RequestServices.GetRequiredService<IServiceScopeFactory>().CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<OpenSlotDbContext>();
+            db.AuditLogs.Add(new AuditLog
+            {
+                TenantId = tenantId,
+                UserId = int.TryParse(ctx.User.FindFirst(Claims.UserId)?.Value, out var uid) ? uid : null,
+                ApiKeyId = int.TryParse(ctx.User.FindFirst(Claims.ApiKeyId)?.Value, out var kid) ? kid : null,
+                Actor = Actor(ctx),
+                Action = $"{method} {pattern}",
+                Path = Truncate(ctx.Request.Path + (export ? ctx.Request.QueryString.Value : ""), 400)!,
+                EntityId = Truncate(ctx.Request.RouteValues["id"]?.ToString(), 50),
+                StatusCode = status,
+                IpAddress = Ip(ctx)
+            });
+            await db.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            // Denetim kaydı yazılamadı diye kullanıcının işlemi geri alınmaz; ama iz kaybı loglanır.
+            ctx.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Audit").LogError(ex, "Denetim kaydı yazılamadı");
+        }
+    });
+
+    /// <summary>Giriş denemeleri (başarılı / başarısız / kilitli). Kullanıcı henüz kimliksiz olduğu için açıkça yazılır.</summary>
+    public static void Login(OpenSlotDbContext db, HttpContext http, string email, User? user, int status) =>
+        db.AuditLogs.Add(new AuditLog
+        {
+            TenantId = user?.TenantId,
+            UserId = user?.Id,
+            Actor = Truncate(email, 256) ?? "",
+            Action = "POST /api/auth/login",
+            Path = "/api/auth/login",
+            StatusCode = status,
+            IpAddress = Ip(http)
+        });
+
+    private static string Actor(HttpContext ctx) =>
+        ctx.User.FindFirst(Claims.ApiKeyId)?.Value is { } key ? $"API anahtarı #{key}"
+        : ctx.User.FindFirst(Claims.Email)?.Value ?? $"Kullanıcı #{ctx.User.FindFirst(Claims.UserId)?.Value}";
+
+    private static string? Ip(HttpContext http)
+    {
+        var ip = http.Connection.RemoteIpAddress;
+        if (ip is { IsIPv4MappedToIPv6: true }) ip = ip.MapToIPv4();
+        return ip?.ToString();
+    }
+
+    private static string? Truncate(string? s, int max) => s is null ? null : s.Length <= max ? s : s[..max];
+
+    /// <summary>Panelde gösterilen Türkçe açıklama. Bilinmeyen uç nokta için ham eylem gösterilir.</summary>
+    public static string Describe(string action, int status)
+    {
+        if (action == "POST /api/auth/login")
+            return status switch { 200 => "Giriş yapıldı", 423 => "Hesap kilitlendi (çok sayıda hatalı şifre)", _ => "Hatalı giriş denemesi" };
+        var key = action.Replace("/api/t/{slug}", "", StringComparison.Ordinal);
+        var label = Labels.GetValueOrDefault(key) ?? action;
+        return status == StatusCodes.Status403Forbidden ? $"Yetkisiz deneme: {label}" : label;
+    }
+
+    private static readonly Dictionary<string, string> Labels = new()
+    {
+        ["POST /bookings"] = "Rezervasyon eklendi",
+        ["POST /bookings/{id}/cancel"] = "Rezervasyon iptal edildi",
+        ["PATCH /bookings/{id}/status"] = "Rezervasyon durumu işaretlendi",
+        ["POST /bookings/{id}/reschedule"] = "Rezervasyon saati değiştirildi",
+        ["POST /bookings/{id}/approve"] = "Talep onaylandı",
+        ["POST /bookings/{id}/reject"] = "Talep reddedildi",
+        ["PUT /customers/{id}"] = "Müşteri bilgisi düzenlendi",
+        ["PUT /customers/{id}/note"] = "Müşteri notu düzenlendi",
+        ["POST /customers/{id}/block"] = "Müşteri engellendi",
+        ["POST /customers/{id}/unblock"] = "Müşteri engeli kaldırıldı",
+        ["POST /customers/{id}/anonymize"] = "Müşteri anonimleştirildi (KVKK)",
+        ["GET /reports/export"] = "Rapor / liste dışa aktarıldı (CSV)",
+        ["POST /resources"] = "Kaynak eklendi",
+        ["PUT /resources/{id}"] = "Kaynak düzenlendi",
+        ["DELETE /resources/{id}"] = "Kaynak silindi / pasife alındı",
+        ["POST /resource-types"] = "Kaynak türü eklendi",
+        ["PUT /resource-types/{id}"] = "Kaynak türü düzenlendi",
+        ["DELETE /resource-types/{id}"] = "Kaynak türü silindi",
+        ["POST /services"] = "Hizmet eklendi",
+        ["PUT /services/{id}"] = "Hizmet düzenlendi",
+        ["DELETE /services/{id}"] = "Hizmet silindi / pasife alındı",
+        ["POST /time-offs"] = "Kapalı dönem eklendi",
+        ["POST /time-offs/holidays"] = "Resmi tatiller eklendi",
+        ["DELETE /time-offs/{id}"] = "Kapalı dönem silindi",
+        ["PUT /special-hours"] = "Özel gün saatleri kaydedildi",
+        ["DELETE /special-hours"] = "Özel gün silindi",
+        ["DELETE /waitlist/{id}"] = "Bekleme kaydı kaldırıldı",
+        ["PUT /settings"] = "İşletme ayarları değiştirildi",
+        ["POST /privacy/retention/run"] = "Saklama süresi elle uygulandı",
+        ["POST /users"] = "Kullanıcı eklendi",
+        ["PUT /users/{id}"] = "Kullanıcı düzenlendi",
+        ["POST /users/{id}/reset-password"] = "Kullanıcı şifresi sıfırlandı",
+        ["POST /api/auth/change-password"] = "Şifre değiştirildi",
+        ["PUT /notification-templates/{kind}/{channel}"] = "Mesaj şablonu düzenlendi",
+        ["DELETE /notification-templates/{kind}/{channel}"] = "Mesaj şablonu varsayılana döndü",
+        ["POST /notifications/{id}/retry"] = "Bildirim yeniden gönderildi",
+        ["POST /api-keys"] = "API anahtarı oluşturuldu",
+        ["POST /api-keys/{id}/revoke"] = "API anahtarı iptal edildi",
+        ["POST /webhooks"] = "Webhook eklendi",
+        ["PUT /webhooks/{id}"] = "Webhook düzenlendi",
+        ["DELETE /webhooks/{id}"] = "Webhook silindi",
+        ["POST /webhooks/{id}/rotate-secret"] = "Webhook anahtarı yenilendi",
+        ["POST /webhooks/{id}/test"] = "Webhook test edildi",
+        ["POST /webhooks/deliveries/{id}/retry"] = "Webhook gönderimi yeniden denendi",
+        ["POST /api/tenants"] = "İşletme oluşturuldu",
+        ["POST /api/tenants/{id}/suspend"] = "İşletme askıya alındı",
+        ["POST /api/tenants/{id}/resume"] = "İşletme askıdan çıkarıldı",
+        ["DELETE /api/tenants/{id}"] = "İşletme silindi",
+    };
+
+    public static void MapAuditAndPrivacy(this RouteGroupBuilder t)
+    {
+        // KVK-05: işletmenin denetim kaydı (yalnızca sahip). En yeni önce, sayfalı.
+        t.MapGet("/audit", async (DateOnly? from, DateOnly? to, string? q, int? page, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var tid = http.TenantId();
+            var query = db.AuditLogs.AsNoTracking().Where(a => a.TenantId == tid);
+            // Tarihler UTC gün sınırları (kayıt zamanı UTC).
+            if (from is { } f) { var fs = f.ToDateTime(TimeOnly.MinValue); query = query.Where(a => a.CreatedAt >= fs); }
+            if (to is { } tt) { var te = tt.AddDays(1).ToDateTime(TimeOnly.MinValue); query = query.Where(a => a.CreatedAt < te); }
+            if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); query = query.Where(a => a.Actor.Contains(term)); }
+            const int size = 50;
+            var p = Math.Max(1, page ?? 1);
+            var total = await query.CountAsync();
+            var rows = await query.OrderByDescending(a => a.Id).Skip((p - 1) * size).Take(size).ToListAsync();
+            return Results.Ok(new
+            {
+                Total = total, Page = p, PageSize = size,
+                Items = rows.Select(a => new
+                {
+                    a.Id, a.CreatedAt, a.Actor, a.Action, Label = Describe(a.Action, a.StatusCode), a.Path, a.EntityId,
+                    a.StatusCode, a.IpAddress
+                })
+            });
+        }).WithTags("KVKK").RequireTenantRole(UserRole.Owner);
+
+        // KVK-04: saklama süresi önizlemesi ve elle uygulama.
+        t.MapGet("/privacy/retention", async (HttpContext http, RetentionService retention) =>
+            Results.Ok(await retention.RunAsync(http.TenantId(), dryRun: true)))
+            .WithTags("KVKK").RequireTenantRole(UserRole.Owner);
+
+        t.MapPost("/privacy/retention/run", async (HttpContext http, RetentionService retention) =>
+        {
+            var result = await retention.RunAsync(http.TenantId(), dryRun: false);
+            return result.Months == 0
+                ? Results.Conflict(new { error = "Önce ayarlardan bir saklama süresi seçin." })
+                : Results.Ok(result);
+        }).WithTags("KVKK").RequireTenantRole(UserRole.Owner);
+    }
+}
