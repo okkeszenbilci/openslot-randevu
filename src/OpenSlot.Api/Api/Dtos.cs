@@ -178,7 +178,7 @@ public record UpdateUserDto(string Name, UserRole Role, bool IsActive);
 
 public record ResetPasswordDto(string NewPassword);
 
-public record UserView(int Id, string Email, string Name, UserRole Role, int? TenantId, bool IsActive, DateTime? LastLoginAt, DateTime? LockoutUntil);
+public record UserView(int Id, string Email, string Name, UserRole Role, int? TenantId, bool IsActive, DateTime? LastLoginAt, DateTime? LockoutUntil, DateTime? OnboardedAt = null);
 
 // ------------------------------------------------------------------ Müşteri kartı (MÜŞ-01/02, KVK-03)
 

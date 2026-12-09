@@ -29,7 +29,7 @@ public static class SignupEndpoints
             tokenHours = options.Value.TokenHours,
             templates = SectorTemplates.All.Select(x => new
             {
-                x.Key, x.Name, x.Icon, x.Description,
+                x.Key, x.Name, x.Icon, x.Description, x.Theme,
                 Resources = x.Resources.Select(r => r.Capacity > 1 ? $"{r.Name} ({r.Capacity})" : r.Name),
                 Services = x.Services.Select(s => $"{s.Name} · {s.DurationMinutes} dk")
             })

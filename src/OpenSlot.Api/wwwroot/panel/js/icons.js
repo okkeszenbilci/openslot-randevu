@@ -20,6 +20,8 @@ const ICONS = {
   menu: [p('M4 7h16M4 12h16M4 17h16')],
   close: [p('M6 6l12 12M18 6 6 18')],
   check: [p('M5 12.5l4.5 4.5L19 7.5')],
+  help: [c(12, 12, 9), p('M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8v.5'), c(12, 17, 1, true)],
+  arrow: [p('M5 12h14M13 6l6 6-6 6')],
 
   // Sektör amblemleri (işletmenin tasarım anahtarıyla aynı adlar)
   modern: [p('M12 3l2.1 5.4L19.5 10.5l-5.4 2.1L12 18l-2.1-5.4L4.5 10.5l5.4-2.1Z'), p('M19 15v4M17 17h4')],

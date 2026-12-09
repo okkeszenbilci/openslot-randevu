@@ -7,7 +7,7 @@ import { openCreateBooking, openBookingDetail, statusChip } from './booking-moda
 import { icon, SECTOR_LABELS } from './icons.js';
 
 /** Karşılama alanında sektöre göre kısa bir satır. */
-const TAGLINES = {
+export const TAGLINES = {
   modern: 'Gününüz bir bakışta.',
   klinik: 'Bugünün muayeneleri ve hasta akışı.',
   dis: 'Bugünün tedavi ve kontrol randevuları.',

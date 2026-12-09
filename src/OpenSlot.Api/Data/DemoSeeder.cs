@@ -228,7 +228,7 @@ public static class DemoSeeder
         {
             foreach (var (prefix, name, role) in new[] { ("sahip", "İşletme Sahibi", UserRole.Owner), ("personel", "Personel", UserRole.Staff) })
             {
-                var user = new User { TenantId = tenant.Id, Email = $"{prefix}@{tenant.Slug}.test", Name = $"{tenant.Name} {name}", Role = role };
+                var user = new User { TenantId = tenant.Id, Email = $"{prefix}@{tenant.Slug}.test", Name = $"{tenant.Name} {name}", Role = role, OnboardedAt = DateTime.UtcNow };
                 user.PasswordHash = passwords.Hash(user, demoUserPassword);
                 db.Users.Add(user);
             }

@@ -62,6 +62,15 @@ public static class AuthEndpoints
             return Results.Ok(new { user = ToView(u), tenant });
         }).RequireRole(UserRole.PlatformAdmin, UserRole.Owner, UserRole.Staff);
 
+        // Panel tanıtım turu bitirildi ya da atlandı: bir daha kendiliğinden açılmaz (menüden yeniden açılabilir).
+        auth.MapPost("/onboarding", async (HttpContext http, OpenSlotDbContext db, TimeProvider clock) =>
+        {
+            var u = await db.Users.FirstAsync(x => x.Id == http.UserId());
+            u.OnboardedAt ??= clock.GetUtcNow().UtcDateTime;
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        }).RequireRole(UserRole.PlatformAdmin, UserRole.Owner, UserRole.Staff);
+
         auth.MapPost("/change-password", async (ChangePasswordDto dto, HttpContext http, OpenSlotDbContext db, PasswordService passwords) =>
         {
             var u = await db.Users.FirstAsync(x => x.Id == http.UserId());
@@ -88,7 +97,7 @@ public static class AuthEndpoints
         t.MapGet("/users", async (HttpContext http, OpenSlotDbContext db) =>
             await db.Users.AsNoTracking().Where(u => u.TenantId == http.TenantId())
                 .OrderBy(u => u.Role).ThenBy(u => u.Name)
-                .Select(u => new UserView(u.Id, u.Email, u.Name, u.Role, u.TenantId, u.IsActive, u.LastLoginAt, u.LockoutUntil))
+                .Select(u => new UserView(u.Id, u.Email, u.Name, u.Role, u.TenantId, u.IsActive, u.LastLoginAt, u.LockoutUntil, u.OnboardedAt))
                 .ToListAsync())
             .WithTags("Kullanıcılar").RequireTenantRole(UserRole.Owner);
 
@@ -147,7 +156,7 @@ public static class AuthEndpoints
     }
 
     public static UserView ToView(User u) =>
-        new(u.Id, u.Email, u.Name, u.Role, u.TenantId, u.IsActive, u.LastLoginAt, u.LockoutUntil);
+        new(u.Id, u.Email, u.Name, u.Role, u.TenantId, u.IsActive, u.LastLoginAt, u.LockoutUntil, u.OnboardedAt);
 }
 
 public static class RateLimits

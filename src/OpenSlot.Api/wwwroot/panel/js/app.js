@@ -1,7 +1,8 @@
 import { api, getSession, setSession, setUnauthorizedHandler, tenantPath, ApiError } from './api.js';
-import { h, field, errorBox, busy, toast, openModal } from './dom.js';
+import { h, replace, field, errorBox, busy, toast, openModal } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
-import { renderToday } from './today.js';
+import { renderToday, TAGLINES } from './today.js';
+import { startTour, maybeStartTour } from './tour.js';
 import { renderBookings, resetBookingFilters } from './bookings.js';
 import { renderCustomers } from './customers.js';
 import { renderReports } from './reports.js';
@@ -84,9 +85,9 @@ function applyPanelTheme(theme) {
 }
 
 /** Giriş, kayıt ve işletme seçimi ekranlarının ortak düzeni: solda marka paneli, sağda form. */
-function authPage(card) {
+function authPage(card, aside = null) {
   return h('main', { class: 'login-page' },
-    h('aside', { class: 'login-aside', 'aria-hidden': 'true' },
+    aside ?? h('aside', { class: 'login-aside', 'aria-hidden': 'true' },
       h('div', { class: 'brand brand-light' }, h('span', { class: 'brand-mark' }), 'OpenSlot'),
       h('div', { class: 'login-pitch' },
         h('p', { class: 'login-kicker' }, 'Randevu ve rezervasyon yönetimi'),
@@ -154,80 +155,223 @@ async function renderSignup() {
   let config;
   try { config = await api('/api/signup/config', { auth: false }); }
   catch (ex) { return renderLogin(ex.message); }
-  const back = h('a', { href: '#' }, 'Giriş ekranına dön');
+  const back = h('a', { href: '#' }, 'Giriş yapın');
   back.addEventListener('click', e => { e.preventDefault(); location.hash = ''; renderLogin(); });
 
   if (!config.enabled) {
     root.replaceChildren(authPage(h('div', { class: 'login-card' },
       h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
-      h('p', {}, 'Bu kurulumda işletmeler kendi kendine kayıt olamıyor. İşletmenizin açılması için platform yöneticisiyle iletişime geçin.'),
+      h('h1', { class: 'login-title' }, 'Kayıt şu an kapalı'),
+      h('p', { class: 'muted' }, 'Bu kurulumda işletmeler kendi kendine kayıt olamıyor. İşletmenizin açılması için platform yöneticisiyle iletişime geçin.'),
       h('p', { class: 'login-switch' }, back))));
     return;
   }
 
-  const templateBox = templateChooser(config.templates);
-  const name = h('input', { type: 'text', required: true, maxlength: 200, autocomplete: 'organization', autofocus: true });
-  const slug = h('input', { type: 'text', required: true, maxlength: 100, autocomplete: 'off', spellcheck: 'false',
-    pattern: '[a-z0-9]+(-[a-z0-9]+)*', placeholder: 'ornek-isletme' });
-  const slugState = h('small', { class: 'hint', 'aria-live': 'polite' });
-  let slugTouched = false, slugTimer;
-  const checkSlug = () => {
+  // ---------------------------------------------------------------- Alanlar
+  const name = h('input', { id: 'su-name', type: 'text', required: true, maxlength: 200, autocomplete: 'organization', placeholder: 'Örn. Usta Berber' });
+  const slug = h('input', { id: 'su-slug', type: 'text', required: true, maxlength: 100, autocomplete: 'off', spellcheck: 'false',
+    pattern: '[a-z0-9]+(-[a-z0-9]+)*', placeholder: 'usta-berber', 'aria-describedby': 'su-slug-hint su-slug-state' });
+  const slugState = h('p', { id: 'su-slug-state', class: 'slug-state', 'aria-live': 'polite' });
+  const ownerName = h('input', { type: 'text', required: true, maxlength: 200, autocomplete: 'name' });
+  const email = h('input', { type: 'email', required: true, maxlength: 256, autocomplete: 'email', placeholder: 'ornek@isletmeniz.com' });
+  const password = h('input', { id: 'su-pass', type: 'password', required: true, maxlength: 128, autocomplete: 'new-password',
+    'aria-describedby': 'su-pass-rules' });
+  const accept = h('input', { type: 'checkbox', required: true });
+
+  // Kısa ad: işletme adından türetilir, elle değiştirilene kadar onu izler; uygunluk sunucuya sorulur.
+  let slugTouched = false, slugTimer, slugOk = null, slugChecked = '';
+  const setSlugState = (kind, text) => { slugState.className = `slug-state${kind ? ` is-${kind}` : ''}`; slugState.textContent = text; };
+  const checkSlug = () => new Promise(resolve => {
     clearTimeout(slugTimer);
     const v = slug.value.trim();
-    if (!v) { slugState.textContent = ''; return; }
+    slugOk = null;
+    if (!v) { setSlugState('', ''); return resolve(false); }
+    setSlugState('wait', 'Kontrol ediliyor…');
     slugTimer = setTimeout(async () => {
       try {
         const r = await api(`/api/signup/slug?value=${encodeURIComponent(v)}`, { auth: false });
-        if (slug.value.trim() !== v) return;
-        slugState.textContent = r.available ? `✓ Uygun: /api/t/${v}` : r.error;
-        slugState.className = r.available ? 'hint text-ok' : 'hint error-text';
-      } catch { slugState.textContent = ''; }
-    }, 350);
-  };
+        if (slug.value.trim() !== v) return resolve(false);
+        slugOk = r.available; slugChecked = v;
+        setSlugState(r.available ? 'ok' : 'bad', r.available ? 'Bu kısa ad uygun.' : r.error);
+        resolve(r.available);
+      } catch { setSlugState('', ''); resolve(false); }
+    }, 300);
+  });
   slug.addEventListener('input', () => { slugTouched = true; checkSlug(); });
-  name.addEventListener('input', () => { if (!slugTouched) { slug.value = slugify(name.value); checkSlug(); } });
-  const ownerName = h('input', { type: 'text', required: true, maxlength: 200, autocomplete: 'name' });
-  const email = h('input', { type: 'email', required: true, maxlength: 256, autocomplete: 'email' });
-  const password = h('input', { type: 'password', required: true, maxlength: 128, autocomplete: 'new-password' });
-  const accept = h('input', { type: 'checkbox', required: true });
-  const err = errorBox();
-  const submit = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, 'Kayıt ol');
+  name.addEventListener('input', () => {
+    preview.name.textContent = name.value.trim() || 'İşletmeniz';
+    if (!slugTouched) { slug.value = slugify(name.value); checkSlug(); }
+  });
 
-  const form = h('form', { class: 'login-card login-card-wide', novalidate: true, onSubmit: e => {
-    e.preventDefault();
+  // Şifre kuralları canlı işaretlenir (sunucu da aynı kuralları uygular).
+  const rules = [
+    ['En az 8 karakter', v => v.length >= 8],
+    ['Bir harf', v => /\p{L}/u.test(v)],
+    ['Bir rakam', v => /\d/.test(v)]
+  ].map(([label, test]) => ({ test, el: h('li', {}, icon('check'), label) }));
+  const rulesList = h('ul', { id: 'su-pass-rules', class: 'pass-rules' }, rules.map(r => r.el));
+  const passOk = () => rules.every(r => r.test(password.value));
+  password.addEventListener('input', () => { for (const r of rules) r.el.classList.toggle('is-ok', r.test(password.value)); });
+  const reveal = h('button', { class: 'pass-toggle', type: 'button', 'aria-label': 'Şifreyi göster', 'aria-pressed': 'false', onClick: () => {
+    const show = password.type === 'password';
+    password.type = show ? 'text' : 'password';
+    reveal.setAttribute('aria-pressed', String(show));
+    reveal.setAttribute('aria-label', show ? 'Şifreyi gizle' : 'Şifreyi göster');
+    reveal.textContent = show ? 'Gizle' : 'Göster';
+  } }, 'Göster');
+
+  // ---------------------------------------------------------------- Sektör seçimi
+  const sectors = [{ key: '', name: 'Boş işletme', theme: 'modern', description: 'Kaynak ve hizmetleri kendiniz tanımlarsınız.' },
+    ...config.templates.map(t => ({ ...t, theme: t.theme || 'modern' }))];
+  let sector = sectors[0];
+  const detail = h('div', { class: 'sector-detail', 'aria-live': 'polite' });
+  const sectorGrid = h('div', { class: 'sector-grid', role: 'radiogroup', 'aria-label': 'Sektör' }, sectors.map((t, i) =>
+    h('label', { class: 'sector-tile', dataset: { theme: t.theme } },
+      h('input', { type: 'radio', name: 'su-sector', value: t.key, checked: i === 0, onChange: () => selectSector(t) }),
+      h('span', { class: 'tenant-emblem', 'aria-hidden': 'true' }, icon(t.theme)),
+      h('span', { class: 'sector-name' }, t.name.split(' / ')[0]))));
+  function selectSector(t) {
+    sector = t;
+    replace(detail,
+      h('strong', {}, t.name),
+      h('p', {}, t.description),
+      t.resources?.length ? h('p', { class: 'sector-list' }, h('span', {}, 'Kaynaklar'), t.resources.join(' · ')) : null,
+      t.services?.length ? h('p', { class: 'sector-list' }, h('span', {}, 'Hizmetler'), t.services.join(' · ')) : null,
+      h('p', { class: 'hint' }, t.key ? 'Hepsi başlangıç içindir; panelden istediğiniz gibi değiştirebilirsiniz.'
+        : 'Paneliniz OpenSlot\'un genel tasarımıyla açılır; tasarımı sonra Ayarlar\'dan seçebilirsiniz.'));
+    preview.set(t.theme);
+  }
+
+  // ---------------------------------------------------------------- Canlı önizleme (sol panel)
+  const preview = (() => {
+    const el = h('div', { class: 'sp-window', dataset: { theme: 'modern' } });
+    const emblem = h('span', { class: 'tenant-emblem' });
+    const nameEl = h('strong', {}, 'İşletmeniz');
+    const sectorEl = h('small', {});
+    const tagline = h('span', { class: 'sp-tagline' });
+    el.append(
+      h('div', { class: 'sp-bar' }, h('i'), h('i'), h('i')),
+      h('div', { class: 'sp-body' },
+        h('div', { class: 'sp-side' },
+          h('div', { class: 'sp-tenant' }, emblem, h('span', {}, nameEl, sectorEl)),
+          ['home', 'calendar', 'list', 'users', 'chart'].map((n, i) => h('span', { class: `sp-nav${i === 0 ? ' is-on' : ''}` }, icon(n), h('b')))),
+        h('div', { class: 'sp-main' },
+          h('div', { class: 'hero sp-hero' }, h('span', { class: 'sp-hero-title' }, 'Bugün'), tagline),
+          h('div', { class: 'sp-stats' }, ['23', '%42', '5'].map((v, i) => h('div', { class: `stat${i === 0 ? ' stat-info' : ''}` },
+            h('span', {}, ['Rezervasyon', 'Doluluk', 'Tamamlandı'][i]), h('strong', {}, v)))),
+          h('div', { class: 'sp-card' }, h('b'), h('b'), h('b')))));
+    const caption = h('p', { class: 'sp-caption' });
+    return {
+      el, caption, name: nameEl,
+      set(theme) {
+        el.dataset.theme = theme;
+        emblem.replaceChildren(icon(theme));
+        sectorEl.textContent = SECTOR_LABELS[theme];
+        tagline.textContent = TAGLINES[theme];
+        caption.textContent = theme === 'modern' ? 'Genel tasarım' : `${SECTOR_LABELS[theme]} tasarımı`;
+      }
+    };
+  })();
+
+  const aside = h('aside', { class: 'login-aside signup-aside', 'aria-hidden': 'true' },
+    h('div', { class: 'brand brand-light' }, h('span', { class: 'brand-mark' }), 'OpenSlot'),
+    h('div', { class: 'signup-pitch' },
+      h('p', { class: 'login-kicker' }, 'Paneliniz böyle görünecek'),
+      h('p', { class: 'login-headline' }, 'Sektörünüze özel bir panel, birkaç dakikada hazır.'),
+      preview.el,
+      preview.caption),
+    h('p', { class: 'login-foot' }, 'Ücretsiz · Kredi kartı gerekmez · E-posta doğrulamasıyla açılır'));
+
+  // ---------------------------------------------------------------- Adımlar
+  const steps = [
+    { label: 'İşletme', title: 'İşletmenizi tanıtın', sub: 'Müşterileriniz rezervasyon formunda bu adı görür.', body: [
+      field('İşletme adı', name),
+      h('div', { class: 'field' },
+        h('label', { for: 'su-slug' }, 'Kısa ad'),
+        h('div', { class: 'slug-field' }, h('span', { class: 'slug-prefix', 'aria-hidden': 'true' }, '/t/'), slug),
+        h('small', { id: 'su-slug-hint', class: 'hint' }, 'Rezervasyon adresinizde görünür. Küçük harf, rakam ve tire; sonradan değiştirilemez.'),
+        slugState)] },
+    { label: 'Sektör', title: 'Sektörünüzü seçin', sub: 'Hazır kaynak, hizmet ve çalışma saatleriyle başlarsınız; tasarımınız da buna göre belirlenir.', body: [
+      sectorGrid, detail] },
+    { label: 'Hesap', title: 'Yönetici hesabınızı oluşturun', sub: 'Panele bu bilgilerle giriş yapacaksınız.', body: [
+      field('Ad soyad', ownerName),
+      field('E-posta', email, 'Doğrulama bağlantısı bu adrese gönderilir.'),
+      h('div', { class: 'field' },
+        h('label', { for: 'su-pass' }, 'Şifre'),
+        h('div', { class: 'pass-field' }, password, reveal),
+        rulesList),
+      h('label', { class: 'check' }, accept,
+        h('span', {}, 'Ad, e-posta ve işletme bilgilerimin hesap oluşturmak ve hizmeti sunmak amacıyla işlenmesini kabul ediyorum.'))] }
+  ];
+
+  const err = errorBox();
+  const stepper = h('ol', { class: 'stepper' }, steps.map((s, i) => h('li', {}, h('span', {}, `${i + 1}. ${s.label}`))));
+  const title = h('h1', { class: 'login-title', tabindex: '-1' });
+  const sub = h('p', { class: 'muted' });
+  const panes = steps.map(s => h('div', { class: 'step-pane' }, s.body));
+  const prevBtn = h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => go(current - 1) }, 'Geri');
+  const nextBtn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Devam');
+  let current = 0;
+
+  function go(i, focus = true) {
+    current = i;
     err.hide();
-    if (!name.value.trim() || !slug.value.trim() || !ownerName.value.trim() || !email.value.trim() || !password.value)
-      return err.show('Tüm alanları doldurun.');
-    if (!accept.checked) return err.show('Devam etmek için onay kutusunu işaretleyin.');
-    busy(submit, async () => {
+    steps.forEach((s, j) => {
+      panes[j].hidden = j !== i;
+      stepper.children[j].className = j < i ? 'is-done' : j === i ? 'is-current' : '';
+      if (j === i) stepper.children[j].setAttribute('aria-current', 'step'); else stepper.children[j].removeAttribute('aria-current');
+    });
+    title.textContent = steps[i].title;
+    sub.textContent = steps[i].sub;
+    prevBtn.hidden = i === 0;
+    nextBtn.textContent = i === steps.length - 1 ? 'Hesabımı oluştur' : 'Devam';
+    if (focus) (i === 0 ? name : i === 1 ? sectorGrid.querySelector('input:checked') : ownerName).focus();
+  }
+
+  async function validate(i) {
+    if (i === 0) {
+      if (!name.value.trim()) { name.focus(); return 'İşletme adını yazın.'; }
+      if (!slug.value.trim()) { slug.focus(); return 'Kısa adı yazın.'; }
+      const ok = slugOk !== null && slugChecked === slug.value.trim() ? slugOk : await checkSlug();
+      if (!ok) { slug.focus(); return slugState.textContent || 'Bu kısa ad kullanılamıyor.'; }
+    }
+    if (i === 2) {
+      if (!ownerName.value.trim()) { ownerName.focus(); return 'Adınızı ve soyadınızı yazın.'; }
+      if (!email.value.trim() || !email.checkValidity()) { email.focus(); return 'Geçerli bir e-posta adresi yazın.'; }
+      if (!passOk()) { password.focus(); return 'Şifre en az 8 karakter olmalı, en az bir harf ve bir rakam içermeli.'; }
+      if (!accept.checked) { accept.focus(); return 'Devam etmek için onay kutusunu işaretleyin.'; }
+    }
+    return null;
+  }
+
+  const form = h('form', { class: 'login-card signup-card', novalidate: true, onSubmit: e => {
+    e.preventDefault();
+    busy(nextBtn, async () => {
+      err.hide();
+      const problem = await validate(current);
+      if (problem) return err.show(problem);
+      if (current < steps.length - 1) return go(current + 1);
       try {
         const res = await api('/api/signup', { method: 'POST', auth: false, body: {
-          businessName: name.value.trim(), slug: slug.value.trim(), template: templateBox.value() || null,
+          businessName: name.value.trim(), slug: slug.value.trim(), template: sector.key || null,
           ownerName: ownerName.value.trim(), email: email.value.trim(), password: password.value, acceptTerms: true
         } });
         renderSignupSent(res.email, config.tokenHours);
-      } catch (ex) { err.show(ex.message); }
+      } catch (ex) {
+        // Kısa ad bu arada alındıysa ilk adıma dön.
+        if (/kısa ad/i.test(ex.message)) { go(0); slugOk = null; checkSlug(); }
+        err.show(ex.message);
+      }
     });
   } },
     h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
-    h('h1', { class: 'login-title' }, 'Ücretsiz kayıt olun'),
-    h('p', { class: 'muted' }, 'İşletmenizi oluşturun. E-posta adresinizi doğruladığınızda paneliniz hazır olur.'),
-    h('fieldset', { class: 'group' }, h('legend', {}, 'İşletme'),
-      field('İşletme adı', name),
-      field('Kısa ad', slug, 'Rezervasyon adresinizde görünür. Küçük harf, rakam ve tire; sonradan değiştirilemez.'),
-      slugState),
-    templateBox.el,
-    h('fieldset', { class: 'group' }, h('legend', {}, 'Yönetici hesabınız'),
-      field('Ad soyad', ownerName),
-      field('E-posta', email, 'Doğrulama bağlantısı bu adrese gönderilir.'),
-      field('Şifre', password, 'En az 8 karakter, en az bir harf ve bir rakam.')),
-    h('label', { class: 'check' }, accept,
-      h('span', {}, 'Ad, e-posta ve işletme bilgilerimin hesap oluşturmak ve hizmeti sunmak amacıyla işlenmesini kabul ediyorum.')),
-    err.el,
-    submit,
+    stepper, title, sub, panes, err.el,
+    h('div', { class: 'step-actions' }, prevBtn, nextBtn),
     h('p', { class: 'login-switch' }, 'Zaten hesabınız var mı? ', back));
 
-  root.replaceChildren(authPage(form));
+  root.replaceChildren(authPage(form, aside));
+  selectSector(sector);
+  go(0);
 }
 
 function renderSignupSent(email, hours) {
@@ -387,6 +531,7 @@ async function enterTenant() {
   }
   renderShell();
   route();
+  maybeStartTour(ctx);
 }
 
 function logout() {
@@ -439,6 +584,8 @@ function renderShell() {
     h('div', { class: 'side-user' },
       h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials || '?'),
       h('span', { class: 'user-name' }, h('strong', {}, s.user.name), h('small', {}, ROLE_LABELS[s.user.role] ?? s.user.role)),
+      s.user.role === 'PlatformAdmin' ? null : h('button', { class: 'side-action tour-help', type: 'button', title: 'Panel turu', 'aria-label': 'Panel turunu başlat',
+        onClick: () => { closeDrawer(); startTour(ctx); } }, icon('help')),
       switchTenant,
       h('button', { class: 'side-action', type: 'button', title: 'Çıkış yap', 'aria-label': 'Çıkış yap', onClick: logout }, icon('logout'))));
 

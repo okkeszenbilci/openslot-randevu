@@ -143,8 +143,10 @@ export function renderWidget(body, ctx) {
 
   body.prepend(h('section', { class: 'card' },
     h('h2', {}, 'Tasarım'),
-    h('p', { class: 'muted' }, 'Widget\'ın görünümünü sektörünüze göre seçin. Her tasarımın yazı tipi, köşeleri, başlık süslemesi ve ' +
-      'saat düğmeleri farklıdır. Seçince aşağıdaki önizleme hemen değişir; kaydedene kadar müşterileriniz eski görünümü görür.'),
+    h('p', { class: 'muted' }, 'Sektörünüze uygun bir tasarım seçin. Her tasarımın yazı tipi, köşeleri, başlık süslemesi ve ' +
+      'saat düğmeleri farklıdır. Seçince aşağıdaki widget önizlemesi hemen değişir; kaydedene kadar müşterileriniz eski görünümü görür.'),
+    h('p', { class: 'callout callout-info' }, h('strong', {}, 'Yönetim paneliniz de bu tasarımı giyer. '),
+      'Kaydettiğinizde panelin menü rengi, yazı tipi ve amblemi ile Bugün sayfasındaki karşılama alanı da seçtiğiniz tasarıma geçer.'),
     roTheme ? h('p', { class: 'hint' }, 'Tasarımı yalnızca işletme sahibi değiştirebilir.') : null,
     themeGrid,
     roTheme ? null : h('label', { class: 'check' }, useColor, colorNote),

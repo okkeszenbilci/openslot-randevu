@@ -200,6 +200,8 @@ public class User
     public DateTime? LockoutUntil { get; set; }
 
     public DateTime? LastLoginAt { get; set; }
+    /// <summary>Panel tanıtım turunu bitirdiği ya da atladığı an. null ise ilk girişte tur gösterilir.</summary>
+    public DateTime? OnboardedAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
