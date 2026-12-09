@@ -114,7 +114,7 @@ export function renderWidget(body, ctx) {
         Object.assign(s, ctx.settings);
         syncThemeUi();
         mountPreview();
-        toast('Tasarım kaydedildi. Sitenizdeki widget yeni görünümle açılır.', 'success');
+        toast('Tasarım kaydedildi. Yönetim paneli ve sitenizdeki widget yeni görünüme geçti.', 'success');
       } catch (ex) { themeErr.show(ex.message); }
     });
   });

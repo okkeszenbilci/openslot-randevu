@@ -224,6 +224,15 @@ kontrast (4,5:1) yoksa otomatik koyulaşır. Gömme koduna `data-theme="berber"`
 eklenerek kayıtlı tasarımın yerine başka biri denenebilir. Demo verisi her sektör için rezervasyonsuz bir örnek
 işletme de açar (`usta-berber`, `lal-guzellik`, `gulus-dis`…; sahip hesabı `sahip@{kısa-ad}.test`).
 
+**Yönetim paneli de aynı tasarımı giyer.** Panelde solda gruplu bir yan menü (çizgi ikonlar, işletme kartı ve
+sektör amblemi, kullanıcı kartı) ve sade, açık zeminli bir çalışma alanı vardır; mobilde menü çekmeceye dönüşür.
+İşletmeye girildiğinde panel o işletmenin tasarımına geçer (`<html data-theme="…">`): berberde kömür rengi menü,
+bordo vurgu ve slab başlıklar; klinikte beyaz ve camgöbeği; güzellik merkezinde pudra tonları, altın ayrıntılar
+ve italik serif başlıklar; spada koyu zeytin menü; spor salonunda gece siyahı ve limon yeşili gibi. Temalar yalnızca
+`app.css`'teki değişkenleri (palet, yan menü tonu, başlık yazı tipi, köşeler, amblem) değiştirir; metin kontrastı
+en az 4,5:1'dir. Tasarım kaydedilince panel anında yeni görünüme geçer; giriş, kayıt ve işletme seçimi ekranları
+OpenSlot'un kendi tasarımıyla kalır.
+
 - Güvenlik: sıkı CSP (`script-src 'self'`, satır içi stil/betik yok), kullanıcı verisi yalnızca metin düğümü
   olarak eklenir (innerHTML kullanılmaz).
 
@@ -609,6 +618,7 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Çok kiracılı (multi-tenant) veri modeli
 - [x] İşletmenin kendi kendine kaydı (e-posta doğrulamalı, sektör şablonuyla)
 - [x] 15 sektör şablonu ve her sektöre özel widget tasarımı
+- [x] Yönetim paneli işletmenin sektör tasarımını giyer
 - [x] Kaynak, kapasite, tampon süre, haftalık çalışma saatleri
 - [x] Çoklu kaynak gereksinimi (doktor + oda, saha + ekipman)
 - [x] Eşzamanlılığa dayanıklı rezervasyon + yük testi

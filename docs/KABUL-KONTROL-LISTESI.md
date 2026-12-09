@@ -188,6 +188,7 @@ Sürüm 1.0'a son eklenen "Gelecek" maddeleri:
 | KVK-05 | Aynı ekranda yapılan değişiklikler, girişler ve personelin yetkisiz denemesi (403) listelenir. | ☐ |
 | Kayıt | Giriş ekranı → "Ücretsiz kayıt olun": berber şablonuyla kayıt olunur, Mailpit'teki bağlantı açılınca giriş yapılır ve hizmetler hazırdır; bağlantı ikinci kez açılınca "geçersiz" der. | ☐ |
 | Tasarım | http://localhost:8081/temalar.html: 15 sektörün widget'ı birbirinden farklı görünür. Panel → Ayarlar → **Tasarım ve widget**'ta başka bir tasarıma tıklanınca önizleme değişir; kaydedince örnek sitedeki widget yeni tasarımla açılır. | ☐ |
+| Panel tasarımı | `sahip@usta-berber.test`, `sahip@lal-guzellik.test`, `sahip@fitlife.test` ile girin: yan menünün tonu, sektör amblemi, vurgu rengi, başlık yazı tipi ve köşeler sektöre göre farklıdır. Mobil genişlikte menü sol üstteki düğmeyle açılan çekmeceye dönüşür. Tasarım ve widget sekmesinde başka bir tasarım kaydedilince panel de hemen ona geçer; çıkış yapınca giriş ekranı OpenSlot'un kendi tasarımıyla açılır. | ☐ |
 
 ## İmza
 

@@ -9,20 +9,21 @@ import { renderResources } from './resources.js';
 import { renderServices } from './services.js';
 import { renderSettings } from './settings.js';
 import { setTimeZone } from './time.js';
+import { icon, SECTOR_LABELS } from './icons.js';
 
 const root = document.getElementById('app');
 
 const ROLE_LABELS = { PlatformAdmin: 'Platform yöneticisi', Owner: 'İşletme sahibi', Staff: 'Personel' };
 
 const ROUTES = {
-  bugun: { title: 'Bugün', render: renderToday },
-  takvim: { title: 'Takvim', render: renderCalendar },
-  rezervasyonlar: { title: 'Rezervasyonlar', render: renderBookings },
-  musteriler: { title: 'Müşteriler', render: renderCustomers },
-  raporlar: { title: 'Raporlar', render: renderReports },
-  kaynaklar: { title: 'Kaynaklar', render: renderResources },
-  hizmetler: { title: 'Hizmetler', render: renderServices },
-  ayarlar: { title: 'Ayarlar', render: renderSettings }
+  bugun: { title: 'Bugün', icon: 'home', group: 'Günlük', render: renderToday },
+  takvim: { title: 'Takvim', icon: 'calendar', group: 'Günlük', render: renderCalendar },
+  rezervasyonlar: { title: 'Rezervasyonlar', icon: 'list', group: 'Günlük', render: renderBookings },
+  musteriler: { title: 'Müşteriler', icon: 'users', group: 'Günlük', render: renderCustomers },
+  raporlar: { title: 'Raporlar', icon: 'chart', group: 'İşletme', render: renderReports },
+  kaynaklar: { title: 'Kaynaklar', icon: 'layers', group: 'İşletme', render: renderResources },
+  hizmetler: { title: 'Hizmetler', icon: 'tag', group: 'İşletme', render: renderServices },
+  ayarlar: { title: 'Ayarlar', icon: 'settings', group: 'İşletme', render: renderSettings }
 };
 
 /** Görünümlerin paylaştığı bağlam: işletme ayarları, kullanıcı, kaynak türü/kaynak/hizmet listeleri. */
@@ -42,6 +43,7 @@ const ctx = {
       api(tenantPath('/services?includeInactive=true'))
     ]);
     ctx.settings = settings;
+    applyPanelTheme(settings.theme);
     setTimeZone(settings.timeZone);
     ctx.resourceTypes = types;
     // Sunucu SortOrder'a göre sıralar; takvim sütunları da bu sırayı izler.
@@ -58,8 +60,7 @@ const ctx = {
     const s = getSession();
     s.tenant.name = name;
     setSession(s);
-    const el = document.querySelector('.tenant-name');
-    if (el) el.textContent = name;
+    for (const el of document.querySelectorAll('.tenant-name')) el.textContent = name;
   }
 };
 
@@ -70,7 +71,35 @@ setUnauthorizedHandler(() => {
 
 // ------------------------------------------------------------------ Giriş
 
+/**
+ * Panel, işletmenin widget tasarımıyla aynı sektör temasını giyer (app.css → html[data-theme]).
+ * Giriş, kayıt ve işletme seçimi ekranları OpenSlot'un kendi (modern) tasarımıyla kalır.
+ */
+function applyPanelTheme(theme) {
+  const key = theme && theme in SECTOR_LABELS ? theme : 'modern';
+  document.documentElement.dataset.theme = key;
+  // Tasarım kaydedilince yan menüdeki amblem ve sektör adı da güncellenir.
+  for (const el of document.querySelectorAll('.tenant-emblem')) el.replaceChildren(icon(key));
+  for (const el of document.querySelectorAll('.tenant-sector')) el.textContent = SECTOR_LABELS[key];
+}
+
+/** Giriş, kayıt ve işletme seçimi ekranlarının ortak düzeni: solda marka paneli, sağda form. */
+function authPage(card) {
+  return h('main', { class: 'login-page' },
+    h('aside', { class: 'login-aside', 'aria-hidden': 'true' },
+      h('div', { class: 'brand brand-light' }, h('span', { class: 'brand-mark' }), 'OpenSlot'),
+      h('div', { class: 'login-pitch' },
+        h('p', { class: 'login-kicker' }, 'Randevu ve rezervasyon yönetimi'),
+        h('p', { class: 'login-headline' }, 'Takviminiz düzenli, müşterileriniz bir tık uzakta.'),
+        h('ul', { class: 'login-points' },
+          ['Sitenize tek satırla eklenen rezervasyon widget\'ı', 'Kaynak, hizmet ve çalışma saati yönetimi',
+            'Hatırlatma, rapor ve KVKK araçları'].map(t => h('li', {}, icon('check'), t)))),
+      h('p', { class: 'login-foot' }, '15 sektöre özel tasarım · berberden halı sahaya')),
+    h('div', { class: 'login-main' }, card));
+}
+
 function renderLogin(message, { notice, email: presetEmail } = {}) {
+  applyPanelTheme(null);
   document.title = 'Giriş · OpenSlot';
   const email = h('input', { type: 'email', autocomplete: 'username', required: true, autofocus: !presetEmail, value: presetEmail ?? '' });
   const password = h('input', { type: 'password', autocomplete: 'current-password', required: true, autofocus: !!presetEmail });
@@ -96,7 +125,8 @@ function renderLogin(message, { notice, email: presetEmail } = {}) {
     });
   } },
     h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
-    h('p', { class: 'muted' }, 'Yönetim paneline giriş'),
+    h('h1', { class: 'login-title' }, 'Tekrar hoş geldiniz'),
+    h('p', { class: 'muted' }, 'Yönetim panelinize giriş yapın.'),
     notice ? h('div', { class: 'callout callout-success', role: 'status' }, notice) : null,
     field('E-posta', email),
     field('Şifre', password),
@@ -104,7 +134,7 @@ function renderLogin(message, { notice, email: presetEmail } = {}) {
     submit,
     h('p', { class: 'login-switch' }, 'İşletmeniz henüz kayıtlı değil mi? ', h('a', { href: '#/kayit' }, 'Ücretsiz kayıt olun')));
 
-  root.replaceChildren(h('main', { class: 'login-page' }, form));
+  root.replaceChildren(authPage(form));
 }
 
 // ------------------------------------------------------------------ Kendi kendine kayıt (e-posta doğrulamalı)
@@ -119,6 +149,7 @@ function publicRoute() {
 }
 
 async function renderSignup() {
+  applyPanelTheme(null);
   document.title = 'Kayıt ol · OpenSlot';
   let config;
   try { config = await api('/api/signup/config', { auth: false }); }
@@ -127,7 +158,7 @@ async function renderSignup() {
   back.addEventListener('click', e => { e.preventDefault(); location.hash = ''; renderLogin(); });
 
   if (!config.enabled) {
-    root.replaceChildren(h('main', { class: 'login-page' }, h('div', { class: 'login-card' },
+    root.replaceChildren(authPage(h('div', { class: 'login-card' },
       h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
       h('p', {}, 'Bu kurulumda işletmeler kendi kendine kayıt olamıyor. İşletmenizin açılması için platform yöneticisiyle iletişime geçin.'),
       h('p', { class: 'login-switch' }, back))));
@@ -179,6 +210,7 @@ async function renderSignup() {
     });
   } },
     h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
+    h('h1', { class: 'login-title' }, 'Ücretsiz kayıt olun'),
     h('p', { class: 'muted' }, 'İşletmenizi oluşturun. E-posta adresinizi doğruladığınızda paneliniz hazır olur.'),
     h('fieldset', { class: 'group' }, h('legend', {}, 'İşletme'),
       field('İşletme adı', name),
@@ -195,14 +227,15 @@ async function renderSignup() {
     submit,
     h('p', { class: 'login-switch' }, 'Zaten hesabınız var mı? ', back));
 
-  root.replaceChildren(h('main', { class: 'login-page' }, form));
+  root.replaceChildren(authPage(form));
 }
 
 function renderSignupSent(email, hours) {
+  applyPanelTheme(null);
   document.title = 'E-postanızı kontrol edin · OpenSlot';
   const back = h('a', { href: '#' }, 'Giriş ekranına dön');
   back.addEventListener('click', e => { e.preventDefault(); location.hash = ''; renderLogin(); });
-  root.replaceChildren(h('main', { class: 'login-page' }, h('div', { class: 'login-card', role: 'status' },
+  root.replaceChildren(authPage(h('div', { class: 'login-card', role: 'status' },
     h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
     h('h1', { class: 'login-title' }, 'E-postanızı kontrol edin'),
     h('p', {}, h('strong', {}, email), ' adresine bir doğrulama bağlantısı gönderdik. Kaydınızı tamamlamak için bağlantıyı açın.'),
@@ -211,9 +244,10 @@ function renderSignupSent(email, hours) {
 }
 
 async function renderVerify(token) {
+  applyPanelTheme(null);
   document.title = 'Kayıt doğrulanıyor · OpenSlot';
   const status = h('p', { role: 'status' }, 'E-posta adresiniz doğrulanıyor…');
-  root.replaceChildren(h('main', { class: 'login-page' }, h('div', { class: 'login-card' },
+  root.replaceChildren(authPage(h('div', { class: 'login-card' },
     h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'), status)));
   try {
     const res = await api('/api/signup/verify', { method: 'POST', auth: false, body: { token } });
@@ -253,6 +287,7 @@ async function start() {
 }
 
 async function renderTenantPicker() {
+  applyPanelTheme(null);
   document.title = 'İşletme seç · OpenSlot';
   let tenants;
   try { tenants = await api('/api/tenants'); }
@@ -267,10 +302,11 @@ async function renderTenantPicker() {
     } }, h('strong', {}, t.name), h('span', { class: 'muted' }, `/${t.slug}`),
       t.suspendedAt ? h('span', { class: 'chip chip-locked' }, 'Askıda') : null))));
 
-  root.replaceChildren(h('main', { class: 'login-page' },
+  root.replaceChildren(authPage(
     h('div', { class: 'login-card' },
       h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
-      h('p', { class: 'muted' }, 'Yönetmek istediğiniz işletmeyi seçin'),
+      h('h1', { class: 'login-title' }, 'İşletme seçin'),
+      h('p', { class: 'muted' }, 'Yönetmek istediğiniz işletmeyi seçin.'),
       tenants.length ? list : h('p', {}, 'Henüz işletme yok.'),
       h('button', { class: 'btn btn-primary btn-block', type: 'button', onClick: openCreateTenant }, '+ Yeni işletme'),
       h('button', { class: 'btn btn-ghost btn-block', type: 'button', onClick: logout }, 'Çıkış yap'))));
@@ -354,13 +390,14 @@ async function enterTenant() {
 }
 
 function logout() {
+  document.body.classList.remove('nav-open');
   setSession(null);
   location.hash = '';
   renderLogin();
 }
 
 function renderFatal(message) {
-  root.replaceChildren(h('main', { class: 'login-page' },
+  root.replaceChildren(authPage(
     h('div', { class: 'login-card' },
       h('p', { class: 'form-error', role: 'alert' }, message),
       h('button', { class: 'btn btn-primary btn-block', type: 'button', onClick: () => start() }, 'Tekrar dene'),
@@ -373,27 +410,63 @@ let main;
 
 function renderShell() {
   const s = ctx.session;
+  const theme = document.documentElement.dataset.theme || 'modern';
+  const groups = {};
+  for (const entry of Object.entries(ROUTES)) (groups[entry[1].group] ??= []).push(entry);
   const nav = h('nav', { class: 'nav', 'aria-label': 'Ana menü' },
-    Object.entries(ROUTES).map(([key, r]) => h('a', { href: `#/${key}`, dataset: { route: key } }, r.title)));
+    Object.entries(groups).map(([title, items]) => h('div', { class: 'nav-group' },
+      h('p', { class: 'nav-title' }, title),
+      items.map(([key, r]) => h('a', { href: `#/${key}`, dataset: { route: key }, onClick: closeDrawer },
+        icon(r.icon), h('span', {}, r.title))))));
 
+  const initials = s.user.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toLocaleUpperCase('tr')).join('');
   const switchTenant = s.user.role === 'PlatformAdmin'
-    ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => {
+    ? h('button', { class: 'side-action', type: 'button', title: 'İşletme değiştir', 'aria-label': 'İşletme değiştir', onClick: () => {
         s.tenant = null; setSession(s); location.hash = ''; renderTenantPicker();
-      } }, 'İşletme değiştir')
+      } }, icon('swap'))
     : null;
 
+  const sidebar = h('aside', { class: 'sidebar', id: 'sidebar' },
+    h('div', { class: 'side-head' },
+      h('div', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
+      h('button', { class: 'side-action side-close', type: 'button', 'aria-label': 'Menüyü kapat', onClick: closeDrawer }, icon('close'))),
+    h('div', { class: 'side-tenant' },
+      h('span', { class: 'tenant-emblem', 'aria-hidden': 'true' }, icon(theme)),
+      h('span', { class: 'side-tenant-text' },
+        h('strong', { class: 'tenant-name' }, s.tenant.name),
+        h('small', { class: 'tenant-sector' }, SECTOR_LABELS[theme] ?? ''))),
+    nav,
+    h('div', { class: 'side-user' },
+      h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials || '?'),
+      h('span', { class: 'user-name' }, h('strong', {}, s.user.name), h('small', {}, ROLE_LABELS[s.user.role] ?? s.user.role)),
+      switchTenant,
+      h('button', { class: 'side-action', type: 'button', title: 'Çıkış yap', 'aria-label': 'Çıkış yap', onClick: logout }, icon('logout'))));
+
+  const menuBtn = h('button', { class: 'side-action', type: 'button', 'aria-label': 'Menüyü aç', 'aria-controls': 'sidebar',
+    'aria-expanded': 'false', onClick: openDrawer }, icon('menu'));
   main = h('main', { class: 'content', id: 'main', tabindex: '-1' });
   root.replaceChildren(
     h('a', { class: 'skip-link', href: '#main' }, 'İçeriğe geç'),
-    h('header', { class: 'topbar' },
-      h('div', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
-      h('span', { class: 'tenant-name' }, s.tenant.name),
-      nav,
-      h('div', { class: 'userbox' },
-        h('span', { class: 'user-name' }, s.user.name, h('small', {}, ROLE_LABELS[s.user.role] ?? s.user.role)),
-        switchTenant,
-        h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: logout }, 'Çıkış'))),
-    main);
+    h('div', { class: 'shell' },
+      sidebar,
+      h('div', { class: 'scrim', onClick: closeDrawer }),
+      h('div', { class: 'main-col' },
+        h('header', { class: 'mobile-bar' }, menuBtn,
+          h('div', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
+          h('span', { class: 'tenant-name' }, s.tenant.name)),
+        main)));
+
+  function openDrawer() {
+    document.body.classList.add('nav-open');
+    menuBtn.setAttribute('aria-expanded', 'true');
+    sidebar.querySelector('a[aria-current]')?.focus();
+  }
+  function closeDrawer() {
+    if (!document.body.classList.contains('nav-open')) return;
+    document.body.classList.remove('nav-open');
+    menuBtn.setAttribute('aria-expanded', 'false');
+  }
+  sidebar.addEventListener('keydown', e => { if (e.key === 'Escape') { closeDrawer(); menuBtn.focus(); } });
 }
 
 function route() {
