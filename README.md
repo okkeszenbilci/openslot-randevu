@@ -228,7 +228,9 @@ işletme de açar (`usta-berber`, `lal-guzellik`, `gulus-dis`…; sahip hesabı 
 sektör amblemi, kullanıcı kartı) ve sade, açık zeminli bir çalışma alanı vardır; mobilde menü çekmeceye dönüşür.
 İşletmeye girildiğinde panel o işletmenin tasarımına geçer (`<html data-theme="…">`): berberde kömür rengi menü,
 bordo vurgu ve slab başlıklar; klinikte beyaz ve camgöbeği; güzellik merkezinde pudra tonları, altın ayrıntılar
-ve italik serif başlıklar; spada koyu zeytin menü; spor salonunda gece siyahı ve limon yeşili gibi. Temalar yalnızca
+ve italik serif başlıklar; spada koyu zeytin menü; spor salonunda gece siyahı ve limon yeşili gibi. **Bugün** sayfası sektörün rengi, deseni (berberde direk çizgileri,
+veterinerde pati izleri, halı sahada saha çizgileri, kortta kort çizgileri, eğitimde kara tahta…), büyük amblemi ve
+sektöre özel bir karşılama satırıyla açılır. Temalar yalnızca
 `app.css`'teki değişkenleri (palet, yan menü tonu, başlık yazı tipi, köşeler, amblem) değiştirir; metin kontrastı
 en az 4,5:1'dir. Tasarım kaydedilince panel anında yeni görünüme geçer; giriş, kayıt ve işletme seçimi ekranları
 OpenSlot'un kendi tasarımıyla kalır.

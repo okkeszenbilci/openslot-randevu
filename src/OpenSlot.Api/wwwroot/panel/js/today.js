@@ -4,15 +4,45 @@ import { api, tenantPath, qs } from './api.js';
 import { h, replace, toast } from './dom.js';
 import { parseLocal, fmtTime, fmtDate } from './time.js';
 import { openCreateBooking, openBookingDetail, statusChip } from './booking-modals.js';
+import { icon, SECTOR_LABELS } from './icons.js';
+
+/** Karşılama alanında sektöre göre kısa bir satır. */
+const TAGLINES = {
+  modern: 'Gününüz bir bakışta.',
+  klinik: 'Bugünün muayeneleri ve hasta akışı.',
+  dis: 'Bugünün tedavi ve kontrol randevuları.',
+  veteriner: 'Bugün gelecek patili misafirleriniz.',
+  danisman: 'Bugünün seansları, sakin ve planlı.',
+  berber: 'Koltuklar hazır; sıradaki müşteriler burada.',
+  guzellik: 'Bugünün bakım ve güzellik randevuları.',
+  spa: 'Bugünün terapileri. Acele yok.',
+  spor: 'Bugünün dersleri ve antrenmanları.',
+  halisaha: 'Bugünün maçları ve saha doluluğu.',
+  kort: 'Bugünün kort rezervasyonları.',
+  dovme: 'Bugünün seansları ve tasarım görüşmeleri.',
+  foto: 'Bugünün çekimleri.',
+  oto: 'Bugün servise girecek araçlar.',
+  egitim: 'Bugünün dersleri ve etütleri.',
+  ofis: 'Bugünün toplantıları ve oda doluluğu.'
+};
+
+const greeting = hour => hour < 6 ? 'İyi geceler' : hour < 12 ? 'Günaydın' : hour < 18 ? 'İyi günler' : 'İyi akşamlar';
 
 const fmtPct = v => v == null ? '—' : `%${Math.round(v * 100)}`;
 
 export async function renderToday(main, ctx) {
   const body = h('div', { 'aria-live': 'polite' });
-  const title = h('h1', {}, 'Bugün');
-  const dateText = h('p', { class: 'muted' });
-  main.append(h('div', { class: 'page-head' },
-    h('div', {}, title, dateText),
+  const theme = document.documentElement.dataset.theme in TAGLINES ? document.documentElement.dataset.theme : 'modern';
+  const firstName = (ctx.session?.user?.name ?? '').split(/\s+/)[0];
+  const kicker = h('p', { class: 'hero-kicker' }, SECTOR_LABELS[theme]);
+  const dateText = h('p', { class: 'hero-date' });
+  main.append(h('section', { class: 'hero', 'aria-labelledby': 'hero-title' },
+    h('span', { class: 'hero-emblem', 'aria-hidden': 'true' }, icon(theme)),
+    h('div', { class: 'hero-text' },
+      kicker,
+      h('h1', { id: 'hero-title' }, 'Bugün'),
+      dateText,
+      h('p', { class: 'hero-tagline' }, TAGLINES[theme])),
     h('div', { class: 'toolbar' },
       h('a', { class: 'btn btn-ghost', href: '#/takvim' }, 'Takvime git'),
       ctx.settings?.suspendedAt ? null
@@ -23,6 +53,7 @@ export async function renderToday(main, ctx) {
     try {
       const d = await api(tenantPath('/today'));
       dateText.textContent = `${fmtDate(d.date)} · saat ${d.now.slice(11, 16)}`;
+      kicker.textContent = `${greeting(Number(d.now.slice(11, 13)))}${firstName ? `, ${firstName}` : ''} · ${SECTOR_LABELS[theme]}`;
       replace(body, ...view(d));
     } catch (ex) {
       replace(body, h('p', { class: 'form-error', role: 'alert' }, ex.message));
