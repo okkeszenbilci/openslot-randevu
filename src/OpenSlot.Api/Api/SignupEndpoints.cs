@@ -27,6 +27,7 @@ public static class SignupEndpoints
         {
             enabled = mailer.SignupOpen,
             tokenHours = options.Value.TokenHours,
+            passwordReset = mailer.CanSendLinks,
             templates = SectorTemplates.All.Select(x => new
             {
                 x.Key, x.Name, x.Icon, x.Description, x.Theme,

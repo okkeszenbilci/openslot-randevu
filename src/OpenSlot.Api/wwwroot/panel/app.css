@@ -1245,3 +1245,8 @@ tr.is-warning td { background: #fff7e0; }
   body.tour-open .scrim { pointer-events: none; }
 }
 @media (prefers-reduced-motion: reduce) { .tour, .tour-spot, .tour-pop { transition: none; } }
+
+/* Giriş: şifre etiketinin yanında "Şifremi unuttum" */
+.label-row { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
+.label-link { font-size: .82rem; font-weight: 600; text-decoration: none; }
+.label-link:hover { text-decoration: underline; }

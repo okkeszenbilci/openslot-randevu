@@ -103,7 +103,9 @@ function renderLogin(message, { notice, email: presetEmail } = {}) {
   applyPanelTheme(null);
   document.title = 'Giriş · OpenSlot';
   const email = h('input', { type: 'email', autocomplete: 'username', required: true, autofocus: !presetEmail, value: presetEmail ?? '' });
-  const password = h('input', { type: 'password', autocomplete: 'current-password', required: true, autofocus: !!presetEmail });
+  const password = h('input', { id: 'login-pass', type: 'password', autocomplete: 'current-password', required: true, autofocus: !!presetEmail });
+  const forgot = h('a', { class: 'label-link', href: '#/sifremi-unuttum' }, 'Şifremi unuttum');
+  forgot.addEventListener('click', e => { e.preventDefault(); history.replaceState(null, '', '#/sifremi-unuttum'); renderForgot(email.value.trim()); });
   const err = errorBox();
   const submit = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, 'Giriş yap');
   if (message) err.show(message);
@@ -116,7 +118,7 @@ function renderLogin(message, { notice, email: presetEmail } = {}) {
       try {
         const res = await api('/api/auth/login', { method: 'POST', auth: false, body: { email: email.value, password: password.value } });
         setSession({ token: res.token, expiresAt: res.expiresAt, user: res.user, tenant: null });
-        if (location.hash.startsWith('#/kayit') || location.hash.startsWith('#/dogrula')) location.hash = '';
+        if (/^#\/(kayit|dogrula|sifre)/.test(location.hash)) location.hash = '';
         await start();
       } catch (ex) {
         err.show(ex.message);
@@ -130,12 +132,133 @@ function renderLogin(message, { notice, email: presetEmail } = {}) {
     h('p', { class: 'muted' }, 'Yönetim panelinize giriş yapın.'),
     notice ? h('div', { class: 'callout callout-success', role: 'status' }, notice) : null,
     field('E-posta', email),
-    field('Şifre', password),
+    h('div', { class: 'field' },
+      h('div', { class: 'label-row' },
+        h('label', { for: 'login-pass' }, 'Şifre'),
+        forgot),
+      password),
     err.el,
     submit,
     h('p', { class: 'login-switch' }, 'İşletmeniz henüz kayıtlı değil mi? ', h('a', { href: '#/kayit' }, 'Ücretsiz kayıt olun')));
 
   root.replaceChildren(authPage(form));
+}
+
+
+/** Yeni şifre alanı: göster/gizle düğmesi ve canlı işaretlenen kurallar (sunucu da aynı kuralları uygular). */
+function newPasswordField(id, label = 'Şifre') {
+  const input = h('input', { id, type: 'password', required: true, maxlength: 128, autocomplete: 'new-password', 'aria-describedby': `${id}-rules` });
+  const rules = [
+    ['En az 8 karakter', v => v.length >= 8],
+    ['Bir harf', v => /\p{L}/u.test(v)],
+    ['Bir rakam', v => /\d/.test(v)]
+  ].map(([text, test]) => ({ test, el: h('li', {}, icon('check'), text) }));
+  input.addEventListener('input', () => { for (const r of rules) r.el.classList.toggle('is-ok', r.test(input.value)); });
+  const reveal = h('button', { class: 'pass-toggle', type: 'button', 'aria-label': 'Şifreyi göster', 'aria-pressed': 'false', onClick: () => {
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    reveal.setAttribute('aria-pressed', String(show));
+    reveal.setAttribute('aria-label', show ? 'Şifreyi gizle' : 'Şifreyi göster');
+    reveal.textContent = show ? 'Gizle' : 'Göster';
+  } }, 'Göster');
+  const el = h('div', { class: 'field' },
+    h('label', { for: id }, label),
+    h('div', { class: 'pass-field' }, input, reveal),
+    h('ul', { id: `${id}-rules`, class: 'pass-rules' }, rules.map(r => r.el)));
+  return { el, input, ok: () => rules.every(r => r.test(input.value)) };
+}
+
+const brandLg = () => h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot');
+const toLogin = (text, opts) => {
+  const a = h('a', { href: '#' }, text);
+  a.addEventListener('click', e => { e.preventDefault(); history.replaceState(null, '', location.pathname); renderLogin(null, opts?.()); });
+  return a;
+};
+
+// ------------------------------------------------------------------ Şifremi unuttum
+
+function renderForgot(presetEmail = '') {
+  applyPanelTheme(null);
+  document.title = 'Şifremi unuttum · OpenSlot';
+  const email = h('input', { type: 'email', autocomplete: 'username', required: true, autofocus: true, maxlength: 256, value: presetEmail });
+  const err = errorBox();
+  const submit = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, 'Sıfırlama bağlantısı gönder');
+  const form = h('form', { class: 'login-card', novalidate: true, onSubmit: e => {
+    e.preventDefault();
+    if (!email.value.trim() || !email.checkValidity()) { email.focus(); return err.show('Geçerli bir e-posta adresi yazın.'); }
+    busy(submit, async () => {
+      err.hide();
+      try {
+        const res = await api('/api/auth/forgot-password', { method: 'POST', auth: false, body: { email: email.value.trim() } });
+        renderForgotSent(res.email, res.minutes);
+      } catch (ex) { err.show(ex.message); }
+    });
+  } },
+    brandLg(),
+    h('h1', { class: 'login-title' }, 'Şifremi unuttum'),
+    h('p', { class: 'muted' }, 'Hesabınızın e-posta adresini yazın; yeni şifre belirlemeniz için bir bağlantı gönderelim.'),
+    field('E-posta', email),
+    err.el,
+    submit,
+    h('p', { class: 'login-switch' }, 'Şifrenizi hatırladınız mı? ', toLogin('Giriş yapın', () => ({ email: email.value.trim() || undefined }))));
+  root.replaceChildren(authPage(form));
+}
+
+function renderForgotSent(email, minutes) {
+  document.title = 'E-postanızı kontrol edin · OpenSlot';
+  root.replaceChildren(authPage(h('div', { class: 'login-card', role: 'status' },
+    brandLg(),
+    h('h1', { class: 'login-title' }, 'E-postanızı kontrol edin'),
+    h('p', {}, h('strong', {}, email), ' adresine kayıtlı bir hesap varsa şifre sıfırlama bağlantısı gönderdik.'),
+    h('p', { class: 'muted' }, `Bağlantı ${minutes} dakika geçerlidir ve tek kullanımlıktır. Birkaç dakika içinde gelmezse istenmeyen (spam) klasörüne bakın ya da bir dakika sonra yeniden isteyin.`),
+    h('p', { class: 'login-switch' }, toLogin('Giriş ekranına dön', () => ({ email }))))));
+}
+
+function renderResetPassword(token) {
+  applyPanelTheme(null);
+  document.title = 'Yeni şifre · OpenSlot';
+  const pw = newPasswordField('rp-pass', 'Yeni şifre');
+  const again = h('input', { id: 'rp-again', type: 'password', required: true, maxlength: 128, autocomplete: 'new-password' });
+  const err = errorBox();
+  const submit = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, 'Şifremi değiştir');
+  const form = h('form', { class: 'login-card', novalidate: true, onSubmit: e => {
+    e.preventDefault();
+    if (!pw.ok()) { pw.input.focus(); return err.show('Şifre en az 8 karakter olmalı, en az bir harf ve bir rakam içermeli.'); }
+    if (pw.input.value !== again.value) { again.focus(); return err.show('İki şifre birbirinin aynısı değil.'); }
+    busy(submit, async () => {
+      err.hide();
+      try {
+        const res = await api('/api/auth/reset-password', { method: 'POST', auth: false, body: { token, newPassword: pw.input.value } });
+        // Kod tek kullanımlık: adres çubuğundan ve geçmişten kaldır; açık oturum varsa kapanır.
+        history.replaceState(null, '', location.pathname);
+        setSession(null);
+        renderLogin(null, { email: res.email, notice: 'Şifreniz değiştirildi. Yeni şifrenizle giriş yapın.' });
+      } catch (ex) {
+        if (ex instanceof ApiError && ex.code === 'invalid_token') return renderResetInvalid(ex.message);
+        err.show(ex.message);
+      }
+    });
+  } },
+    brandLg(),
+    h('h1', { class: 'login-title' }, 'Yeni şifrenizi belirleyin'),
+    h('p', { class: 'muted' }, 'Bu şifreyle yönetim panelinize giriş yapacaksınız.'),
+    pw.el,
+    field('Yeni şifre (tekrar)', again),
+    err.el,
+    submit,
+    h('p', { class: 'login-switch' }, toLogin('Giriş ekranına dön')));
+  root.replaceChildren(authPage(form));
+  pw.input.focus();
+}
+
+function renderResetInvalid(message) {
+  history.replaceState(null, '', location.pathname);
+  const again = h('a', { href: '#/sifremi-unuttum' }, 'Yeni bağlantı isteyin');
+  root.replaceChildren(authPage(h('div', { class: 'login-card', role: 'alert' },
+    brandLg(),
+    h('h1', { class: 'login-title' }, 'Bağlantı kullanılamıyor'),
+    h('p', { class: 'muted' }, message),
+    h('p', { class: 'login-switch' }, again, ' · ', toLogin('Giriş ekranına dön')))));
 }
 
 // ------------------------------------------------------------------ Kendi kendine kayıt (e-posta doğrulamalı)
@@ -145,6 +268,9 @@ function publicRoute() {
   const hash = location.hash;
   const verify = hash.match(/^#\/dogrula\/([A-Za-z0-9_-]+)$/);
   if (verify) { renderVerify(verify[1]); return true; }
+  const reset = hash.match(/^#\/sifre-yenile\/([A-Za-z0-9_-]+)$/);
+  if (reset) { renderResetPassword(reset[1]); return true; }
+  if (hash.startsWith('#/sifremi-unuttum')) { renderForgot(); return true; }
   if (hash.startsWith('#/kayit')) { renderSignup(); return true; }
   return false;
 }
@@ -174,8 +300,8 @@ async function renderSignup() {
   const slugState = h('p', { id: 'su-slug-state', class: 'slug-state', 'aria-live': 'polite' });
   const ownerName = h('input', { type: 'text', required: true, maxlength: 200, autocomplete: 'name' });
   const email = h('input', { type: 'email', required: true, maxlength: 256, autocomplete: 'email', placeholder: 'ornek@isletmeniz.com' });
-  const password = h('input', { id: 'su-pass', type: 'password', required: true, maxlength: 128, autocomplete: 'new-password',
-    'aria-describedby': 'su-pass-rules' });
+  const pw = newPasswordField('su-pass');
+  const password = pw.input;
   const accept = h('input', { type: 'checkbox', required: true });
 
   // Kısa ad: işletme adından türetilir, elle değiştirilene kadar onu izler; uygunluk sunucuya sorulur.
@@ -202,23 +328,6 @@ async function renderSignup() {
     preview.name.textContent = name.value.trim() || 'İşletmeniz';
     if (!slugTouched) { slug.value = slugify(name.value); checkSlug(); }
   });
-
-  // Şifre kuralları canlı işaretlenir (sunucu da aynı kuralları uygular).
-  const rules = [
-    ['En az 8 karakter', v => v.length >= 8],
-    ['Bir harf', v => /\p{L}/u.test(v)],
-    ['Bir rakam', v => /\d/.test(v)]
-  ].map(([label, test]) => ({ test, el: h('li', {}, icon('check'), label) }));
-  const rulesList = h('ul', { id: 'su-pass-rules', class: 'pass-rules' }, rules.map(r => r.el));
-  const passOk = () => rules.every(r => r.test(password.value));
-  password.addEventListener('input', () => { for (const r of rules) r.el.classList.toggle('is-ok', r.test(password.value)); });
-  const reveal = h('button', { class: 'pass-toggle', type: 'button', 'aria-label': 'Şifreyi göster', 'aria-pressed': 'false', onClick: () => {
-    const show = password.type === 'password';
-    password.type = show ? 'text' : 'password';
-    reveal.setAttribute('aria-pressed', String(show));
-    reveal.setAttribute('aria-label', show ? 'Şifreyi gizle' : 'Şifreyi göster');
-    reveal.textContent = show ? 'Gizle' : 'Göster';
-  } }, 'Göster');
 
   // ---------------------------------------------------------------- Sektör seçimi
   const sectors = [{ key: '', name: 'Boş işletme', theme: 'modern', description: 'Kaynak ve hizmetleri kendiniz tanımlarsınız.' },
@@ -296,10 +405,7 @@ async function renderSignup() {
     { label: 'Hesap', title: 'Yönetici hesabınızı oluşturun', sub: 'Panele bu bilgilerle giriş yapacaksınız.', body: [
       field('Ad soyad', ownerName),
       field('E-posta', email, 'Doğrulama bağlantısı bu adrese gönderilir.'),
-      h('div', { class: 'field' },
-        h('label', { for: 'su-pass' }, 'Şifre'),
-        h('div', { class: 'pass-field' }, password, reveal),
-        rulesList),
+      pw.el,
       h('label', { class: 'check' }, accept,
         h('span', {}, 'Ad, e-posta ve işletme bilgilerimin hesap oluşturmak ve hizmeti sunmak amacıyla işlenmesini kabul ediyorum.'))] }
   ];
@@ -338,7 +444,7 @@ async function renderSignup() {
     if (i === 2) {
       if (!ownerName.value.trim()) { ownerName.focus(); return 'Adınızı ve soyadınızı yazın.'; }
       if (!email.value.trim() || !email.checkValidity()) { email.focus(); return 'Geçerli bir e-posta adresi yazın.'; }
-      if (!passOk()) { password.focus(); return 'Şifre en az 8 karakter olmalı, en az bir harf ve bir rakam içermeli.'; }
+      if (!pw.ok()) { password.focus(); return 'Şifre en az 8 karakter olmalı, en az bir harf ve bir rakam içermeli.'; }
       if (!accept.checked) { accept.focus(); return 'Devam etmek için onay kutusunu işaretleyin.'; }
     }
     return null;
@@ -410,7 +516,7 @@ async function renderVerify(token) {
 
 async function start() {
   // Doğrulama bağlantısı oturum olsa da işlenir; kayıt sayfası yalnızca oturumsuzken.
-  if (location.hash.startsWith('#/dogrula/')) return void publicRoute();
+  if (location.hash.startsWith('#/dogrula/') || location.hash.startsWith('#/sifre-yenile/')) return void publicRoute();
   const s = getSession();
   if (!s) return publicRoute() || renderLogin();
 
@@ -640,7 +746,7 @@ function route() {
 }
 
 window.addEventListener('hashchange', () => {
-  if (location.hash.startsWith('#/dogrula/')) return void publicRoute();
+  if (location.hash.startsWith('#/dogrula/') || location.hash.startsWith('#/sifre-yenile/')) return void publicRoute();
   if (!getSession()) { if (!publicRoute()) renderLogin(); return; }
   route();
 });

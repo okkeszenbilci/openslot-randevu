@@ -15,7 +15,7 @@ export function setSession(s) {
 export function setUnauthorizedHandler(fn) { onUnauthorized = fn; }
 
 export class ApiError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  constructor(status, message, code) { super(message); this.status = status; this.code = code; }
 }
 
 /**
@@ -44,7 +44,7 @@ export async function api(path, { method = 'GET', body, auth = true, raw = false
     const message = data?.error ?? data?.title ?? (res.status === 400
       ? 'Gönderilen bilgiler geçersiz.'
       : `Beklenmeyen bir hata oluştu (${res.status}).`);
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, data?.code);
   }
   return raw ? { data, headers: res.headers } : data;
 }

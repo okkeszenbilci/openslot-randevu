@@ -26,6 +26,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<SignupRequest> SignupRequests => Set<SignupRequest>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -187,6 +188,15 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.IpAddress).HasMaxLength(45);
             e.HasIndex(x => new { x.TenantId, x.CreatedAt });
             e.HasIndex(x => x.CreatedAt);
+        });
+
+        b.Entity<PasswordResetToken>(e =>
+        {
+            e.Property(x => x.TokenHash).HasMaxLength(64).IsUnicode(false).IsFixedLength().IsRequired();
+            e.Property(x => x.IpAddress).HasMaxLength(45);
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => x.UserId).IsUnique();
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<SignupRequest>(e =>

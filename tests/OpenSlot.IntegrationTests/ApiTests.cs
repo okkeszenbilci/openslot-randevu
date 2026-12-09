@@ -731,6 +731,85 @@ public class ApiTests(ApiFixture fx)
             (await anon.PostAsJsonAsync("/api/auth/login", new { email, password = "Kayit2026ok" })).StatusCode);
     }
 
+    // ------------------------------------------------------------------ Şifremi unuttum
+
+    private async Task<string> ResetTokenAsync(string email)
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            var m = System.Text.RegularExpressions.Regex.Matches(fx.ServerLog,
+                @"→ " + System.Text.RegularExpressions.Regex.Escape(email) + @":[\s\S]*?/panel/#/sifre-yenile/([A-Za-z0-9_-]{43})");
+            if (m.Count > 0) return m[^1].Groups[1].Value;
+            await Task.Delay(100);
+        }
+        throw new Xunit.Sdk.XunitException("Şifre sıfırlama bağlantısı logda bulunamadı.");
+    }
+
+    [Fact]
+    public async Task Sifremi_unuttum_baglantisiyla_yeni_sifre_belirlenir_baglanti_tek_kullanimliktir()
+    {
+        var anon = fx.Anonymous();
+        var slug = $"sifre-{Guid.NewGuid().ToString("N")[..8]}";
+        var email = $"sahip@{slug}.test";
+        const string oldPassword = "Eski2026sifre", newPassword = "Yeni2026sifre";
+        Assert.Equal(HttpStatusCode.Accepted, (await anon.PostAsJsonAsync("/api/signup", new
+        {
+            businessName = "Şifre Deneme", slug, ownerName = "Şifre Sahibi", email, password = oldPassword, acceptTerms = true
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created,
+            (await anon.PostAsJsonAsync("/api/signup/verify", new { token = await SignupTokenAsync(email) })).StatusCode);
+        Assert.True((await Body(await anon.GetAsync("/api/signup/config"))).GetProperty("passwordReset").GetBoolean());
+
+        // Kayıtlı olmayan adres: yanıt aynı, e-posta gitmez.
+        var unknown = $"yok@{slug}.test";
+        Assert.Equal(HttpStatusCode.Accepted, (await anon.PostAsJsonAsync("/api/auth/forgot-password", new { email = unknown })).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await anon.PostAsJsonAsync("/api/auth/forgot-password", new { email = email.ToUpperInvariant() })).StatusCode);
+        var token = await ResetTokenAsync(email);
+        Assert.DoesNotContain($"→ {unknown}:", fx.ServerLog);
+
+        // Kurala uymayan şifre bağlantıyı harcamaz; yanlış kod reddedilir.
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await anon.PostAsJsonAsync("/api/auth/reset-password", new { token, newPassword = "kisa" })).StatusCode);
+        var wrong = await anon.PostAsJsonAsync("/api/auth/reset-password", new { token = token[..^1] + (token[^1] == 'A' ? 'B' : 'A'), newPassword });
+        Assert.Equal("invalid_token", (await Body(wrong)).GetProperty("code").GetString());
+
+        var ok = await anon.PostAsJsonAsync("/api/auth/reset-password", new { token, newPassword });
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Equal(email, (await Body(ok)).GetProperty("email").GetString());
+
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await anon.PostAsJsonAsync("/api/auth/login", new { email, password = oldPassword })).StatusCode);
+        await fx.LoginAsync(email, newPassword);
+
+        // Tek kullanımlık.
+        var reuse = await anon.PostAsJsonAsync("/api/auth/reset-password", new { token, newPassword = "Baska2026sifre" });
+        Assert.Equal(HttpStatusCode.BadRequest, reuse.StatusCode);
+        Assert.Equal("invalid_token", (await Body(reuse)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Suresi_dolan_sifre_sifirlama_baglantisi_gecersizdir()
+    {
+        var anon = fx.Anonymous();
+        var slug = $"sifsure-{Guid.NewGuid().ToString("N")[..8]}";
+        var email = $"sahip@{slug}.test";
+        Assert.Equal(HttpStatusCode.Accepted, (await anon.PostAsJsonAsync("/api/signup", new
+        {
+            businessName = "Süre", slug, ownerName = "Süre Sahibi", email, password = "Eski2026sifre", acceptTerms = true
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created,
+            (await anon.PostAsJsonAsync("/api/signup/verify", new { token = await SignupTokenAsync(email) })).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await anon.PostAsJsonAsync("/api/auth/forgot-password", new { email })).StatusCode);
+        var token = await ResetTokenAsync(email);
+
+        await fx.ExecuteSqlAsync(
+            "UPDATE PasswordResetTokens SET ExpiresAt = DATEADD(MINUTE, -1, SYSUTCDATETIME()) WHERE UserId = (SELECT Id FROM Users WHERE Email = @e)", ("@e", email));
+
+        var res = await anon.PostAsJsonAsync("/api/auth/reset-password", new { token, newPassword = "Yeni2026sifre" });
+        Assert.Equal("invalid_token", (await Body(res)).GetProperty("code").GetString());
+        await fx.LoginAsync(email, "Eski2026sifre");
+    }
+
     // ------------------------------------------------------------------ KVK-04 / KVK-05
 
     [Fact]

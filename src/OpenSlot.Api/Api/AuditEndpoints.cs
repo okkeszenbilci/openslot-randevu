@@ -87,6 +87,20 @@ public static partial class Audit
             IpAddress = Ip(http)
         });
 
+    /// <summary>Şifre sıfırlama isteği ya da tamamlanması (kullanıcı oturumsuz).</summary>
+    public static void PasswordReset(OpenSlotDbContext db, HttpContext http, User user, string path, int status) =>
+        db.AuditLogs.Add(new AuditLog
+        {
+            TenantId = user.TenantId,
+            UserId = user.Id,
+            Actor = Truncate(user.Email, 256) ?? "",
+            Action = $"POST {path}",
+            Path = path,
+            EntityId = user.Id.ToString(),
+            StatusCode = status,
+            IpAddress = Ip(http)
+        });
+
     private static string Actor(HttpContext ctx) =>
         ctx.User.FindFirst(Claims.ApiKeyId)?.Value is { } key ? $"API anahtarı #{key}"
         : ctx.User.FindFirst(Claims.Email)?.Value ?? $"Kullanıcı #{ctx.User.FindFirst(Claims.UserId)?.Value}";
@@ -113,6 +127,8 @@ public static partial class Audit
     private static readonly Dictionary<string, string> Labels = new()
     {
         ["POST /api/signup/verify"] = "İşletme kaydı e-postayla doğrulandı",
+        ["POST /api/auth/forgot-password"] = "Şifre sıfırlama bağlantısı istendi",
+        ["POST /api/auth/reset-password"] = "Şifre e-postadaki bağlantıyla yenilendi",
         ["POST /bookings"] = "Rezervasyon eklendi",
         ["POST /bookings/{id}/cancel"] = "Rezervasyon iptal edildi",
         ["PATCH /bookings/{id}/status"] = "Rezervasyon durumu işaretlendi",

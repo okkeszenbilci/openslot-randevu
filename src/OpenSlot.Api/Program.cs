@@ -173,6 +173,7 @@ using (var scope = app.Services.CreateScope())
 app.MapGet("/", () => Results.Redirect("/panel/"));
 app.MapAuth();
 app.MapSignup();
+app.MapPasswordReset();
 app.MapOpenSlot();
 if (app.Configuration.GetValue<bool>("Demo:EnableNaiveEndpoint")) app.MapDemoWebhookInbox();
 

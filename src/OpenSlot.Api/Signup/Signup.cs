@@ -24,6 +24,9 @@ public class SignupOptions
     /// <summary>Aynı e-postaya yeni bağlantı istemeden önce beklenecek süre.</summary>
     public int ResendSeconds { get; set; } = 60;
 
+    /// <summary>Şifre sıfırlama bağlantısının geçerlilik süresi (dakika).</summary>
+    public int ResetMinutes { get; set; } = 60;
+
     /// <summary>
     /// Yalnızca geliştirme / test: SMTP yoksa bağlantıyı uygulama loguna yazar. Üretimde açık bırakılmamalıdır
     /// (log okuyan herkes hesap doğrulayabilir).
@@ -41,6 +44,8 @@ public static class SignupTokens
 
     /// <summary>Kod adresin # kısmında: sunucu ve vekil sunucu loglarına, Referer başlığına düşmez.</summary>
     public static string VerifyLink(string baseUrl, string token) => $"{baseUrl.TrimEnd('/')}/panel/#/dogrula/{token}";
+
+    public static string ResetLink(string baseUrl, string token) => $"{baseUrl.TrimEnd('/')}/panel/#/sifre-yenile/{token}";
 
     /// <summary>Bağlantıdan gelen kodun biçimi (43 karakter base64url). Biçimsiz giriş veritabanına sorulmaz.</summary>
     public static bool LooksValid(string? token) =>
@@ -68,6 +73,22 @@ public static class SignupMessages
         Bu kaydı siz yapmadıysanız bu e-postayı yok sayın; hiçbir hesap oluşturulmaz.
         """);
 
+    public static OutgoingMessage PasswordReset(string email, string name, string link, int minutes) => new(
+        email,
+        "OpenSlot: şifre sıfırlama",
+        $"""
+        Merhaba {name},
+
+        OpenSlot yönetim paneli hesabınız için şifre sıfırlama isteği aldık. Yeni şifrenizi belirlemek için
+        aşağıdaki bağlantıyı açın:
+
+        {link}
+
+        Bağlantı {minutes} dakika geçerlidir ve tek kullanımlıktır.
+
+        Bu isteği siz yapmadıysanız bu e-postayı yok sayın; şifreniz değişmez.
+        """);
+
     /// <summary>
     /// E-posta zaten kayıtlıysa yanıt aynı kalır (kimin kayıtlı olduğu dışarıdan anlaşılmasın); adresin sahibine
     /// bilgi verilir.
@@ -82,6 +103,8 @@ public static class SignupMessages
         Mevcut hesabınızla giriş yapabilirsiniz:
 
         {loginUrl}
+
+        Şifrenizi hatırlamıyorsanız giriş ekranındaki "Şifremi unuttum" bağlantısıyla yenisini belirleyebilirsiniz.
 
         Bu isteği siz yapmadıysanız bu e-postayı yok sayın; hesabınızda hiçbir değişiklik yapılmadı.
         """);
@@ -98,6 +121,9 @@ public class SignupMailer(IEnumerable<INotificationChannel> channels, IOptions<S
     /// <summary>Kayıt açık mı: ayar açık, kök adres tanımlı ve e-posta gönderilebiliyor.</summary>
     public bool SignupOpen =>
         options.Value.Enabled && Uri.TryCreate(options.Value.PublicBaseUrl, UriKind.Absolute, out _) && IsAvailable;
+
+    /// <summary>E-postayla bağlantı gönderilebilir mi (şifre sıfırlama için; kayıt ayarından bağımsız).</summary>
+    public bool CanSendLinks => Uri.TryCreate(options.Value.PublicBaseUrl, UriKind.Absolute, out _) && IsAvailable;
 
     public async Task SendAsync(OutgoingMessage message, CancellationToken ct)
     {

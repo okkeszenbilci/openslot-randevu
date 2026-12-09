@@ -89,7 +89,21 @@ Güvenlik ayrıntıları:
 | `Signup__TokenHours` | `24` | Bağlantının geçerlilik süresi |
 | `Signup__ResendSeconds` | `60` | Aynı adrese yeni bağlantı için bekleme |
 | `Signup__LogLinks` | `false` | Yalnızca geliştirme/test: SMTP yoksa bağlantıyı loga yazar. Üretimde açmayın |
-| `RateLimit__SignupPerMinute` | `5` | IP başına kayıt / doğrulama isteği |
+| `Signup__ResetMinutes` | `60` | Şifre sıfırlama bağlantısının geçerlilik süresi (dakika) |
+| `RateLimit__SignupPerMinute` | `5` | IP başına kayıt / doğrulama / şifre sıfırlama isteği |
+
+Kayıt ekranı üç adımlı bir sihirbazdır (İşletme → Sektör → Hesap); sol tarafta seçilen sektörün renkleriyle panelin
+canlı önizlemesi görünür. Yeni kullanıcı panele ilk girdiğinde menüyü adım adım anlatan bir **tanıtım turu** açılır;
+tur bitirilince ya da atlanınca bir daha kendiliğinden açılmaz, menünün altındaki `?` düğmesiyle yeniden başlatılır.
+
+### Şifremi unuttum
+
+Giriş ekranındaki **"Şifremi unuttum"** bağlantısıyla her panel kullanıcısı e-postasına tek kullanımlık, 60 dakika
+geçerli bir sıfırlama bağlantısı ister; bağlantı açılınca yeni şifre belirlenir ve hesap kilidi de kalkar. Kod kayıt
+doğrulamasındaki gibi saklanır (yalnızca SHA-256 özeti, adresin `#` kısmında). Kayıtlı olmayan adres için yanıt
+değişmez ve e-posta gitmez; aynı hesaba 60 saniye içinde ikinci bağlantı gönderilmez, yeni bağlantı eskisini geçersiz
+kılar. İstek ve şifre değişikliği denetim kaydına yazılır. SMTP ya da `Signup__PublicBaseUrl` yoksa özellik kapalıdır
+(kayıt kapatılsa bile açık kalır).
 
 ### Yönetim paneli
 
@@ -464,6 +478,9 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | POST | `/api/auth/login` | 🌐 Giriş, JWT token (5 hatalı denemede 15 dk kilit) |
 | GET | `/api/auth/me` | 👤 Oturumdaki kullanıcı ve bağlı işletme (`{ user, tenant }`) |
 | POST | `/api/auth/change-password` | 👤 Kendi şifresini değiştir |
+| POST | `/api/auth/forgot-password` | 🌐 Şifre sıfırlama bağlantısı iste (yanıt her zaman 202) |
+| POST | `/api/auth/reset-password` | 🌐 Bağlantıdaki kodla yeni şifre belirle |
+| POST | `/api/auth/onboarding` | 👤 Panel tanıtım turunu tamamlandı olarak işaretle |
 | GET/POST | `/api/t/{slug}/users` | 🔑 Panel kullanıcıları |
 | PUT | `/api/t/{slug}/users/{id}` | 🔑 Ad, rol, aktiflik |
 | POST | `/api/t/{slug}/users/{id}/reset-password` | 🔑 Şifre sıfırla, kilidi kaldır |
@@ -651,6 +668,8 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Onay gerektiren hizmetler ("Onay bekliyor" durumu)
 - [x] Dolu günler için bekleme listesi ("yer açıldı" mesajı)
 - [x] KVKK: kişisel veri saklama süresi (otomatik anonimleştirme) ve denetim kaydı
+- [x] Üç adımlı kayıt sihirbazı (canlı panel önizlemesi) ve ilk girişte panel tanıtım turu
+- [x] E-postayla şifre sıfırlama ("Şifremi unuttum")
 
 ## Bilinen sınırlamalar (MVP)
 

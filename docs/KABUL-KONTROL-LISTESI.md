@@ -189,6 +189,9 @@ Sürüm 1.0'a son eklenen "Gelecek" maddeleri:
 | Kayıt | Giriş ekranı → "Ücretsiz kayıt olun": berber şablonuyla kayıt olunur, Mailpit'teki bağlantı açılınca giriş yapılır ve hizmetler hazırdır; bağlantı ikinci kez açılınca "geçersiz" der. | ☐ |
 | Tasarım | http://localhost:8081/temalar.html: 15 sektörün widget'ı birbirinden farklı görünür. Panel → Ayarlar → **Tasarım ve widget**'ta başka bir tasarıma tıklanınca önizleme değişir; kaydedince örnek sitedeki widget yeni tasarımla açılır. | ☐ |
 | Panel tasarımı | `sahip@usta-berber.test`, `sahip@lal-guzellik.test`, `sahip@fitlife.test` ile girin: yan menünün tonu, sektör amblemi, vurgu rengi, başlık yazı tipi ve köşeler sektöre göre farklıdır. Mobil genişlikte menü sol üstteki düğmeyle açılan çekmeceye dönüşür. Tasarım ve widget sekmesinde başka bir tasarım kaydedilince panel de hemen ona geçer; çıkış yapınca giriş ekranı OpenSlot'un kendi tasarımıyla açılır. | ☐ |
+| Kayıt sihirbazı | Kayıt ekranında üç adım (İşletme → Sektör → Hesap) ilerler; sektör seçildikçe soldaki panel önizlemesi o sektörün renklerine geçer; kısa ad uygunluğu ve şifre kuralları anında işaretlenir. | ☐ |
+| Tanıtım turu | Yeni kayıtlı hesapla ilk girişte tur açılır, menü öğelerini sırayla gösterir; "Turu geç" ya da bitirince yeniden girişte açılmaz; menünün altındaki `?` düğmesiyle yeniden başlar. Mobil genişlikte menü çekmecesiyle birlikte çalışır. | ☐ |
+| Şifremi unuttum | Giriş ekranı → "Şifremi unuttum": Mailpit'e gelen bağlantıyla yeni şifre belirlenir; eski şifreyle giriş reddedilir, yenisiyle girilir; bağlantı ikinci kez açılınca "kullanılamıyor" der. Kayıtlı olmayan adres için de aynı "e-postanızı kontrol edin" ekranı çıkar, e-posta gitmez. | ☐ |
 
 ## İmza
 
