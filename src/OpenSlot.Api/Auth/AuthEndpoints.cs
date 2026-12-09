@@ -155,4 +155,6 @@ public static class RateLimits
     public const string Login = "login";
     public const string PublicRead = "public-read";
     public const string PublicWrite = "public-write";
+    /// <summary>Kendi kendine kayıt ve doğrulama: e-posta gönderdiği için en sıkı sınır.</summary>
+    public const string Signup = "signup";
 }

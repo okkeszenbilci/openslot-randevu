@@ -594,6 +594,112 @@ public class ApiTests(ApiFixture fx)
         Assert.Equal("Confirmed", staff.GetProperty("status").GetString());
     }
 
+    // ------------------------------------------------------------------ Kendi kendine kayıt (e-posta doğrulamalı)
+
+    /// <summary>Test ortamında SMTP yok; doğrulama bağlantısı sunucu loguna yazılır (Signup:LogLinks).</summary>
+    private async Task<string> SignupTokenAsync(string email)
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            var m = System.Text.RegularExpressions.Regex.Matches(fx.ServerLog,
+                @"→ " + System.Text.RegularExpressions.Regex.Escape(email) + @":[\s\S]*?/panel/#/dogrula/([A-Za-z0-9_-]{43})");
+            if (m.Count > 0) return m[^1].Groups[1].Value;
+            await Task.Delay(100);
+        }
+        throw new Xunit.Sdk.XunitException("Doğrulama bağlantısı logda bulunamadı.");
+    }
+
+    [Fact]
+    public async Task Isletme_kendi_kaydolur_eposta_dogrulaninca_isletme_ve_sahibi_olusur()
+    {
+        var anon = fx.Anonymous();
+        var slug = $"kayit-{Guid.NewGuid().ToString("N")[..8]}";
+        var email = $"sahip@{slug}.test";
+        const string password = "Kayit2026ok";
+
+        var config = await Body(await anon.GetAsync("/api/signup/config"));
+        Assert.True(config.GetProperty("enabled").GetBoolean());
+        Assert.True((await Body(await anon.GetAsync($"/api/signup/slug?value={slug}"))).GetProperty("available").GetBoolean());
+
+        var res = await anon.PostAsJsonAsync("/api/signup", new
+        {
+            businessName = "Kayıt Berber", slug, template = "berber", ownerName = "Kayıt Sahibi", email, password, acceptTerms = true
+        });
+        Assert.Equal(HttpStatusCode.Accepted, res.StatusCode);
+
+        // Doğrulanmadan önce: hesap yok, işletme yok, kısa ad ayrılmış.
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await anon.PostAsJsonAsync("/api/auth/login", new { email, password })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync($"/api/t/{slug}/widget")).StatusCode);
+        Assert.False((await Body(await anon.GetAsync($"/api/signup/slug?value={slug}"))).GetProperty("available").GetBoolean());
+        var other = await anon.PostAsJsonAsync("/api/signup", new
+        {
+            businessName = "Başka", slug, ownerName = "Başka", email = $"baska@{slug}.test", password, acceptTerms = true
+        });
+        Assert.Equal(HttpStatusCode.Conflict, other.StatusCode);
+
+        // Aynı adrese hemen yeniden istek: bekleme süresi.
+        var again = await anon.PostAsJsonAsync("/api/signup", new
+        {
+            businessName = "Kayıt Berber", slug, ownerName = "Kayıt Sahibi", email, password, acceptTerms = true
+        });
+        Assert.Equal(HttpStatusCode.TooManyRequests, again.StatusCode);
+
+        var token = await SignupTokenAsync(email);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await anon.PostAsJsonAsync("/api/signup/verify", new { token = token[..^1] + (token[^1] == 'A' ? 'B' : 'A') })).StatusCode);
+
+        var verified = await anon.PostAsJsonAsync("/api/signup/verify", new { token });
+        Assert.Equal(HttpStatusCode.Created, verified.StatusCode);
+        Assert.Equal(slug, (await Body(verified)).GetProperty("slug").GetString());
+
+        // Bağlantı tek kullanımlık.
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/signup/verify", new { token })).StatusCode);
+
+        // İşletme sahibi giriş yapar; şablon içeriği hazır, widget açık; doğrulama denetim kaydında.
+        var owner = await fx.LoginAsync(email, password);
+        var services = await Body(await owner.GetAsync($"/api/t/{slug}/services"));
+        Assert.True(services.GetArrayLength() > 0);
+        Assert.Equal(HttpStatusCode.OK, (await anon.GetAsync($"/api/t/{slug}/widget")).StatusCode);
+        var me = await Body(await owner.GetAsync("/api/auth/me"));
+        Assert.Equal("Owner", me.GetProperty("user").GetProperty("role").GetString());
+        var audit = await Body(await owner.GetAsync($"/api/t/{slug}/audit"));
+        Assert.Contains(audit.GetProperty("items").EnumerateArray(),
+            x => x.GetProperty("label").GetString() == "İşletme kaydı e-postayla doğrulandı");
+
+        // Kayıtlı e-postayla yeni kayıt: yanıt aynı (adres sorgulanamaz) ama yeni işletme açılmaz.
+        var slug2 = $"{slug}-iki";
+        var dup = await anon.PostAsJsonAsync("/api/signup", new
+        {
+            businessName = "İkinci", slug = slug2, ownerName = "Kayıt Sahibi", email, password, acceptTerms = true
+        });
+        Assert.Equal(HttpStatusCode.Accepted, dup.StatusCode);
+        Assert.True((await Body(await anon.GetAsync($"/api/signup/slug?value={slug2}"))).GetProperty("available").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Suresi_dolan_kayit_baglantisi_gecersizdir_ve_kisa_adi_serbest_birakir()
+    {
+        var anon = fx.Anonymous();
+        var slug = $"sure-{Guid.NewGuid().ToString("N")[..8]}";
+        var email = $"sahip@{slug}.test";
+        var res = await anon.PostAsJsonAsync("/api/signup", new
+        {
+            businessName = "Süre", slug, ownerName = "Süre Sahibi", email, password = "Kayit2026ok", acceptTerms = true
+        });
+        Assert.Equal(HttpStatusCode.Accepted, res.StatusCode);
+        var token = await SignupTokenAsync(email);
+
+        await fx.ExecuteSqlAsync("UPDATE SignupRequests SET ExpiresAt = DATEADD(MINUTE, -1, SYSUTCDATETIME()) WHERE Email = @e", ("@e", email));
+
+        var verify = await anon.PostAsJsonAsync("/api/signup/verify", new { token });
+        Assert.Equal(HttpStatusCode.BadRequest, verify.StatusCode);
+        Assert.Equal("invalid_token", (await Body(verify)).GetProperty("code").GetString());
+        Assert.True((await Body(await anon.GetAsync($"/api/signup/slug?value={slug}"))).GetProperty("available").GetBoolean());
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await anon.PostAsJsonAsync("/api/auth/login", new { email, password = "Kayit2026ok" })).StatusCode);
+    }
+
     // ------------------------------------------------------------------ KVK-04 / KVK-05
 
     [Fact]

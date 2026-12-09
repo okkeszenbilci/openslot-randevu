@@ -79,6 +79,10 @@ public sealed class ApiFixture : IAsyncLifetime
         env["RateLimit__LoginPerMinute"] = "100000";
         env["RateLimit__PublicReadPerMinute"] = "100000";
         env["RateLimit__PublicWritePerMinute"] = "100000";
+        env["RateLimit__SignupPerMinute"] = "100000";
+        // Kendi kendine kayıt: SMTP olmadığı için doğrulama bağlantısı loga yazılır, test oradan okur.
+        env["Signup__PublicBaseUrl"] = _baseUri.ToString();
+        env["Signup__LogLinks"] = "true";
         env["Logging__LogLevel__Default"] = "Warning";
         // ENT-02: testteki webhook alıcısı yerel bir HttpListener (http, 127.0.0.1).
         env["Webhooks__AllowHttp"] = "true";

@@ -73,6 +73,20 @@ public static partial class Audit
             IpAddress = Ip(http)
         });
 
+    /// <summary>İşletmenin kendi kendine kaydı e-postayla doğrulandı (kullanıcı henüz oturumsuz).</summary>
+    public static void Signup(OpenSlotDbContext db, HttpContext http, User owner) =>
+        db.AuditLogs.Add(new AuditLog
+        {
+            TenantId = owner.TenantId,
+            UserId = owner.Id,
+            Actor = Truncate(owner.Email, 256) ?? "",
+            Action = "POST /api/signup/verify",
+            Path = "/api/signup/verify",
+            EntityId = owner.TenantId?.ToString(),
+            StatusCode = StatusCodes.Status201Created,
+            IpAddress = Ip(http)
+        });
+
     private static string Actor(HttpContext ctx) =>
         ctx.User.FindFirst(Claims.ApiKeyId)?.Value is { } key ? $"API anahtarı #{key}"
         : ctx.User.FindFirst(Claims.Email)?.Value ?? $"Kullanıcı #{ctx.User.FindFirst(Claims.UserId)?.Value}";
@@ -98,6 +112,7 @@ public static partial class Audit
 
     private static readonly Dictionary<string, string> Labels = new()
     {
+        ["POST /api/signup/verify"] = "İşletme kaydı e-postayla doğrulandı",
         ["POST /bookings"] = "Rezervasyon eklendi",
         ["POST /bookings/{id}/cancel"] = "Rezervasyon iptal edildi",
         ["PATCH /bookings/{id}/status"] = "Rezervasyon durumu işaretlendi",

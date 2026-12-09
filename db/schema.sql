@@ -1509,3 +1509,77 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261209105218_AddSignupRequests'
+)
+BEGIN
+    CREATE TABLE [SignupRequests] (
+        [Id] int NOT NULL IDENTITY,
+        [BusinessName] nvarchar(200) NOT NULL,
+        [Slug] nvarchar(100) NOT NULL,
+        [Template] nvarchar(50) NULL,
+        [OwnerName] nvarchar(200) NOT NULL,
+        [Email] nvarchar(256) NOT NULL,
+        [PasswordHash] nvarchar(500) NOT NULL,
+        [TokenHash] char(64) NOT NULL,
+        [IpAddress] nvarchar(45) NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [ExpiresAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_SignupRequests] PRIMARY KEY ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261209105218_AddSignupRequests'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SignupRequests_Email] ON [SignupRequests] ([Email]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261209105218_AddSignupRequests'
+)
+BEGIN
+    CREATE INDEX [IX_SignupRequests_ExpiresAt] ON [SignupRequests] ([ExpiresAt]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261209105218_AddSignupRequests'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SignupRequests_Slug] ON [SignupRequests] ([Slug]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261209105218_AddSignupRequests'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SignupRequests_TokenHash] ON [SignupRequests] ([TokenHash]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261209105218_AddSignupRequests'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261209105218_AddSignupRequests', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

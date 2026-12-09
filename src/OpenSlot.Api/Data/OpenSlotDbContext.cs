@@ -25,6 +25,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<SpecialHour> SpecialHours => Set<SpecialHour>();
     public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<SignupRequest> SignupRequests => Set<SignupRequest>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -185,6 +186,23 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.IpAddress).HasMaxLength(45);
             e.HasIndex(x => new { x.TenantId, x.CreatedAt });
             e.HasIndex(x => x.CreatedAt);
+        });
+
+        b.Entity<SignupRequest>(e =>
+        {
+            e.Property(x => x.BusinessName).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Slug).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Template).HasMaxLength(50);
+            e.Property(x => x.OwnerName).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Email).HasMaxLength(256).IsRequired();
+            e.Property(x => x.PasswordHash).HasMaxLength(500).IsRequired();
+            e.Property(x => x.TokenHash).HasMaxLength(64).IsUnicode(false).IsFixedLength().IsRequired();
+            e.Property(x => x.IpAddress).HasMaxLength(45);
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            // Aynı e-posta ve aynı kısa ad için aynı anda tek bekleyen istek.
+            e.HasIndex(x => x.Email).IsUnique();
+            e.HasIndex(x => x.Slug).IsUnique();
+            e.HasIndex(x => x.ExpiresAt);
         });
 
         b.Entity<WaitlistEntry>(e =>

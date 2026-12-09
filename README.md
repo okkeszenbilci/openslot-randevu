@@ -60,6 +60,36 @@ docker compose up --build
 - Widget'ın gömülü olduğu örnek işletme sitesi: http://localhost:8081 (`samples/ornek-site`)
 - Demo e-posta kutusu (Mailpit): http://localhost:8025 — onay, iptal ve hatırlatma e-postaları buraya düşer
 
+### İşletmenin kendi kendine kaydı
+
+Bir işletme (ör. bir berber) platform yöneticisini beklemeden panelin giriş ekranındaki **"Ücretsiz kayıt olun"**
+bağlantısıyla kendi hesabını açabilir:
+
+1. İşletme adı, kısa ad (anında "uygun / kullanılıyor" kontrolü), isteğe bağlı sektör şablonu, yönetici adı, e-posta
+   ve şifre girilir; kişisel verilerin hesap için işlenmesi onaylanır.
+2. E-postaya tek kullanımlık, 24 saat geçerli bir doğrulama bağlantısı gider (Docker'da Mailpit: http://localhost:8025).
+3. Bağlantı açılınca işletme (şablonun kaynak ve hizmetleriyle) ve işletme sahibi hesabı **tek işlemde** oluşur;
+   kişi şifresiyle giriş yapar. Doğrulanmamış kayıt hiçbir hesap veya işletme oluşturmaz.
+
+Güvenlik ayrıntıları:
+
+- Bağlantıdaki kod 32 rastgele bayttır; veritabanında yalnızca SHA-256 özeti saklanır. Kod adresin `#` kısmında
+  taşınır (sunucu loglarına ve Referer başlığına düşmez), doğrulanınca adres çubuğundan silinir.
+- Bağlantı kökü yapılandırmadan (`Signup__PublicBaseUrl`) okunur, isteğin `Host` başlığından değil: sahte Host ile
+  kodu başka bir alan adına yönlendirme saldırısı yapılamaz. Bu ayar boşsa ya da SMTP yoksa kayıt kapalıdır.
+- Kayıtlı bir e-postayla kayıt denendiğinde yanıt değişmez (adres sorgulanamaz); adres sahibine "zaten hesabınız var"
+  e-postası gider. Aynı adrese 60 saniye içinde ikinci bağlantı gönderilmez; IP başına dakikada 5 istek.
+- Bekleyen kayıt kısa adı ayırır; süresi dolunca kısa ad serbest kalır. Doğrulama denetim kaydına yazılır.
+
+| Ayar | Varsayılan | Açıklama |
+|---|---|---|
+| `Signup__Enabled` | `true` | `false` ise yalnızca platform yöneticisi işletme açar |
+| `Signup__PublicBaseUrl` | — (Docker'da `http://localhost:5080`) | Doğrulama bağlantısının kökü; gerçek kurulumda dışarıdan erişilen https adresi |
+| `Signup__TokenHours` | `24` | Bağlantının geçerlilik süresi |
+| `Signup__ResendSeconds` | `60` | Aynı adrese yeni bağlantı için bekleme |
+| `Signup__LogLinks` | `false` | Yalnızca geliştirme/test: SMTP yoksa bağlantıyı loga yazar. Üretimde açmayın |
+| `RateLimit__SignupPerMinute` | `5` | IP başına kayıt / doğrulama isteği |
+
 ### Yönetim paneli
 
 Ek bir derleme adımı olmayan, API ile aynı sunucudan servis edilen bir web arayüzü (`wwwroot/panel`,
@@ -187,7 +217,7 @@ rezervasyon oluşturma, kodla görüntüleme ve iptal) girişsiz çalışır ama
 
 | Rol | E-posta | Yetki |
 |---|---|---|
-| Platform yöneticisi | `ADMIN_EMAIL` (varsayılan `admin@openslot.test`) | İşletme ekleme, tüm işletmeler |
+| Platform yöneticisi | `ADMIN_EMAIL` (varsayılan `admin@openslot.test`) | İşletme ekleme, tüm işletmeler (işletmeler kendi de kayıt olabilir, bkz. aşağıda) |
 | İşletme sahibi | `sahip@{slug}.test` (ör. `sahip@sehir-poliklinigi.test`) | İşletmedeki her şey, kullanıcı yönetimi |
 | Personel | `personel@{slug}.test` | Kaynak/rezervasyon/kapalı dönem görüntüleme, rezervasyon iptali |
 
@@ -237,7 +267,9 @@ haliyle gerçek Kestrel sunucusunda (rastgele yerel port) bu veritabanına bağl
 - onay gerektiren hizmette talebin "Onay bekliyor" kalması, onay/ret ve bildirimleri,
 - dolu güne bekleme listesi kaydı ve iptal sonrası "yer açıldı" mesajı,
 - saklama süresi dolan müşterinin anonimleştirilmesi (yenisi korunur),
-- denetim kaydının değişiklikleri, girişleri ve yetkisiz denemeleri tutması.
+- denetim kaydının değişiklikleri, girişleri ve yetkisiz denemeleri tutması,
+- işletmenin kendi kaydı: doğrulamadan önce hesap/işletme olmaması, kısa ad ayrımı, tek kullanımlık ve süreli bağlantı,
+  kayıtlı e-postanın sorgulanamaması.
 
 **Arayüz testleri (Playwright)** widget'ı gerçek bir tarayıcıda, OpenSlot'tan farklı bir kökende açılan
 "müşteri sitesine" gömülü olarak uçtan uca sınar. Her test masaüstü (Chrome) ve mobil (Pixel 7) görünümde çalışır:
@@ -384,6 +416,10 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | PUT | `/api/t/{slug}/users/{id}` | 🔑 Ad, rol, aktiflik |
 | POST | `/api/t/{slug}/users/{id}/reset-password` | 🔑 Şifre sıfırla, kilidi kaldır |
 | POST | `/api/tenants/{id}/suspend`, `/api/tenants/{id}/resume` | 🛡 İşletmeyi askıya al (`{ "reason": "..." }`) / askıdan çıkar |
+| GET | `/api/signup/config` | 🌐 Kendi kendine kayıt açık mı, sektör şablonları |
+| GET | `/api/signup/slug?value=` | 🌐 Kısa ad uygun mu |
+| POST | `/api/signup` | 🌐 Kayıt isteği: `{ businessName, slug, template?, ownerName, email, password, acceptTerms }` → 202, doğrulama e-postası. 409 `slug_taken`, 429 `too_soon`, 503 `signup_disabled` |
+| POST | `/api/signup/verify` | 🌐 `{ "token": "..." }` → 201, işletme + işletme sahibi oluşur. 400 `invalid_token` (geçersiz, kullanılmış ya da süresi dolmuş) |
 | GET/POST | `/api/tenants` | 🛡 İşletmeleri listele (askı durumu dahil) / ekle. POST'ta isteğe bağlı `template`: `klinik`, `halisaha`, `berber`, `spor-salonu` |
 | DELETE | `/api/tenants/{id}?confirm={slug}` | 🛡 İşletmeyi tüm verisiyle kalıcı olarak sil. Önce askıya alınmış olmalı; `confirm` kısa adla aynı olmalı |
 | GET | `/api/tenants/templates` | 🛡 Sektör şablonları ve ne oluşturacakları |
@@ -529,6 +565,7 @@ POST /api/t/sehir-poliklinigi/bookings
 ## Yol haritası
 
 - [x] Çok kiracılı (multi-tenant) veri modeli
+- [x] İşletmenin kendi kendine kaydı (e-posta doğrulamalı, sektör şablonuyla)
 - [x] Kaynak, kapasite, tampon süre, haftalık çalışma saatleri
 - [x] Çoklu kaynak gereksinimi (doktor + oda, saha + ekipman)
 - [x] Eşzamanlılığa dayanıklı rezervasyon + yük testi

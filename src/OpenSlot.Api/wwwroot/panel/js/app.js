@@ -70,10 +70,10 @@ setUnauthorizedHandler(() => {
 
 // ------------------------------------------------------------------ Giriş
 
-function renderLogin(message) {
+function renderLogin(message, { notice, email: presetEmail } = {}) {
   document.title = 'Giriş · OpenSlot';
-  const email = h('input', { type: 'email', autocomplete: 'username', required: true, autofocus: true });
-  const password = h('input', { type: 'password', autocomplete: 'current-password', required: true });
+  const email = h('input', { type: 'email', autocomplete: 'username', required: true, autofocus: !presetEmail, value: presetEmail ?? '' });
+  const password = h('input', { type: 'password', autocomplete: 'current-password', required: true, autofocus: !!presetEmail });
   const err = errorBox();
   const submit = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, 'Giriş yap');
   if (message) err.show(message);
@@ -86,6 +86,7 @@ function renderLogin(message) {
       try {
         const res = await api('/api/auth/login', { method: 'POST', auth: false, body: { email: email.value, password: password.value } });
         setSession({ token: res.token, expiresAt: res.expiresAt, user: res.user, tenant: null });
+        if (location.hash.startsWith('#/kayit') || location.hash.startsWith('#/dogrula')) location.hash = '';
         await start();
       } catch (ex) {
         err.show(ex.message);
@@ -96,19 +97,144 @@ function renderLogin(message) {
   } },
     h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
     h('p', { class: 'muted' }, 'Yönetim paneline giriş'),
+    notice ? h('div', { class: 'callout callout-success', role: 'status' }, notice) : null,
     field('E-posta', email),
     field('Şifre', password),
     err.el,
-    submit);
+    submit,
+    h('p', { class: 'login-switch' }, 'İşletmeniz henüz kayıtlı değil mi? ', h('a', { href: '#/kayit' }, 'Ücretsiz kayıt olun')));
 
   root.replaceChildren(h('main', { class: 'login-page' }, form));
+}
+
+// ------------------------------------------------------------------ Kendi kendine kayıt (e-posta doğrulamalı)
+
+/** Oturum yokken açılabilen sayfalar. İşlendiyse true döner. */
+function publicRoute() {
+  const hash = location.hash;
+  const verify = hash.match(/^#\/dogrula\/([A-Za-z0-9_-]+)$/);
+  if (verify) { renderVerify(verify[1]); return true; }
+  if (hash.startsWith('#/kayit')) { renderSignup(); return true; }
+  return false;
+}
+
+async function renderSignup() {
+  document.title = 'Kayıt ol · OpenSlot';
+  let config;
+  try { config = await api('/api/signup/config', { auth: false }); }
+  catch (ex) { return renderLogin(ex.message); }
+  const back = h('a', { href: '#' }, 'Giriş ekranına dön');
+  back.addEventListener('click', e => { e.preventDefault(); location.hash = ''; renderLogin(); });
+
+  if (!config.enabled) {
+    root.replaceChildren(h('main', { class: 'login-page' }, h('div', { class: 'login-card' },
+      h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
+      h('p', {}, 'Bu kurulumda işletmeler kendi kendine kayıt olamıyor. İşletmenizin açılması için platform yöneticisiyle iletişime geçin.'),
+      h('p', { class: 'login-switch' }, back))));
+    return;
+  }
+
+  const templateBox = templateChooser(config.templates);
+  const name = h('input', { type: 'text', required: true, maxlength: 200, autocomplete: 'organization', autofocus: true });
+  const slug = h('input', { type: 'text', required: true, maxlength: 100, autocomplete: 'off', spellcheck: 'false',
+    pattern: '[a-z0-9]+(-[a-z0-9]+)*', placeholder: 'ornek-isletme' });
+  const slugState = h('small', { class: 'hint', 'aria-live': 'polite' });
+  let slugTouched = false, slugTimer;
+  const checkSlug = () => {
+    clearTimeout(slugTimer);
+    const v = slug.value.trim();
+    if (!v) { slugState.textContent = ''; return; }
+    slugTimer = setTimeout(async () => {
+      try {
+        const r = await api(`/api/signup/slug?value=${encodeURIComponent(v)}`, { auth: false });
+        if (slug.value.trim() !== v) return;
+        slugState.textContent = r.available ? `✓ Uygun: /api/t/${v}` : r.error;
+        slugState.className = r.available ? 'hint text-ok' : 'hint error-text';
+      } catch { slugState.textContent = ''; }
+    }, 350);
+  };
+  slug.addEventListener('input', () => { slugTouched = true; checkSlug(); });
+  name.addEventListener('input', () => { if (!slugTouched) { slug.value = slugify(name.value); checkSlug(); } });
+  const ownerName = h('input', { type: 'text', required: true, maxlength: 200, autocomplete: 'name' });
+  const email = h('input', { type: 'email', required: true, maxlength: 256, autocomplete: 'email' });
+  const password = h('input', { type: 'password', required: true, maxlength: 128, autocomplete: 'new-password' });
+  const accept = h('input', { type: 'checkbox', required: true });
+  const err = errorBox();
+  const submit = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, 'Kayıt ol');
+
+  const form = h('form', { class: 'login-card login-card-wide', novalidate: true, onSubmit: e => {
+    e.preventDefault();
+    err.hide();
+    if (!name.value.trim() || !slug.value.trim() || !ownerName.value.trim() || !email.value.trim() || !password.value)
+      return err.show('Tüm alanları doldurun.');
+    if (!accept.checked) return err.show('Devam etmek için onay kutusunu işaretleyin.');
+    busy(submit, async () => {
+      try {
+        const res = await api('/api/signup', { method: 'POST', auth: false, body: {
+          businessName: name.value.trim(), slug: slug.value.trim(), template: templateBox.value() || null,
+          ownerName: ownerName.value.trim(), email: email.value.trim(), password: password.value, acceptTerms: true
+        } });
+        renderSignupSent(res.email, config.tokenHours);
+      } catch (ex) { err.show(ex.message); }
+    });
+  } },
+    h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
+    h('p', { class: 'muted' }, 'İşletmenizi oluşturun. E-posta adresinizi doğruladığınızda paneliniz hazır olur.'),
+    h('fieldset', { class: 'group' }, h('legend', {}, 'İşletme'),
+      field('İşletme adı', name),
+      field('Kısa ad', slug, 'Rezervasyon adresinizde görünür. Küçük harf, rakam ve tire; sonradan değiştirilemez.'),
+      slugState),
+    templateBox.el,
+    h('fieldset', { class: 'group' }, h('legend', {}, 'Yönetici hesabınız'),
+      field('Ad soyad', ownerName),
+      field('E-posta', email, 'Doğrulama bağlantısı bu adrese gönderilir.'),
+      field('Şifre', password, 'En az 8 karakter, en az bir harf ve bir rakam.')),
+    h('label', { class: 'check' }, accept,
+      h('span', {}, 'Ad, e-posta ve işletme bilgilerimin hesap oluşturmak ve hizmeti sunmak amacıyla işlenmesini kabul ediyorum.')),
+    err.el,
+    submit,
+    h('p', { class: 'login-switch' }, 'Zaten hesabınız var mı? ', back));
+
+  root.replaceChildren(h('main', { class: 'login-page' }, form));
+}
+
+function renderSignupSent(email, hours) {
+  document.title = 'E-postanızı kontrol edin · OpenSlot';
+  const back = h('a', { href: '#' }, 'Giriş ekranına dön');
+  back.addEventListener('click', e => { e.preventDefault(); location.hash = ''; renderLogin(); });
+  root.replaceChildren(h('main', { class: 'login-page' }, h('div', { class: 'login-card', role: 'status' },
+    h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
+    h('h1', { class: 'login-title' }, 'E-postanızı kontrol edin'),
+    h('p', {}, h('strong', {}, email), ' adresine bir doğrulama bağlantısı gönderdik. Kaydınızı tamamlamak için bağlantıyı açın.'),
+    h('p', { class: 'muted' }, `Bağlantı ${hours} saat geçerlidir. E-posta birkaç dakika içinde gelmezse istenmeyen (spam) klasörüne bakın ya da bir dakika sonra yeniden kayıt olun.`),
+    h('p', { class: 'login-switch' }, back))));
+}
+
+async function renderVerify(token) {
+  document.title = 'Kayıt doğrulanıyor · OpenSlot';
+  const status = h('p', { role: 'status' }, 'E-posta adresiniz doğrulanıyor…');
+  root.replaceChildren(h('main', { class: 'login-page' }, h('div', { class: 'login-card' },
+    h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'), status)));
+  try {
+    const res = await api('/api/signup/verify', { method: 'POST', auth: false, body: { token } });
+    // Kod tek kullanımlık: adres çubuğundan ve geçmişten kaldır.
+    history.replaceState(null, '', location.pathname);
+    setSession(null);
+    renderLogin(null, { email: res.email, notice: `"${res.name}" hazır. Şifrenizle giriş yapın; kaynaklarınızı ve hizmetlerinizi panelden düzenleyebilirsiniz.` });
+  } catch (ex) {
+    history.replaceState(null, '', location.pathname);
+    const again = h('a', { href: '#/kayit' }, 'Yeniden kayıt olun');
+    status.replaceChildren(h('span', { class: 'form-error' }, ex.message), h('br'), again);
+  }
 }
 
 // ------------------------------------------------------------------ Açılış
 
 async function start() {
+  // Doğrulama bağlantısı oturum olsa da işlenir; kayıt sayfası yalnızca oturumsuzken.
+  if (location.hash.startsWith('#/dogrula/')) return void publicRoute();
   const s = getSession();
-  if (!s) return renderLogin();
+  if (!s) return publicRoute() || renderLogin();
 
   let me;
   try {
@@ -293,7 +419,11 @@ function route() {
   });
 }
 
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => {
+  if (location.hash.startsWith('#/dogrula/')) return void publicRoute();
+  if (!getSession()) { if (!publicRoute()) renderLogin(); return; }
+  route();
+});
 start();
 
 /** Sektör şablonu seçimi: "Boş işletme" + hazır şablonlar (ne oluşturulacağı özetiyle). */

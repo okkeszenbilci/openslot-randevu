@@ -1,6 +1,6 @@
 // Mobil görünüm: dar ekranda yatay kaydırma olmamalı, dokunma hedefleri yeterince büyük olmalı.
 const { test, expect } = require('@playwright/test');
-const { createTenant, openHostPage, visibleText } = require('./helpers');
+const { createTenant, openHostPage, visibleText, firstFutureDay } = require('./helpers');
 
 test.describe('mobil görünüm', () => {
   test.skip(({ isMobile }) => !isMobile, 'yalnızca mobil projede');
@@ -25,10 +25,10 @@ test.describe('mobil görünüm', () => {
 
     await widget.getByRole('button', { name: /^Fark etmez/ }).tap();
     await expect(widget.getByRole('heading', { name: 'Tarih seçin' })).toBeVisible();
-    await expect(widget.locator('button.day:not([disabled])').first()).toBeVisible();
+    const day = await firstFutureDay(widget);
     await noOverflow('tarih');
     await minHeight(widget.locator('button.day'), 40, 'gün');
-    await widget.locator('button.day:not([disabled])').first().tap();
+    await day.tap();
 
     await expect(widget.locator('button.slot').first()).toBeVisible();
     await noOverflow('saat');

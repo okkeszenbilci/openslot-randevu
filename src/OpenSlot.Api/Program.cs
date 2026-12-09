@@ -34,6 +34,8 @@ builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, O
 builder.Services.AddScoped<OpenSlot.Api.Notifications.NotificationOutbox>();
 builder.Services.AddHostedService<OpenSlot.Api.Notifications.NotificationWorker>();
 // ENT-02: webhook giden kutusu ve gönderim görevi.
+builder.Services.Configure<OpenSlot.Api.Signup.SignupOptions>(builder.Configuration.GetSection("Signup"));
+builder.Services.AddSingleton<OpenSlot.Api.Signup.SignupMailer>();
 builder.Services.Configure<OpenSlot.Api.Integrations.WebhookOptions>(builder.Configuration.GetSection("Webhooks"));
 builder.Services.AddScoped<OpenSlot.Api.Integrations.WebhookOutbox>();
 builder.Services.AddSingleton<OpenSlot.Api.Integrations.WebhookSender>();
@@ -88,6 +90,7 @@ builder.Services.AddRateLimiter(o =>
     PerIp(RateLimits.Login, limits.GetValue("LoginPerMinute", 10));
     PerIp(RateLimits.PublicRead, limits.GetValue("PublicReadPerMinute", 120));
     PerIp(RateLimits.PublicWrite, limits.GetValue("PublicWritePerMinute", 20));
+    PerIp(RateLimits.Signup, limits.GetValue("SignupPerMinute", 5));
 });
 
 builder.Services.AddEndpointsApiExplorer();
@@ -169,6 +172,7 @@ using (var scope = app.Services.CreateScope())
 
 app.MapGet("/", () => Results.Redirect("/panel/"));
 app.MapAuth();
+app.MapSignup();
 app.MapOpenSlot();
 if (app.Configuration.GetValue<bool>("Demo:EnableNaiveEndpoint")) app.MapDemoWebhookInbox();
 

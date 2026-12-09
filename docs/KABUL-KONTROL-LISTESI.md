@@ -186,6 +186,7 @@ Sürüm 1.0'a son eklenen "Gelecek" maddeleri:
 | REZ-11 | Dolu gün widget'ta taralı görünür, bekleme listesine yazılınca iptal sonrası "yer açıldı" bildirimi gider. | ☐ |
 | KVK-04 | Ayarlar → KVKK ve denetim: saklama süresi seçilir, etkilenecek müşteri sayısı görünür, "Şimdi uygula" çalışır. | ☐ |
 | KVK-05 | Aynı ekranda yapılan değişiklikler, girişler ve personelin yetkisiz denemesi (403) listelenir. | ☐ |
+| Kayıt | Giriş ekranı → "Ücretsiz kayıt olun": berber şablonuyla kayıt olunur, Mailpit'teki bağlantı açılınca giriş yapılır ve hizmetler hazırdır; bağlantı ikinci kez açılınca "geçersiz" der. | ☐ |
 
 ## İmza
 

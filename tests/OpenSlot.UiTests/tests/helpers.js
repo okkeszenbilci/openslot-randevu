@@ -71,4 +71,19 @@ function visibleText(widget, text) {
   return widget.getByText(text).and(widget.locator(':not(.sr)'));
 }
 
-module.exports = { createTenant, openHostPage, visibleText };
+/**
+ * Bugünden sonraki ilk boş gün. Bugün seçilmez: test gün içinde geç saatte çalışınca ilk boş saat, iptal süresinin
+ * (ör. 1 saat) içinde kalabilir ve "iptal et" düğmesi hiç çıkmaz. Ay sonundaysa sonraki aya geçer.
+ */
+async function firstFutureDay(widget) {
+  const days = widget.locator('button.day:not([disabled]):not(.today):not(.full)');
+  // Günler önce devre dışı çizilir; müsaitlik gelince açılır. Önce herhangi bir günün açılmasını bekle.
+  await expect(widget.locator('button.day:not([disabled])').first()).toBeVisible();
+  if (await days.count() === 0) {
+    await widget.getByRole('button', { name: /Sonraki ay|Next month/ }).click();
+    await expect(days.first()).toBeVisible();
+  }
+  return days.first();
+}
+
+module.exports = { createTenant, openHostPage, visibleText, firstFutureDay };

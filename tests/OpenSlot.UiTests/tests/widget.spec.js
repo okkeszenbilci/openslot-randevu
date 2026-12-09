@@ -1,6 +1,6 @@
 // Widget akışı uçtan uca (WİD-01..06, REZ-09, KVK-01). Her test "masaüstü" ve "mobil" projelerinde çalışır.
 const { test, expect } = require('@playwright/test');
-const { createTenant, openHostPage, visibleText } = require('./helpers');
+const { createTenant, openHostPage, visibleText, firstFutureDay } = require('./helpers');
 
 /** Hizmet → usta → ilk boş gün → ilk boş saat adımlarını geçer; seçilen saatin metnini döner. */
 async function pickSlot(widget, { service = 'Saç kesimi', resource = 'Fark etmez' } = {}) {
@@ -8,8 +8,7 @@ async function pickSlot(widget, { service = 'Saç kesimi', resource = 'Fark etme
   await expect(widget.getByRole('heading', { name: 'Usta seçin' })).toBeVisible();
   await widget.getByRole('button', { name: new RegExp(`^${resource}`) }).click();
   await expect(widget.getByRole('heading', { name: 'Tarih seçin' })).toBeVisible();
-  const day = widget.locator('button.day:not([disabled])').first();
-  await expect(day).toBeVisible();
+  const day = await firstFutureDay(widget);
   await day.click();
   await expect(widget.getByRole('heading', { name: 'Saat seçin' })).toBeVisible();
   const slot = widget.locator('button.slot').first();

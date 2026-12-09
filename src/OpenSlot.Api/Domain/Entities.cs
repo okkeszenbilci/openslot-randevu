@@ -513,3 +513,24 @@ public class AuditLog
     public string? IpAddress { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
+
+/// <summary>
+/// İşletmenin kendi kendine kaydı: e-posta doğrulanana kadar bekleyen istek. İşletme ve sahibi hesabı ancak
+/// doğrulama bağlantısına tıklanınca oluşur. Bağlantıdaki kod yalnızca SHA-256 özetiyle saklanır; şifre hash'lidir.
+/// Süresi dolan istekler (varsayılan 24 saat) silinir ve kısa adı serbest bırakır.
+/// </summary>
+public class SignupRequest
+{
+    public int Id { get; set; }
+    public string BusinessName { get; set; } = "";
+    public string Slug { get; set; } = "";
+    public string? Template { get; set; }
+    public string OwnerName { get; set; } = "";
+    public string Email { get; set; } = "";
+    public string PasswordHash { get; set; } = "";
+    /// <summary>Doğrulama kodunun SHA-256 özeti (64 karakter hex).</summary>
+    public string TokenHash { get; set; } = "";
+    public string? IpAddress { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime ExpiresAt { get; set; }
+}

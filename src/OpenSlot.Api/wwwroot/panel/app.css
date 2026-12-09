@@ -212,6 +212,14 @@ details.more summary { cursor: pointer; font-weight: 700; color: var(--primary-d
 }
 .login-card .muted { margin: .35rem 0 1.4rem; }
 .login-card .btn-block + .btn-block { margin-top: .5rem; }
+.login-card-wide { width: min(720px, 100%); }
+.login-card .callout { margin-bottom: 1rem; }
+.login-switch { margin: 1.1rem 0 0; text-align: center; font-size: .92rem; color: var(--muted); }
+.login-switch a { font-weight: 700; }
+.login-title { font-size: 1.35rem; margin: .8rem 0 .4rem; }
+.check { display: flex; gap: .6rem; align-items: flex-start; margin: .8rem 0; font-size: .92rem; line-height: 1.45; }
+.check input { margin-top: .2rem; flex-shrink: 0; width: 1.1rem; height: 1.1rem; }
+.text-ok { color: var(--success, #047857); font-weight: 600; }
 .tenant-list { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; }
 .tenant-item {
   width: 100%; display: flex; justify-content: space-between; align-items: center; padding: .85rem 1rem;
@@ -463,6 +471,7 @@ details.more summary { cursor: pointer; font-weight: 700; color: var(--primary-d
 .template-text small { color: var(--muted); font-size: .75rem; }
 
 /* İŞL-04: askıdaki işletme uyarısı */
+.callout-success { background: #ecfdf3; border-color: #a7e3bf; border-left-color: var(--success); color: #0f4d27; }
 .callout-danger { background: #fff1f1; border-color: #f5b5b5; border-left-color: var(--danger); color: #6b1016; }
 .callout .sub { display: block; margin-top: .2rem; }
 .tenant-item.is-suspended { opacity: .75; }
