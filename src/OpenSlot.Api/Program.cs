@@ -143,6 +143,15 @@ app.Use(async (ctx, next) =>
         // Panel güncellenince eski JS/CSS kullanılmasın: her açılışta ETag ile doğrulanır (değişmediyse 304).
         ctx.Response.Headers.CacheControl = "no-cache";
     }
+    else if (ctx.Request.Path == "/" || ctx.Request.Path == "/index.html" || ctx.Request.Path.StartsWithSegments("/site"))
+    {
+        // Tanıtım sayfası (wwwroot/index.html + wwwroot/site): panelle aynı katı CSP, yalnızca kendi kaynakları.
+        ctx.Response.Headers.ContentSecurityPolicy =
+            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+        ctx.Response.Headers.XContentTypeOptions = "nosniff";
+        ctx.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+        ctx.Response.Headers.CacheControl = "no-cache";
+    }
     else if (ctx.Request.Path.StartsWithSegments("/widget"))
     {
         // Gömülebilir widget (WİD-01): başka sitelerden <script> ile yüklenir. Güncellemeler hemen yayılsın.
@@ -170,7 +179,7 @@ using (var scope = app.Services.CreateScope())
         await DemoSeeder.SeedAsync(db, passwords, app.Configuration["Demo:UserPassword"]);
 }
 
-app.MapGet("/", () => Results.Redirect("/panel/"));
+// "/" → wwwroot/index.html (tanıtım sayfası; UseDefaultFiles ile).
 app.MapAuth();
 app.MapSignup();
 app.MapPasswordReset();

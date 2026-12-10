@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenSlot · Hizmet işletmeleri için online randevu</title>
+  <meta name="description" content="Kliniklerden berberlere, halı sahalardan stüdyolara: web sitenize tek satırla online randevu ekleyin. Çakışmasız takvim, e-posta, SMS ve WhatsApp hatırlatmaları, KVKK uyumlu müşteri kayıtları.">
+  <meta name="theme-color" content="#0f0d1a">
+  <link rel="stylesheet" href="/site/site.css">
+  <script type="module" src="/site/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#icerik">İçeriğe geç</a>
+
+<header class="top" id="top">
+  <div class="wrap top-inner">
+    <a class="brand" href="/" aria-label="OpenSlot ana sayfa">
+      <span class="brand-mark" aria-hidden="true"><span data-icon="calendar"></span></span>
+      OpenSlot
+    </a>
+    <nav class="top-nav" id="top-nav" aria-label="Ana menü">
+      <a href="#neden">Neden OpenSlot</a>
+      <a href="#sektorler">Sektörler</a>
+      <a href="#nasil">Nasıl çalışır</a>
+      <a href="#gelistirici">Geliştiriciler</a>
+      <a href="#sss">SSS</a>
+      <span class="top-nav-cta">
+        <a class="btn btn-ghost" href="/panel/">Giriş yap</a>
+        <a class="btn btn-primary" href="/panel/#/kayit">Ücretsiz başlayın</a>
+      </span>
+    </nav>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="top-nav" aria-label="Menüyü aç">
+      <span data-icon="menu"></span>
+    </button>
+  </div>
+</header>
+
+<main id="icerik">
+
+  <!-- ───────────── Karşılama ───────────── -->
+  <section class="hero">
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Türkiye'deki hizmet işletmeleri için</p>
+        <h1>Randevularınız <span class="grad">siz uyurken de</span> dolsun.</h1>
+        <p class="lede">OpenSlot; müşterilerinizin web sitenizden 7/24 randevu almasını, takviminizin
+          çakışmasız kalmasını ve hatırlatmaların kendiliğinden gitmesini sağlar. Telefon trafiği azalır,
+          boş saatler dolar.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary btn-lg" href="/panel/#/kayit">Ücretsiz başlayın <span data-icon="arrow"></span></a>
+          <a class="btn btn-ghost btn-lg" href="#nasil">Nasıl çalıştığını görün</a>
+        </div>
+        <ul class="hero-proof">
+          <li><span data-icon="check"></span> Kredi kartı gerekmez</li>
+          <li><span data-icon="check"></span> Birkaç dakikada kurulum</li>
+          <li><span data-icon="check"></span> KVKK uyumlu</li>
+        </ul>
+      </div>
+
+      <div class="hero-visual" aria-label="OpenSlot yönetim paneli ve rezervasyon ekranı örneği" role="img">
+        <div class="mock" data-mock>
+          <div class="mock-bar"><i></i><i></i><i></i><span class="mock-url">openslot.app/panel</span></div>
+          <div class="mock-body">
+            <aside class="mock-side">
+              <span class="mock-emblem" data-mock-icon></span>
+              <b data-mock-name>Usta Berber</b>
+              <span class="mock-nav is-on"></span><span class="mock-nav"></span><span class="mock-nav"></span><span class="mock-nav"></span>
+            </aside>
+            <div class="mock-main">
+              <div class="mock-head">
+                <div><small>Bugün</small><strong>İyi günler 👋</strong></div>
+                <span class="mock-pill" data-mock-count>7 randevu</span>
+              </div>
+              <div class="mock-stats">
+                <div><small>Doluluk</small><b>%82</b><span class="mock-meter"><i class="m82"></i></span></div>
+                <div><small>Bu hafta</small><b>46</b><span class="mock-meter"><i class="m64"></i></span></div>
+              </div>
+              <ol class="mock-list" data-mock-list></ol>
+            </div>
+          </div>
+        </div>
+
+        <div class="phone" aria-hidden="true">
+          <div class="phone-notch"></div>
+          <p class="phone-title" data-phone-title>Saç kesimi</p>
+          <p class="phone-sub">Perşembe, 12 Aralık</p>
+          <div class="slots">
+            <span>10:00</span><span class="is-off">10:30</span><span>11:00</span>
+            <span class="is-off">13:30</span><span class="is-pick">14:30</span><span>15:00</span>
+          </div>
+          <span class="phone-btn">Randevuyu onayla</span>
+        </div>
+
+        <div class="toast-card" aria-hidden="true">
+          <span class="toast-ic"><span data-icon="check"></span></span>
+          <div><b>Yeni rezervasyon</b><small data-toast-text>Ayşe K. · 14:30 · Saç kesimi</small></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── Sektörler ───────────── -->
+  <section class="sectors" id="sektorler" aria-labelledby="sektor-baslik">
+    <div class="wrap">
+      <p class="sectors-title" id="sektor-baslik">15 sektör için hazır şablon · birine tıklayın, panel ona bürünsün</p>
+      <div class="sector-row" role="tablist" aria-label="Sektör örnekleri" data-sectors></div>
+    </div>
+  </section>
+
+  <!-- ───────────── Rakamlar ───────────── -->
+  <section class="facts" aria-label="Kısaca OpenSlot">
+    <div class="wrap facts-grid">
+      <div><b>7/24</b><span>müşterileriniz siz kapalıyken de randevu alır</span></div>
+      <div><b>0</b><span>çift rezervasyon: aynı saat aynı anda iki kişiye verilmez</span></div>
+      <div><b>3 kanal</b><span>e-posta, SMS ve WhatsApp ile onay ve hatırlatma</span></div>
+      <div><b>1 satır</b><span>kodla sitenize gömülen rezervasyon ekranı</span></div>
+    </div>
+  </section>
+
+  <!-- ───────────── Neden ───────────── -->
+  <section class="section" id="neden" aria-labelledby="neden-baslik">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="kicker">Neden OpenSlot?</p>
+        <h2 id="neden-baslik">Telefonla randevu defteri tutmaya son.</h2>
+        <p>Randevu alma, hatırlatma ve takvim düzeni kendiliğinden işler; siz işinize odaklanırsınız.</p>
+      </header>
+
+      <div class="features">
+        <article class="feature">
+          <span class="f-ic f-violet"><span data-icon="calendar"></span></span>
+          <h3>Çakışmasız takvim</h3>
+          <p>İki müşteri aynı saniyede aynı saate tıklasa bile saat yalnızca birine verilir. Tampon süreler,
+            kapasiteli kaynaklar ve tatil günleri hesaba katılır.</p>
+        </article>
+        <article class="feature">
+          <span class="f-ic f-pink"><span data-icon="check"></span></span>
+          <h3>Gelmeyen müşteri azalır</h3>
+          <p>Onay, iptal ve hatırlatma mesajları e-posta, SMS (Netgsm) ya da WhatsApp ile kendiliğinden gider.
+            Müşteri kendi kodu ile saatini değiştirebilir veya iptal edebilir.</p>
+        </article>
+        <article class="feature">
+          <span class="f-ic f-teal"><span data-icon="layers"></span></span>
+          <h3>Gerçek hayattaki gibi kaynaklar</h3>
+          <p>Doktor + muayene odası, saha + ekipman, usta + koltuk… Bir hizmet birden fazla kaynağa ihtiyaç
+            duyuyorsa OpenSlot hepsinin aynı anda boş olduğu saatleri gösterir.</p>
+        </article>
+        <article class="feature">
+          <span class="f-ic f-amber"><span data-icon="chart"></span></span>
+          <h3>İşinizi rakamlarla görün</h3>
+          <p>Doluluk oranı, iptal ve gelmeme oranları, gün × saat yoğunluk haritası. Raporları tek tıkla
+            Excel uyumlu CSV olarak indirin.</p>
+        </article>
+        <article class="feature">
+          <span class="f-ic f-sky"><span data-icon="users"></span></span>
+          <h3>Müşteri kartı ve bekleme listesi</h3>
+          <p>Her müşterinin geçmişi, gelme/gelmeme sayısı ve notları tek yerde. Dolu günlerde bekleme listesi
+            tutulur, yer açılınca müşteriye haber verilir.</p>
+        </article>
+        <article class="feature">
+          <span class="f-ic f-green"><span data-icon="shield"></span></span>
+          <h3>KVKK'ya uygun, güvenli</h3>
+          <p>Açık rıza kaydı, kişisel veri saklama süresi ve otomatik anonimleştirme, her işlemin denetim kaydı.
+            Personel yalnızca yetkili olduğu ekranları görür.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── İki taraf ───────────── -->
+  <section class="section section-tint" aria-labelledby="iki-baslik">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="kicker">Herkes kazanır</p>
+        <h2 id="iki-baslik">Müşteriniz için kolay, sizin için düzenli.</h2>
+      </header>
+      <div class="split">
+        <div class="split-card">
+          <h3><span data-icon="users"></span> Müşterileriniz</h3>
+          <ul class="ticks">
+            <li>Uygulama indirmeden, üye olmadan web sitenizden randevu alır</li>
+            <li>Yalnızca gerçekten boş olan saatleri görür</li>
+            <li>Onay ve hatırlatmayı tercih ettiği kanaldan alır</li>
+            <li>Rezervasyon koduyla saatini değiştirir ya da iptal eder</li>
+            <li>Telefonda da bilgisayarda da rahat kullanılan, Türkçe ve İngilizce ekran</li>
+          </ul>
+        </div>
+        <div class="split-card split-dark">
+          <h3><span data-icon="building"></span> Siz ve ekibiniz</h3>
+          <ul class="ticks">
+            <li>"Bugün" ekranında günün randevuları ve boş saatleri bir bakışta</li>
+            <li>Telefonla gelen randevuyu panelden saniyeler içinde ekleme</li>
+            <li>Onay gerektiren hizmetler, en az/en çok ileri tarih ve iptal kuralları</li>
+            <li>Resmi tatilleri tek tıkla kapatma, arife ve ek mesai için özel saatler</li>
+            <li>İşletme sahibi ve personel için ayrı yetkiler</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── Nasıl ───────────── -->
+  <section class="section" id="nasil" aria-labelledby="nasil-baslik">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="kicker">Nasıl çalışır?</p>
+        <h2 id="nasil-baslik">Üç adımda online randevuya geçin.</h2>
+      </header>
+      <ol class="steps">
+        <li class="step">
+          <span class="step-no">1</span>
+          <h3>Kaydolun, sektörünüzü seçin</h3>
+          <p>E-postanızı doğrulayın. Seçtiğiniz sektörün kaynakları, hizmetleri ve çalışma saatleri hazır gelir;
+            paneliniz de o sektörün tasarımına bürünür.</p>
+        </li>
+        <li class="step">
+          <span class="step-no">2</span>
+          <h3>Sitenize tek satır ekleyin</h3>
+          <p>Panelden aldığınız kodu web sitenize, Instagram bağlantı sayfanıza ya da Google profilinize koyun.</p>
+          <pre class="snippet"><code><span class="t">&lt;script</span> <span class="a">src</span>=<span class="s">"…/widget/openslot.js"</span>
+        <span class="a">data-tenant</span>=<span class="s">"usta-berber"</span> <span class="a">async</span><span class="t">&gt;&lt;/script&gt;</span></code></pre>
+        </li>
+        <li class="step">
+          <span class="step-no">3</span>
+          <h3>Randevular gelsin</h3>
+          <p>Yeni rezervasyonlar panelinize düşer, müşteriye onay ve hatırlatma kendiliğinden gider.
+            İlk girişte kısa bir tur size her şeyi gösterir.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ───────────── Geliştirici ───────────── -->
+  <section class="section dev" id="gelistirici" aria-labelledby="dev-baslik">
+    <div class="wrap dev-grid">
+      <div>
+        <p class="kicker kicker-light">Geliştiriciler için</p>
+        <h2 id="dev-baslik">Kendi sisteminize bağlayın.</h2>
+        <p class="dev-lede">Belgelenmiş REST API, yetki kapsamlı API anahtarları ve imzalı webhook'larla OpenSlot'u
+          CRM'inize, muhasebe yazılımınıza ya da kendi uygulamanıza bağlayın.</p>
+        <ul class="dev-list">
+          <li><span data-icon="check"></span> Swagger / OpenAPI belgesi</li>
+          <li><span data-icon="check"></span> Kapsamı sınırlanabilen, iptal edilebilen API anahtarları</li>
+          <li><span data-icon="check"></span> HMAC imzalı webhook'lar, otomatik yeniden deneme</li>
+          <li><span data-icon="check"></span> Gönderim kaydı ve SSRF koruması</li>
+        </ul>
+        <a class="btn btn-light" href="/swagger">API belgesine göz atın <span data-icon="arrow"></span></a>
+      </div>
+      <div class="code-card" aria-label="Örnek webhook gövdesi">
+        <div class="code-top"><i></i><i></i><i></i><span>POST https://siteniz.com/openslot-webhook</span></div>
+<pre><code><span class="c">// X-OpenSlot-Signature: t=1765531800,v1=9f2c…</span>
+{
+  <span class="k">"event"</span>: <span class="s">"booking.created"</span>,
+  <span class="k">"tenant"</span>: <span class="s">"usta-berber"</span>,
+  <span class="k">"data"</span>: {
+    <span class="k">"code"</span>: <span class="s">"K7QF2M"</span>,
+    <span class="k">"status"</span>: <span class="s">"Confirmed"</span>,
+    <span class="k">"serviceName"</span>: <span class="s">"Saç kesimi"</span>,
+    <span class="k">"start"</span>: <span class="s">"2026-12-12T14:30:00"</span>,
+    <span class="k">"timeZone"</span>: <span class="s">"Europe/Istanbul"</span>,
+    <span class="k">"resources"</span>: [{ <span class="k">"name"</span>: <span class="s">"Usta Mehmet"</span> }]
+  }
+}</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── SSS ───────────── -->
+  <section class="section" id="sss" aria-labelledby="sss-baslik">
+    <div class="wrap faq-grid">
+      <header class="section-head section-head-left">
+        <p class="kicker">Sık sorulanlar</p>
+        <h2 id="sss-baslik">Aklınızdaki sorular.</h2>
+        <p>Cevabını bulamadığınız bir şey mi var? Kaydolduktan sonra panel turu ve yardım menüsü her adımda yanınızda.</p>
+      </header>
+      <div class="faq">
+        <details>
+          <summary>Web sitem yoksa kullanabilir miyim?</summary>
+          <p>Evet. Rezervasyon ekranını Instagram profilinizdeki bağlantıya, Google İşletme profilinize ya da
+            WhatsApp mesajlarınıza koyabilirsiniz. Telefonla gelen randevuları da panelden eklersiniz.</p>
+        </details>
+        <details>
+          <summary>Aynı saate iki kişi randevu alabilir mi?</summary>
+          <p>Hayır. Rezervasyon veritabanı düzeyinde kilitlenir; iki kişi aynı anda denese bile saat yalnızca
+            birine verilir. Grup dersi gibi kapasiteli kaynaklarda kapasite dolana kadar kabul edilir.</p>
+        </details>
+        <details>
+          <summary>Birden fazla çalışanım ya da odam var, olur mu?</summary>
+          <p>Olur. Her çalışan, oda, saha veya cihaz ayrı bir kaynaktır; kendi çalışma saatleri ve izin günleri olur.
+            Bir hizmet birkaç kaynağı birlikte gerektirebilir.</p>
+        </details>
+        <details>
+          <summary>Müşterilerime SMS veya WhatsApp gidiyor mu?</summary>
+          <p>Evet. Onay, iptal ve hatırlatma mesajları e-posta, SMS (Netgsm) ve WhatsApp ile gönderilebilir;
+            mesaj metinlerini panelden kendiniz düzenlersiniz.</p>
+        </details>
+        <details>
+          <summary>Müşteri verilerim güvende mi? KVKK'ya uygun mu?</summary>
+          <p>Açık rıza metni sürümü, zamanı ve IP'siyle kaydedilir. Belirlediğiniz süreden sonra kişisel veriler
+            otomatik anonimleştirilir; panelde yapılan her değişiklik denetim kaydına yazılır.</p>
+        </details>
+        <details>
+          <summary>Sektörüm listede yok, ne yapmalıyım?</summary>
+          <p>"Boş işletme" ile başlayıp kaynaklarınızı ve hizmetlerinizi kendiniz tanımlayabilirsiniz. Hazır şablonlar
+            da yalnızca başlangıç içindir; her şeyi değiştirebilirsiniz.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── Son çağrı ───────────── -->
+  <section class="cta" aria-labelledby="cta-baslik">
+    <div class="wrap cta-inner">
+      <h2 id="cta-baslik">Bugün kurun, yarın ilk online randevunuzu alın.</h2>
+      <p>Kaydolmak ücretsiz ve birkaç dakika sürer. Kredi kartı istemiyoruz.</p>
+      <div class="hero-cta">
+        <a class="btn btn-white btn-lg" href="/panel/#/kayit">Ücretsiz başlayın <span data-icon="arrow"></span></a>
+        <a class="btn btn-outline-light btn-lg" href="/panel/">Panele giriş</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <div>
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><span data-icon="calendar"></span></span> OpenSlot</a>
+      <p>Hizmet işletmeleri için açık, çok kiracılı online randevu platformu.</p>
+    </div>
+    <nav aria-label="Alt menü" class="foot-nav">
+      <div><b>Ürün</b><a href="#neden">Özellikler</a><a href="#sektorler">Sektörler</a><a href="#nasil">Nasıl çalışır</a></div>
+      <div><b>Hesap</b><a href="/panel/#/kayit">Kayıt ol</a><a href="/panel/">Giriş yap</a><a href="/panel/#/sifremi-unuttum">Şifremi unuttum</a></div>
+      <div><b>Geliştirici</b><a href="/swagger">API belgesi</a><a href="#gelistirici">Webhook'lar</a></div>
+    </nav>
+  </div>
+  <div class="wrap foot-bottom"><span>© 2026 OpenSlot</span><a href="#top">Başa dön ↑</a></div>
+</footer>
+</body>
+</html>

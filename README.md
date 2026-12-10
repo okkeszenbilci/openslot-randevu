@@ -55,6 +55,7 @@ Kendin dene: `dotnet run --project tests/OpenSlot.LoadTest`
 docker compose up --build
 ```
 
+- Tanıtım sayfası: http://localhost:5080/ (ürünü anlatan ön yüz; kayıt ve giriş bağlantıları panele gider)
 - Yönetim paneli: http://localhost:5080/panel/ (aşağıdaki demo hesaplarıyla giriş yapın)
 - Swagger arayüzü: http://localhost:5080/swagger
 - Widget'ın gömülü olduğu örnek işletme sitesi: http://localhost:8081 (`samples/ornek-site`)
@@ -696,6 +697,7 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Üç adımlı kayıt sihirbazı (canlı panel önizlemesi) ve ilk girişte panel tanıtım turu
 - [x] E-postayla şifre sıfırlama ("Şifremi unuttum")
 - [x] Platform konsolu: tüm işletmeler, kullanıcılar, bekleyen kayıtlar, denetim kaydı; işletme paneline tek tıkla giriş
+- [x] Tanıtım sayfası (`/`): özellikler, sektör seçicili canlı panel maketi, nasıl çalışır, geliştirici bölümü, SSS
 
 ## Bilinen sınırlamalar (MVP)
 
