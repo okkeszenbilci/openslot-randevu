@@ -18,7 +18,7 @@ const num = new Intl.NumberFormat('tr-TR');
 const dayFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
 const sectorOf = theme => SECTOR_LABELS[theme] ?? 'Genel';
 
-let app, main, navEl, pendingBadge;
+let app, main, navEl, pendingBadge, pageIcon = 'chart';
 
 /** Konsolu çizer. deps: { root, logout, enterTenant(tenant), openCreateTenant() } */
 export function renderAdmin(deps) {
@@ -41,6 +41,7 @@ export function renderAdmin(deps) {
       h('span', { class: 'tenant-emblem', 'aria-hidden': 'true' }, icon('shield')),
       h('span', { class: 'side-tenant-text' }, h('strong', { class: 'tenant-name' }, 'Platform konsolu'), h('small', { class: 'tenant-sector' }, 'Tüm işletmeler'))),
     navEl,
+    h('a', { class: 'side-site-link', href: '/', target: '_blank', rel: 'noopener' }, icon('home'), h('span', {}, 'Tanıtım sayfası'), icon('arrow', 'icon icon-sm')),
     h('div', { class: 'side-user' },
       h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials || '?'),
       h('span', { class: 'user-name' }, h('strong', {}, s.user.name), h('small', {}, 'Platform yöneticisi')),
@@ -50,7 +51,7 @@ export function renderAdmin(deps) {
   main = h('main', { class: 'content admin-content', id: 'main', tabindex: '-1' });
   app.root.replaceChildren(
     h('a', { class: 'skip-link', href: '#main' }, 'İçeriğe geç'),
-    h('div', { class: 'shell' }, sidebar, h('div', { class: 'scrim', onClick: closeDrawer }),
+    h('div', { class: 'shell admin-shell' }, sidebar, h('div', { class: 'scrim', onClick: closeDrawer }),
       h('div', { class: 'main-col' },
         h('header', { class: 'mobile-bar' }, menuBtn, h('div', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
           h('span', { class: 'tenant-name' }, 'Platform konsolu')),
@@ -73,6 +74,7 @@ export function adminRoute() {
     if (a.dataset.route === navKey) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
   const entry = ROUTES.find(r => r[0] === page);
+  pageIcon = entry?.[2] ?? 'building';
   const render = page === 'isletme' && arg ? () => renderTenantDetail(Number(arg)) : (entry?.[3] ?? renderOverview);
   document.title = `${page === 'isletme' ? 'İşletme' : entry?.[1] ?? 'Genel bakış'} · Platform konsolu · OpenSlot`;
   main.replaceChildren(h('div', { class: 'admin-loading', 'aria-busy': 'true' }, 'Yükleniyor…'));
@@ -98,14 +100,40 @@ const go = hash => { location.hash = hash; };
 
 function pageHead(title, sub, ...actions) {
   return h('div', { class: 'page-head admin-head' },
-    h('div', {}, h('h1', {}, title), sub ? h('p', { class: 'muted page-sub' }, sub) : null),
+    h('span', { class: 'admin-head-icon', 'aria-hidden': 'true' }, icon(pageIcon)),
+    h('div', { class: 'admin-head-text' }, h('h1', {}, title), sub ? h('p', { class: 'muted page-sub' }, sub) : null),
     actions.length ? h('div', { class: 'toolbar' }, actions) : null);
 }
 
 const newTenantBtn = () => h('button', { class: 'btn btn-primary', type: 'button', onClick: () => app.openCreateTenant() }, icon('plus', 'icon icon-sm'), 'Yeni işletme');
 
-function stat(label, value, sub, cls = '') {
-  return h('div', { class: `stat ${cls}` }, h('strong', {}, value), h('span', {}, label), sub ? h('small', {}, sub) : null);
+/** Sayı kutusu: ikon rozeti, büyük değer, etiket, açıklama ve isteğe bağlı küçük grafik. */
+function stat(label, value, sub, { ic = 'chart', tone = 'violet', warn = false, extra = null } = {}) {
+  return h('div', { class: `kpi kpi-${tone}${warn ? ' is-warn' : ''}` },
+    h('div', { class: 'kpi-top' }, h('span', { class: 'kpi-ic', 'aria-hidden': 'true' }, icon(ic)), h('span', { class: 'kpi-label' }, label)),
+    h('strong', { class: 'kpi-value' }, value),
+    sub ? h('small', { class: 'kpi-sub' }, sub) : null,
+    extra);
+}
+
+/** Küçük çubuk grafik (yalnızca görsel; değerler yanındaki sayıda ve ana grafikte). */
+function spark(values) {
+  const max = Math.max(1, ...values);
+  return h('span', { class: 'spark', 'aria-hidden': 'true' }, values.map(v => {
+    const i = h('i');
+    css(i, { height: `${Math.max(6, (v / max) * 100)}%` });
+    return i;
+  }));
+}
+
+/** Son 7 günü önceki 7 günle karşılaştırır. */
+function trend(days) {
+  const sum = a => a.reduce((x, d) => x + d.count, 0);
+  const last = sum(days.slice(-7)), prev = sum(days.slice(-14, -7));
+  if (!prev) return null;
+  const pct = Math.round(((last - prev) / prev) * 100);
+  return h('span', { class: `trend ${pct >= 0 ? 'is-up' : 'is-down'}`, title: `Son 7 gün ${num.format(last)}, önceki 7 gün ${num.format(prev)}` },
+    `${pct >= 0 ? '▲' : '▼'} %${Math.abs(pct)}`, h('small', {}, ' son 7 gün'));
 }
 
 /** Sektör amblemi: kutu kendi data-theme'ini taşır, böylece her işletme kendi renginde görünür. */
@@ -176,9 +204,9 @@ function userState(u) {
     u.lockedUntil ? h('span', { class: 'chip chip-locked', title: `Kilit bitişi: ${fmtUtc(u.lockedUntil)}` }, 'Kilitli') : null);
 }
 
-function activityList(items, { showTenant = true } = {}) {
+function activityList(items, { showTenant = true, compact = false } = {}) {
   if (!items.length) return h('p', { class: 'empty' }, 'Henüz kayıtlı olay yok.');
-  return h('ol', { class: 'activity' }, items.map(a => h('li', {},
+  return h('ol', { class: `activity${compact ? ' is-compact' : ''}` }, items.map(a => h('li', {},
     h('span', { class: `activity-dot${a.statusCode === 403 ? ' is-warn' : ''}`, 'aria-hidden': 'true' }),
     h('div', {},
       h('p', {}, h('strong', {}, a.label), showTenant && a.tenant ? h('span', { class: 'muted' }, ` · ${a.tenant}`) : null),
@@ -191,16 +219,32 @@ async function renderOverview() {
   const o = await api('/api/admin/overview');
   const active = o.tenants.total - o.tenants.suspended;
 
-  const stats = h('div', { class: 'stats' },
-    stat('İşletme', num.format(o.tenants.total), `${num.format(active)} aktif · ${num.format(o.tenants.suspended)} askıda`, 'stat-info'),
-    stat('Yeni işletme (30 gün)', num.format(o.tenants.new30), 'kendi kaydı ve yönetici açtıkları'),
-    stat('Rezervasyon (30 gün)', num.format(o.bookings.last30), `toplam ${num.format(o.bookings.total)}`, 'stat-ok'),
-    stat('Aktif kullanıcı (30 gün)', num.format(o.users.active30), `toplam ${num.format(o.users.total)} panel kullanıcısı`),
-    stat('Bekleyen kayıt', num.format(o.pendingSignups), 'e-posta doğrulaması bekliyor', o.pendingSignups ? 'stat-warn' : ''),
-    stat('Kilitli hesap', num.format(o.users.locked), 'hatalı şifre denemesi', o.users.locked ? 'stat-warn' : ''));
+  const stats = h('div', { class: 'kpis' },
+    stat('İşletme', num.format(o.tenants.total), `${num.format(active)} aktif · ${num.format(o.tenants.suspended)} askıda`, { ic: 'building', tone: 'violet' }),
+    stat('Rezervasyon', num.format(o.bookings.last30), `son 30 gün · toplam ${num.format(o.bookings.total)}`,
+      { ic: 'calendar', tone: 'pink', extra: spark(o.bookings.daily.map(d => d.count)) }),
+    stat('Aktif kullanıcı', num.format(o.users.active30), `son 30 günde giriş · toplam ${num.format(o.users.total)}`, { ic: 'users', tone: 'teal' }),
+    stat('Yeni işletme', num.format(o.tenants.new30), 'son 30 günde açılan', { ic: 'plus', tone: 'sky' }),
+    stat('Bekleyen kayıt', num.format(o.pendingSignups), 'e-posta doğrulaması bekliyor', { ic: 'inbox', tone: 'amber', warn: o.pendingSignups > 0 }),
+    stat('Kilitli hesap', num.format(o.users.locked), 'hatalı şifre denemesi', { ic: 'shield', tone: 'rose', warn: o.users.locked > 0 }));
+
+  const first = getSession().user.name.split(/\s+/)[0];
+  const name = first && first !== 'Platform' ? `, ${first}` : '';
+  const today = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  const hero = h('section', { class: 'console-hero' },
+    h('div', { class: 'console-hero-text' },
+      h('p', { class: 'console-kicker' }, today),
+      h('h1', {}, `Tekrar hoş geldiniz${name}.`),
+      h('p', {}, `${num.format(active)} aktif işletme son 30 günde ${num.format(o.bookings.last30)} rezervasyon aldı.`,
+        o.pendingSignups ? ` ${num.format(o.pendingSignups)} kayıt e-posta doğrulaması bekliyor.` : '')),
+    h('div', { class: 'console-hero-actions' },
+      h('button', { class: 'btn btn-white', type: 'button', onClick: () => app.openCreateTenant() }, icon('plus', 'icon icon-sm'), 'Yeni işletme'),
+      h('a', { class: 'btn btn-glass', href: '#/admin/isletmeler' }, icon('building', 'icon icon-sm'), 'İşletmeler')));
 
   const maxSector = Math.max(1, ...o.sectors.map(x => x.count));
-  const sectors = h('ul', { class: 'hbars' }, o.sectors.map(x => {
+  const topSectors = [...o.sectors].sort((a, b) => b.count - a.count).slice(0, 8);
+  const restSectors = o.sectors.length - topSectors.length;
+  const sectors = h('ul', { class: 'hbars' }, topSectors.map(x => {
     const bar = h('span', { class: 'hbar-fill' });
     css(bar, { width: `${(x.count / maxSector) * 100}%` });
     return h('li', {}, emblem(x.theme, 'is-sm'), h('span', { class: 'hbar-label' }, sectorOf(x.theme)),
@@ -211,22 +255,26 @@ async function renderOverview() {
     emblem(t.theme, 'is-sm'), h('span', { class: 'rank-name' }, t.name), right));
 
   main.replaceChildren(
-    pageHead('Genel bakış', 'Platformdaki tüm işletmelerin özeti.', newTenantBtn()),
+    hero,
     stats,
     h('div', { class: 'admin-grid' },
       h('section', { class: 'card admin-span-2' },
-        h('h2', { class: 'card-title' }, 'Günlük yeni rezervasyon', h('small', { class: 'muted' }, 'son 30 gün, tüm işletmeler')),
+        h('div', { class: 'chart-head' },
+          h('div', {}, h('h2', { class: 'card-title' }, 'Günlük yeni rezervasyon', h('small', { class: 'muted' }, 'son 30 gün, tüm işletmeler')),
+            h('p', { class: 'chart-total' }, num.format(o.bookings.last30), h('small', {}, ' rezervasyon'))),
+          trend(o.bookings.daily)),
         barChart(o.bookings.daily)),
-      h('section', { class: 'card' }, h('h2', { class: 'card-title' }, 'Sektörlere göre işletmeler'),
-        o.sectors.length ? sectors : h('p', { class: 'empty' }, 'Henüz işletme yok.')),
+      h('section', { class: 'card' }, h('h2', { class: 'card-title' }, 'Sektörlere göre işletmeler', h('small', { class: 'muted' }, `${o.sectors.length} sektör`)),
+        o.sectors.length ? sectors : h('p', { class: 'empty' }, 'Henüz işletme yok.'),
+        restSectors > 0 ? h('p', { class: 'muted hbars-more' }, `ve ${restSectors} sektör daha`) : ''),
       h('section', { class: 'card' }, h('h2', { class: 'card-title' }, 'En hareketli işletmeler', h('small', { class: 'muted' }, '30 gün')),
         o.topTenants.length ? h('ol', { class: 'rank' }, o.topTenants.map(t => tenantRow(t, h('strong', {}, `${num.format(t.count)} rez.`))))
           : h('p', { class: 'empty' }, 'Son 30 günde rezervasyon yok.')),
       h('section', { class: 'card' }, h('h2', { class: 'card-title' }, 'En yeni işletmeler'),
         h('ol', { class: 'rank' }, o.newestTenants.map(t => tenantRow(t, h('small', { class: 'muted' }, rel(t.createdAt)))))),
-      h('section', { class: 'card admin-span-3' },
+      h('section', { class: 'card' },
         h('div', { class: 'card-title-row' }, h('h2', { class: 'card-title' }, 'Son olaylar'), h('a', { href: '#/admin/denetim', class: 'label-link' }, 'Tümünü gör')),
-        activityList(o.recentActivity))));
+        activityList(o.recentActivity.slice(0, 5), { compact: true }))));
 }
 
 /** Tek seri sütun grafiği: ince çubuklar, üzerine gelince değer; ekran okuyucu için tablo. */
@@ -349,13 +397,13 @@ async function renderTenantDetail(id) {
       h('strong', {}, 'İşletme askıda. '), 'Widget ve panel yeni rezervasyon kabul etmiyor.',
       t.suspensionReason ? h('span', { class: 'sub' }, `Gerekçe: ${t.suspensionReason}`) : null,
       h('span', { class: 'sub' }, 'Kalıcı silmek için "Sil" düğmesini kullanın; işletmenin tüm verisi geri alınamaz biçimde silinir.')) :'',
-    h('div', { class: 'stats' },
-      stat('Rezervasyon (30 gün)', num.format(t.stats.bookings30), `toplam ${num.format(t.stats.bookings)}`, 'stat-info'),
-      stat('İptal (30 gün)', num.format(t.stats.cancelled30), t.stats.bookings30 ? `%${Math.round(t.stats.cancelled30 / t.stats.bookings30 * 100)} oran` : null),
-      stat('Müşteri', num.format(t.stats.customers)),
-      stat('Kaynak', num.format(t.stats.resources)),
-      stat('Hizmet', num.format(t.stats.services)),
-      stat('Kullanıcı', num.format(t.users.length))),
+    h('div', { class: 'kpis' },
+      stat('Rezervasyon', num.format(t.stats.bookings30), `son 30 gün · toplam ${num.format(t.stats.bookings)}`, { ic: 'calendar', tone: 'pink' }),
+      stat('İptal', num.format(t.stats.cancelled30), t.stats.bookings30 ? `son 30 gün · %${Math.round(t.stats.cancelled30 / t.stats.bookings30 * 100)} oran` : 'son 30 günde iptal yok', { ic: 'close', tone: 'rose' }),
+      stat('Müşteri', num.format(t.stats.customers), 'kayıtlı müşteri', { ic: 'users', tone: 'teal' }),
+      stat('Kaynak', num.format(t.stats.resources), 'personel, oda, saha…', { ic: 'layers', tone: 'violet' }),
+      stat('Hizmet', num.format(t.stats.services), 'tanımlı hizmet', { ic: 'tag', tone: 'sky' }),
+      stat('Kullanıcı', num.format(t.users.length), 'panel erişimi olan', { ic: 'login', tone: 'amber' })),
     h('div', { class: 'admin-grid' },
       h('section', { class: 'card' }, h('h2', { class: 'card-title' }, 'Bilgiler'),
         h('dl', { class: 'kv' },
