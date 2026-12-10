@@ -26,6 +26,8 @@
       retry: 'Tekrar dene',
       back: 'Geri',
       stepOf: (i, n) => `Adım ${i} / ${n}`,
+      onlineBooking: 'Online randevu',
+      secure: 'Güvenli rezervasyon',
       chooseService: 'Hizmet seçin',
       noServices: 'Şu anda çevrim içi rezervasyon alınmıyor.',
       minutes: n => `${n} dk`,
@@ -112,6 +114,8 @@
       retry: 'Try again',
       back: 'Back',
       stepOf: (i, n) => `Step ${i} of ${n}`,
+      onlineBooking: 'Online booking',
+      secure: 'Secure booking',
       chooseService: 'Choose a service',
       noServices: 'Online booking is not available at the moment.',
       minutes: n => `${n} min`,
@@ -298,9 +302,6 @@ button:disabled { cursor: not-allowed; }
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: .45rem; }
 .slot { min-height: 46px; border-radius: var(--os-r-slot); border: 1.5px solid var(--os-line); background: var(--os-surface); font-weight: 800; color: var(--os-text);
   font-variant-numeric: tabular-nums; }
-.group.g0 .slot { background: #fff8e6; border-color: #fde4a8; }
-.group.g1 .slot { background: #fff0f6; border-color: #fbcfe0; }
-.group.g2 .slot { background: #eef2ff; border-color: #c7d2fe; }
 .group .slot:hover { background: var(--os-primary); color: var(--os-on-primary); border-color: transparent; transform: translateY(-1px); }
 .summary { background: linear-gradient(135deg, var(--os-tint), var(--os-surface)); border: 1px solid var(--os-line); border-radius: var(--os-r-card); padding: .8rem .95rem;
   margin-bottom: 1rem; display: grid; grid-template-columns: auto 1fr; gap: .25rem .85rem; font-size: .9rem; }
@@ -331,6 +332,90 @@ textarea { min-height: 64px; resize: vertical; }
 .contact { font-size: .83rem; color: var(--os-muted); margin-top: .85rem; text-align: center; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .spinner { color: var(--os-muted); padding: 1.5rem 0; text-align: center; font-weight: 600; }
+/* ---------------------------------------------------------------- Görünüm katmanı (tüm tasarımlar)
+   Temel düzen ve ayrıntılar; sektör tasarımları aşağıda bunların üstüne yazar. */
+.head { padding: 1.1rem 1.25rem; gap: .8rem;
+  background: radial-gradient(120% 160% at 100% 0%, rgb(255 255 255 / 20%), transparent 55%),
+    linear-gradient(125deg, var(--os-primary) 0%, var(--os-primary-2) 100%); }
+.mono { flex: none; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; font-weight: 800; font-size: .95rem;
+  letter-spacing: .02em; background: rgb(255 255 255 / 18%); border: 1px solid rgb(255 255 255 / 32%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 25%), 0 6px 14px -6px rgb(0 0 0 / 35%); }
+.t-berber .mono, .t-danisman .mono, .t-dis .mono, .t-dovme .mono, .t-foto .mono, .t-guzellik .mono, .t-halisaha .mono,
+.t-klinik .mono, .t-kort .mono, .t-ofis .mono, .t-oto .mono, .t-spa .mono { display: none; }
+.head-text { display: grid; min-width: 0; gap: .05rem; justify-items: inherit; }
+.biz { line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.head-sub { font-size: .74rem; font-weight: 600; opacity: .82; letter-spacing: .02em; }
+.step { backdrop-filter: blur(6px); }
+.progress { height: 4px; }
+.body { padding: 1.25rem 1.3rem 1.4rem; }
+h2 { font-size: 1.22rem; letter-spacing: -.015em; }
+
+/* Adım geçişi: içerik hafifçe yükselerek gelir; kartlar sırayla. */
+@keyframes os-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes os-pop { 0% { opacity: 0; transform: scale(.4); } 100% { opacity: 1; transform: scale(1); } }
+.body > * { animation: os-rise .32s cubic-bezier(.2, .7, .2, 1) both; }
+.list > .card { animation: os-rise .36s cubic-bezier(.2, .7, .2, 1) both; }
+.list > .card:nth-child(2) { animation-delay: .04s; } .list > .card:nth-child(3) { animation-delay: .08s; }
+.list > .card:nth-child(4) { animation-delay: .12s; } .list > .card:nth-child(n+5) { animation-delay: .16s; }
+@media (prefers-reduced-motion: reduce) { .box *, .box *::before, .box *::after { animation: none !important; transition: none !important; } }
+.card, .btn, .slot, .day, .nav, .back, .chev { transition: background-color .15s, border-color .15s, box-shadow .2s, transform .15s, color .15s; }
+
+/* Kartlar: metin + sağda ok; kaynaklarda fotoğraf ya da baş harfler */
+.card.has-chev { display: flex; align-items: center; gap: .9rem; padding: .95rem 1rem .95rem 1.15rem; }
+.card-text { flex: 1; }
+.card .meta { margin-top: .5rem; }
+.card .meta .m-price { color: var(--os-accent); }
+.chev { flex: none; position: relative; width: 34px; height: 34px; border-radius: min(50%, var(--os-r-btn)); background: var(--os-tint); color: var(--os-accent); }
+.chev::before { content: ""; position: absolute; left: 11px; top: 12.5px; width: 8px; height: 8px;
+  border-top: 2px solid currentColor; border-right: 2px solid currentColor; transform: rotate(45deg); }
+.card:hover .chev, .card[aria-pressed="true"] .chev { background: var(--os-primary); color: var(--os-on-primary); transform: translateX(2px); }
+.avatar { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 1rem;
+  color: var(--os-accent); background: linear-gradient(135deg, var(--os-tint-2), var(--os-tint)); border: 1px solid var(--os-line); }
+.avatar-any { font-size: 1.15rem; }
+.card .photo { width: 48px; height: 48px; border-radius: 50%; }
+
+/* Takvim: seçilebilir günler beyaz zeminde altı noktalı, bugün halkalı */
+.cal-head { padding: .3rem; border-radius: 999px; background: var(--os-surface-2); border: 1px solid var(--os-border); margin-bottom: .8rem; }
+.nav { width: 38px; height: 38px; background: var(--os-surface); box-shadow: 0 1px 3px rgb(0 0 0 / 8%); }
+.grid { gap: .4rem; }
+.day { position: relative; background: var(--os-surface); border-color: var(--os-line); }
+.day:not(:disabled):not(.full)::after { content: ""; position: absolute; left: 50%; bottom: 14%; width: 4px; height: 4px; margin-left: -2px;
+  border-radius: 50%; background: var(--os-primary); }
+.day:hover:not(:disabled)::after { background: var(--os-on-primary); }
+.day:hover:not(:disabled) { box-shadow: 0 8px 16px -8px color-mix(in srgb, var(--os-primary) 60%, transparent); }
+
+/* Saatler: sade, dönemler ince çizgiyle ayrılır */
+.group h3 { color: var(--os-muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; }
+.group h3::after { content: ""; flex: 1; height: 1px; background: var(--os-line); margin-left: .3rem; }
+.slot:hover { box-shadow: 0 8px 16px -8px color-mix(in srgb, var(--os-primary) 60%, transparent); }
+
+/* Özet: bilet görünümü */
+.summary { position: relative; background: var(--os-surface-2); box-shadow: inset 4px 0 0 var(--os-primary);
+  padding: .9rem 1rem .9rem 1.2rem; gap: .4rem 1rem; }
+.summary dd { overflow-wrap: anywhere; }
+
+/* Form */
+input[type=text]:hover, input[type=tel]:hover, input[type=email]:hover, textarea:hover { border-color: var(--os-accent); }
+.btn-primary { letter-spacing: .01em; }
+
+/* Onay ekranı */
+.success { display: grid; justify-items: center; gap: .7rem; text-align: center; padding: .4rem 0 1.1rem; }
+.success strong { font-size: 1.12rem; }
+.success-mark { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(135deg, #22c55e, #15803d); animation: os-pop .5s cubic-bezier(.2, 1.4, .4, 1) both;
+  box-shadow: 0 0 0 8px rgb(34 197 94 / 14%), 0 14px 26px -10px rgb(21 128 61 / 70%); }
+.success-tick { width: 24px; height: 13px; border-left: 4px solid #fff; border-bottom: 4px solid #fff; border-radius: 1px;
+  transform: translateY(-3px) rotate(-45deg); }
+.code { position: relative; border: 2px dashed rgb(255 255 255 / 45%); outline: 0; }
+
+/* Alt bilgi */
+.brand { display: flex; align-items: center; justify-content: center; gap: .1rem; padding: .6rem 1rem; font-size: .72rem; font-weight: 600;
+  color: var(--os-muted); background: var(--os-surface-2); border-top: 1px solid var(--os-border); }
+.brand-lock { position: relative; display: inline-block; width: 9px; height: 7px; margin: 3px .4rem 0 0; border-radius: 2px; background: currentColor; }
+.brand-lock::before { content: ""; position: absolute; left: 1.5px; bottom: 6px; width: 6px; height: 5px; box-sizing: border-box;
+  border: 1.5px solid currentColor; border-bottom: 0; border-radius: 4px 4px 0 0; }
+@media (max-width: 420px) { .body { padding: 1.1rem 1rem 1.2rem; } .head { padding: 1rem; } .chev { width: 30px; height: 30px; }
+  .chev::before { left: 9.5px; top: 11px; } }
 /* Degradenin ikinci rengi: ana rengin tonu kaydırılır, parlaklık aynı kalır (yazı kontrastı korunur). */
 @supports (color: oklch(from red l c h)) { .box { --os-primary-2: oklch(from var(--os-primary) l calc(c + 0.07) calc(h + 60)); } }
 /* ================================================================ Sektör tasarımları
@@ -673,7 +758,8 @@ textarea { min-height: 64px; resize: vertical; }
 .t-dovme .head::before, .t-dovme .head::after { content: "✠"; position: static; width: auto; height: auto; background: none; border-radius: 0;
   color: var(--os-primary); font-size: 1.1rem; }
 .t-dovme .head::after { order: 2; }
-.t-dovme .biz { font-size: 1.65rem; order: 1; }
+.t-dovme .biz { font-size: 1.65rem; }
+.t-dovme .head-text { order: 1; }
 .t-dovme .step { order: 3; flex-basis: 100%; margin: 0; background: none; color: var(--os-muted); font-style: italic; font-weight: 400; }
 .t-dovme .progress { height: 2px; background: #2a2423; } .t-dovme .progress-fill { border-radius: 0; }
 .t-dovme h2 { font-size: 1.5rem; text-align: center; }
@@ -878,6 +964,13 @@ textarea { min-height: 64px; resize: vertical; }
   }
 
   /** Element.append null'ı "null" metni olarak ekler; bu yardımcı boş değerleri atlar. */
+  /** Ad baş harfleri (avatar ve logo yerine monogram): "Dr. Ayşe Yılmaz" → "AY". Unvanlar atlanır. */
+  function initials(name) {
+    const words = String(name || '').split(/\s+/).filter(w => w && !/\.$/.test(w) && /\p{L}/u.test(w[0]));
+    const pick = words.length > 1 ? [words[0], words[words.length - 1]] : words;
+    return pick.map(w => w[0].toLocaleUpperCase('tr-TR')).join('').slice(0, 2) || '•';
+  }
+
   function add(el, ...children) {
     for (const c of children.flat(Infinity)) if (c != null && c !== false) el.append(c);
     return el;
@@ -1038,12 +1131,16 @@ textarea { min-height: 64px; resize: vertical; }
       const s = this.state;
       const t = this.t;
       const cfg = this.cfg;
+      const hasLogo = cfg?.logoUrl && /^https:\/\//i.test(cfg.logoUrl);
+      const bizName = cfg?.name ?? 'OpenSlot';
       const head = h('div', { class: 'head' },
-        cfg?.logoUrl && /^https:\/\//i.test(cfg.logoUrl) ? h('img', { class: 'logo', src: cfg.logoUrl, alt: '' }) : null,
-        h('span', { class: 'biz' }, cfg?.name ?? 'OpenSlot'),
+        hasLogo ? h('img', { class: 'logo', src: cfg.logoUrl, alt: '' })
+          : h('span', { class: 'mono', 'aria-hidden': 'true' }, initials(bizName)),
+        h('span', { class: 'head-text' }, h('span', { class: 'biz' }, bizName), h('span', { class: 'head-sub' }, t.onlineBooking)),
         this.stepLabel());
       const body = h('div', { class: 'body' });
-      this.wrap.replaceChildren(head, body);
+      const brand = h('div', { class: 'brand', 'aria-hidden': 'true' }, h('span', { class: 'brand-lock' }), t.secure, ' · OpenSlot');
+      this.wrap.replaceChildren(head, body, brand);
       const progress = this.progressBar();
       if (progress) head.after(progress);
 
@@ -1127,11 +1224,14 @@ textarea { min-height: 64px; resize: vertical; }
       add(body, this.title(t.chooseService));
       if (!this.cfg.services.length) { add(body, h('p', { class: 'muted' }, t.noServices)); }
       add(body, h('div', { class: 'list' }, this.cfg.services.map(sv => h('button', {
-        class: 'card', type: 'button', onClick: () => this.pickService(sv)
+        class: 'card has-chev', type: 'button', onClick: () => this.pickService(sv)
       },
-        h('strong', {}, sv.name),
-        h('span', { class: 'meta' }, h('span', {}, t.minutes(sv.durationMinutes)), sv.price != null ? h('span', {}, this.money(sv.price)) : null),
-        sv.description ? h('span', { class: 'desc' }, sv.description) : null))));
+        h('span', { class: 'card-text' },
+          h('strong', {}, sv.name),
+          sv.description ? h('span', { class: 'desc' }, sv.description) : null,
+          h('span', { class: 'meta' }, h('span', { class: 'm-time' }, t.minutes(sv.durationMinutes)),
+            sv.price != null ? h('span', { class: 'm-price' }, this.money(sv.price)) : null)),
+        h('span', { class: 'chev', 'aria-hidden': 'true' })))));
       add(body, h('div', { class: 'foot' }, h('button', { class: 'link', type: 'button', onClick: () => this.show('manage') }, t.haveCode)));
     }
 
@@ -1142,15 +1242,19 @@ textarea { min-height: 64px; resize: vertical; }
       add(body, this.backBar(), this.title(t.chooseResource(choice.typeName)));
       const pick = id => { this.state.resourceId = id; this.state.date = null; this.show('date'); };
       add(body, h('div', { class: 'list' },
-        h('button', { class: 'card', type: 'button', 'aria-pressed': String(this.state.resourceId == null), onClick: () => pick(null) },
-          h('strong', {}, t.anyResource), h('span', { class: 'desc' }, t.anyResourceHint)),
+        h('button', { class: 'card has-photo has-chev', type: 'button', 'aria-pressed': String(this.state.resourceId == null), onClick: () => pick(null) },
+          h('span', { class: 'avatar avatar-any', 'aria-hidden': 'true' }, '✦'),
+          h('span', { class: 'card-text' }, h('strong', {}, t.anyResource), h('span', { class: 'desc' }, t.anyResourceHint)),
+          h('span', { class: 'chev', 'aria-hidden': 'true' })),
         choice.resources.map(r => h('button', {
-          class: r.photoUrl ? 'card has-photo' : 'card', type: 'button', 'aria-pressed': String(this.state.resourceId === r.id), onClick: () => pick(r.id)
+          class: 'card has-photo has-chev', type: 'button', 'aria-pressed': String(this.state.resourceId === r.id), onClick: () => pick(r.id)
         },
-          // KAY-05: fotoğraf süs amaçlıdır (ad zaten yazılı): alt boş. Yüklenemezse kaldırılır.
+          // KAY-05: fotoğraf süs amaçlıdır (ad zaten yazılı): alt boş. Yoksa ya da yüklenemezse baş harfler gösterilir.
           r.photoUrl ? h('img', { class: 'photo', src: r.photoUrl, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer',
-            onError: e => { e.target.remove(); } }) : null,
-          h('span', { class: 'card-text' }, h('strong', {}, r.name), r.description ? h('span', { class: 'desc' }, r.description) : null)))));
+            onError: e => { e.target.replaceWith(h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials(r.name))); } })
+            : h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials(r.name)),
+          h('span', { class: 'card-text' }, h('strong', {}, r.name), r.description ? h('span', { class: 'desc' }, r.description) : null),
+          h('span', { class: 'chev', 'aria-hidden': 'true' })))));
     }
 
     maxDate() {
@@ -1420,7 +1524,9 @@ textarea { min-height: 64px; resize: vertical; }
       add(body, 
         b.status === 'Pending'
           ? h('div', { class: 'alert alert-info', role: 'status' }, h('strong', {}, t.pendingTitle), h('br'), t.pendingText)
-          : h('div', { class: 'alert alert-ok', role: 'status' }, `✓ ${t.doneTitle}`),
+          : h('div', { class: 'success', role: 'status' },
+              h('span', { class: 'success-mark', 'aria-hidden': 'true' }, h('span', { class: 'success-tick' })),
+              h('strong', {}, t.doneTitle)),
         this.title(t.codeLabel),
         h('div', { class: 'code', 'aria-label': `${t.codeLabel}: ${b.code.split('').join(' ')}` }, b.code),
         h('p', { class: 'muted' }, t.codeHint),
