@@ -62,7 +62,10 @@ public static class CustomerEndpoints
                 .Select(b => new BookingView(b.Id, b.ServiceId, b.Service!.Name, b.Start, b.End, b.CustomerName,
                     b.CustomerPhone, b.Note, b.Status.ToString(),
                     b.Resources.Select(r => new BookingResourceView(r.ResourceId, r.Resource!.Name, r.Quantity)).ToList(),
-                    b.CreatedAt, b.Code, b.CustomerId, b.CustomerEmail, b.CancelReason))
+                    b.CreatedAt, b.Code, b.CustomerId, b.CustomerEmail, b.CancelReason, b.SeriesId, b.PackageId,
+                    b.Package != null ? b.Package.Name : null, b.Package != null ? b.Package.Sessions : null,
+                    b.Package != null ? b.Package.Bookings.Count(x => x.Status != BookingStatus.Cancelled) : null,
+                    b.Review != null ? b.Review.Rating : null))
                 .ToListAsync();
             var consents = await db.Consents.CountAsync(c => c.TenantId == tid && c.Booking!.CustomerId == id);
             return Results.Ok(new CustomerCardView(summary, dates.CreatedAt, dates.AnonymizedAt, consents, bookings,
@@ -154,7 +157,13 @@ public static class CustomerEndpoints
         c.Bookings.Where(b => b.Status == BookingStatus.Completed).Max(b => (DateTime?)b.Start),
         c.Bookings.Where(b => (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Pending) && b.Start >= now).Min(b => (DateTime?)b.Start),
         c.AnonymizedAt != null,
-        c.BlockedAt != null);
+        c.BlockedAt != null,
+        // Paket hakları müşterinin kendi rezervasyonlarından düşer: kalan = geçerli paketlerin toplamı − bunlara bağlı aktif kayıtlar.
+        c.Packages.Any(p => p.ExpiresOn == null || p.ExpiresOn >= DateOnly.FromDateTime(now))
+            ? c.Packages.Where(p => p.ExpiresOn == null || p.ExpiresOn >= DateOnly.FromDateTime(now)).Sum(p => p.Sessions)
+              - c.Bookings.Count(b => b.PackageId != null && b.Status != BookingStatus.Cancelled
+                                      && (b.Package!.ExpiresOn == null || b.Package.ExpiresOn >= DateOnly.FromDateTime(now)))
+            : null);
 
     // ------------------------------------------------------------------ Bildirimler (BİL-01..05)
 

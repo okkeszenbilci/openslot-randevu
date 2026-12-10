@@ -59,7 +59,7 @@ docker compose up --build
 - Yönetim paneli: http://localhost:5080/panel/ (aşağıdaki demo hesaplarıyla giriş yapın)
 - Swagger arayüzü: http://localhost:5080/swagger
 - Widget'ın gömülü olduğu örnek işletme sitesi: http://localhost:8081 (`samples/ornek-site`)
-- 15 sektörün tasarımlarını yan yana gösteren vitrin: http://localhost:8081/temalar.html
+- 17 sektörün tasarımlarını yan yana gösteren vitrin: http://localhost:8081/temalar.html
 - Demo e-posta kutusu (Mailpit): http://localhost:8025 — onay, iptal ve hatırlatma e-postaları buraya düşer
 
 ### İşletmenin kendi kendine kaydı
@@ -137,6 +137,18 @@ saf HTML/CSS/JS modülleri):
 - **Takvim:** gün görünümünde her kaynak bir sütun, hafta görünümünde seçilen kaynağın 7 günü. Çalışma
   saati dışı ve kapalı dönemler taralı gösterilir, şu anki saat çizgisi vardır, ekran 60 sn'de bir yenilenir.
   Boş bir hücreye tıklamak o saat ve kaynakla yeni rezervasyon penceresini açar.
+- **Tekrarlayan randevu:** rezervasyon penceresinde "Tekrar: her hafta / iki haftada bir / dört haftada bir" ve
+  toplam sayı seçilir (ör. 8 hafta boyunca her Salı 10:00). Her tarih ayrı ayrı alınır; dolu ya da kapalı günler
+  atlanır ve sonuç penceresinde nedeniyle listelenir. Serideki bir randevunun detayından serinin kalanı topluca iptal edilir.
+- **Seans paketi:** müşteri kartında "Seans paketi tanımla" (ör. 10 seans fizik tedavi; hizmete özel ya da tüm hizmetler,
+  isteğe bağlı son kullanma tarihi). Müşterinin sonraki her rezervasyonu (panel, widget ya da seri) pakette hak varsa bir
+  seans düşer; iptal edilen seans geri gelir. Kalan hak müşteri listesinde ve kartında, kullanım rezervasyon detayında görünür.
+- **Takvim senkronu (iCal):** Kaynaklar → bir kaynağın "Takvim" düğmesi → bağlantı oluştur. Google Takvim'e tek tıkla,
+  Apple Takvim / Outlook'a `webcal://` ile abone olunur. Bağlantı gizli bir anahtar taşır; yenilenince eskisi çalışmaz.
+- **Randevu sonrası değerlendirme:** randevu bittikten 30 dk sonra müşteriye (e-posta / SMS / WhatsApp) değerlendirme
+  bağlantısı gider (`/degerlendir.html#anahtar`, en geç 30 gün açık). Müşteri 1–5 yıldız ve isteğe bağlı yorum bırakır;
+  Raporlar sayfasında ortalama, dağılım ve son yorumlar görünür. Ayarlar → Bildirimler'den kapatılabilir; bildirim kanalı
+  yoksa rezervasyon detayındaki "Değerlendirme bağlantısı" ile kopyalanıp elle gönderilir.
 - **Rezervasyon ekleme:** hizmet ve tarih seçilince API'nin önerdiği boş saatler listelenir; kaynak tercihi
   verilebilir. Saat bu arada dolarsa (409) liste yenilenir.
 - **Onay bekleyen talepler** (HİZ-07): "Onay gerektirir" işaretli hizmette widget'tan gelen rezervasyon
@@ -217,6 +229,8 @@ Hizmetler → Takvimden rezervasyon.** Hiçbiri kod veya SQL gerektirmez.
 | 🦷 Diş kliniği | 2 diş hekimi, 2 ünit (15 dk sterilizasyon), Cumartesi yarım gün | Muayene, Diş taşı temizliği, Dolgu, Kanal tedavisi (hekim + ünit) |
 | 🐾 Veteriner kliniği | 2 veteriner hekim, pet kuaför masası | Muayene, Aşı, Kontrol, Pet kuaför |
 | 🧠 Psikolog / danışmanlık | 2 danışman, 2 görüşme odası; en az 1 gün önceden | Bireysel, Çift / aile (danışman + oda), Online (yalnız danışman) |
+| 🥗 Diyetisyen / beslenme | 2 diyetisyen, görüşme odası (vücut analizi); Cumartesi yarım gün | İlk görüşme ve vücut analizi, Kontrol (diyetisyen + oda), Online (yalnız diyetisyen) |
+| 🦴 Fizyoterapi / rehabilitasyon | 2 fizyoterapist, 2 tedavi odası (10 dk hazırlık) | İlk değerlendirme, Fizik tedavi seansı, Manuel terapi (terapist + oda), Online egzersiz takibi |
 | 💅 Güzellik merkezi | 3 uzman, 2 kabin | Manikür, Pedikür, Kaş & kirpik, Cilt bakımı ve Lazer (uzman + kabin) |
 | 💆 Spa & masaj | 3 terapist, 2 masaj odası, hamam (4 kişi) | Klasik / aromaterapi / sıcak taş masajı, Hamam + köpük |
 | 🎾 Tenis / padel kortu | 2 tenis kortu, padel kortu, antrenör | Kort kiralama, Padel 90 dk, Özel ders (kort + antrenör) |
@@ -515,7 +529,7 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET | `/api/signup/slug?value=` | 🌐 Kısa ad uygun mu |
 | POST | `/api/signup` | 🌐 Kayıt isteği: `{ businessName, slug, template?, ownerName, email, password, acceptTerms }` → 202, doğrulama e-postası. 409 `slug_taken`, 429 `too_soon`, 503 `signup_disabled` |
 | POST | `/api/signup/verify` | 🌐 `{ "token": "..." }` → 201, işletme + işletme sahibi oluşur. 400 `invalid_token` (geçersiz, kullanılmış ya da süresi dolmuş) |
-| GET/POST | `/api/tenants` | 🛡 İşletmeleri listele (askı durumu dahil) / ekle. POST'ta isteğe bağlı `template`: `klinik`, `halisaha`, `berber`, `spor-salonu`, `dis`, `veteriner`, `danisman`, `guzellik`, `spa`, `kort`, `dovme`, `foto`, `oto`, `egitim`, `ofis` |
+| GET/POST | `/api/tenants` | 🛡 İşletmeleri listele (askı durumu dahil) / ekle. POST'ta isteğe bağlı `template`: `klinik`, `halisaha`, `berber`, `spor-salonu`, `dis`, `veteriner`, `danisman`, `diyetisyen`, `fizyoterapi`, `guzellik`, `spa`, `kort`, `dovme`, `foto`, `oto`, `egitim`, `ofis` |
 | DELETE | `/api/tenants/{id}?confirm={slug}` | 🛡 İşletmeyi tüm verisiyle kalıcı olarak sil. Önce askıya alınmış olmalı; `confirm` kısa adla aynı olmalı |
 | GET | `/api/tenants/templates` | 🛡 Sektör şablonları ve ne oluşturacakları |
 | GET/PUT | `/api/t/{slug}/settings` | 👤 GET, 🔑 PUT — İşletme ayarları: ad, saat dilimi (IANA), para birimi, ana renk, logo (https), iletişim, `notificationsEnabled`, `reminderHours` (0–168), `maxBookingsPerPhonePerDay` (0–50, 0 = sınırsız), `dataRetentionMonths` (0 veya 6–120), `theme` (widget tasarımı; gönderilmezse korunur) |
@@ -536,6 +550,15 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET | `/api/t/{slug}/waitlist?includeClosed=true` | 👤 Bekleme listesi (bugünden itibaren) |
 | DELETE | `/api/t/{slug}/waitlist/{id}` | 👤 Bekleme kaydını kaldır |
 | POST | `/api/t/{slug}/bookings` | 🌐 Rezervasyon oluştur. Girişsiz isteklerde `consentVersion` güncel aydınlatma metni sürümü olmalı (yoksa 400 `consent_required`). Askıdaki işletmede 403 `tenant_suspended`; telefon başına günlük sınır aşılırsa 429 `daily_limit`. İsteğe bağlı `customerEmail` onay/hatırlatma e-postası içindir. Yanıtta 8 karakterlik rezervasyon `code` döner |
+| POST | `/api/t/{slug}/bookings/series` | 👤 Tekrarlayan randevu: rezervasyon alanları + `intervalDays` (1–28; 7 = her hafta) ve `count` (2–52, ilki dahil). Her tarih ayrı ayrı (aynı kilit ve kurallarla) alınır; dolu/kapalı olanlar `skipped` listesinde nedeniyle döner. Hiçbiri alınamazsa 409 `series_empty`. Personelin serisinde hizmetin "en fazla N gün ileri" sınırı uygulanmaz |
+| POST | `/api/t/{slug}/bookings/series/{seriesId}/cancel` | 👤 Serinin henüz başlamamış randevularını iptal et → `{ cancelled }` |
+| POST | `/api/t/{slug}/bookings/{id}/review-link` | 👤 Değerlendirme bağlantısı üret (müşteriye elle iletmek için) → `{ url }` |
+| GET/POST | `/api/reviews/{token}` | 🌐 Değerlendirme sayfasının verisi / gönderimi `{ rating: 1–5, comment? }`. Randevu bitmeden 409 `not_yet`, ikinci kez 409 `already_reviewed`, bitişten 30 gün sonra 409 `expired` |
+| GET | `/api/t/{slug}/reviews?limit=` | 👤 Ortalama puan, 1–5 dağılımı ve son yorumlar |
+| GET/POST | `/api/t/{slug}/customers/{id}/packages` | 👤 Müşterinin seans paketleri (kullanılan / kalan) / yeni paket `{ name, sessions, serviceId?, expiresOn?, note? }` |
+| DELETE | `/api/t/{slug}/customers/{id}/packages/{packageId}` | 👤 Hiç kullanılmamış paketi sil (kullanılmışsa 409 `package_used`) |
+| GET/POST/DELETE | `/api/t/{slug}/resources/{id}/calendar-feed` | 👤/🔑 Kaynağın iCal bağlantısı: durum / oluştur ya da yenile (eskisi geçersiz olur) / kapat |
+| GET | `/ical/{token}.ics` | 🌐 iCal akışı (RFC 5545, UTC saatler): son 30 gün + önümüzdeki 180 gün, iptaller hariç |
 | POST | `/api/t/{slug}/bookings/lookup` | 🌐 Müşteri rezervasyonunu görüntüler: `{ "code": "...", "customerPhone": "..." }` |
 | GET | `/api/t/{slug}/bookings?from=…&to=…` | 👤 Rezervasyonları listele. Filtreler: `date`, `from`/`to` (dahil), `serviceId`, `resourceId`, `status`, `q` (ad/telefon), `limit` (≤2000; kesilirse `X-Truncated: true`) |
 | POST | `/api/t/{slug}/bookings/{id}/approve` | 👤 Onay bekleyen talebi onayla (müşteriye onay mesajı, `booking.confirmed` webhook'u) |
@@ -662,7 +685,7 @@ POST /api/t/sehir-poliklinigi/bookings
 
 - [x] Çok kiracılı (multi-tenant) veri modeli
 - [x] İşletmenin kendi kendine kaydı (e-posta doğrulamalı, sektör şablonuyla)
-- [x] 15 sektör şablonu ve her sektöre özel widget tasarımı
+- [x] 17 sektör şablonu ve her sektöre özel widget tasarımı
 - [x] Yönetim paneli işletmenin sektör tasarımını giyer
 - [x] Kaynak, kapasite, tampon süre, haftalık çalışma saatleri
 - [x] Çoklu kaynak gereksinimi (doktor + oda, saha + ekipman)
@@ -696,6 +719,10 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] KVKK: kişisel veri saklama süresi (otomatik anonimleştirme) ve denetim kaydı
 - [x] Üç adımlı kayıt sihirbazı (canlı panel önizlemesi) ve ilk girişte panel tanıtım turu
 - [x] E-postayla şifre sıfırlama ("Şifremi unuttum")
+- [x] Tekrarlayan randevu (her hafta / iki haftada bir aynı saat; dolu haftalar atlanıp raporlanır)
+- [x] Seans paketi (müşteriye N seanslık paket; her rezervasyon bir hak düşer, iptal geri verir)
+- [x] Kaynak başına iCal takvim aboneliği (Google, Apple, Outlook)
+- [x] Randevu sonrası 1–5 yıldız değerlendirme ve yorum; panelde ortalama ve dağılım
 - [x] Platform konsolu: tüm işletmeler, kullanıcılar, bekleyen kayıtlar, denetim kaydı; işletme paneline tek tıkla giriş
 - [x] Tanıtım sayfası (`/`): özellikler, sektör seçicili canlı panel maketi, nasıl çalışır, geliştirici bölümü, SSS
 

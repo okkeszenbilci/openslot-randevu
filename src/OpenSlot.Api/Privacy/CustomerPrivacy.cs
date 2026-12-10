@@ -46,6 +46,13 @@ public static class CustomerPrivacy
             .SetProperty(l => l.LastError, l => l.Status == NotificationStatus.Pending ? "Müşteri verisi anonimleştirildi." : l.LastError), ct);
         await db.Consents.Where(c => bookingIds.Contains(c.BookingId)).ExecuteUpdateAsync(s => s
             .SetProperty(c => c.IpAddress, (string?)null), ct);
+        // DEĞ-01: puan istatistik için kalır; serbest metin yorum kişisel veri içerebilir, silinir. Bağlantı da geçersizleşir.
+        await db.Reviews.Where(r => bookingIds.Contains(r.BookingId)).ExecuteUpdateAsync(s => s
+            .SetProperty(r => r.Comment, (string?)null), ct);
+        await db.Bookings.Where(b => b.TenantId == tenantId && b.CustomerId == id).ExecuteUpdateAsync(s => s
+            .SetProperty(b => b.ReviewToken, (string?)null), ct);
+        await db.CustomerPackages.Where(p => p.TenantId == tenantId && p.CustomerId == id).ExecuteUpdateAsync(s => s
+            .SetProperty(p => p.Note, (string?)null), ct);
     }
 
     /// <summary>KVK-04: saklama süresi dolan müşteriler: son rezervasyonu (yoksa kayıt tarihi) eşikten eski ve ileri tarihli rezervasyonu yok.</summary>

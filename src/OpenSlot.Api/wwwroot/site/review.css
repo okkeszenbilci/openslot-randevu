@@ -1,0 +1,35 @@
+/* DEĞ-01: müşterinin değerlendirme sayfası. --brand işletmenin rengiyle CSSOM üzerinden atanır (CSP). */
+:root { --brand: #6d28d9; --text: #1c1917; --muted: #6b6560; --border: #e7e2dc; --bg: #f7f5f2; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-content: center; padding: 1.5rem 1rem;
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text);
+  background: radial-gradient(800px 400px at 50% -10%, color-mix(in srgb, var(--brand) 18%, transparent), transparent 70%), var(--bg); }
+.rv { width: min(460px, 100%); background: #fff; border-radius: 22px; border: 1px solid var(--border); overflow: hidden;
+  box-shadow: 0 30px 60px -30px color-mix(in srgb, var(--brand) 45%, #000 20%), 0 2px 6px rgb(0 0 0 / 5%); }
+.rv-head { padding: 1.6rem 1.6rem 1.3rem; color: #fff; background: linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand) 60%, #000)); }
+.rv-head small { display: block; text-transform: uppercase; letter-spacing: .1em; font-size: .72rem; opacity: .85; font-weight: 700; }
+.rv-head h1 { margin: .3rem 0 .2rem; font-size: 1.45rem; line-height: 1.25; }
+.rv-head p { margin: 0; opacity: .9; font-size: .92rem; }
+.rv-body { padding: 1.5rem 1.6rem 1.6rem; }
+.rv-q { margin: 0 0 .9rem; font-weight: 700; }
+.rv-stars { display: flex; gap: .35rem; justify-content: center; margin-bottom: .4rem; }
+.rv-star { appearance: none; border: 0; background: none; cursor: pointer; padding: .15rem; font-size: 2.6rem; line-height: 1;
+  color: #ddd6ce; transition: transform .12s, color .12s; }
+.rv-star:hover { transform: scale(1.12); }
+.rv-star.is-on { color: #f59e0b; }
+.rv-star:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 50%, transparent); border-radius: 8px; }
+.rv-label { text-align: center; min-height: 1.4em; color: var(--muted); font-weight: 600; margin: 0 0 1rem; }
+.rv textarea { width: 100%; min-height: 110px; resize: vertical; border: 1px solid var(--border); border-radius: 12px; padding: .75rem .85rem;
+  font: inherit; color: inherit; }
+.rv textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 20%, transparent); }
+.rv-hint { font-size: .8rem; color: var(--muted); margin: .35rem 0 1.1rem; }
+.rv-btn { width: 100%; min-height: 48px; border: 0; border-radius: 12px; font: inherit; font-weight: 700; color: #fff; cursor: pointer;
+  background: var(--brand); box-shadow: 0 10px 20px -10px var(--brand); }
+.rv-btn:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+.rv-error { color: #b42318; font-size: .9rem; margin: .7rem 0 0; }
+.rv-done { text-align: center; padding: 2.2rem 1.6rem; }
+.rv-done .rv-big { font-size: 3rem; line-height: 1; margin-bottom: .6rem; }
+.rv-done h1 { font-size: 1.35rem; margin: 0 0 .4rem; }
+.rv-done p { color: var(--muted); margin: 0; }
+.rv-loading { padding: 2rem; text-align: center; color: var(--muted); margin: 0; }
+.rv-foot { text-align: center; font-size: .75rem; color: var(--muted); margin: 1rem 0 0; }

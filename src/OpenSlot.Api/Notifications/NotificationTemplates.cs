@@ -12,7 +12,9 @@ public record NotificationData(
     string Code,
     IReadOnlyList<string> Resources,
     string? ContactPhone,
-    string? Address);
+    string? Address,
+    /// <summary>DEĞ-01: değerlendirme bağlantısı (yalnızca o mesajda dolu).</summary>
+    string? Link = null);
 
 /// <summary>
 /// Bildirim metinleri. Buradaki sabit şablonlar varsayılandır; işletme her tür × kanal için kendi metnini
@@ -62,6 +64,11 @@ public static class NotificationTemplates
             "(ilk boş saat: {baslangic}).\n\nYer sizin için ayrılmadı: ilk rezervasyon yapan alır. " +
             "Web sitemizden hemen rezervasyon yapabilirsiniz.{iletisim}\n\n{isletme}"),
 
+        [(NotificationKind.ReviewRequest, NotificationChannelKind.Email)] = (
+            "Ziyaretiniz nasıldı? · {isletme}",
+            "Merhaba {ad},\n\n{tarih} tarihli {hizmet} randevunuz için teşekkür ederiz. Deneyiminizi 1–5 yıldızla " +
+            "değerlendirmeniz bir dakikanızı alır ve bize çok yardımcı olur:\n\n{baglanti}\n\n{isletme}"),
+
         [(NotificationKind.BookingCreated, NotificationChannelKind.Sms)] = (null,
             "{isletme}: Sayın {ad}, {tarih} {baslangic} {hizmet} rezervasyonunuz alındı. Kod: {kod}"),
         [(NotificationKind.Reminder, NotificationChannelKind.Sms)] = (null,
@@ -72,6 +79,8 @@ public static class NotificationTemplates
             "{isletme}: Sayın {ad}, {tarih} {baslangic} {hizmet} talebiniz alındı, onay bekleniyor. Kod: {kod}"),
         [(NotificationKind.WaitlistSlotOpened, NotificationChannelKind.Sms)] = (null,
             "{isletme}: {tarih} {hizmet} için yer açıldı (ilk boş saat {baslangic}). İlk rezervasyon yapan alır."),
+        [(NotificationKind.ReviewRequest, NotificationChannelKind.Sms)] = (null,
+            "{isletme}: Ziyaretiniz için teşekkürler {ad}. Bizi değerlendirir misiniz? {baglanti}"),
         [(NotificationKind.BookingRescheduled, NotificationChannelKind.Sms)] = (null,
             "{isletme}: {hizmet} rezervasyonunuzun yeni saati {tarih} {baslangic}. Kod: {kod}"),
     };
@@ -88,6 +97,7 @@ public static class NotificationTemplates
         ("{kod}", "Rezervasyon kodu"),
         ("{kaynak}", "Yer / görevli satırı (varsa)"),
         ("{iletisim}", "İşletmenin iletişim satırı (varsa)"),
+        ("{baglanti}", "Değerlendirme bağlantısı (yalnızca değerlendirme isteğinde)"),
     ];
 
     public const int MaxSubjectLength = 200;
@@ -139,6 +149,7 @@ public static class NotificationTemplates
             ["{kod}"] = d.Code,
             ["{kaynak}"] = d.Resources.Count > 0 ? $"\nYer / görevli: {string.Join(", ", d.Resources)}" : "",
             ["{iletisim}"] = contact.Length > 0 ? $"\nİletişim: {contact}" : "",
+            ["{baglanti}"] = d.Link ?? "",
         };
         // Konu başlığa yazılır: değerlerden (ör. müşteri adı) satır sonu gelse bile tek satıra indirilir.
         var filledSubject = subject is null ? null : string.Join(' ', Fill(subject, values).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)).Trim();

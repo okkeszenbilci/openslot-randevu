@@ -96,7 +96,7 @@ function authPage(card, aside = null) {
         h('ul', { class: 'login-points' },
           ['Sitenize tek satırla eklenen rezervasyon widget\'ı', 'Kaynak, hizmet ve çalışma saati yönetimi',
             'Hatırlatma, rapor ve KVKK araçları'].map(t => h('li', {}, icon('check'), t)))),
-      h('p', { class: 'login-foot' }, '15 sektöre özel tasarım · berberden halı sahaya')),
+      h('p', { class: 'login-foot' }, '17 sektöre özel tasarım · berberden halı sahaya')),
     h('div', { class: 'login-main' }, card));
 }
 
@@ -744,10 +744,17 @@ function route() {
       h('strong', {}, 'İşletme askıya alındı. '),
       'Widget ve panel yeni rezervasyon kabul etmiyor; mevcut rezervasyonlar ve kayıtlar görüntülenebilir.',
       ctx.settings.suspensionReason ? h('span', { class: 'sub' }, `Gerekçe: ${ctx.settings.suspensionReason}`) : null));
-  r.render(main, ctx).catch(ex => {
+  r.render(main, ctx).then(() => decorateHead(r)).catch(ex => {
     if (ex instanceof ApiError && ex.status === 401) return;
     toast(ex.message, 'error');
   });
+}
+
+/** Sayfa başlığının önüne bölümün ikonunu koyar (Bugün sayfasının kendi karşılama alanı var). */
+function decorateHead(r) {
+  const h1 = main.querySelector(':scope > .page-head h1');
+  if (!h1 || h1.querySelector('.page-icon')) return;
+  h1.prepend(h('span', { class: 'page-icon', 'aria-hidden': 'true' }, icon(r.icon)));
 }
 
 window.addEventListener('hashchange', () => {

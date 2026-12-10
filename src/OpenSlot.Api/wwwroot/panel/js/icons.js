@@ -37,6 +37,9 @@ const ICONS = {
   veteriner: [p('M12 12.5c-3 0-5.5 3.3-5.5 5.4 0 1.6 1.4 2.4 2.8 2 1-.3 1.8-.6 2.7-.6s1.7.3 2.7.6c1.4.4 2.8-.4 2.8-2 0-2.1-2.5-5.4-5.5-5.4Z'),
     c(4.8, 10.5, 1.8), c(8.6, 6, 1.9), c(15.4, 6, 1.9), c(19.2, 10.5, 1.8)],
   danisman: [p('M20.5 11.5a8 8 0 0 1-11.6 7.2L4 20l1.2-4.4a8 8 0 1 1 15.3-4.1Z'), p('M8.5 11.5h7M8.5 14.5h4')],
+  diyetisyen: [p('M12 8c-1.7-1.5-4.8-1.6-6.4.5-2 2.6-1.2 6.9.9 10 1.3 1.9 2.7 2.9 4 2.5.6-.2 1-.5 1.5-.5s.9.3 1.5.5c1.3.4 2.7-.6 4-2.5 2.1-3.1 2.9-7.4.9-10-1.6-2.1-4.7-2-6.4-.5Z'),
+    p('M12 8c0-2 .7-3.6 2.6-4.5'), p('M13.2 5.9c1.7.3 3.2-.2 4-1.6-1.7-.5-3.2 0-4 1.6Z')],
+  fizyoterapi: [c(15.5, 4.5, 1.8), p('M5 20.5l4-5.5 3.5 1.5v4'), p('M9 15l2-6 4 1.8 3.5-2.3'), p('M11 9 7.5 7.5 4.5 9.5')],
   berber: [c(6, 6.5, 2.7), c(6, 17.5, 2.7), p('M8.2 8.1 20 18M8.2 15.9 20 6')],
   guzellik: [p('M10 3.5l1.6 4.4 4.4 1.6-4.4 1.6L10 15.5l-1.6-4.4L4 9.5l4.4-1.6Z'), p('M17.5 13l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9Z')],
   spa: [p('M12 20.5c-4.8 0-8-3.4-8.5-8.2 4.6 0 8.5 3.3 8.5 8.2Zm0 0c4.8 0 8-3.4 8.5-8.2-4.6 0-8.5 3.3-8.5 8.2Zm0 0c-2.3-3.2-2.3-9.6 0-14 2.3 4.4 2.3 10.8 0 14Z')],
@@ -67,7 +70,7 @@ export function icon(name, cls = 'icon') {
 
 /** Sektör (tasarım anahtarı) → panelde gösterilen ad. */
 export const SECTOR_LABELS = {
-  modern: 'Genel', klinik: 'Klinik', dis: 'Diş kliniği', veteriner: 'Veteriner kliniği', danisman: 'Danışmanlık',
+  modern: 'Genel', klinik: 'Klinik', dis: 'Diş kliniği', veteriner: 'Veteriner kliniği', danisman: 'Danışmanlık', diyetisyen: 'Diyetisyen', fizyoterapi: 'Fizyoterapi',
   berber: 'Berber', guzellik: 'Güzellik merkezi', spa: 'Spa ve masaj', spor: 'Spor salonu', halisaha: 'Halı saha',
   kort: 'Tenis ve padel', dovme: 'Dövme stüdyosu', foto: 'Fotoğraf stüdyosu', oto: 'Oto servis', egitim: 'Eğitim',
   ofis: 'Ofis ve toplantı'

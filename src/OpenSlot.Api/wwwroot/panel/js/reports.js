@@ -3,10 +3,12 @@
 // Grafikler saf HTML/CSS: boyutlar CSSOM ile atanır (CSP satır içi stile izin vermez).
 import { api, tenantPath, qs, download } from './api.js';
 import { h, replace, css, toast } from './dom.js';
-import { today, addDays, fmtDate, DAY_SHORT, DAY_NAMES, pad } from './time.js';
+import { today, addDays, fmtDate, fmtDateTime, DAY_SHORT, DAY_NAMES, pad } from './time.js';
+import { stars } from './booking-modals.js';
 
 const pct = new Intl.NumberFormat('tr-TR', { style: 'percent', maximumFractionDigits: 0 });
 const num = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
+const avg = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const fmtPct = v => v == null ? '—' : pct.format(v);
 const hours = min => num.format(min / 60);
 
@@ -75,11 +77,12 @@ export async function renderReports(main) {
     body.setAttribute('aria-busy', 'true');
     try {
       const q = qs({ from: view.from, to: view.to });
-      const [occ, act] = await Promise.all([
+      const [occ, act, reviews] = await Promise.all([
         api(tenantPath(`/reports/occupancy${q}`)),
-        api(tenantPath(`/reports/activity${q}`))]);
+        api(tenantPath(`/reports/activity${q}`)),
+        api(tenantPath('/reviews?limit=30'))]);
       if (mine !== req) return;
-      replace(body, render(occ, act));
+      replace(body, render(occ, act, reviews));
     } catch (ex) {
       if (mine === req) replace(body, h('p', { class: 'form-error' }, ex.message));
     } finally {
@@ -90,7 +93,7 @@ export async function renderReports(main) {
   await load();
 }
 
-function render(occ, act) {
+function render(occ, act, reviews) {
   const t = act.totals;
   const tile = (label, value, sub, cls = '') => h('div', { class: `stat ${cls}` }, h('strong', {}, value), h('span', {}, label),
     sub ? h('small', {}, sub) : null);
@@ -103,7 +106,9 @@ function render(occ, act) {
       return tile(`${x.name} doluluğu`, fmtPct(x.rate), `${hours(x.bookedMinutes)} / ${hours(x.availableMinutes)} ${unit}`);
     }),
     tile('İptal oranı', fmtPct(t.cancelRate), `${t.cancelled} iptal`),
-    tile('Gelmeme oranı', fmtPct(t.noShowRate), `${t.noShow} / ${t.completed + t.noShow} sonuçlanan`, t.noShowRate > 0.1 ? 'stat-warn' : ''));
+    tile('Gelmeme oranı', fmtPct(t.noShowRate), `${t.noShow} / ${t.completed + t.noShow} sonuçlanan`, t.noShowRate > 0.1 ? 'stat-warn' : ''),
+    tile('Müşteri puanı', reviews.average != null ? `${avg.format(reviews.average)} ★` : '—',
+      reviews.count ? `${reviews.count} değerlendirme` : 'Henüz değerlendirme yok'));
 
   return [
     kpis,
@@ -117,8 +122,33 @@ function render(occ, act) {
       heatmap(act.heatmap)),
     h('section', { class: 'card' }, h('h2', {}, 'İptal ve gelmeme (hizmete göre)'),
       h('p', { class: 'hint' }, 'İptal oranı tüm rezervasyonlara, gelmeme oranı sonucu işaretlenenlere (geldi + gelmedi) göre.'),
-      statusTable(act))
+      statusTable(act)),
+    reviewSection(reviews)
   ];
+}
+
+// ---------------------------------------------------------------- DEĞ-01: müşteri değerlendirmeleri (tüm zamanlar)
+function reviewSection(r) {
+  const head = h('div', { class: 'page-head' }, h('h2', {}, 'Müşteri değerlendirmeleri'), h('span', { class: 'muted' }, 'Tüm zamanlar'));
+  if (!r.count) return h('section', { class: 'card' }, head,
+    h('p', { class: 'empty' }, 'Henüz değerlendirme yok. Randevu bittikten yarım saat sonra müşteriye 1–5 yıldızlık değerlendirme bağlantısı gider (Ayarlar → Bildirimler).'));
+  const max = Math.max(...r.distribution, 1);
+  const dist = h('div', { class: 'review-dist' }, [5, 4, 3, 2, 1].map(n => {
+    const c = r.distribution[n - 1];
+    return h('div', { class: 'review-dist-row' },
+      h('span', { class: 'review-dist-label' }, `${n} ★`),
+      h('span', { class: 'hbar-track' }, css(h('span', { class: 'hbar-fill' }), { '--v': String(c / max) })),
+      h('span', { class: 'review-dist-count' }, String(c)));
+  }));
+  const summary = h('div', { class: 'review-summary' },
+    h('div', { class: 'review-score' }, h('strong', {}, avg.format(r.average)), stars(Math.round(r.average)),
+      h('span', { class: 'muted' }, `${r.count} değerlendirme`)),
+    dist);
+  const items = h('ul', { class: 'review-list' }, r.items.map(x => h('li', { class: 'review-item' },
+    h('div', { class: 'review-item-head' }, stars(x.rating), h('strong', {}, x.customerName),
+      h('span', { class: 'muted' }, `${x.serviceName} · ${fmtDateTime(x.start)}`)),
+    x.comment ? h('p', {}, x.comment) : h('p', { class: 'muted' }, 'Yorum yazılmadı.'))));
+  return h('section', { class: 'card' }, head, summary, h('h3', { class: 'section-title' }, 'Son yorumlar'), items);
 }
 
 // ---------------------------------------------------------------- RAP-01: kaynak başına yatay çubuk

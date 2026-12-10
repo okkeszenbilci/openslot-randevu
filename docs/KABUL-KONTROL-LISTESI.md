@@ -98,6 +98,15 @@ ve aynı davranışı sınayan otomatik test (varsa). Sonuç sütunu test eden k
 | REZ-05 | Swagger'da `POST /api/t/yildiz-halisaha/bookings` gövdesine dünkü bir `start` verin. Panelde geçmiş saate rezervasyon eklemeyi deneyin. | 409 / anlaşılır hata ("geçmiş saat"); kayıt oluşmaz. | Birim/`Gecmis_saat_reddedilir`, `Minimum_onceden_rezervasyon_suresi_uygulanir` | ☐ | |
 | REZ-06 | REZ-01'deki rezervasyonu widget'ta "Rezervasyonumu yönet" → kod + telefon → İptal ile iptal edin. Bir başkasını panelden iptal edin. | Durum "İptal" olur; saat widget'ta hemen yeniden boş görünür; iptal e-postası Mailpit'e düşer. | UI/`müşteri rezervasyon yapar…`, Ent/`Rezervasyon_musaitligi_dusurur_iptal_geri_acar` | ☐ | |
 
+## Müşteri ilişkisi: tekrar, paket, takvim, değerlendirme
+
+| Kod | Senaryo | Beklenen sonuç | Otomatik test | Sonuç | Not |
+|---|---|---|---|---|---|
+| REZ-12 | Panel → Yeni rezervasyon → Tekrar "Her hafta", toplam 6. Önce serinin 3. haftasındaki aynı saati diğer kaynaklarla doldurun. | 5 randevu oluşur, dolu hafta "alınamadı" olarak nedeniyle listelenir. Bir randevunun detayında "Kalan randevuları iptal et" ileri tarihlilerin hepsini iptal eder. | Ent/`Haftalik_seri_dolu_haftayi_atlar_ve_kalanini_toplu_iptal_eder` | ☐ | |
+| PKT-01 | Müşteri kartı → "Seans paketi tanımla" (2 seans). Müşteriye 3 rezervasyon ekleyin, birini iptal edin. | Paket kartında kalan hak 2 → 0 → 1 olur; müşteri listesinde "Paket: 1 seans" görünür; kullanılmış paket silinemez. | Ent/`Seans_paketi_her_rezervasyonda_hak_duser_iptalde_geri_verir` | ☐ | |
+| TAK-01 | Kaynaklar → bir doktorun "Takvim" düğmesi → bağlantı oluştur → adresi tarayıcıda / Google Takvim'de açın; sonra "Bağlantıyı kapat". | `.ics` dosyası o kaynağın randevularını doğru saatle içerir; kapatınca adres 404 döner. | Ent/`Kaynak_takvimi_ical_olarak_abone_olunur_ve_kapatilabilir`, Birim/`Ics_*` | ☐ | |
+| DEĞ-01 | Geçmiş bir randevunun detayında "Değerlendirme bağlantısı" → bağlantıyı açıp 4 yıldız + yorum gönderin; aynı bağlantıyı tekrar açın. | Teşekkür ekranı; ikinci açılışta "zaten değerlendirdiniz". Raporlar → Müşteri değerlendirmeleri ortalama ve yorumu gösterir. Mailpit'te bitmiş randevular için "Ziyaretiniz nasıldı?" e-postası vardır. | Ent/`Gecmis_randevu_bir_kez_degerlendirilir_ve_ortalamaya_yansir`, Birim/`Degerlendirme_mesaji_*` | ☐ | |
+
 ## 5.9 Gömülebilir widget
 
 | Kod | Senaryo | Beklenen sonuç | Otomatik test | Sonuç | Not |
@@ -187,7 +196,7 @@ Sürüm 1.0'a son eklenen "Gelecek" maddeleri:
 | KVK-04 | Ayarlar → KVKK ve denetim: saklama süresi seçilir, etkilenecek müşteri sayısı görünür, "Şimdi uygula" çalışır. | ☐ |
 | KVK-05 | Aynı ekranda yapılan değişiklikler, girişler ve personelin yetkisiz denemesi (403) listelenir. | ☐ |
 | Kayıt | Giriş ekranı → "Ücretsiz kayıt olun": berber şablonuyla kayıt olunur, Mailpit'teki bağlantı açılınca giriş yapılır ve hizmetler hazırdır; bağlantı ikinci kez açılınca "geçersiz" der. | ☐ |
-| Tasarım | http://localhost:8081/temalar.html: 15 sektörün widget'ı birbirinden farklı görünür. Panel → Ayarlar → **Tasarım ve widget**'ta başka bir tasarıma tıklanınca önizleme değişir; kaydedince örnek sitedeki widget yeni tasarımla açılır. | ☐ |
+| Tasarım | http://localhost:8081/temalar.html: 17 sektörün widget'ı birbirinden farklı görünür. Panel → Ayarlar → **Tasarım ve widget**'ta başka bir tasarıma tıklanınca önizleme değişir; kaydedince örnek sitedeki widget yeni tasarımla açılır. | ☐ |
 | Panel tasarımı | `sahip@usta-berber.test`, `sahip@lal-guzellik.test`, `sahip@fitlife.test` ile girin: yan menünün tonu, sektör amblemi, vurgu rengi, başlık yazı tipi ve köşeler sektöre göre farklıdır. Mobil genişlikte menü sol üstteki düğmeyle açılan çekmeceye dönüşür. Tasarım ve widget sekmesinde başka bir tasarım kaydedilince panel de hemen ona geçer; çıkış yapınca giriş ekranı OpenSlot'un kendi tasarımıyla açılır. | ☐ |
 | Kayıt sihirbazı | Kayıt ekranında üç adım (İşletme → Sektör → Hesap) ilerler; sektör seçildikçe soldaki panel önizlemesi o sektörün renklerine geçer; kısa ad uygunluğu ve şifre kuralları anında işaretlenir. | ☐ |
 | Tanıtım turu | Yeni kayıtlı hesapla ilk girişte tur açılır, menü öğelerini sırayla gösterir; "Turu geç" ya da bitirince yeniden girişte açılmaz; menünün altındaki `?` düğmesiyle yeniden başlar. Mobil genişlikte menü çekmecesiyle birlikte çalışır. | ☐ |

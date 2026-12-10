@@ -197,6 +197,49 @@ public static class SectorTemplates
                     MinNoticeMinutes: 1440, MaxAdvanceDays: 30, CancelNoticeMinutes: 1440)
             ], Theme: "danisman"),
 
+        new("diyetisyen", "Diyetisyen / beslenme", "🥗",
+            "İlk görüşmede vücut analizi ve beslenme planı, sonra kısa kontroller; online görüşme yalnızca diyetisyenle. Cumartesi yarım gün.",
+            "#4D7C0F", 24, true,
+            ["Diyetisyen", "Görüşme Odası"],
+            [
+                new("Dyt. Diyetisyen 1", "Diyetisyen", Concat(Hours(Weekdays, (9, 0, 13, 0), (14, 0, 19, 0)), Hours(Saturday, (10, 0, 14, 0))),
+                    BufferMinutes: 5),
+                new("Dyt. Diyetisyen 2", "Diyetisyen", Hours(Weekdays, (11, 0, 13, 0), (14, 0, 20, 0)), BufferMinutes: 5,
+                    Description: "Sporcu ve çocuk beslenmesi"),
+                new("Görüşme odası", "Görüşme Odası", Concat(Hours(Weekdays, (9, 0, 20, 0)), Hours(Saturday, (10, 0, 14, 0))),
+                    Description: "Vücut analiz cihazı")
+            ],
+            [
+                new("İlk görüşme ve vücut analizi", 60, 30, 1500m, "Beslenme alışkanlıkları, analiz ve kişisel plan",
+                    [("Diyetisyen", 1), ("Görüşme Odası", 1)], MinNoticeMinutes: 120, MaxAdvanceDays: 30, CancelNoticeMinutes: 720),
+                new("Kontrol görüşmesi", 30, 30, 750m, "Tartı, ölçüm ve plan güncelleme", [("Diyetisyen", 1), ("Görüşme Odası", 1)],
+                    MinNoticeMinutes: 60, MaxAdvanceDays: 30, CancelNoticeMinutes: 360),
+                new("Online görüşme", 40, 20, 900m, "Görüntülü, bağlantı e-postayla gelir", [("Diyetisyen", 1)],
+                    MinNoticeMinutes: 60, MaxAdvanceDays: 30, CancelNoticeMinutes: 360)
+            ], Theme: "diyetisyen"),
+
+        new("fizyoterapi", "Fizyoterapi / rehabilitasyon", "🦴",
+            "Seanslar fizyoterapist + tedavi odasıyla; odalar her seanstan sonra 10 dk hazırlanır. Cumartesi yarım gün.",
+            "#0369A1", 24, true,
+            ["Fizyoterapist", "Tedavi Odası"],
+            [
+                new("Fzt. Terapist 1", "Fizyoterapist", Concat(Hours(Weekdays, (8, 30, 12, 30), (13, 30, 18, 30)), Hours(Saturday, (9, 0, 14, 0)))),
+                new("Fzt. Terapist 2", "Fizyoterapist", Hours(Weekdays, (10, 0, 13, 0), (14, 0, 20, 0)), Description: "Sporcu rehabilitasyonu"),
+                new("Tedavi odası 1", "Tedavi Odası", Concat(Hours(Weekdays, (8, 30, 20, 0)), Hours(Saturday, (9, 0, 14, 0))), BufferMinutes: 10),
+                new("Tedavi odası 2", "Tedavi Odası", Concat(Hours(Weekdays, (8, 30, 20, 0)), Hours(Saturday, (9, 0, 14, 0))), BufferMinutes: 10,
+                    Description: "Elektroterapi ve ultrason cihazı")
+            ],
+            [
+                new("İlk değerlendirme", 45, 15, 1200m, "Ağrı ve hareket analizi, tedavi planı", [("Fizyoterapist", 1), ("Tedavi Odası", 1)],
+                    MinNoticeMinutes: 120, MaxAdvanceDays: 30, CancelNoticeMinutes: 720),
+                new("Fizik tedavi seansı", 60, 30, 1500m, "Egzersiz, manuel terapi ve cihaz uygulaması", [("Fizyoterapist", 1), ("Tedavi Odası", 1)],
+                    MinNoticeMinutes: 60, MaxAdvanceDays: 45, CancelNoticeMinutes: 720),
+                new("Manuel terapi", 45, 15, 1300m, null, [("Fizyoterapist", 1), ("Tedavi Odası", 1)],
+                    MinNoticeMinutes: 60, MaxAdvanceDays: 45, CancelNoticeMinutes: 720),
+                new("Online egzersiz takibi", 30, 30, 600m, "Görüntülü, ev programı kontrolü", [("Fizyoterapist", 1)],
+                    MinNoticeMinutes: 60, MaxAdvanceDays: 30, CancelNoticeMinutes: 360)
+            ], Theme: "fizyoterapi"),
+
         new("guzellik", "Güzellik merkezi", "💅",
             "El-ayak bakımı uzmanla; cilt bakımı ve lazer uzman + kabin birlikte. Pazartesi–Cumartesi 10:00–20:00.",
             "#BE185D", 24, true,

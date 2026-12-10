@@ -10,6 +10,9 @@ public static class NotificationRules
     /// <summary>BİL-05: en fazla bu kadar deneme; sonra kayıt "Başarısız" olur.</summary>
     public const int MaxAttempts = 5;
 
+    /// <summary>DEĞ-01: değerlendirme isteği randevu bitiminden bu kadar sonra gider.</summary>
+    public static readonly TimeSpan ReviewDelay = TimeSpan.FromMinutes(30);
+
     private static readonly TimeSpan[] Backoff =
         [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(60)];
 
@@ -75,7 +78,7 @@ public class NotificationOutbox(OpenSlotDbContext db, IEnumerable<INotificationC
         return added;
     }
 
-    public async Task EnqueueAsync(Booking booking, NotificationKind kind, CancellationToken ct = default)
+    public async Task EnqueueAsync(Booking booking, NotificationKind kind, CancellationToken ct = default, string? link = null)
     {
         var tenant = await db.Tenants.AsNoTracking()
             .Where(t => t.Id == booking.TenantId)
@@ -92,7 +95,7 @@ public class NotificationOutbox(OpenSlotDbContext db, IEnumerable<INotificationC
             : await db.Resources.Where(r => resourceIds.Contains(r.Id) && r.Capacity == 1).Select(r => r.Name).ToListAsync(ct);
 
         var data = new NotificationData(tenant.Name, booking.CustomerName, serviceName, booking.Start, booking.End,
-            booking.Code, resourceNames, tenant.ContactPhone, tenant.Address);
+            booking.Code, resourceNames, tenant.ContactPhone, tenant.Address, link);
 
         // BİL-04: işletmenin bu tür için yazdığı şablonlar (kanal başına en fazla bir tane).
         var custom = await db.NotificationTemplates.AsNoTracking()

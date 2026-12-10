@@ -66,6 +66,9 @@ public static class Endpoints
             await db.WaitlistEntries.Where(x => x.TenantId == id).ExecuteDeleteAsync();
             await db.NotificationTemplates.Where(x => x.TenantId == id).ExecuteDeleteAsync();
             await db.Consents.Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await db.Reviews.Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await db.Bookings.Where(x => x.TenantId == id && x.PackageId != null).ExecuteUpdateAsync(s => s.SetProperty(b => b.PackageId, (int?)null));
+            await db.CustomerPackages.Where(x => x.TenantId == id).ExecuteDeleteAsync();
             await db.BookingResources.Where(x => db.Bookings.Any(b => b.Id == x.BookingId && b.TenantId == id)).ExecuteDeleteAsync();
             await db.Bookings.Where(x => x.TenantId == id).ExecuteDeleteAsync();
             await db.Customers.Where(x => x.TenantId == id).ExecuteDeleteAsync();
@@ -148,6 +151,7 @@ public static class Endpoints
         t.MapAuditAndPrivacy();
         t.MapNotifications();
         t.MapReports();
+        t.MapCare();
         t.MapIntegrations();
 
         // İŞL-03: işletme ayarları. Personel görebilir, yalnızca işletme sahibi değiştirir.
@@ -158,7 +162,7 @@ public static class Endpoints
                     x.Id, x.Slug, x.Name, x.TimeZone, x.Currency, x.PrimaryColor, x.Theme,
                     x.LogoUrl, x.ContactPhone, x.ContactEmail, x.Address,
                     x.PrivacyNotice, x.PrivacyNoticeVersion, x.AllowResourceChoice,
-                    x.NotificationsEnabled, x.ReminderHours, x.MaxBookingsPerPhonePerDay, x.DataRetentionMonths,
+                    x.NotificationsEnabled, x.ReminderHours, x.ReviewRequestsEnabled, x.MaxBookingsPerPhonePerDay, x.DataRetentionMonths,
                     x.SuspendedAt, x.SuspensionReason
                 }).FirstAsync()).WithTags("Ayarlar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
@@ -177,6 +181,7 @@ public static class Endpoints
             tenant.Address = Validation.Clean(dto.Address);
             tenant.AllowResourceChoice = dto.AllowResourceChoice;
             if (dto.NotificationsEnabled is { } notify) tenant.NotificationsEnabled = notify;
+            if (dto.ReviewRequestsEnabled is { } reviews) tenant.ReviewRequestsEnabled = reviews;
             if (dto.ReminderHours is { } hours) tenant.ReminderHours = hours;
             if (dto.MaxBookingsPerPhonePerDay is { } max) tenant.MaxBookingsPerPhonePerDay = max;
             if (dto.DataRetentionMonths is { } months) tenant.DataRetentionMonths = months;
@@ -606,7 +611,10 @@ public static class Endpoints
                 .Select(b => new BookingView(b.Id, b.ServiceId, b.Service!.Name, b.Start, b.End, b.CustomerName,
                     b.CustomerPhone, b.Note, b.Status.ToString(),
                     b.Resources.Select(r => new BookingResourceView(r.ResourceId, r.Resource!.Name, r.Quantity)).ToList(),
-                    b.CreatedAt, b.Code, b.CustomerId, b.CustomerEmail, b.CancelReason))
+                    b.CreatedAt, b.Code, b.CustomerId, b.CustomerEmail, b.CancelReason, b.SeriesId, b.PackageId,
+                    b.Package != null ? b.Package.Name : null, b.Package != null ? b.Package.Sessions : null,
+                    b.Package != null ? b.Package.Bookings.Count(x => x.Status != BookingStatus.Cancelled) : null,
+                    b.Review != null ? b.Review.Rating : null))
                 .ToListAsync();
             if (rows.Count > take)
             {

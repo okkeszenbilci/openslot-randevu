@@ -44,6 +44,20 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
   const slotsBox = h('div', { class: 'slot-chips', 'aria-live': 'polite' });
   const err = errorBox();
 
+  // REZ-12: tekrarlayan randevu (ör. 8 hafta boyunca her Salı aynı saatte).
+  const repeat = h('select', {},
+    h('option', { value: '' }, 'Tekrarlanmasın'),
+    h('option', { value: '7' }, 'Her hafta'),
+    h('option', { value: '14' }, 'İki haftada bir'),
+    h('option', { value: '28' }, 'Dört haftada bir'));
+  const count = h('input', { type: 'number', min: 2, max: 52, value: 8, inputmode: 'numeric' });
+  const countField = field('Toplam randevu', count, 'İlki dahil. Dolu ya da kapalı günler atlanır ve size listelenir.');
+  countField.hidden = true;
+  repeat.addEventListener('change', () => {
+    countField.hidden = !repeat.value;
+    save.textContent = repeat.value ? 'Seriyi oluştur' : 'Rezervasyonu oluştur';
+  });
+
   function selectedService() { return ctx.service(Number(service.value)); }
 
   // Kaynak tercihi: hizmetin gereksindiği türlerdeki aktif kaynaklar.
@@ -92,9 +106,11 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
     err.hide();
     if (!dateIn.value || !timeIn.value) return err.show('Tarih ve saat seçin.');
     if (!name.value.trim() || !phone.value.trim()) return err.show('Müşteri adı ve telefonu zorunlu.');
+    const n = Number(count.value);
+    if (repeat.value && !(n >= 2 && n <= 52)) return err.show('Toplam randevu 2 ile 52 arasında olmalı.');
     busy(save, async () => {
       try {
-        const created = await api(tenantPath('/bookings'), { method: 'POST', body: {
+        const body = {
           serviceId: Number(service.value),
           start: toLocal(dateIn.value, timeToMin(timeIn.value)),
           customerName: name.value.trim(),
@@ -102,12 +118,23 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
           customerEmail: email.value.trim() || null,
           note: note.value.trim() || null,
           preferredResourceIds: resourceSel.value ? [Number(resourceSel.value)] : null
-        } });
+        };
+        if (repeat.value) {
+          const series = await api(tenantPath('/bookings/series'), { method: 'POST',
+            body: { ...body, intervalDays: Number(repeat.value), count: n } });
+          modal.close();
+          showSeriesResult(series, selectedService());
+          onSaved?.(series.created[0]);
+          return;
+        }
+        const created = await api(tenantPath('/bookings'), { method: 'POST', body });
         modal.close();
         toast(`Rezervasyon #${created.id} oluşturuldu. Kod: ${created.code}`, 'success');
         onSaved?.(created);
       } catch (ex) {
-        err.show(ex.message);
+        err.show(ex.data?.code === 'series_empty'
+          ? `${ex.message} ${ex.data.skipped.map(s => `${fmtDate(parseLocal(s.start).date, { weekday: false })}: ${s.reason}`).join(' · ')}`
+          : ex.message);
         if (ex.status === 409) loadSlots(); // saat dolmuş olabilir: güncel boş saatleri göster
       }
     });
@@ -116,6 +143,7 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
     h('div', { class: 'field-row' }, field('Tarih', dateIn), field('Saat', timeIn)),
     h('div', { class: 'field' }, h('span', { class: 'label' }, 'Boş saatler'), slotsBox),
     field('Kaynak tercihi', resourceSel, 'Belirli bir kaynak seçilirse o türde yalnızca o kullanılır.'),
+    h('div', { class: 'field-row' }, field('Tekrar', repeat), countField),
     field('Müşteri adı', name),
     h('div', { class: 'field-row' }, field('Telefon', phone), field('E-posta', email, 'Verilirse onay ve hatırlatma e-postası gider.')),
     field('Not', note),
@@ -128,6 +156,34 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
   });
   name.focus();
 }
+
+/** REZ-12: serinin sonucu. Alınan ve atlanan tarihler ayrı ayrı listelenir. */
+function showSeriesResult(series, service) {
+  const item = (start, ok, reason) => {
+    const p = parseLocal(start);
+    return h('li', { class: `series-item ${ok ? 'is-ok' : 'is-skip'}` },
+      h('span', { class: 'series-mark', 'aria-hidden': 'true' }, ok ? '✓' : '✕'),
+      h('span', {}, h('strong', {}, fmtDate(p.date)), ` · ${fmtTime(p.min)}`, reason ? h('span', { class: 'muted' }, ` — ${reason}`) : null));
+  };
+  const packaged = series.created.filter(c => c.packageId).length;
+  const modal = openModal({
+    title: 'Tekrarlayan randevu',
+    body: [
+      h('p', { class: 'series-summary' }, h('strong', {}, `${series.created.length} randevu oluşturuldu`),
+        series.skipped.length ? `, ${series.skipped.length} tarih alınamadı.` : '. Tüm tarihler alındı.'),
+      packaged ? h('p', { class: 'callout callout-info' }, `${packaged} randevu müşterinin seans paketinden düşüldü.`) : null,
+      h('ul', { class: 'series-list' },
+        series.created.map(c => item(c.start, true)),
+        series.skipped.map(s => item(s.start, false, s.reason))),
+      series.skipped.length
+        ? h('p', { class: 'hint' }, `Atlanan tarihler için ${service?.name ?? 'hizmet'} randevusunu takvimden farklı bir saate ekleyebilirsiniz.`) : null],
+    footer: [h('button', { class: 'btn btn-primary', type: 'button', onClick: () => modal.close() }, 'Tamam')]
+  });
+}
+
+const stars = n => h('span', { class: 'stars', 'aria-label': `5 üzerinden ${n}` },
+  [1, 2, 3, 4, 5].map(i => h('span', { class: i <= n ? 'star is-on' : 'star' }, '★')));
+export { stars };
 
 // ------------------------------------------------------------------ Rezervasyon detayı
 
@@ -153,8 +209,40 @@ export function openBookingDetail(booking, onChanged, ctx = null) {
     booking.customerEmail ? row('E-posta', h('a', { href: `mailto:${booking.customerEmail}` }, booking.customerEmail)) : null,
     booking.note ? row('Not', booking.note) : null,
     booking.cancelReason ? row('Ret gerekçesi', booking.cancelReason) : null,
+    booking.packageId ? row('Seans paketi', h('span', {}, booking.packageName,
+      h('span', { class: 'muted' }, ` · ${booking.packageUsed}/${booking.packageSessions} seans kullanıldı`))) : null,
+    booking.seriesId ? row('Seri', seriesCell()) : null,
+    booking.reviewRating ? row('Değerlendirme', stars(booking.reviewRating)) : null,
     row('Rezervasyon kodu', h('code', {}, booking.code)),
     row('Kayıt', `#${booking.id}`));
+
+  // REZ-12: serinin bundan sonraki randevularını topluca iptal et (iki adımlı).
+  function seriesCell() {
+    const b = h('button', { class: 'link-btn', type: 'button' }, 'Kalan randevuları iptal et');
+    b.addEventListener('click', () => {
+      if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = 'Emin misiniz? Serinin ileri tarihli tümü iptal edilecek'; return; }
+      act(b, async () => {
+        const r = await api(tenantPath(`/bookings/series/${booking.seriesId}/cancel`), { method: 'POST' });
+        b.dataset.count = r.cancelled;
+      }, 'Serinin ileri tarihli randevuları iptal edildi.');
+    });
+    return h('span', { class: 'series-cell' }, h('span', { class: 'chip chip-series' }, '↻ Tekrarlayan'), ' ', b);
+  }
+
+  // DEĞ-01: bildirim kanalı olmayan işletme bağlantıyı kopyalayıp müşteriye kendisi iletebilir.
+  const reviewBox = h('div', { hidden: true, class: 'copy-row' });
+  const reviewLink = h('button', { class: 'btn btn-ghost', type: 'button' }, 'Değerlendirme bağlantısı');
+  reviewLink.addEventListener('click', () => busy(reviewLink, async () => {
+    err.hide();
+    try {
+      const { url } = await api(tenantPath(`/bookings/${booking.id}/review-link`), { method: 'POST' });
+      const input = h('input', { type: 'text', readonly: true, value: url, 'aria-label': 'Değerlendirme bağlantısı' });
+      replace(reviewBox, field('Müşteriye gönderin', input, 'Bağlantı randevu bittikten sonra 30 gün açık kalır.'), copyButton(url));
+      reviewBox.hidden = false;
+      input.select();
+    } catch (ex) { err.show(ex.message); }
+  }));
+  const reviewable = !booking.reviewRating && started && ['Confirmed', 'Completed'].includes(booking.status);
 
   async function act(button, fn, message) {
     await busy(button, async () => {
@@ -219,8 +307,10 @@ export function openBookingDetail(booking, onChanged, ctx = null) {
     body: [dl, booking.status === 'Pending'
       ? h('p', { class: 'callout' }, 'Bu talep onayınızı bekliyor. Saat müşteri için ayrıldı; onaylayınca müşteriye onay mesajı, reddedince iptal mesajı gider.') : null,
       reasonBox, !started && booking.status === 'Confirmed'
-      ? h('p', { class: 'hint' }, '"Tamamlandı" ve "Gelmedi", rezervasyon saati geldikten sonra işaretlenebilir.') : null, err.el],
-    footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Kapat'), ...actions]
+      ? h('p', { class: 'hint' }, '"Tamamlandı" ve "Gelmedi", rezervasyon saati geldikten sonra işaretlenebilir.') : null,
+      reviewBox, err.el],
+    footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Kapat'),
+      ...(reviewable ? [reviewLink] : []), ...actions]
   });
 }
 
@@ -298,6 +388,16 @@ function openReschedule(booking, onChanged) {
     footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Vazgeç'), submit]
   });
   loadSlots();
+}
+
+export function copyButton(text) {
+  const b = h('button', { class: 'btn btn-ghost btn-sm', type: 'button' }, 'Kopyala');
+  b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Kopyalandı ✓'; }
+    catch { b.textContent = 'Seçip kopyalayın'; }
+    setTimeout(() => { b.textContent = 'Kopyala'; }, 1800);
+  });
+  return b;
 }
 
 function row(label, value) {

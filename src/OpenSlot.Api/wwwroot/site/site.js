@@ -31,6 +31,8 @@ const SECTORS = [
   { theme: 'halisaha', label: 'Halı saha', color: '#15803d', name: 'Yıldız Halı Saha', svc: ['Saha 1 · 60 dk', 'Saha 2 · 60 dk', 'Saha 1 · 90 dk', 'Turnuva', 'Okul maçı'] },
   { theme: 'spor', label: 'Spor salonu', color: '#4d7c0f', name: 'FitLife Spor Salonu', svc: ['Pilates', 'PT seansı', 'Spinning', 'Kickboks', 'Yoga'] },
   { theme: 'veteriner', label: 'Veteriner', color: '#c2410c', name: 'Pati Veteriner', svc: ['Aşı', 'Genel muayene', 'Kısırlaştırma', 'Tırnak bakımı', 'Ultrason'] },
+  { theme: 'diyetisyen', label: 'Diyetisyen', color: '#4d7c0f', name: 'Yeşil Tabak Beslenme', svc: ['İlk görüşme', 'Kontrol', 'Vücut analizi', 'Online görüşme', 'Sporcu beslenmesi'] },
+  { theme: 'fizyoterapi', label: 'Fizyoterapi', color: '#0369a1', name: 'Hareket Fizyoterapi', svc: ['Fizik tedavi', 'Değerlendirme', 'Manuel terapi', 'Online egzersiz', 'Kinesio bant'] },
   { theme: 'danisman', label: 'Psikolog', color: '#4338ca', name: 'Denge Danışmanlık', svc: ['Bireysel terapi', 'Çift terapisi', 'Online görüşme', 'İlk görüşme', 'Aile terapisi'] },
   { theme: 'guzellik', label: 'Güzellik', color: '#be185d', name: 'Lâl Güzellik', svc: ['Cilt bakımı', 'Manikür', 'Lazer epilasyon', 'Kaş tasarımı', 'Kalıcı oje'] },
   { theme: 'spa', label: 'Spa & masaj', color: '#0e7490', name: 'Ada Spa & Masaj', svc: ['Klasik masaj', 'Hamam + kese', 'Çift masajı', 'Aromaterapi', 'Refleksoloji'] },

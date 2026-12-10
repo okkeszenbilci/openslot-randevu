@@ -28,7 +28,9 @@ public record TenantSettingsDto(
     /// <summary>KVK-04: 0 = kapalı. Gönderilmezse mevcut değer korunur.</summary>
     int? DataRetentionMonths = null,
     /// <summary>Widget tasarımı (WidgetThemes). Gönderilmezse mevcut değer korunur.</summary>
-    string? Theme = null);
+    string? Theme = null,
+    /// <summary>DEĞ-01. Gönderilmezse mevcut değer korunur.</summary>
+    bool? ReviewRequestsEnabled = null);
 
 public record WorkingHourDto(DayOfWeek DayOfWeek, TimeOnly StartTime, TimeOnly EndTime);
 
@@ -111,7 +113,13 @@ public record BookingView(
     string Code = "",
     int? CustomerId = null,
     string? CustomerEmail = null,
-    string? CancelReason = null);
+    string? CancelReason = null,
+    Guid? SeriesId = null,
+    int? PackageId = null,
+    string? PackageName = null,
+    int? PackageSessions = null,
+    int? PackageUsed = null,
+    int? ReviewRating = null);
 
 /// <summary>HİZ-07: talebin reddi; gerekçe yalnızca kayıtta kalır (müşteriye iptal bildirimi gider).</summary>
 public record RejectBookingDto(string? Reason = null);
@@ -195,7 +203,9 @@ public record CustomerListItem(
     DateTime? LastVisit,
     DateTime? NextBooking,
     bool Anonymized,
-    bool Blocked);
+    bool Blocked,
+    /// <summary>PKT-01: geçerli paketlerde kalan toplam hak (paketi yoksa null).</summary>
+    int? PackageLeft = null);
 
 public record CustomerListView(int Total, List<CustomerListItem> Items);
 
@@ -243,3 +253,29 @@ public record PlaceholderView(string Key, string Description);
 public record NotificationTemplateView(string Kind, string Channel, string? Subject, string Body, bool Custom,
     string? DefaultSubject, string DefaultBody, DateTime? UpdatedAt, int MaxLength);
 public record NotificationTemplatesView(List<PlaceholderView> Placeholders, List<NotificationTemplateView> Items);
+
+/// <summary>REZ-12: tekrarlayan randevu. IntervalDays: 7 = her hafta, 14 = iki haftada bir. Count: toplam randevu sayısı (ilki dahil).</summary>
+public record CreateSeriesDto(
+    int ServiceId,
+    DateTime Start,
+    string CustomerName,
+    string CustomerPhone,
+    int IntervalDays,
+    int Count,
+    string? Note = null,
+    List<int>? PreferredResourceIds = null,
+    string? CustomerEmail = null);
+
+/// <summary>PKT-01: müşteriye seans paketi tanımlama.</summary>
+public record CreatePackageDto(string Name, int Sessions, int? ServiceId = null, DateOnly? ExpiresOn = null, string? Note = null);
+
+public record PackageView(int Id, string Name, int? ServiceId, string? ServiceName, int Sessions, int Used, int Left,
+    DateOnly? ExpiresOn, bool Active, string? Note, DateTime CreatedAt);
+
+/// <summary>DEĞ-01: müşterinin gönderdiği değerlendirme.</summary>
+public record SubmitReviewDto(int Rating, string? Comment = null);
+
+public record ReviewItemView(int Id, int BookingId, int Rating, string? Comment, string CustomerName, string ServiceName, DateTime Start,
+    DateTime CreatedAt);
+
+public record ReviewSummaryView(double? Average, int Count, int[] Distribution, List<ReviewItemView> Items);

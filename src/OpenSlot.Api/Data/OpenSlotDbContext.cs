@@ -27,6 +27,8 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<SignupRequest> SignupRequests => Set<SignupRequest>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<CustomerPackage> CustomerPackages => Set<CustomerPackage>();
+    public DbSet<Review> Reviews => Set<Review>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -87,6 +89,8 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             });
             e.HasOne(x => x.ResourceType).WithMany(x => x.Resources)
                 .HasForeignKey(x => x.ResourceTypeId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.CalendarToken).HasMaxLength(64).IsUnicode(false);
+            e.HasIndex(x => x.CalendarToken).IsUnique().HasFilter("[CalendarToken] IS NOT NULL");
         });
 
         b.Entity<WorkingHour>(e =>
@@ -138,6 +142,27 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.HasIndex(x => new { x.TenantId, x.Start });
         });
 
+        b.Entity<CustomerPackage>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.ToTable(t => t.HasCheckConstraint("CK_CustomerPackage_Sessions", "[Sessions] BETWEEN 1 AND 500"));
+            e.HasOne(x => x.Customer).WithMany(c => c.Packages).HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Service).WithMany().HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => new { x.TenantId, x.CustomerId });
+        });
+
+        b.Entity<Review>(e =>
+        {
+            e.Property(x => x.Comment).HasMaxLength(1000);
+            e.ToTable(t => t.HasCheckConstraint("CK_Review_Rating", "[Rating] BETWEEN 1 AND 5"));
+            e.HasOne(x => x.Booking).WithOne(x => x.Review).HasForeignKey<Review>(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.BookingId).IsUnique();
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => new { x.TenantId, x.CreatedAt });
+        });
+
         b.Entity<ServiceRequirement>(e =>
         {
             e.ToTable(t => t.HasCheckConstraint("CK_ServiceRequirement_Qty", "[Quantity] >= 1"));
@@ -164,6 +189,12 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.HasOne<Tenant>().WithMany()
                 .HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
             e.HasIndex(x => new { x.TenantId, x.Start });
+            e.HasIndex(x => x.SeriesId).HasFilter("[SeriesId] IS NOT NULL");
+            e.HasOne(x => x.Package).WithMany(p => p.Bookings)
+                .HasForeignKey(x => x.PackageId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => x.PackageId).HasFilter("[PackageId] IS NOT NULL");
+            e.Property(x => x.ReviewToken).HasMaxLength(64).IsUnicode(false);
+            e.HasIndex(x => x.ReviewToken).IsUnique().HasFilter("[ReviewToken] IS NOT NULL");
         });
 
         b.Entity<Customer>(e =>

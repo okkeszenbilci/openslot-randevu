@@ -803,6 +803,68 @@ tr.is-warning td { background: #fff7e0; }
 
 
 
+/* ------------------------------------------------------------------ Görünüm katmanı: tüm panel
+   Temanın değişkenlerinden (--primary, --surface, --radius-lg …) beslenir; sektör temaları aşağıda yine üstün gelir. */
+:root, [data-theme] {
+  --elev-1: 0 1px 2px rgb(20 18 40 / 5%), 0 10px 30px -18px color-mix(in srgb, var(--primary) 30%, rgb(20 18 40 / 40%));
+  --elev-2: 0 1px 2px rgb(20 18 40 / 5%), 0 22px 44px -22px color-mix(in srgb, var(--primary) 40%, rgb(20 18 40 / 50%));
+  --wash: color-mix(in srgb, var(--primary) 6%, var(--surface));
+}
+.main-col { background:
+  radial-gradient(55% 35% at 100% 0%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 70%),
+  radial-gradient(40% 25% at 25% 0%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 70%), var(--bg); }
+.content { padding-top: 1.9rem; }
+
+/* Başlık: bölüm ikonu + büyük başlık */
+.page-head h1 { display: flex; align-items: center; gap: .8rem; font-size: 1.7rem; margin: 0; }
+.page-icon { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: min(var(--radius-lg), 14px); color: var(--on-primary);
+  background: linear-gradient(135deg, var(--primary), var(--primary-dark)); box-shadow: 0 10px 22px -10px var(--primary); }
+.page-icon .icon { width: 22px; height: 22px; }
+
+/* Kartlar */
+.card { box-shadow: var(--elev-1); transition: box-shadow .2s; }
+.card:hover { box-shadow: var(--elev-2); }
+.card h2 { font-size: 1.05rem; letter-spacing: -.01em; }
+
+/* Sayı kutuları */
+.stats { gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); }
+.stat { position: relative; overflow: hidden; border-radius: var(--radius-lg); box-shadow: var(--elev-1);
+  background: linear-gradient(180deg, var(--wash), var(--surface) 70%); transition: transform .2s, box-shadow .2s; }
+.stat:hover { transform: translateY(-2px); box-shadow: var(--elev-2); }
+.stat strong { font-size: 2rem; font-weight: 800; letter-spacing: -.035em; }
+
+/* Düğmeler */
+.btn-primary { background: linear-gradient(135deg, var(--btn-bg), color-mix(in srgb, var(--btn-bg) 78%, #000));
+  box-shadow: 0 8px 18px -10px var(--btn-bg), inset 0 1px 0 rgb(255 255 255 / 18%); }
+.btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
+
+/* Araç çubuğu, segmentler, alanlar */
+.page-head .toolbar input, .page-head .toolbar select { box-shadow: var(--shadow-xs); }
+.segmented { background: color-mix(in srgb, var(--primary) 5%, var(--surface-2)); }
+.seg[aria-pressed="true"] { color: var(--primary-dark); }
+
+/* Tablolar */
+.table-wrap { box-shadow: var(--elev-1); }
+.table th { background: color-mix(in srgb, var(--primary) 4%, var(--surface-2)); }
+.table tbody tr { transition: background-color .12s; }
+.table tbody tr:hover { background: var(--wash); }
+.table tr.clickable:hover td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+
+/* Yan menü */
+.sidebar { box-shadow: inset -1px 0 0 var(--side-border); border-right: 0; }
+.nav a { border-radius: min(var(--radius), 11px); }
+.nav a[aria-current="page"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--side-active-bar) 22%, transparent); }
+.side-tenant { box-shadow: var(--shadow-xs); }
+.side-tenant .tenant-emblem { box-shadow: 0 8px 18px -10px var(--emblem-bg), inset 0 0 0 1px rgb(255 255 255 / 14%); }
+
+/* Modal */
+.modal { box-shadow: 0 40px 80px -30px rgb(20 18 40 / 45%), 0 0 0 1px rgb(20 18 40 / 6%); }
+
+@media (max-width: 700px) {
+  .page-head h1 { font-size: 1.4rem; }
+  .page-icon { width: 38px; height: 38px; }
+}
+
 /* ------------------------------------------------------------------ Bugün: sektöre özel karşılama alanı
    Renk (--hero-bg), desen (--motif) ve büyük amblem her temada farklıdır. */
 .hero {
@@ -1049,7 +1111,43 @@ tr.is-warning td { background: #fff7e0; }
   --emblem-bg: linear-gradient(140deg, #6366f1, #4338ca); --emblem-radius: 9px;
 }
 
+/* ---- Diyetisyen: taze yeşil ve limon; ferah, yuvarlak, iyimser */
+[data-theme="diyetisyen"] {
+  --font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bg: #f5f8ee; --surface: #fffffb; --surface-2: #f7faf0; --text: #1f2a10; --text-2: #34421f; --muted: #5d6a49;
+  --border: #e3ead3; --border-strong: #ccd9b4;
+  --primary: #4d7c0f; --primary-dark: #3f6212; --primary-soft: #eef5dc; --accent: #a16207;
+  --radius: 14px; --radius-lg: 20px; --radius-sm: 10px; --pill: 999px;
+  --side-bg: #f9fbf3; --side-border: #e3ead3; --side-hover: #eef4e0; --side-card: #fff; --side-muted: #66724f;
+  --emblem-radius: 50%; --emblem-bg: linear-gradient(140deg, #84cc16, #4d7c0f);
+}
+
+/* ---- Fizyoterapi: açık mavi ve beyaz; düzenli, hareketli, güven veren */
+[data-theme="fizyoterapi"] {
+  --bg: #f1f6fa; --surface-2: #f5f9fc; --text: #0d2233; --text-2: #1f3b52; --muted: #4f6779;
+  --border: #dde8f0; --border-strong: #c3d5e3;
+  --primary: #0369a1; --primary-dark: #075985; --primary-soft: #e2f0f9; --accent: #0891b2;
+  --radius: 10px; --radius-lg: 16px; --radius-sm: 8px; --pill: 9px;
+  --side-bg: #f7fafd; --side-border: #e0eaf2; --side-hover: #ebf3f9; --side-card: #fff; --side-muted: #587083;
+  --emblem-radius: 12px; --emblem-bg: linear-gradient(140deg, #38bdf8, #0369a1);
+}
+
 /* ==================================================================== Sektör imzaları: karşılama alanı ve küçük ayrıntılar */
+[data-theme="diyetisyen"] {
+  --hero-bg: radial-gradient(420px 220px at 88% 10%, rgb(250 204 21 / 35%), transparent 70%), linear-gradient(135deg, #3f6212, #65a30d);
+  --motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Cpath d='M18 38c0-11 9-20 22-20-1 13-9 21-22 20Z M18 38l12-12' fill='none' stroke='white' stroke-opacity='.16' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --hero-btn-fg: #3f6212;
+}
+[data-theme="diyetisyen"] .stat { border-radius: 22px; }
+[data-theme="diyetisyen"] .card h2::after { content: " 🌿"; font-size: .85em; }
+
+[data-theme="fizyoterapi"] {
+  --hero-bg: linear-gradient(120deg, #075985, #0369a1 50%, #0891b2);
+  --motif: repeating-linear-gradient(115deg, rgb(255 255 255 / 9%) 0 2px, transparent 2px 22px);
+  --hero-btn-fg: #075985;
+}
+[data-theme="fizyoterapi"] .card::before { height: 3px; background: linear-gradient(90deg, #38bdf8, #0369a1); }
+
 [data-theme="klinik"] {
   --hero-bg: linear-gradient(135deg, #0e7490, #155e75);
   --motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Cpath d='M15 10.5v9M10.5 15h9' stroke='white' stroke-opacity='.2' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
@@ -1552,3 +1650,67 @@ tr.is-warning td { background: #fff7e0; }
 .activity.is-compact li:last-child { border-bottom: 0; }
 .admin-shell .chip { white-space: nowrap; }
 .admin-shell .admin-grid { align-items: stretch; }
+
+/* ==================================================================== Tekrar, paket, takvim senkronu, değerlendirme */
+.chip-series { background: var(--primary-soft); color: var(--primary-dark); border-color: color-mix(in srgb, var(--primary) 25%, transparent); }
+.chip-package { background: #eef6ff; color: #1e4f8a; border-color: #c6dbf5; margin-left: .4rem; }
+.chip-package.is-low { background: #fff6e5; color: #8a5300; border-color: #f2d49b; }
+.series-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.series-summary { margin: 0 0 .9rem; }
+.series-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; max-height: 340px; overflow: auto; }
+.series-item { display: flex; align-items: baseline; gap: .6rem; padding: .5rem .7rem; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--surface); }
+.series-item.is-skip { background: #fff7f7; border-color: #f3c9c9; }
+.series-mark { flex: none; width: 1.35rem; height: 1.35rem; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: .75rem; font-weight: 800; color: #fff; background: var(--success, #16a34a); }
+.series-item.is-skip .series-mark { background: var(--danger, #dc2626); }
+
+.stars { display: inline-flex; gap: 1px; color: #d6d3d1; letter-spacing: 0; font-size: 1rem; line-height: 1; }
+.star.is-on { color: #f59e0b; }
+
+.copy-row { display: flex; align-items: flex-end; gap: .6rem; margin-top: .8rem; }
+.copy-row .field { flex: 1; margin: 0; }
+.copy-row input[readonly] { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; background: var(--surface-2); }
+
+.package-section { margin: 1.1rem 0; }
+.package-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .75rem; margin-bottom: .75rem; }
+.package-card { position: relative; display: grid; gap: .35rem; padding: .85rem .95rem; border-radius: var(--radius);
+  border: 1px solid var(--border); background: linear-gradient(160deg, var(--wash, var(--surface)), var(--surface)); box-shadow: var(--elev-1, none); }
+.package-card.is-done { opacity: .65; }
+.package-top { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
+.package-count { font-size: .88rem; color: var(--text-2); }
+.package-count b { font-size: 1.5rem; color: var(--text); font-variant-numeric: tabular-nums; }
+.package-bar { display: block; height: 7px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+.package-bar-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--primary), var(--primary-dark)); border-radius: inherit; }
+.package-card .btn { justify-self: start; margin-top: .2rem; }
+.package-add form { margin-top: .75rem; }
+
+.feed-hero { display: flex; gap: 1rem; align-items: flex-start; margin-bottom: 1.1rem; }
+.feed-hero p { margin: .3rem 0 0; }
+.feed-apps { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.feed-app { display: grid; gap: .2rem; padding: .9rem 1rem; border-radius: var(--radius); border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); text-decoration: none; box-shadow: var(--elev-1, none); transition: transform .15s, box-shadow .15s; }
+.feed-app:hover { transform: translateY(-2px); box-shadow: var(--elev-2, none); border-color: var(--primary); }
+.feed-app span { color: var(--primary); font-size: .85rem; font-weight: 600; }
+.feed-body .callout { margin: 1rem 0 .75rem; }
+
+.review-summary { display: grid; grid-template-columns: 180px 1fr; gap: 1.5rem; align-items: center; margin-bottom: 1rem; }
+.review-score { display: grid; justify-items: center; gap: .3rem; padding: 1rem; border-radius: var(--radius); background: var(--wash, var(--surface-2)); }
+.review-score strong { font-size: 2.6rem; line-height: 1; font-weight: 800; color: var(--text); }
+.review-score .stars { font-size: 1.15rem; }
+.review-dist { display: grid; gap: .4rem; }
+.review-dist-row { display: grid; grid-template-columns: 2.6rem 1fr 2.2rem; gap: .6rem; align-items: center; font-size: .85rem; }
+.review-dist-row .hbar-fill { background: #f59e0b; }
+.review-dist-count { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.review-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.review-item { padding: .75rem .9rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.review-item-head { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.review-item p { margin: .4rem 0 0; color: var(--text-2); }
+@media (max-width: 700px) {
+  .review-summary, .feed-apps { grid-template-columns: 1fr; }
+  .copy-row { flex-direction: column; align-items: stretch; }
+}
+.package-add > summary { color: var(--primary); }
+.package-add { border-top: 0; padding-top: 0; margin-top: 0; }
+/* Puan dağılımı kendi satır düzenini kullanır; genel .hbar mobil kuralları buraya uygulanmaz. */
+.review-dist-row .hbar-track { display: block; grid-column: auto; grid-row: auto; height: 8px; border-radius: 4px; background: var(--surface-2); }

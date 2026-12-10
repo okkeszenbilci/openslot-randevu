@@ -1,6 +1,8 @@
 // PAN-03: kaynaklar, kaynak türleri, haftalık çalışma saatleri ve kapalı dönemler.
 import { api, tenantPath, qs } from './api.js';
 import { h, replace, field, errorBox, busy, openModal, toast, tabs, confirmButton } from './dom.js';
+import { copyButton } from './booking-modals.js';
+import { icon } from './icons.js';
 import { fmtTime, timeToMin, dayIndex, DAY_NAMES, DAY_SHORT, today, addDays, parseLocal, fmtDate, toLocal } from './time.js';
 
 const view = { tab: 'resources', showPast: false };
@@ -68,8 +70,68 @@ function renderResourceList(body, ctx, refresh) {
       h('td', {}, summarizeHours(r.workingHours)),
       h('td', {}, activeChip(r.isActive)),
       h('td', {}, h('div', { class: 'row-actions' },
+        h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openCalendarFeed(ctx, r),
+          title: 'Google / Apple / Outlook takvimine abone ol', 'aria-label': `${r.name} takvim bağlantısı` }, 'Takvim'),
         h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openResourceForm(ctx, r, reload),
           'aria-label': `${r.name} ${canEdit ? 'düzenle' : 'görüntüle'}` }, canEdit ? 'Düzenle' : 'Görüntüle')))))))));
+}
+
+/**
+ * TAK-01: kaynağın (personel, oda, saha) randevularını telefondaki takvime taşıyan abonelik bağlantısı.
+ * Bağlantı gizlidir: bilen herkes randevuları (müşteri adı ve telefonuyla) görür. Yenilemek eskisini geçersiz kılar.
+ */
+async function openCalendarFeed(ctx, resource) {
+  const err = errorBox();
+  const body = h('div', { class: 'feed-body' });
+  const footer = h('div', { class: 'modal-actions-inline' });
+  let feed;
+  try {
+    feed = await api(tenantPath(`/resources/${resource.id}/calendar-feed`));
+  } catch (ex) { return toast(ex.message, 'error'); }
+
+  const call = (method, button) => busy(button, async () => {
+    err.hide();
+    try {
+      feed = method === 'DELETE'
+        ? (await api(tenantPath(`/resources/${resource.id}/calendar-feed`), { method }), { enabled: false })
+        : await api(tenantPath(`/resources/${resource.id}/calendar-feed`), { method });
+      render();
+      toast(method === 'DELETE' ? 'Takvim bağlantısı kapatıldı.' : 'Yeni takvim bağlantısı hazır.', 'success');
+    } catch (ex) { err.show(ex.message); }
+  });
+
+  function render() {
+    if (!feed.enabled) {
+      const create = h('button', { class: 'btn btn-primary', type: 'button' }, 'Takvim bağlantısı oluştur');
+      create.addEventListener('click', () => call('POST', create));
+      replace(body,
+        h('div', { class: 'feed-hero' }, h('span', { class: 'page-icon', 'aria-hidden': 'true' }, icon('calendar')),
+          h('div', {}, h('strong', {}, `${resource.name} randevuları telefonunuzda`),
+            h('p', { class: 'muted' }, 'Google Takvim, Apple Takvim veya Outlook bu bağlantıya abone olur; yeni ve iptal edilen randevular kendiliğinden güncellenir (takvim uygulaması genellikle birkaç saatte bir yeniler).'))),
+        ctx.canEdit ? create : h('p', { class: 'callout callout-info' }, 'Bağlantıyı işletme sahibi oluşturabilir.'));
+      return;
+    }
+    const url = h('input', { type: 'text', readonly: true, value: feed.url, 'aria-label': 'Takvim adresi' });
+    url.addEventListener('focus', () => url.select());
+    const regen = confirmButton('Bağlantıyı yenile', 'Eski bağlantı çalışmayacak — yenile', b => call('POST', b), 'btn-ghost btn-sm');
+    const off = confirmButton('Bağlantıyı kapat', 'Emin misiniz? Kapat', b => call('DELETE', b), 'btn-ghost btn-sm');
+    replace(body,
+      h('div', { class: 'feed-apps' },
+        h('a', { class: 'feed-app', href: feed.google, target: '_blank', rel: 'noopener noreferrer' },
+          h('strong', {}, 'Google Takvim'), h('span', {}, 'Tek tıkla ekle →')),
+        h('a', { class: 'feed-app', href: feed.webcal },
+          h('strong', {}, 'Apple Takvim / Outlook'), h('span', {}, 'webcal ile aç →'))),
+      h('div', { class: 'copy-row' }, field('Abonelik adresi (diğer uygulamalar için)', url), copyButton(feed.url)),
+      h('p', { class: 'callout' }, 'Bu adres gizlidir: bilen herkes bu kaynağın randevularını müşteri adı ve telefonuyla görebilir. Yalnızca ilgili personelle paylaşın; ele geçtiğini düşünürseniz yenileyin.'),
+      ctx.canEdit ? h('div', { class: 'row-actions' }, regen, off) : null);
+  }
+
+  render();
+  const modal = openModal({
+    title: `Takvim senkronu · ${resource.name}`,
+    body: [body, err.el],
+    footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Kapat')]
+  });
 }
 
 export const activeChip = active =>

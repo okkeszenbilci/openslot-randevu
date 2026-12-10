@@ -58,6 +58,12 @@ public record BookingResult(Domain.Booking? Booking, BookingError Error, string?
 
 public record SlotDto(DateTime Start, DateTime End);
 
+/// <summary>REZ-12: tekrarın alınamayan haftası ve nedeni.</summary>
+public record SeriesSkip(DateTime Start, string Reason);
+
+/// <summary>REZ-12: seri sonucu. Failure doluysa hiçbir tekrar denenmedi (geçersiz istek, hizmet yok, askı).</summary>
+public record SeriesResult(Guid? SeriesId, List<Domain.Booking> Created, List<SeriesSkip> Skipped, BookingResult? Failure);
+
 /// <summary>
 /// Rezervasyon motoru. Müsaitlik hesaplama ve rezervasyon oluşturma AYNI kuralı kullanır
 /// (<see cref="TryAssign"/>), böylece "listede boş görünüyordu ama alınamadı" durumu
@@ -96,13 +102,39 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
     /// İlgili kaynak satırları UPDLOCK + HOLDLOCK ile kilitlenir; aynı kaynağa aynı anda gelen
     /// ikinci istek, ilki commit edilene kadar bekler ve sonra güncel veriyi görür.
     /// </summary>
-    public async Task<BookingResult> CreateAsync(int tenantId, BookingRequest req, ConsentInfo? consent = null, CancellationToken ct = default)
+    public Task<BookingResult> CreateAsync(int tenantId, BookingRequest req, ConsentInfo? consent = null, CancellationToken ct = default)
+        => CreateWithRetryAsync(tenantId, req, consent, null, ct);
+
+    /// <summary>
+    /// REZ-12: tekrarlayan randevu. İlk randevudan başlayarak her <paramref name="intervalDays"/> günde bir, toplam
+    /// <paramref name="count"/> randevu açar. Her tekrar ayrı ayrı (aynı kurallar ve kilitle) alınır; dolu, kapalı ya da
+    /// kural dışı kalan haftalar atlanır ve nedeniyle birlikte döner. Personel girişi sayılır (rıza ve günlük sınır yok).
+    /// </summary>
+    public async Task<SeriesResult> CreateSeriesAsync(int tenantId, BookingRequest req, int intervalDays, int count, CancellationToken ct = default)
+    {
+        var seriesId = Guid.NewGuid();
+        var created = new List<Domain.Booking>();
+        var skipped = new List<SeriesSkip>();
+        for (var i = 0; i < count; i++)
+        {
+            var start = req.Start.AddDays((double)intervalDays * i);
+            db.ChangeTracker.Clear();
+            var r = await CreateWithRetryAsync(tenantId, req with { Start = start }, null, seriesId, ct);
+            if (r.Success) created.Add(r.Booking!);
+            else if (r.Error is BookingError.InvalidRequest or BookingError.ServiceNotFound or BookingError.TenantSuspended)
+                return new SeriesResult(null, [], [], r);
+            else skipped.Add(new SeriesSkip(start, r.Message ?? "Alınamadı."));
+        }
+        return new SeriesResult(created.Count > 0 ? seriesId : null, created, skipped, null);
+    }
+
+    private async Task<BookingResult> CreateWithRetryAsync(int tenantId, BookingRequest req, ConsentInfo? consent, Guid? seriesId, CancellationToken ct)
     {
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                return await CreateCoreAsync(tenantId, req, consent, useLocking: true, ct);
+                return await CreateCoreAsync(tenantId, req, consent, useLocking: true, ct, seriesId);
             }
             catch (Exception ex) when ((IsDeadlock(ex) || IsUniqueViolation(ex)) && attempt < MaxDeadlockRetries)
             {
@@ -123,7 +155,8 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
     public Task<BookingResult> CreateNaiveAsync(int tenantId, BookingRequest req, ConsentInfo? consent = null, CancellationToken ct = default)
         => CreateCoreAsync(tenantId, req, consent, useLocking: false, ct);
 
-    private async Task<BookingResult> CreateCoreAsync(int tenantId, BookingRequest req, ConsentInfo? consent, bool useLocking, CancellationToken ct)
+    private async Task<BookingResult> CreateCoreAsync(int tenantId, BookingRequest req, ConsentInfo? consent, bool useLocking, CancellationToken ct,
+        Guid? seriesId = null)
     {
         if (Api.Validation.ValidateCustomer(req.CustomerName, req.CustomerPhone, req.Note, req.CustomerEmail) is { } invalid)
             return BookingResult.Fail(BookingError.InvalidRequest, invalid);
@@ -140,6 +173,8 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         var start = req.Start;
         var end = start.AddMinutes(service.DurationMinutes);
         var (timingError, timingMessage) = CheckTiming(service, start, rules.Now);
+        // REZ-12: ileri tarih sınırı müşterinin kendi rezervasyonu içindir; personelin açtığı seri (ör. 8 haftalık tedavi) aşabilir.
+        if (timingError == BookingError.TooFar && seriesId is not null) timingError = BookingError.None;
         if (timingError != BookingError.None)
             return BookingResult.Fail(timingError, timingMessage!);
 
@@ -164,8 +199,11 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         var email = Api.Validation.Clean(req.CustomerEmail) is { } e ? Api.Validation.NormalizeEmail(e) : null;
         // HİZ-07: onay gerektiren hizmette müşteri talebi "Onay bekliyor" olur ve kapasiteyi tutar; personel girişi doğrudan onaylıdır.
         var pending = service.RequiresApproval && consent is not null;
+        var customer = await UpsertCustomerAsync(tenantId, req.CustomerName.Trim(), req.CustomerPhone.Trim(), email, ct);
         var booking = new Domain.Booking
         {
+            SeriesId = seriesId,
+            PackageId = await PickPackageAsync(tenantId, customer, service.Id, start, useLocking, ct),
             Status = pending ? BookingStatus.Pending : BookingStatus.Confirmed,
             TenantId = tenantId,
             ServiceId = service.Id,
@@ -176,7 +214,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
             CustomerEmail = email,
             Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim(),
             Code = BookingCode.New(),
-            Customer = await UpsertCustomerAsync(tenantId, req.CustomerName.Trim(), req.CustomerPhone.Trim(), email, ct),
+            Customer = customer,
             Resources = assignment.Select(a => new BookingResource { ResourceId = a.ResourceId, Quantity = a.Quantity }).ToList()
         };
         db.Bookings.Add(booking);
@@ -750,6 +788,32 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
     /// Kaynak satırlarını transaction sonuna kadar kilitler. Id sırasıyla kilitlenir ki iki
     /// istek kaynakları ters sırada kilitleyip birbirini beklemesin (deadlock önleme).
     /// </summary>
+    /// <summary>
+    /// PKT-01: müşterinin bu hizmette kullanılabilir hakkı kalan paketi (yoksa null). Önce hizmete özel paket, sonra
+    /// süresi en erken dolan. Aynı müşterinin eşzamanlı iki rezervasyonu son hakkı iki kez düşmesin diye paket satırı kilitlenir.
+    /// </summary>
+    private async Task<int?> PickPackageAsync(int tenantId, Customer customer, int serviceId, DateTime start, bool useLocking, CancellationToken ct)
+    {
+        if (customer.Id == 0) return null;
+        var day = DateOnly.FromDateTime(start);
+        var candidates = (await db.CustomerPackages.AsNoTracking()
+                .Where(p => p.TenantId == tenantId && p.CustomerId == customer.Id && (p.ServiceId == null || p.ServiceId == serviceId)
+                            && (p.ExpiresOn == null || p.ExpiresOn >= day))
+                .Select(p => new { p.Id, p.ServiceId, p.ExpiresOn }).ToListAsync(ct))
+            .OrderBy(p => p.ServiceId is null).ThenBy(p => p.ExpiresOn ?? DateOnly.MaxValue).ThenBy(p => p.Id);
+        foreach (var p in candidates)
+        {
+            if (useLocking)
+                await db.Database.SqlQueryRaw<int>(
+                    "SELECT [Id] AS [Value] FROM [CustomerPackages] WITH (UPDLOCK, HOLDLOCK, ROWLOCK) WHERE [Id] = @p0",
+                    new SqlParameter("@p0", p.Id)).ToListAsync(ct);
+            var left = await db.CustomerPackages.Where(x => x.Id == p.Id)
+                .Select(x => x.Sessions - x.Bookings.Count(b => b.Status != BookingStatus.Cancelled)).FirstAsync(ct);
+            if (left > 0) return p.Id;
+        }
+        return null;
+    }
+
     private async Task LockResourcesAsync(List<int> resourceIds, CancellationToken ct)
     {
         var parameters = resourceIds.Select((id, i) => new SqlParameter($"@p{i}", id)).ToArray<object>();

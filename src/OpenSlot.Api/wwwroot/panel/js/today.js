@@ -13,6 +13,8 @@ export const TAGLINES = {
   dis: 'Bugünün tedavi ve kontrol randevuları.',
   veteriner: 'Bugün gelecek patili misafirleriniz.',
   danisman: 'Bugünün seansları, sakin ve planlı.',
+  diyetisyen: 'Bugünün danışanları ve kontrolleri.',
+  fizyoterapi: 'Bugünün seansları; adım adım iyileşme.',
   berber: 'Koltuklar hazır; sıradaki müşteriler burada.',
   guzellik: 'Bugünün bakım ve güzellik randevuları.',
   spa: 'Bugünün terapileri. Acele yok.',

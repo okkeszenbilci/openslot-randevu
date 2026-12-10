@@ -411,6 +411,34 @@ textarea { min-height: 64px; resize: vertical; }
 .t-veteriner .group .slot { background: var(--os-surface); border: 2px solid var(--os-border); box-shadow: 0 3px 0 var(--os-border); }
 .t-veteriner .day { border-width: 2px; background: var(--os-surface); }
 
+/* ---- Diyetisyen: taze yeşil, limon vurgusu, yaprak motifi, yuvarlak ve ferah */
+.box.t-diyetisyen { --os-font: ui-rounded, "SF Pro Rounded", "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --os-surface: #fbfdf6; --os-surface-2: #f1f7e4; --os-text: #1f2a10; --os-text-2: #34421f; --os-muted: #5d6a49; --os-faint: #b9c7a0;
+  --os-border: #e1ead0; --os-input-border: #c9d8ad; --os-r-box: 24px; --os-r-card: 18px; --os-r-btn: 999px; --os-r-slot: 999px;
+  --os-r-day: 14px; --os-r-input: 12px; --os-shadow: 0 18px 40px rgb(63 98 18 / 14%); }
+.t-diyetisyen .head { background: radial-gradient(260px 140px at 90% 0%, rgb(250 204 21 / 40%), transparent 70%), linear-gradient(135deg, #3f6212, var(--os-primary)); }
+.t-diyetisyen .head::after { content: "🍃"; background: none; width: auto; height: auto; top: -10px; right: 12px; font-size: 3.6rem;
+  opacity: .25; transform: rotate(-18deg); border-radius: 0; filter: grayscale(1) brightness(3); }
+.t-diyetisyen .card { border: 1.5px solid var(--os-border); background: var(--os-surface); }
+.t-diyetisyen .card::before { display: none; }
+.t-diyetisyen .card:hover, .t-diyetisyen .card[aria-pressed="true"] { border-color: var(--os-primary); background: #fff; }
+.t-diyetisyen .group h3::before { content: "🥗"; }
+.t-diyetisyen .group .slot { background: #fff; border: 1.5px solid var(--os-border); }
+.t-diyetisyen .day { background: var(--os-surface); }
+
+/* ---- Fizyoterapi: açık mavi, hareket çizgileri, düzenli kartlar ve ilerleme hissi */
+.box.t-fizyoterapi { --os-surface: #f5fafd; --os-surface-2: #e9f3fa; --os-text: #0d2233; --os-text-2: #1f3b52; --os-muted: #4f6779;
+  --os-faint: #a9bfd0; --os-border: #dbe7f0; --os-input-border: #c1d4e3; --os-r-box: 18px; --os-r-card: 12px; --os-r-btn: 10px;
+  --os-r-slot: 8px; --os-r-day: 10px; --os-r-input: 9px; --os-shadow: 0 18px 40px rgb(7 89 133 / 14%); }
+.t-fizyoterapi .head { background: repeating-linear-gradient(115deg, rgb(255 255 255 / 8%) 0 2px, transparent 2px 20px), linear-gradient(120deg, #075985, var(--os-primary) 55%, #0891b2); }
+.t-fizyoterapi .head::after { display: none; }
+.t-fizyoterapi .progress { height: 6px; } .t-fizyoterapi .progress-fill { background: linear-gradient(90deg, #38bdf8, var(--os-primary)); }
+.t-fizyoterapi .card { border: 1px solid var(--os-border); border-left: 4px solid #7dd3fc; background: #fff; }
+.t-fizyoterapi .card::before { display: none; }
+.t-fizyoterapi .card:hover, .t-fizyoterapi .card[aria-pressed="true"] { border-left-color: var(--os-primary); }
+.t-fizyoterapi .group h3::before { content: "🏃"; }
+.t-fizyoterapi .group .slot { background: #fff; border: 1px solid var(--os-border); }
+
 /* ---- Danışmanlık: sakin kum, serif, gölgesiz, ince çizgiler, bol boşluk */
 .box.t-danisman { --os-head-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --os-head-weight: 400;
   --os-surface: #fbfaf7; --os-surface-2: #f3efe7; --os-text: #26302a; --os-text-2: #34403a; --os-muted: #5d6a62; --os-faint: #b8b3a6;
@@ -809,7 +837,7 @@ textarea { min-height: 64px; resize: vertical; }
   /** CSS'teki .t-… tasarımları. surface: vurgu renginin kontrastı bu zemine göre hesaplanır. */
   const THEMES = {
     modern: { surface: '#ffffff' }, klinik: { surface: '#ffffff' }, dis: { surface: '#ffffff' }, veteriner: { surface: '#fffaf3' },
-    danisman: { surface: '#fbfaf7' }, berber: { surface: '#f7f1e6' }, guzellik: { surface: '#fffafb' }, spa: { surface: '#f6f3ec' },
+    danisman: { surface: '#fbfaf7' }, diyetisyen: { surface: '#fbfdf6' }, fizyoterapi: { surface: '#f5fafd' }, berber: { surface: '#f7f1e6' }, guzellik: { surface: '#fffafb' }, spa: { surface: '#f6f3ec' },
     spor: { surface: '#0b0b0f', dark: true }, halisaha: { surface: '#f7faf5' }, kort: { surface: '#ffffff' },
     dovme: { surface: '#121010', dark: true }, foto: { surface: '#f4f4f5' }, oto: { surface: '#f3f4f6' }, egitim: { surface: '#fffef8' },
     ofis: { surface: '#ffffff' }

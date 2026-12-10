@@ -174,6 +174,17 @@ namespace OpenSlot.Api.Data.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<int?>("PackageId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReviewToken")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<Guid?>("SeriesId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("ServiceId")
                         .HasColumnType("int");
 
@@ -189,6 +200,16 @@ namespace OpenSlot.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("PackageId")
+                        .HasFilter("[PackageId] IS NOT NULL");
+
+                    b.HasIndex("ReviewToken")
+                        .IsUnique()
+                        .HasFilter("[ReviewToken] IS NOT NULL");
+
+                    b.HasIndex("SeriesId")
+                        .HasFilter("[SeriesId] IS NOT NULL");
 
                     b.HasIndex("ServiceId");
 
@@ -311,6 +332,55 @@ namespace OpenSlot.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Customers");
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Domain.CustomerPackage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("ServiceId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Sessions")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("ServiceId");
+
+                    b.HasIndex("TenantId", "CustomerId");
+
+                    b.ToTable("CustomerPackages", t =>
+                        {
+                            t.HasCheckConstraint("CK_CustomerPackage_Sessions", "[Sessions] BETWEEN 1 AND 500");
+                        });
                 });
 
             modelBuilder.Entity("OpenSlot.Api.Domain.NotificationLog", b =>
@@ -474,6 +544,11 @@ namespace OpenSlot.Api.Data.Migrations
                     b.Property<int>("BufferMinutes")
                         .HasColumnType("int");
 
+                    b.Property<string>("CalendarToken")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<int>("Capacity")
                         .HasColumnType("int");
 
@@ -503,6 +578,10 @@ namespace OpenSlot.Api.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CalendarToken")
+                        .IsUnique()
+                        .HasFilter("[CalendarToken] IS NOT NULL");
 
                     b.HasIndex("ResourceTypeId");
 
@@ -538,6 +617,43 @@ namespace OpenSlot.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("ResourceTypes");
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Domain.Review", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BookingId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "CreatedAt");
+
+                    b.ToTable("Reviews", t =>
+                        {
+                            t.HasCheckConstraint("CK_Review_Rating", "[Rating] BETWEEN 1 AND 5");
+                        });
                 });
 
             modelBuilder.Entity("OpenSlot.Api.Domain.Service", b =>
@@ -820,6 +936,9 @@ namespace OpenSlot.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(24);
+
+                    b.Property<bool>("ReviewRequestsEnabled")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Slug")
                         .IsRequired()
@@ -1170,6 +1289,11 @@ namespace OpenSlot.Api.Data.Migrations
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("OpenSlot.Api.Domain.CustomerPackage", "Package")
+                        .WithMany("Bookings")
+                        .HasForeignKey("PackageId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("OpenSlot.Api.Domain.Service", "Service")
                         .WithMany()
                         .HasForeignKey("ServiceId")
@@ -1183,6 +1307,8 @@ namespace OpenSlot.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Customer");
+
+                    b.Navigation("Package");
 
                     b.Navigation("Service");
                 });
@@ -1230,6 +1356,30 @@ namespace OpenSlot.Api.Data.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Domain.CustomerPackage", b =>
+                {
+                    b.HasOne("OpenSlot.Api.Domain.Customer", "Customer")
+                        .WithMany("Packages")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OpenSlot.Api.Domain.Service", "Service")
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("OpenSlot.Api.Domain.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("Service");
                 });
 
             modelBuilder.Entity("OpenSlot.Api.Domain.NotificationLog", b =>
@@ -1303,6 +1453,23 @@ namespace OpenSlot.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Domain.Review", b =>
+                {
+                    b.HasOne("OpenSlot.Api.Domain.Booking", "Booking")
+                        .WithOne("Review")
+                        .HasForeignKey("OpenSlot.Api.Domain.Review", "BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OpenSlot.Api.Domain.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
                 });
 
             modelBuilder.Entity("OpenSlot.Api.Domain.Service", b =>
@@ -1432,9 +1599,18 @@ namespace OpenSlot.Api.Data.Migrations
             modelBuilder.Entity("OpenSlot.Api.Domain.Booking", b =>
                 {
                     b.Navigation("Resources");
+
+                    b.Navigation("Review");
                 });
 
             modelBuilder.Entity("OpenSlot.Api.Domain.Customer", b =>
+                {
+                    b.Navigation("Bookings");
+
+                    b.Navigation("Packages");
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Domain.CustomerPackage", b =>
                 {
                     b.Navigation("Bookings");
                 });

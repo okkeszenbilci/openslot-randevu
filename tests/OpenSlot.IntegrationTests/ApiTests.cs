@@ -412,7 +412,7 @@ public class ApiTests(ApiFixture fx)
         var slots = await t.SlotsAsync(service, ApiFixture.Next(DayOfWeek.Saturday));
 
         var list = await t.GetAsync(t.Owner, "/notification-templates");
-        Assert.Equal(18, list.GetProperty("items").GetArrayLength()); // 6 tür × 3 kanal (e-posta, SMS, WhatsApp)
+        Assert.Equal(21, list.GetProperty("items").GetArrayLength()); // 7 tür × 3 kanal (e-posta, SMS, WhatsApp)
         Assert.Contains(list.GetProperty("placeholders").EnumerateArray(), p => p.GetProperty("key").GetString() == "{kod}");
 
         // Yazım hatalı değişken reddedilir; personel düzenleyemez.

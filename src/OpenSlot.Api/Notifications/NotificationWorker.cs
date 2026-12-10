@@ -3,6 +3,8 @@ using Microsoft.Extensions.Options;
 using OpenSlot.Api.Data;
 using OpenSlot.Api.Domain;
 using OpenSlot.Api.Engine;
+using OpenSlot.Api.Signup;
+using OpenSlot.Api.Api;
 
 namespace OpenSlot.Api.Notifications;
 
@@ -40,6 +42,8 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<OpenSlotDbContext>();
         await EnqueueRemindersAsync(db, scope.ServiceProvider.GetRequiredService<NotificationOutbox>(), ct);
+        await EnqueueReviewRequestsAsync(db, scope.ServiceProvider.GetRequiredService<NotificationOutbox>(),
+            scope.ServiceProvider.GetServices<INotificationChannel>(), scope.ServiceProvider.GetRequiredService<IOptions<SignupOptions>>().Value, ct);
         await CheckWaitlistsAsync(db, scope.ServiceProvider.GetRequiredService<WaitlistNotifier>(), ct);
         await SendDueAsync(db, scope.ServiceProvider.GetServices<INotificationChannel>().ToList(), ct);
     }
@@ -89,6 +93,48 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
         {
             await db.SaveChangesAsync(ct);
             logger.LogInformation("{Count} rezervasyon için hatırlatma kuyruğa alındı", added);
+        }
+        db.ChangeTracker.Clear();
+    }
+
+    /// <summary>
+    /// DEĞ-01: randevu bittikten <see cref="NotificationRules.ReviewDelay"/> sonra (en geç 2 gün içinde) müşteriye
+    /// değerlendirme bağlantısı. Rezervasyon başına bir kez; iptal ve "gelmedi" hariç.
+    /// </summary>
+    private async Task EnqueueReviewRequestsAsync(OpenSlotDbContext db, NotificationOutbox outbox, IEnumerable<INotificationChannel> channels,
+        SignupOptions options, CancellationToken ct)
+    {
+        if (!Uri.TryCreate(options.PublicBaseUrl, UriKind.Absolute, out _) || !channels.Any(c => c.IsConfigured)) return;
+        var tenants = await db.Tenants.AsNoTracking()
+            .Where(t => t.NotificationsEnabled && t.ReviewRequestsEnabled && t.SuspendedAt == null)
+            .Select(t => new { t.Id, t.TimeZone })
+            .ToListAsync(ct);
+
+        var added = 0;
+        foreach (var t in tenants)
+        {
+            var nowLocal = TenantTime.LocalNow(clock.GetUtcNow(), t.TimeZone);
+            var latestEnd = nowLocal - NotificationRules.ReviewDelay;
+            var earliestEnd = nowLocal.AddDays(-2);
+            var due = await db.Bookings
+                .Include(b => b.Service).Include(b => b.Resources).ThenInclude(r => r.Resource)
+                .Where(b => b.TenantId == t.Id && (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Completed)
+                            && b.End <= latestEnd && b.End > earliestEnd && b.Review == null
+                            && !db.NotificationLogs.Any(l => l.BookingId == b.Id && l.Kind == NotificationKind.ReviewRequest))
+                .OrderBy(b => b.End).Take(200)
+                .ToListAsync(ct);
+            foreach (var b in due)
+            {
+                b.ReviewToken ??= SignupTokens.NewToken();
+                await outbox.EnqueueAsync(b, NotificationKind.ReviewRequest, ct, CareEndpoints.ReviewLink(options.PublicBaseUrl!, b.ReviewToken));
+                added++;
+            }
+        }
+
+        if (db.ChangeTracker.HasChanges())
+        {
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("{Count} rezervasyon için değerlendirme isteği kuyruğa alındı", added);
         }
         db.ChangeTracker.Clear();
     }

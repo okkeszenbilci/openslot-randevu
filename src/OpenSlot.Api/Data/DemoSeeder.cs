@@ -23,6 +23,8 @@ public static class DemoSeeder
         ("dis", "Gülüş Diş Kliniği", "gulus-dis"),
         ("veteriner", "Patiler Veteriner Kliniği", "patiler-veteriner"),
         ("danisman", "Denge Psikolojik Danışmanlık", "denge-danismanlik"),
+        ("diyetisyen", "Yeşil Tabak Beslenme", "yesil-tabak"),
+        ("fizyoterapi", "Hareket Fizyoterapi", "hareket-fizyo"),
         ("spa", "Ada Spa & Masaj", "ada-spa"),
         ("kort", "Set Tenis Kulübü", "set-tenis"),
         ("dovme", "Mürekkep Dövme Stüdyosu", "murekkep-dovme"),

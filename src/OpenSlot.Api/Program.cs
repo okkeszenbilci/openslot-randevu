@@ -143,7 +143,8 @@ app.Use(async (ctx, next) =>
         // Panel güncellenince eski JS/CSS kullanılmasın: her açılışta ETag ile doğrulanır (değişmediyse 304).
         ctx.Response.Headers.CacheControl = "no-cache";
     }
-    else if (ctx.Request.Path == "/" || ctx.Request.Path == "/index.html" || ctx.Request.Path.StartsWithSegments("/site"))
+    else if (ctx.Request.Path == "/" || ctx.Request.Path == "/index.html" || ctx.Request.Path == "/degerlendir.html"
+             || ctx.Request.Path.StartsWithSegments("/site"))
     {
         // Tanıtım sayfası (wwwroot/index.html + wwwroot/site): panelle aynı katı CSP, yalnızca kendi kaynakları.
         ctx.Response.Headers.ContentSecurityPolicy =
@@ -183,6 +184,7 @@ using (var scope = app.Services.CreateScope())
 app.MapAuth();
 app.MapSignup();
 app.MapPasswordReset();
+app.MapCarePublic();
 app.MapAdmin();
 app.MapOpenSlot();
 if (app.Configuration.GetValue<bool>("Demo:EnableNaiveEndpoint")) app.MapDemoWebhookInbox();

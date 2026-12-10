@@ -1,7 +1,7 @@
 // Müşteriler: telefonla eşleşen müşteri kartları (MÜŞ-01/02), personel notu (MÜŞ-03), engelleme (MÜŞ-04)
 // ve KVKK anonimleştirme (KVK-03).
 import { api, tenantPath, qs } from './api.js';
-import { h, replace, field, errorBox, busy, openModal, toast, confirmButton } from './dom.js';
+import { h, replace, field, errorBox, busy, openModal, toast, confirmButton, css } from './dom.js';
 import { parseLocal, fmtDate, fmtTime, fmtDateTime, fmtUtc } from './time.js';
 import { statusChip, openBookingDetail } from './booking-modals.js';
 
@@ -66,6 +66,8 @@ export async function renderCustomers(main, ctx) {
       h('tbody', {}, items.map(c => h('tr', { class: c.anonymized ? 'is-inactive' : '' },
         h('td', {}, h('strong', {}, c.name),
           c.blocked ? h('span', { class: 'chip chip-blocked', title: 'Widget\'tan rezervasyon yapamaz' }, 'Engelli') : null,
+          c.packageLeft != null ? h('span', { class: `chip chip-package${c.packageLeft <= 1 ? ' is-low' : ''}`,
+            title: 'Geçerli seans paketlerinde kalan hak' }, `Paket: ${c.packageLeft} seans`) : null,
           c.email ? h('span', { class: 'sub' }, c.email) : null),
         h('td', { class: 'nowrap' }, c.phone || '—'),
         h('td', {}, String(c.total)),
@@ -84,9 +86,9 @@ export async function renderCustomers(main, ctx) {
 
 /** Müşteri kartı penceresi. Takvimdeki rezervasyon detayından da açılır. */
 export async function openCustomerCard(ctx, id, onChanged) {
-  let card;
+  let card, packages;
   try {
-    card = await api(tenantPath(`/customers/${id}`));
+    [card, packages] = await Promise.all([api(tenantPath(`/customers/${id}`)), api(tenantPath(`/customers/${id}/packages`))]);
   } catch (ex) {
     return toast(ex.message, 'error');
   }
@@ -100,7 +102,10 @@ export async function openCustomerCard(ctx, id, onChanged) {
     tile('Geldi', c.completed, 'stat-ok'),
     tile('Gelmedi', c.noShow, c.noShow ? 'stat-warn' : ''),
     tile('İptal', c.cancelled),
-    tile('Yaklaşan', c.upcoming, c.upcoming ? 'stat-info' : ''));
+    tile('Yaklaşan', c.upcoming, c.upcoming ? 'stat-info' : ''),
+    c.packageLeft != null ? tile('Kalan seans', c.packageLeft, c.packageLeft <= 1 ? 'stat-warn' : 'stat-ok') : null);
+
+  const packageBox = packageSection(ctx, id, packages, c.anonymized, err, reopen);
 
   const info = h('dl', { class: 'detail-list' },
     dlRow('Telefon', c.phone ? h('a', { href: `tel:${c.phone.replace(/[^\d+]/g, '')}` }, c.phone) : '—'),
@@ -219,13 +224,81 @@ export async function openCustomerCard(ctx, id, onChanged) {
     body: [
       isFrequentNoShow(c) && !card.blockedAt ? h('p', { class: 'callout' }, `Bu müşteri ${c.noShow} kez randevusuna gelmedi.`) : null,
       card.blockedAt ? blockBox : null,
-      stats, info, editForm, noteForm, err.el,
+      stats, info, packageBox, editForm, noteForm, err.el,
       h('h3', { class: 'section-title' }, `Rezervasyon geçmişi (${card.bookings.length})`),
       history,
       card.blockedAt ? null : blockBox],
     footer: [anonymize ? h('span', { class: 'spacer' }, anonymize) : null,
       h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Kapat')]
   });
+}
+
+/**
+ * PKT-01: seans paketleri. Her rezervasyon (iptal edilmedikçe) bir hak düşer; hizmete özel paket önce kullanılır.
+ * Kullanılmamış paket silinebilir; kullanılmış paket geçmiş için kalır.
+ */
+function packageSection(ctx, customerId, packages, anonymized, err, reopen) {
+  const list = h('div', { class: 'package-list' }, packages.map(p => {
+    const bar = h('span', { class: 'package-bar-fill' });
+    css(bar, { width: `${Math.round(100 * Math.min(p.used, p.sessions) / p.sessions)}%` });
+    const del = p.used === 0 ? confirmButton('Sil', 'Silmeyi onayla', btn => busy(btn, async () => {
+      err.hide();
+      try {
+        await api(tenantPath(`/customers/${customerId}/packages/${p.id}`), { method: 'DELETE' });
+        toast('Paket silindi.', 'success');
+        reopen();
+      } catch (ex) { err.show(ex.message); }
+    }), 'btn-ghost btn-sm') : null;
+    const state = !p.active ? (p.left === 0 ? 'Bitti' : 'Süresi doldu') : p.left <= 1 ? 'Son seans' : 'Aktif';
+    return h('div', { class: `package-card${p.active ? '' : ' is-done'}` },
+      h('div', { class: 'package-top' },
+        h('strong', {}, p.name),
+        h('span', { class: `chip ${p.active ? (p.left <= 1 ? 'st-pending' : 'st-confirmed') : 'chip-inactive'}` }, state)),
+      h('div', { class: 'package-count' }, h('b', {}, String(p.left)), ` / ${p.sessions} seans kaldı`),
+      h('span', { class: 'package-bar', role: 'img', 'aria-label': `${p.sessions} seansın ${p.used} tanesi kullanıldı` }, bar),
+      h('span', { class: 'sub' }, [p.serviceName ?? 'Tüm hizmetler',
+        p.expiresOn ? `son gün ${fmtDate(p.expiresOn, { weekday: false })}` : null, p.note].filter(Boolean).join(' · ')),
+      del);
+  }));
+
+  let form = null;
+  if (!anonymized) {
+    const name = h('input', { type: 'text', required: true, maxlength: 200, placeholder: 'Ör. 10 seans fizik tedavi' });
+    const sessions = h('input', { type: 'number', min: 1, max: 500, value: 10, required: true, inputmode: 'numeric' });
+    const service = h('select', {}, h('option', { value: '' }, 'Tüm hizmetler'),
+      ctx.services.filter(s => s.isActive).map(s => h('option', { value: s.id }, s.name)));
+    const expires = h('input', { type: 'date' });
+    const note = h('input', { type: 'text', maxlength: 500, placeholder: 'Ör. Ödendi, fatura no 1042' });
+    const save = h('button', { class: 'btn btn-primary btn-sm', type: 'submit' }, 'Paketi tanımla');
+    service.addEventListener('change', () => {
+      if (!name.value.trim() && service.value) name.value = `${sessions.value} seans ${ctx.service(Number(service.value))?.name ?? ''}`.trim();
+    });
+    form = h('details', { class: 'block-details package-add' }, h('summary', {}, '+ Seans paketi tanımla'),
+      h('form', { class: 'form-grid', novalidate: true, onSubmit: e => {
+        e.preventDefault();
+        err.hide();
+        if (!name.value.trim()) return err.show('Paket adı zorunlu.');
+        busy(save, async () => {
+          try {
+            await api(tenantPath(`/customers/${customerId}/packages`), { method: 'POST', body: {
+              name: name.value.trim(), sessions: Number(sessions.value), serviceId: service.value ? Number(service.value) : null,
+              expiresOn: expires.value || null, note: note.value.trim() || null } });
+            toast('Paket tanımlandı. Bu müşterinin rezervasyonları paketten düşülecek.', 'success');
+            reopen();
+          } catch (ex) { err.show(ex.message); }
+        });
+      } },
+        h('div', { class: 'field-row' }, field('Hizmet', service, 'Boş bırakılırsa her hizmette kullanılır.'), field('Seans sayısı', sessions)),
+        field('Paket adı', name),
+        h('div', { class: 'field-row' }, field('Son kullanma (isteğe bağlı)', expires), field('Not', note)),
+        h('div', {}, save)));
+  }
+
+  if (!packages.length && !form) return null;
+  return h('section', { class: 'package-section' },
+    h('h3', { class: 'section-title' }, 'Seans paketleri'),
+    packages.length ? list : h('p', { class: 'muted' }, 'Paket yok. Paket tanımlanınca her rezervasyon bir seans düşer, iptal edilirse geri gelir.'),
+    form);
 }
 
 function dlRow(label, value) {

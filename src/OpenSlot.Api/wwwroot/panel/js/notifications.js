@@ -4,7 +4,7 @@ import { api, tenantPath, qs } from './api.js';
 import { h, replace, field, errorBox, busy, openModal, toast } from './dom.js';
 import { fmtUtc } from './time.js';
 
-const KIND = { BookingCreated: 'Onay', BookingCancelled: 'İptal', Reminder: 'Hatırlatma', BookingRescheduled: 'Saat değişikliği', BookingPending: 'Onay bekliyor', WaitlistSlotOpened: 'Bekleme listesi' };
+const KIND = { BookingCreated: 'Onay', BookingCancelled: 'İptal', Reminder: 'Hatırlatma', BookingRescheduled: 'Saat değişikliği', BookingPending: 'Onay bekliyor', WaitlistSlotOpened: 'Bekleme listesi', ReviewRequest: 'Değerlendirme isteği' };
 const CHANNEL = { Email: 'E-posta', Sms: 'SMS', WhatsApp: 'WhatsApp' };
 const STATUS = {
   Pending: { label: 'Bekliyor', cls: 'st-confirmed' },
@@ -22,6 +22,7 @@ export async function renderNotifications(body, ctx) {
   const reminder = h('select', {}, [...new Set([...REMINDER_OPTIONS, s.reminderHours])].sort((a, b) => a - b)
     .map(v => h('option', { value: v }, v === 0 ? 'Hatırlatma gönderme' : `${v} saat önce`)));
   reminder.value = String(s.reminderHours);
+  const reviews = h('input', { type: 'checkbox', checked: s.reviewRequestsEnabled !== false });
   const save = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Kaydet');
 
   const form = h('form', { class: 'card card-narrow', novalidate: true, onSubmit: e => {
@@ -33,7 +34,7 @@ export async function renderNotifications(body, ctx) {
           name: s.name, timeZone: s.timeZone, currency: s.currency, primaryColor: s.primaryColor,
           logoUrl: s.logoUrl, contactPhone: s.contactPhone, contactEmail: s.contactEmail, address: s.address,
           privacyNotice: s.privacyNotice, allowResourceChoice: s.allowResourceChoice,
-          notificationsEnabled: enabled.checked, reminderHours: Number(reminder.value)
+          notificationsEnabled: enabled.checked, reminderHours: Number(reminder.value), reviewRequestsEnabled: reviews.checked
         } });
         await ctx.loadReferenceData();
         toast('Bildirim ayarları kaydedildi.', 'success');
@@ -43,6 +44,8 @@ export async function renderNotifications(body, ctx) {
     h('h2', {}, 'Müşteri bildirimleri'),
     h('label', { class: 'check' }, enabled, 'Rezervasyon alındığında, iptal edildiğinde ve öncesinde müşteriye bildirim gönder'),
     field('Hatırlatma', reminder, 'Rezervasyon başlangıcından bu kadar önce hatırlatma gider. Bu süre içinde alınan rezervasyonlara yalnızca onay mesajı gider.'),
+    h('label', { class: 'check' }, reviews, 'Randevudan yarım saat sonra müşteriden 1–5 yıldızlık değerlendirme iste'),
+    h('p', { class: 'hint' }, 'Puanlar ve yorumlar Raporlar sayfasında görünür. Gelmeyen ve iptal edilen randevulara istek gitmez.'),
     err.el, save);
   if (!ctx.canEdit) for (const el of form.querySelectorAll('input, select, button')) el.disabled = true;
 

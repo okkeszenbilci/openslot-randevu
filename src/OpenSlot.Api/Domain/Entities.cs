@@ -33,6 +33,8 @@ public class Tenant
     // BİL-01/02: müşteriye bildirim gönderilsin mi; hatırlatma başlangıçtan kaç saat önce (0 = hatırlatma yok).
     public bool NotificationsEnabled { get; set; } = true;
     public int ReminderHours { get; set; } = 24;
+    /// <summary>DEĞ-01: randevudan sonra müşteriye değerlendirme bağlantısı gönderilsin mi?</summary>
+    public bool ReviewRequestsEnabled { get; set; } = true;
 
     // REZ-10: kötüye kullanıma karşı aynı telefonun bir günde (widget'tan) yapabileceği rezervasyon sayısı. 0 = sınırsız.
     public int MaxBookingsPerPhonePerDay { get; set; }
@@ -87,6 +89,9 @@ public class Resource
     public Tenant? Tenant { get; set; }
     public ResourceType? ResourceType { get; set; }
     public List<WorkingHour> WorkingHours { get; set; } = new();
+
+    /// <summary>TAK-01: abone olunabilen iCal akışının gizli anahtarı (/ical/{anahtar}.ics). Boşsa akış kapalı.</summary>
+    public string? CalendarToken { get; set; }
 }
 
 /// <summary>Kaynağın haftalık çalışma saatleri. Aynı gün için birden fazla aralık olabilir (öğle arası).</summary>
@@ -244,6 +249,17 @@ public class Booking
     /// <summary>HİZ-07: reddedilen talebin gerekçesi (yalnızca panelde görünür).</summary>
     public string? CancelReason { get; set; }
 
+    /// <summary>REZ-12: tekrarlayan randevu serisi (ör. 8 hafta boyunca her Salı). Aynı seriden açılanlar aynı değeri taşır.</summary>
+    public Guid? SeriesId { get; set; }
+
+    /// <summary>PKT-01: bu rezervasyonun hakkını düştüğü seans paketi. İptal edilirse hak geri gelir (sayım iptalleri saymaz).</summary>
+    public int? PackageId { get; set; }
+    public CustomerPackage? Package { get; set; }
+
+    /// <summary>DEĞ-01: değerlendirme bağlantısındaki gizli anahtar; değerlendirme isteği kuyruğa alınırken üretilir.</summary>
+    public string? ReviewToken { get; set; }
+    public Review? Review { get; set; }
+
     public Service? Service { get; set; }
     public List<BookingResource> Resources { get; set; } = new();
 }
@@ -279,6 +295,39 @@ public class Consent
 /// MÜŞ-01: müşteri kartı. Müşteriler hesap açmaz; rezervasyonlar telefon numarasıyla (biçimden bağımsız)
 /// aynı karta bağlanır. Sayılar (gelmeme, iptal) rezervasyonlardan hesaplanır, ayrıca saklanmaz.
 /// </summary>
+/// <summary>
+/// PKT-01: müşteriye satılan seans paketi (ör. 10 seans fizik tedavi). Her rezervasyon bir hak düşer; kalan hak
+/// = Sessions − iptal edilmemiş bağlı rezervasyon sayısı. ServiceId boşsa her hizmette kullanılır.
+/// </summary>
+public class CustomerPackage
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int CustomerId { get; set; }
+    public Customer? Customer { get; set; }
+    public int? ServiceId { get; set; }
+    public Service? Service { get; set; }
+    public string Name { get; set; } = "";
+    public int Sessions { get; set; }
+    /// <summary>Bu tarihten (dahil) sonraki randevulara uygulanmaz.</summary>
+    public DateOnly? ExpiresOn { get; set; }
+    public string? Note { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public List<Booking> Bookings { get; set; } = new();
+}
+
+/// <summary>DEĞ-01: randevu sonrası müşteri değerlendirmesi (1–5 yıldız + isteğe bağlı yorum). Rezervasyon başına bir tane.</summary>
+public class Review
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int BookingId { get; set; }
+    public Booking? Booking { get; set; }
+    public int Rating { get; set; }
+    public string? Comment { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
 public class Customer
 {
     public int Id { get; set; }
@@ -302,6 +351,7 @@ public class Customer
     public string? BlockReason { get; set; }
 
     public List<Booking> Bookings { get; set; } = new();
+    public List<CustomerPackage> Packages { get; set; } = new();
 }
 
 /// <summary>
@@ -346,7 +396,9 @@ public enum NotificationKind
     /// <summary>HİZ-07: talep alındı, işletmenin onayı bekleniyor. Onaylanınca BookingCreated gider; reddedilince BookingCancelled.</summary>
     BookingPending = 5,
     /// <summary>REZ-11: bekleme listesindeki müşteriye "yer açıldı" (rezervasyona değil bekleme kaydına bağlı).</summary>
-    WaitlistSlotOpened = 6
+    WaitlistSlotOpened = 6,
+    /// <summary>DEĞ-01: randevudan sonra "bizi değerlendirin" bağlantısı.</summary>
+    ReviewRequest = 7
 }
 
 public enum WaitlistStatus
