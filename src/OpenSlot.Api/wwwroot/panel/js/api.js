@@ -82,3 +82,22 @@ export function qs(params) {
   const s = p.toString();
   return s ? `?${s}` : '';
 }
+
+/** Görsel yükleme (logo, kaynak fotoğrafı): dosya ham gövde olarak gider; sunucu { url } döner. */
+export async function uploadImage(blob) {
+  let res;
+  try {
+    res = await fetch(tenantPath('/images'), {
+      method: 'POST',
+      headers: { 'Content-Type': blob.type || 'application/octet-stream', Accept: 'application/json',
+        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}) },
+      body: blob
+    });
+  } catch {
+    throw new ApiError(0, 'Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.');
+  }
+  if (res.status === 401 && session) { onUnauthorized(); throw new ApiError(401, 'Oturumunuzun süresi doldu.'); }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? `Yüklenemedi (${res.status}).`, data?.code);
+  return data.url;
+}

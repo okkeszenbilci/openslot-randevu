@@ -29,6 +29,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<CustomerPackage> CustomerPackages => Set<CustomerPackage>();
     public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<StoredImage> StoredImages => Set<StoredImage>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -156,6 +157,13 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.HasOne(x => x.Service).WithMany().HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.NoAction);
             e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
             e.HasIndex(x => new { x.TenantId, x.CustomerId });
+        });
+
+        b.Entity<StoredImage>(e =>
+        {
+            e.Property(x => x.ContentType).HasMaxLength(32);
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.TenantId);
         });
 
         b.Entity<Review>(e =>

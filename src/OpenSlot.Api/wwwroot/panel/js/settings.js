@@ -2,6 +2,7 @@
 import { api, tenantPath } from './api.js';
 import { h, replace, field, errorBox, busy, openModal, toast, tabs, css, avatar } from './dom.js';
 import { icon } from './icons.js';
+import { imagePicker, isImageUrl } from './image-picker.js';
 import { renderWidget } from './widget-settings.js';
 import { renderNotifications } from './notifications.js';
 import { renderIntegrations } from './integrations.js';
@@ -57,16 +58,9 @@ function renderBusiness(body, ctx) {
   const colorText = h('input', { type: 'text', maxlength: 7, value: s.primaryColor, disabled: ro, spellcheck: 'false' });
   colorPick.addEventListener('input', () => { colorText.value = colorPick.value.toUpperCase(); });
   colorText.addEventListener('input', () => { if (/^#[0-9a-f]{6}$/i.test(colorText.value)) colorPick.value = colorText.value.toLowerCase(); });
-  const logoUrl = h('input', { type: 'url', maxlength: 500, value: s.logoUrl ?? '', disabled: ro, placeholder: 'https://…' });
-  const preview = h('img', { class: 'logo-preview', alt: 'Logo önizlemesi', hidden: true });
-  preview.addEventListener('error', () => { preview.hidden = true; });
-  preview.addEventListener('load', () => { preview.hidden = false; });
-  const updatePreview = () => {
-    const v = logoUrl.value.trim();
-    if (/^https:\/\/\S+$/i.test(v)) preview.src = v; else { preview.hidden = true; preview.removeAttribute('src'); }
-  };
-  logoUrl.addEventListener('change', updatePreview);
-  updatePreview();
+  const logo = imagePicker({ value: s.logoUrl ?? '', disabled: ro, maxSide: 600, label: 'Logo',
+    hint: 'PNG, JPEG, WebP veya GIF; büyük görseller otomatik küçültülür. Saydam arka planlı PNG en iyi sonucu verir.',
+    onChange: () => refresh() });
   const phone = h('input', { type: 'tel', maxlength: 30, value: s.contactPhone ?? '', disabled: ro });
   const email = h('input', { type: 'email', maxlength: 256, value: s.contactEmail ?? '', disabled: ro });
   const address = h('textarea', { rows: 2, maxlength: 500, disabled: ro }, s.address ?? '');
@@ -81,7 +75,7 @@ function renderBusiness(body, ctx) {
       timeZone: timeZone.value.trim(),
       currency: currency.value.trim().toUpperCase(),
       primaryColor: colorText.value.trim(),
-      logoUrl: logoUrl.value.trim() || null,
+      logoUrl: logo.value || null,
       contactPhone: phone.value.trim() || null,
       contactEmail: email.value.trim() || null,
       address: address.value.trim() || null,
@@ -111,7 +105,7 @@ function renderBusiness(body, ctx) {
         h('div', { class: 'field' }, h('label', { for: colorText.id || (colorText.id = 'primary-color') }, 'Ana renk'),
           h('div', { class: 'color-row' }, colorPick, colorText),
           h('small', { class: 'hint' }, 'Rezervasyon widget\'ında kullanılır.')),
-        h('div', { class: 'field' }, field('Logo adresi', logoUrl, 'https:// ile başlayan bir görsel adresi.'), preview)),
+        logo.el),
       h('section', { class: 'form-section' },
         h('h3', { class: 'form-section-title' }, icon('phone'), 'İletişim'),
         field('Telefon', phone), field('E-posta', email),
@@ -139,11 +133,10 @@ function renderBusiness(body, ctx) {
   const refresh = () => {
     const color = /^#[0-9a-f]{6}$/i.test(colorText.value) ? colorText.value : s.primaryColor;
     css(card, { '--biz': color });
-    const logo = logoUrl.value.trim();
-    if (/^https:\/\/\S+$/i.test(logo)) {
+    if (isImageUrl(logo.value)) {
       const img = h('img', { alt: '' });
       img.addEventListener('error', () => replace(pvLogo, avatar(name.value || s.name)));
-      img.src = logo;
+      img.src = logo.value;
       replace(pvLogo, img);
     } else replace(pvLogo, avatar(name.value || s.name));
     pvName.textContent = name.value.trim() || 'İşletme adı';
@@ -151,7 +144,7 @@ function renderBusiness(body, ctx) {
     replace(pvContact, rows.length ? rows.map(([i, v]) => h('li', {}, icon(i), h('span', {}, v)))
       : h('li', { class: 'muted' }, 'İletişim bilgisi eklenmedi'));
   };
-  for (const el of [name, colorPick, colorText, logoUrl, phone, email, address]) el.addEventListener('input', refresh);
+  for (const el of [name, colorPick, colorText, phone, email, address]) el.addEventListener('input', refresh);
   refresh();
 
   body.append(h('div', { class: 'biz-layout' }, form,

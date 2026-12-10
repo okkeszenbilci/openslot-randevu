@@ -1941,3 +1941,45 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210104734_AddStoredImages'
+)
+BEGIN
+    CREATE TABLE [StoredImages] (
+        [Id] uniqueidentifier NOT NULL,
+        [TenantId] int NOT NULL,
+        [ContentType] nvarchar(32) NOT NULL,
+        [Data] varbinary(max) NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_StoredImages] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_StoredImages_Tenants_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [Tenants] ([Id]) ON DELETE CASCADE
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210104734_AddStoredImages'
+)
+BEGIN
+    CREATE INDEX [IX_StoredImages_TenantId] ON [StoredImages] ([TenantId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210104734_AddStoredImages'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261210104734_AddStoredImages', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

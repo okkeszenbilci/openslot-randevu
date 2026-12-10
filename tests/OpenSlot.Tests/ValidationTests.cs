@@ -35,7 +35,7 @@ public class ValidationTests
     public void Ayni_gun_cakisan_calisma_araliklari_reddedilir()
     {
         var hours = new List<WorkingHourDto> { Wh(DayOfWeek.Monday, 9, 13), Wh(DayOfWeek.Monday, 12, 17) };
-        Assert.NotNull(Validation.ValidateWorkingHours(hours));
+        Assert.Equal("Pazartesi günü için çalışma aralıkları çakışıyor.", Validation.ValidateWorkingHours(hours));
     }
 
     [Fact]

@@ -62,9 +62,18 @@ if (naive.Created > safe.Created)
     Console.WriteLine($"  ⚠ Kilitsiz yöntem kapasitenin {naive.Created - safe.Created} fazlasını sattı → ÇİFT REZERVASYON");
     Console.ResetColor();
 }
+// İstekler 201/409 dışında bir şey döndüyse (yanlış hizmet no, KVKK, hız sınırı…) test geçmiş sayılmaz.
+if (safe.Errors > 0 || safe.Created == 0)
+{
+    Console.ForegroundColor = ConsoleColor.Red;
+    Console.WriteLine($"  ✗ OpenSlot isteklerinin {safe.Errors} tanesi hata verdi; hizmet numarasını ve sunucu loglarını kontrol edin.");
+    Console.ResetColor();
+    return 1;
+}
 Console.ForegroundColor = ConsoleColor.Green;
 Console.WriteLine($"  ✓ OpenSlot tam kapasite kadar ({safe.Created}) rezervasyon kabul etti, gerisini reddetti.");
 Console.ResetColor();
+return 0;
 
 async Task<(int Created, int Rejected, int Errors, long Elapsed)> RunAsync(string title, string path, DateTime slot)
 {

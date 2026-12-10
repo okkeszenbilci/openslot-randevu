@@ -38,7 +38,7 @@ public static class Validation
             var ordered = day.OrderBy(w => w.StartTime).ToList();
             for (var i = 1; i < ordered.Count; i++)
                 if (ordered[i].StartTime < ordered[i - 1].EndTime)
-                    return $"{day.Key} günü için çalışma aralıkları çakışıyor.";
+                    return $"{DayNames[(int)day.Key]} günü için çalışma aralıkları çakışıyor.";
         }
         return null;
     }
@@ -74,11 +74,15 @@ public static class Validation
         return null;
     }
 
+    private static readonly string[] DayNames = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+
     /// <summary>KAY-05 / İŞL-03: görsel adresi isteğe bağlı; verilirse https ve en fazla 500 karakter.</summary>
     public static string? ValidateImageUrl(string? url, string label)
     {
         if (string.IsNullOrWhiteSpace(url)) return null;
         var u = url.Trim();
+        // Panelden yüklenen görsel ("/api/images/{guid}") ya da başka bir yerdeki https görseli.
+        if (ImageEndpoints.IsLocalImagePath(u)) return null;
         return u.Length > 500 || !Uri.TryCreate(u, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
             ? $"{label} https:// ile başlayan geçerli bir adres olmalı (en fazla 500 karakter)."
             : null;
@@ -179,12 +183,8 @@ public static class Validation
             return "Ana renk #RRGGBB biçiminde olmalı.";
         if (dto.Theme is not null && Templates.WidgetThemes.Find(dto.Theme) is null)
             return "Bilinmeyen widget tasarımı.";
-        if (!string.IsNullOrWhiteSpace(dto.LogoUrl))
-        {
-            var url = dto.LogoUrl.Trim();
-            if (url.Length > 500 || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
-                return "Logo adresi https:// ile başlayan geçerli bir adres olmalı (en fazla 500 karakter).";
-        }
+        if (ValidateImageUrl(dto.LogoUrl, "Logo adresi") is { } logoError)
+            return logoError;
         if (!string.IsNullOrWhiteSpace(dto.ContactPhone) && !PhonePattern.IsMatch(dto.ContactPhone.Trim()))
             return "İletişim telefonu geçersiz.";
         if (!string.IsNullOrWhiteSpace(dto.ContactEmail) && ValidateEmail(dto.ContactEmail) is not null)

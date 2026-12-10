@@ -180,6 +180,23 @@ app.Use(async (ctx, next) =>
     }
     await next();
 });
+// Tanıtım sayfasındaki paylaşım etiketleri (og:image vb.) mutlak adres ister: __PUBLIC_BASE__ yerine kurulumun
+// dışarıdan görünen adresi (Signup:PublicBaseUrl) ya da isteğin adresi yazılır.
+string? landingHtml = null;
+app.Use(async (ctx, next) =>
+{
+    if (HttpMethods.IsGet(ctx.Request.Method) && (ctx.Request.Path == "/" || ctx.Request.Path == "/index.html"))
+    {
+        if (app.Environment.IsDevelopment()) landingHtml = null; // geliştirmede değişiklik hemen görünsün
+        landingHtml ??= await File.ReadAllTextAsync(Path.Combine(app.Environment.WebRootPath, "index.html"));
+        var configured = app.Configuration["Signup:PublicBaseUrl"];
+        var baseUrl = (Uri.TryCreate(configured, UriKind.Absolute, out _) ? configured! : $"{ctx.Request.Scheme}://{ctx.Request.Host}").TrimEnd('/');
+        ctx.Response.ContentType = "text/html; charset=utf-8";
+        await ctx.Response.WriteAsync(landingHtml.Replace("__PUBLIC_BASE__", System.Net.WebUtility.HtmlEncode(baseUrl)));
+        return;
+    }
+    await next();
+});
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseCors();
@@ -207,6 +224,7 @@ app.MapPasswordReset();
 app.MapCarePublic();
 app.MapAdmin();
 app.MapOpenSlot();
+app.MapImages();
 if (app.Configuration.GetValue<bool>("Demo:EnableNaiveEndpoint")) app.MapDemoWebhookInbox();
 
 app.Run();

@@ -609,3 +609,16 @@ public class PasswordResetToken
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime ExpiresAt { get; set; }
 }
+
+/// <summary>
+/// İşletmenin yüklediği görsel (logo, kaynak fotoğrafı). Veritabanında tutulur: yedekleme betiği onu da kapsar,
+/// birden fazla sunucuda ortak disk gerekmez. Adresi /api/images/{Id}; Id tahmin edilemez (Guid).
+/// </summary>
+public class StoredImage
+{
+    public Guid Id { get; set; }
+    public int TenantId { get; set; }
+    public string ContentType { get; set; } = "";
+    public byte[] Data { get; set; } = [];
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}

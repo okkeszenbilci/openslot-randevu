@@ -3,6 +3,7 @@ import { api, tenantPath, qs } from './api.js';
 import { h, replace, field, errorBox, busy, openModal, toast, tabs, confirmButton, avatar } from './dom.js';
 import { copyButton } from './booking-modals.js';
 import { icon } from './icons.js';
+import { imagePicker } from './image-picker.js';
 import { fmtTime, timeToMin, dayIndex, DAY_NAMES, DAY_SHORT, today, addDays, parseLocal, fmtDate, toLocal } from './time.js';
 
 const view = { tab: 'resources', showPast: false };
@@ -178,16 +179,8 @@ function openResourceForm(ctx, resource, onSaved) {
   const buffer = h('input', { type: 'number', min: 0, max: 1440, step: 5, value: resource?.bufferMinutes ?? 0, disabled: ro });
   const sortOrder = h('input', { type: 'number', min: -1000, max: 1000, step: 1, value: resource?.sortOrder ?? 0, disabled: ro });
   const description = h('textarea', { rows: 2, maxlength: 1000, disabled: ro }, resource?.description ?? '');
-  const photoUrl = h('input', { type: 'url', maxlength: 500, placeholder: 'https://…/dr-ayse.jpg', value: resource?.photoUrl ?? '', disabled: ro });
-  const photoPreview = h('img', { class: 'resource-photo-preview', alt: 'Fotoğraf önizlemesi', hidden: true });
-  const showPreview = () => {
-    const v = photoUrl.value.trim();
-    photoPreview.hidden = !v.startsWith('https://');
-    if (!photoPreview.hidden) photoPreview.src = v;
-  };
-  photoPreview.addEventListener('error', () => { photoPreview.hidden = true; });
-  photoUrl.addEventListener('change', showPreview);
-  showPreview();
+  const photo = imagePicker({ value: resource?.photoUrl ?? '', disabled: ro, maxSide: 640, label: 'Fotoğraf',
+    hint: 'İsteğe bağlı. Widget\'ta kaynak seçilirken gösterilir (ör. doktor fotoğrafı).' });
   const active = h('input', { type: 'checkbox', checked: resource?.isActive ?? true, disabled: ro });
   const hours = workingHoursEditor(resource?.workingHours ?? defaultHours(), ro);
 
@@ -198,9 +191,7 @@ function openResourceForm(ctx, resource, onSaved) {
       field('Tampon (dk)', buffer, 'Her rezervasyondan sonra boşluk.'),
       field('Sıra', sortOrder, 'Küçük olan önce listelenir.')),
     field('Açıklama', description),
-    h('div', { class: 'photo-field' },
-      field('Fotoğraf adresi', photoUrl, 'İsteğe bağlı, https. Widget\'ta kaynak seçilirken gösterilir (ör. doktor fotoğrafı).'),
-      photoPreview),
+    photo.el,
     editing ? h('label', { class: 'check' }, active, 'Aktif (pasif kaynak yeni rezervasyon almaz)') : null,
     h('fieldset', { class: 'group' }, h('legend', {}, 'Haftalık çalışma saatleri'), hours.el),
     err.el);
@@ -228,7 +219,7 @@ function openResourceForm(ctx, resource, onSaved) {
       bufferMinutes: Number(buffer.value || 0),
       sortOrder: Number(sortOrder.value || 0),
       description: description.value.trim() || null,
-      photoUrl: photoUrl.value.trim() || null,
+      photoUrl: photo.value || null,
       isActive: active.checked,
       workingHours: wh.list
     };

@@ -52,7 +52,8 @@ Panel, işletmenin sektörüne göre giyinir: renk, desen, köşe dili ve amblem
     <td><img src="docs/gorseller/06-ciro.jpg" alt="Ciro raporu: toplam ciro, günlük grafik ve hizmete göre tablo"><br><b>Ciro</b>: gerçekleşen, beklenen ve kaybedilen ciro (yalnızca işletme sahibi)</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/gorseller/07-kaynaklar.jpg" alt="Kaynaklar: doktorlar ve odalar, çalışma saatleri"><br><b>Kaynaklar</b>: kişi, oda, saha ve ekipmanlar; çalışma saatleri ve kapalı dönemler</td>
+    <td><img src="docs/gorseller/07-kaynaklar.jpg" alt="Kaynaklar: doktorlar ve odalar, çalışma saatleri"><br><b>Kaynaklar</b>: kişi, oda, saha ve ekipmanlar; çalışma saatleri ve kapalı dönemler</td>
+    <td><img src="docs/gorseller/13-ayarlar.jpg" alt="Ayarlar: bölümlere ayrılmış işletme formu, logo yükleme ve işletme kartı önizlemesi"><br><b>Ayarlar</b>: logo yükleme ve müşterinin göreceği kartın canlı önizlemesi</td>
   </tr>
 </table>
 
@@ -233,7 +234,7 @@ saf HTML/CSS/JS modülleri):
   tüm işletme, tüm gün ya da saat aralığı; çakışan onaylı rezervasyonlar uyarı olarak gösterilir.
   **Resmi tatiller** (ÇAL-04) düğmesi seçilen yılın Türkiye resmi tatillerini (arifeler 13:00'ten itibaren yarım gün)
   işletme geneli kapalı dönem olarak tek seferde ekler; eklenmiş ve geçmiş olanlar işaretlenir.
-  Kaynağa isteğe bağlı fotoğraf adresi (https) verilebilir; widget'ta kaynak seçerken gösterilir (KAY-05).
+  Kaynağa isteğe bağlı fotoğraf yüklenebilir (bilgisayardan dosya ya da https adresi); widget'ta kaynak seçerken gösterilir (KAY-05).
   **Özel günler** (ÇAL-05): belirli bir tarihte farklı çalışma saati (ör. arife 09:00–13:00, cumartesi ek mesai;
   birden çok aralık olabilir). İşletme geneli özel saat kaynakların o günkü normal saatlerini **daraltır** (o gün
   çalışmayan kaynak kapalı kalır); kaynağa özel özel saat o günün saatlerinin **yerine geçer** (kapalı günü açabilir).
@@ -241,7 +242,10 @@ saf HTML/CSS/JS modülleri):
   gösterilir. Günü tamamen kapatmak için kapalı dönem kullanılır.
 - **Hizmetler:** süre, slot adımı, fiyat, açıklama, kaynak gereksinimleri (tür + miktar) ve rezervasyon
   kuralları (en az önceden, en fazla ileri, müşteri iptal süresi, onay gerektirir).
-- **Ayarlar:** işletme bilgileri (ad, saat dilimi, para birimi, ana renk, logo, iletişim), widget'tan aynı
+- **Ayarlar:** işletme bilgileri (ad, saat dilimi, para birimi, ana renk, logo, iletişim) ve müşterinin göreceği
+  işletme kartının canlı önizlemesi. Logo ve kaynak fotoğrafı bilgisayardan yüklenir: büyük görseller tarayıcıda
+  küçültülür, PNG / JPEG / WebP / GIF kabul edilir (en fazla 1 MB, tür dosya imzasından denetlenir, SVG reddedilir),
+  görseller veritabanında saklandığı için yedeklemeye dahildir. Widget'tan aynı
   telefonla günde en fazla kaç rezervasyon yapılabileceği (REZ-10; 0 = sınırsız, personel girişleri sınıra takılmaz), kullanıcılar ve
   roller (ekleme, rol/aktiflik, şifre sıfırlama / kilit açma), kendi şifresini değiştirme.
 - **Tasarım ve widget:** sektöre özel widget tasarımı (aşağıda), dile göre hazır gömme kodu (kopyala düğmesi),
@@ -665,7 +669,7 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET/POST | `/api/tenants` | 🛡 İşletmeleri listele (askı durumu dahil) / ekle. POST'ta isteğe bağlı `template`: `klinik`, `halisaha`, `berber`, `spor-salonu`, `dis`, `veteriner`, `danisman`, `diyetisyen`, `fizyoterapi`, `guzellik`, `spa`, `kort`, `dovme`, `foto`, `oto`, `egitim`, `ofis` |
 | DELETE | `/api/tenants/{id}?confirm={slug}` | 🛡 İşletmeyi tüm verisiyle kalıcı olarak sil. Önce askıya alınmış olmalı; `confirm` kısa adla aynı olmalı |
 | GET | `/api/tenants/templates` | 🛡 Sektör şablonları ve ne oluşturacakları |
-| GET/PUT | `/api/t/{slug}/settings` | 👤 GET, 🔑 PUT — İşletme ayarları: ad, saat dilimi (IANA), para birimi, ana renk, logo (https), iletişim, `notificationsEnabled`, `reminderHours` (0–168), `maxBookingsPerPhonePerDay` (0–50, 0 = sınırsız), `dataRetentionMonths` (0 veya 6–120), `theme` (widget tasarımı; gönderilmezse korunur) |
+| GET/PUT | `/api/t/{slug}/settings` | 👤 GET, 🔑 PUT — İşletme ayarları: ad, saat dilimi (IANA), para birimi, ana renk, logo (https adresi ya da yüklenmiş görselin `/api/images/{id}` yolu), iletişim, `notificationsEnabled`, `reminderHours` (0–168), `maxBookingsPerPhonePerDay` (0–50, 0 = sınırsız), `dataRetentionMonths` (0 veya 6–120), `theme` (widget tasarımı; gönderilmezse korunur) |
 | GET/POST | `/api/t/{slug}/resource-types` | 👤 GET, 🔑 POST — Kaynak türleri (GET kullanım sayılarını da döner) |
 | PUT/DELETE | `/api/t/{slug}/resource-types/{id}` | 🔑 Yeniden adlandır / sil (kaynak veya hizmet kullanıyorsa 409) |
 | GET/POST | `/api/t/{slug}/resources` | 👤 GET, 🔑 POST — Kaynaklar + çalışma saatleri |
@@ -675,6 +679,8 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | PUT | `/api/t/{slug}/services/{id}` | 🔑 Hizmeti düzenle / pasife al |
 | DELETE | `/api/t/{slug}/services/{id}` | 🔑 Hiç kullanılmamışsa sil, rezervasyon geçmişi varsa pasife al |
 | GET | `/api/widget-themes` | 🌐 Widget tasarımları: anahtar, ad, açıklama, önerilen renk |
+| POST | `/api/t/{slug}/images` | 🔑 Görsel yükleme (logo, kaynak fotoğrafı): gövde ham dosya (`Content-Type: image/png` vb.), en fazla 1 MB; PNG / JPEG / WebP / GIF, tür dosya imzasından belirlenir. Yanıt: `{ "url": "/api/images/{id}" }`. Hiçbir yerde kullanılmayan görseller 1 saat sonra silinir |
+| GET | `/api/images/{id}` | 🌐 Yüklenmiş görsel; değişmez olduğu için uzun süreli önbelleklenir |
 | GET | `/api/t/{slug}/widget` | 🌐 Widget yapılandırması: işletme adı, renk, tasarım (`theme`), logo, iletişim, KVKK metni ve sürümü, `emailNotifications` (e-posta alanı gösterilsin mi), hizmetler ve seçilebilir kaynaklar |
 | GET | `/api/t/{slug}/services/{id}/availability?date=2026-12-08` | 🌐 Boş saatler (`resourceId` ile belirli bir kaynak için) |
 | GET | `/api/t/{slug}/services/{id}/available-days?from=…&to=…` | 🌐 Boş saati olan günler (en fazla 62 gün; `resourceId` isteğe bağlı) |

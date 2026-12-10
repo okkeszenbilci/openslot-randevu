@@ -1928,3 +1928,17 @@ tr.is-warning td { background: #fff7e0; }
   .filter-toggle[aria-expanded="true"] { border-color: var(--primary); }
   .filters:not(.is-open) { display: none; }
 }
+
+/* ---- Görsel seçici (logo, kaynak fotoğrafı) */
+.picker-row { display: flex; gap: .85rem; align-items: center; }
+.picker-thumb {
+  flex: none; width: 64px; height: 64px; display: grid; place-items: center; overflow: hidden;
+  border-radius: var(--radius); border: 1px dashed var(--border-strong); background: var(--surface-2); color: var(--muted);
+}
+.picker-thumb img { display: none; max-width: 100%; max-height: 100%; object-fit: contain; }
+.picker-thumb.has-image { border-style: solid; background: #fff; }
+.picker-thumb.has-image img { display: block; }
+.picker-thumb.has-image .picker-empty { display: none; }
+.picker-empty { width: 24px; height: 24px; }
+.picker-body { flex: 1; min-width: 0; display: grid; gap: .45rem; }
+.picker-actions { display: flex; gap: .4rem; flex-wrap: wrap; }

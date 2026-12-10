@@ -1027,6 +1027,13 @@ input[type=text]:hover, input[type=tel]:hover, input[type=email]:hover, textarea
 
     get t() { return T[(this.getAttribute('lang') || 'tr').toLowerCase().startsWith('en') ? 'en' : 'tr']; }
     get slug() { return (this.getAttribute('tenant') || '').trim(); }
+    /** Panelden yüklenen görsel ("/api/images/…") API sunucusundan, diğerleri yalnızca https ise yüklenir. */
+    imageUrl(u) {
+      if (!u) return null;
+      if (/^\/api\/images\/[0-9a-f-]{36}$/i.test(u)) return this.apiBase + u;
+      return /^https:\/\//i.test(u) ? u : null;
+    }
+
     get apiBase() { return (this.getAttribute('api') || this.dataset.api || SCRIPT_ORIGIN).replace(/\/+$/, ''); }
 
     async api(path, { method = 'GET', body } = {}) {
@@ -1131,10 +1138,11 @@ input[type=text]:hover, input[type=tel]:hover, input[type=email]:hover, textarea
       const s = this.state;
       const t = this.t;
       const cfg = this.cfg;
-      const hasLogo = cfg?.logoUrl && /^https:\/\//i.test(cfg.logoUrl);
+      const logoSrc = this.imageUrl(cfg?.logoUrl);
+      const hasLogo = !!logoSrc;
       const bizName = cfg?.name ?? 'OpenSlot';
       const head = h('div', { class: 'head' },
-        hasLogo ? h('img', { class: 'logo', src: cfg.logoUrl, alt: '' })
+        hasLogo ? h('img', { class: 'logo', src: logoSrc, alt: '' })
           : h('span', { class: 'mono', 'aria-hidden': 'true' }, initials(bizName)),
         h('span', { class: 'head-text' }, h('span', { class: 'biz' }, bizName), h('span', { class: 'head-sub' }, t.onlineBooking)),
         this.stepLabel());
@@ -1250,7 +1258,7 @@ input[type=text]:hover, input[type=tel]:hover, input[type=email]:hover, textarea
           class: 'card has-photo has-chev', type: 'button', 'aria-pressed': String(this.state.resourceId === r.id), onClick: () => pick(r.id)
         },
           // KAY-05: fotoğraf süs amaçlıdır (ad zaten yazılı): alt boş. Yoksa ya da yüklenemezse baş harfler gösterilir.
-          r.photoUrl ? h('img', { class: 'photo', src: r.photoUrl, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer',
+          this.imageUrl(r.photoUrl) ? h('img', { class: 'photo', src: this.imageUrl(r.photoUrl), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer',
             onError: e => { e.target.replaceWith(h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials(r.name))); } })
             : h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials(r.name)),
           h('span', { class: 'card-text' }, h('strong', {}, r.name), r.description ? h('span', { class: 'desc' }, r.description) : null),
