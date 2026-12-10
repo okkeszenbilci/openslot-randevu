@@ -1,5 +1,8 @@
 # OpenSlot
 
+[![CI](https://github.com/okkeszenbilci/openslot-randevu/actions/workflows/ci.yml/badge.svg)](https://github.com/okkeszenbilci/openslot-randevu/actions/workflows/ci.yml)
+[![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-blue.svg)](LICENSE)
+
 **Açık kaynak, kural tabanlı kaynak rezervasyon motoru.**
 
 Hastane, halı saha, spor salonu, stüdyo, araç kiralama... Hepsi aynı problemi çözer:
@@ -52,6 +55,8 @@ Kendin dene: `dotnet run --project tests/OpenSlot.LoadTest`
 ### Docker ile (önerilen)
 
 ```bash
+git clone https://github.com/okkeszenbilci/openslot-randevu.git
+cd openslot-randevu
 docker compose up --build
 ```
 
