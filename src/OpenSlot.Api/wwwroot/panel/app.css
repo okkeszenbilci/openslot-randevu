@@ -1888,3 +1888,43 @@ tr.is-warning td { background: #fff7e0; }
 .table td:has(> .hours) { min-width: 15rem; }
 .service-name { min-width: 12rem; }
 @media (max-width: 600px) { .page-sub, .page-emblem { display: none; } .page-head.page-banner { gap: .8rem; } }
+
+/* ---- Ayarlar → İşletme: bölümlü form ve canlı işletme kartı önizlemesi */
+.biz-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.25rem; align-items: start; }
+.biz-form { margin: 0; }
+.form-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.6rem; }
+.form-section { min-width: 0; padding: 1rem 1.1rem .2rem; border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in srgb, var(--primary) 2%, var(--surface)); }
+.form-section-title { display: flex; align-items: center; gap: .5rem; margin: 0 0 .9rem; font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--primary-dark); }
+.form-section-title .icon { width: 16px; height: 16px; }
+.form-actions { display: flex; justify-content: flex-end; padding-top: 1rem; margin-top: .4rem; border-top: 1px solid var(--border); }
+.biz-preview { position: sticky; top: 1rem; margin: 0; }
+.biz-card {
+  --biz: var(--primary); padding: 1.1rem; border-radius: var(--radius-lg); background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--biz) 25%, var(--border)); box-shadow: inset 0 4px 0 var(--biz), var(--shadow-xs);
+}
+.biz-card-top { display: flex; align-items: center; gap: .75rem; margin-bottom: .9rem; }
+.biz-card-logo { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: min(var(--emblem-radius), 14px); overflow: hidden; background: color-mix(in srgb, var(--biz) 10%, #fff); }
+.biz-card-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.biz-card-logo .ava { --ava: var(--biz); width: 48px; height: 48px; font-size: .95rem; }
+.biz-card-name { font-size: 1.05rem; line-height: 1.25; overflow-wrap: anywhere; }
+.biz-card-contact { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .45rem; font-size: .85rem; color: var(--text-2); }
+.biz-card-contact li { display: flex; gap: .5rem; align-items: flex-start; overflow-wrap: anywhere; }
+.biz-card-contact .icon { flex: none; width: 15px; height: 15px; margin-top: .15rem; color: var(--biz); }
+.biz-card-btn { display: block; text-align: center; padding: .6rem; border-radius: var(--radius); background: var(--biz); color: #fff; font-weight: 700; font-size: .9rem; }
+.biz-slug { display: flex; align-items: center; gap: .4rem; margin: .9rem 0 0; font-size: .82rem; color: var(--muted); }
+.biz-slug .icon { width: 14px; height: 14px; }
+@media (max-width: 1200px) { .form-sections { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) { .biz-layout { grid-template-columns: 1fr; } .biz-preview { position: static; } }
+
+/* ---- Rezervasyonlar: dar ekranda katlanır filtre */
+.filter-toggle { display: none; }
+@media (max-width: 720px) {
+  .filter-toggle {
+    display: flex; width: 100%; align-items: center; gap: .55rem; margin-bottom: .75rem; padding: .7rem .95rem;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-xs); font-weight: 650;
+  }
+  .filter-toggle .icon { width: 17px; height: 17px; color: var(--primary); }
+  .filter-count { margin-left: auto; font-size: .8rem; font-weight: 600; color: var(--muted); }
+  .filter-toggle[aria-expanded="true"] { border-color: var(--primary); }
+  .filters:not(.is-open) { display: none; }
+}

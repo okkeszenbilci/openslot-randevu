@@ -5,6 +5,7 @@ import { api, tenantPath, qs, download } from './api.js';
 import { h, replace, css, toast } from './dom.js';
 import { today, addDays, fmtDate, fmtDateTime, DAY_SHORT, DAY_NAMES, pad } from './time.js';
 import { stars } from './booking-modals.js';
+import { icon } from './icons.js';
 
 const pct = new Intl.NumberFormat('tr-TR', { style: 'percent', maximumFractionDigits: 0 });
 const num = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
@@ -99,20 +100,21 @@ export async function renderReports(main, ctx) {
 
 function render(occ, act, reviews, revenue) {
   const t = act.totals;
-  const tile = (label, value, sub, cls = '') => h('div', { class: `stat ${cls}` }, h('strong', {}, value), h('span', {}, label),
-    sub ? h('small', {}, sub) : null);
+  const tile = (label, value, sub, cls = '', ico = null) => h('div', { class: `stat ${cls}` },
+    ico ? h('span', { class: 'stat-icon', 'aria-hidden': 'true' }, icon(ico)) : null,
+    h('strong', {}, value), h('span', {}, label), sub ? h('small', {}, sub) : null);
 
   const kpis = h('div', { class: 'stats' },
-    tile('Rezervasyon', String(t.total), t.confirmed ? `${t.confirmed} onaylı bekliyor` : null),
+    tile('Rezervasyon', String(t.total), t.confirmed ? `${t.confirmed} onaylı bekliyor` : null, 'stat-info', 'calendar'),
     occ.types.map(x => {
       // Kapasiteli kaynakta süre birim ile çarpılır (20 çift krampon × 1 saat = 20 birim-saat).
       const unit = occ.resources.some(r => r.typeId === x.id && r.capacity > 1) ? 'birim-saat' : 'saat';
-      return tile(`${x.name} doluluğu`, fmtPct(x.rate), `${hours(x.bookedMinutes)} / ${hours(x.availableMinutes)} ${unit}`);
+      return tile(`${x.name} doluluğu`, fmtPct(x.rate), `${hours(x.bookedMinutes)} / ${hours(x.availableMinutes)} ${unit}`, '', 'gauge');
     }),
-    tile('İptal oranı', fmtPct(t.cancelRate), `${t.cancelled} iptal`),
-    tile('Gelmeme oranı', fmtPct(t.noShowRate), `${t.noShow} / ${t.completed + t.noShow} sonuçlanan`, t.noShowRate > 0.1 ? 'stat-warn' : ''),
-    tile('Müşteri puanı', reviews.average != null ? `${avg.format(reviews.average)} ★` : '—',
-      reviews.count ? `${reviews.count} değerlendirme` : 'Henüz değerlendirme yok'));
+    tile('İptal oranı', fmtPct(t.cancelRate), `${t.cancelled} iptal`, '', 'ban'),
+    tile('Gelmeme oranı', fmtPct(t.noShowRate), `${t.noShow} / ${t.completed + t.noShow} sonuçlanan`, t.noShowRate > 0.1 ? 'stat-warn' : '', 'userx'),
+    tile('Müşteri puanı', reviews.average != null ? avg.format(reviews.average) : '—',
+      reviews.count ? `${reviews.count} değerlendirme` : 'Henüz değerlendirme yok', '', 'star'));
 
   return [
     kpis,
@@ -143,15 +145,16 @@ function revenueSection(r) {
     ? (r.previousTotal === 0 && t.total > 0 ? 'Önceki dönemde ciro yok' : null)
     : h('span', { class: r.change >= 0 ? 'trend-up' : 'trend-down' },
         `${r.change >= 0 ? '▲' : '▼'} ${pct.format(Math.abs(r.change))} önceki döneme göre`);
-  const tile = (label, value, sub, cls = '') => h('div', { class: `stat ${cls}` }, h('strong', {}, value), h('span', {}, label),
-    sub ? h('small', {}, sub) : null);
+  const tile = (label, value, sub, cls = '', ico = null) => h('div', { class: `stat ${cls}` },
+    ico ? h('span', { class: 'stat-icon', 'aria-hidden': 'true' }, icon(ico)) : null,
+    h('strong', {}, value), h('span', {}, label), sub ? h('small', {}, sub) : null);
 
   const tiles = h('div', { class: 'stats revenue-stats' },
-    tile('Toplam ciro', money(t.total), change, 'stat-info'),
-    tile('Gerçekleşen randevular', money(t.realized), `${t.completedPaid} randevu${t.averageTicket != null ? ` · ort. ${money(t.averageTicket)}` : ''}`),
-    tile('Paket satışı', money(t.packageSales), t.packagesSold ? `${t.packagesSold} paket · ${t.packageSessionsUsed} seans kullanıldı` : `${t.packageSessionsUsed} seans kullanıldı`),
-    tile('Beklenen', money(t.expected), 'Onaylı, henüz sonuçlanmamış'),
-    tile('Gelmeme kaybı', money(t.noShowLoss), t.cancelledValue ? `İptal edilen: ${money(t.cancelledValue)}` : null, t.noShowLoss > 0 ? 'stat-warn' : ''));
+    tile('Toplam ciro', money(t.total), change, 'stat-info', 'wallet'),
+    tile('Gerçekleşen randevular', money(t.realized), `${t.completedPaid} randevu${t.averageTicket != null ? ` · ort. ${money(t.averageTicket)}` : ''}`, 'stat-ok', 'check'),
+    tile('Paket satışı', money(t.packageSales), t.packagesSold ? `${t.packagesSold} paket · ${t.packageSessionsUsed} seans kullanıldı` : `${t.packageSessionsUsed} seans kullanıldı`, '', 'package'),
+    tile('Beklenen', money(t.expected), 'Onaylı, henüz sonuçlanmamış', '', 'hourglass'),
+    tile('Gelmeme kaybı', money(t.noShowLoss), t.cancelledValue ? `İptal edilen: ${money(t.cancelledValue)}` : null, t.noShowLoss > 0 ? 'stat-warn' : '', 'userx'));
 
   const notes = [
     'Ciro, “Geldi” işaretlenen randevuların rezervasyon anındaki fiyatıdır. Paketten kullanılan seanslar ciroya ayrıca girmez; paketin fiyatı satıldığı gün sayılır.',

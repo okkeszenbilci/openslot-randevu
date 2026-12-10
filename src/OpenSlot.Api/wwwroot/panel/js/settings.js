@@ -1,6 +1,7 @@
 // Ayarlar: işletme bilgileri (İŞL-03), kullanıcılar ve roller (PAN-07), entegrasyon (ENT-01/02), kendi şifresini değiştirme.
 import { api, tenantPath } from './api.js';
-import { h, replace, field, errorBox, busy, openModal, toast, tabs } from './dom.js';
+import { h, replace, field, errorBox, busy, openModal, toast, tabs, css, avatar } from './dom.js';
+import { icon } from './icons.js';
 import { renderWidget } from './widget-settings.js';
 import { renderNotifications } from './notifications.js';
 import { renderIntegrations } from './integrations.js';
@@ -72,7 +73,7 @@ function renderBusiness(body, ctx) {
   const dailyLimit = h('input', { type: 'number', min: 0, max: 50, step: 1, value: s.maxBookingsPerPhonePerDay ?? 0, disabled: ro });
 
   const save = ro ? null : h('button', { class: 'btn btn-primary', type: 'submit' }, 'Kaydet');
-  body.append(h('form', { class: 'card card-narrow', novalidate: true, onSubmit: e => {
+  const form = h('form', { class: 'card biz-form', novalidate: true, onSubmit: e => {
     e.preventDefault();
     err.hide();
     const dto = {
@@ -103,22 +104,62 @@ function renderBusiness(body, ctx) {
   } },
     h('h2', {}, 'İşletme bilgileri'),
     ro ? h('p', { class: 'hint' }, 'Ayarları yalnızca işletme sahibi değiştirebilir.') : null,
-    field('İşletme adı', name),
-    h('div', { class: 'field-row' },
-      field('Saat dilimi', timeZone, 'Rezervasyon saatleri ve "şu an" bu dilime göre hesaplanır.'),
-      field('Para birimi', currency, 'ISO kodu: TRY, EUR, USD…')),
-    tzList, curList,
-    h('div', { class: 'field' }, h('label', { for: colorText.id || (colorText.id = 'primary-color') }, 'Ana renk'),
-      h('div', { class: 'color-row' }, colorPick, colorText),
-      h('small', { class: 'hint' }, 'Rezervasyon widget\'ında kullanılır.')),
-    h('div', { class: 'field' }, field('Logo adresi', logoUrl, 'https:// ile başlayan bir görsel adresi.'), preview),
-    h('div', { class: 'field-row' }, field('Telefon', phone), field('E-posta', email)),
-    field('Adres', address),
-    field('Aynı telefonla günlük en fazla rezervasyon', dailyLimit,
-      'Widget\'tan kötüye kullanıma karşı (ör. 2). 0 = sınırsız. Panelden eklenen rezervasyonlara uygulanmaz.'),
+    h('div', { class: 'form-sections' },
+      h('section', { class: 'form-section' },
+        h('h3', { class: 'form-section-title' }, icon('building'), 'Kimlik ve görünüm'),
+        field('İşletme adı', name),
+        h('div', { class: 'field' }, h('label', { for: colorText.id || (colorText.id = 'primary-color') }, 'Ana renk'),
+          h('div', { class: 'color-row' }, colorPick, colorText),
+          h('small', { class: 'hint' }, 'Rezervasyon widget\'ında kullanılır.')),
+        h('div', { class: 'field' }, field('Logo adresi', logoUrl, 'https:// ile başlayan bir görsel adresi.'), preview)),
+      h('section', { class: 'form-section' },
+        h('h3', { class: 'form-section-title' }, icon('phone'), 'İletişim'),
+        field('Telefon', phone), field('E-posta', email),
+        field('Adres', address)),
+      h('section', { class: 'form-section' },
+        h('h3', { class: 'form-section-title' }, icon('clock'), 'Bölge'),
+        h('div', { class: 'field-row' },
+          field('Saat dilimi', timeZone, 'Rezervasyon saatleri ve "şu an" bu dilime göre hesaplanır.'),
+          field('Para birimi', currency, 'ISO kodu: TRY, EUR, USD…')),
+        tzList, curList),
+      h('section', { class: 'form-section' },
+        h('h3', { class: 'form-section-title' }, icon('shield'), 'Rezervasyon kuralı'),
+        field('Aynı telefonla günlük en fazla rezervasyon', dailyLimit,
+          'Widget\'tan kötüye kullanıma karşı (ör. 2). 0 = sınırsız. Panelden eklenen rezervasyonlara uygulanmaz.'))),
     h('p', { class: 'hint' }, `Kısa ad (adres): /${s.slug} — değiştirilemez.`),
     err.el,
-    save));
+    save ? h('div', { class: 'form-actions' }, save) : null);
+
+  // Canlı önizleme: müşterinin widget'ta ve bildirimlerde gördüğü işletme kartı.
+  const pvLogo = h('div', { class: 'biz-card-logo' });
+  const pvName = h('strong', { class: 'biz-card-name' });
+  const pvContact = h('ul', { class: 'biz-card-contact' });
+  const pvButton = h('span', { class: 'biz-card-btn' }, 'Randevu al');
+  const card = h('div', { class: 'biz-card' }, h('div', { class: 'biz-card-top' }, pvLogo, pvName), pvContact, pvButton);
+  const refresh = () => {
+    const color = /^#[0-9a-f]{6}$/i.test(colorText.value) ? colorText.value : s.primaryColor;
+    css(card, { '--biz': color });
+    const logo = logoUrl.value.trim();
+    if (/^https:\/\/\S+$/i.test(logo)) {
+      const img = h('img', { alt: '' });
+      img.addEventListener('error', () => replace(pvLogo, avatar(name.value || s.name)));
+      img.src = logo;
+      replace(pvLogo, img);
+    } else replace(pvLogo, avatar(name.value || s.name));
+    pvName.textContent = name.value.trim() || 'İşletme adı';
+    const rows = [['phone', phone.value.trim()], ['mail', email.value.trim()], ['pin', address.value.trim()]].filter(([, v]) => v);
+    replace(pvContact, rows.length ? rows.map(([i, v]) => h('li', {}, icon(i), h('span', {}, v)))
+      : h('li', { class: 'muted' }, 'İletişim bilgisi eklenmedi'));
+  };
+  for (const el of [name, colorPick, colorText, logoUrl, phone, email, address]) el.addEventListener('input', refresh);
+  refresh();
+
+  body.append(h('div', { class: 'biz-layout' }, form,
+    h('aside', { class: 'card biz-preview' },
+      h('h2', {}, 'Önizleme'),
+      h('p', { class: 'hint' }, 'Müşterinin rezervasyon ekranında gördüğü işletme kartı.'),
+      card,
+      h('p', { class: 'biz-slug' }, icon('arrow'), h('span', {}, `/${s.slug}`)))));
 
   if (ctx.session.user.role === 'PlatformAdmin') body.append(platformCard(ctx));
 }
@@ -178,9 +219,10 @@ async function renderUsers(body, ctx) {
           const locked = u.lockoutUntil && new Date(u.lockoutUntil.endsWith('Z') ? u.lockoutUntil : `${u.lockoutUntil}Z`) > now;
           const self = u.id === ctx.session.user.id;
           return h('tr', { class: u.isActive ? '' : 'is-inactive' },
-            h('td', {}, h('strong', {}, u.name), self ? h('span', { class: 'sub' }, 'Siz') : null),
+            h('td', {}, h('div', { class: 'person' }, avatar(u.name),
+              h('div', {}, h('strong', {}, u.name), self ? h('span', { class: 'sub' }, 'Siz') : null))),
             h('td', {}, u.email),
-            h('td', {}, roleLabel(u.role)),
+            h('td', {}, h('span', { class: 'tag' }, roleLabel(u.role))),
             h('td', {}, locked ? h('span', { class: 'chip chip-locked' }, 'Kilitli')
               : h('span', { class: `chip ${u.isActive ? 'chip-active' : 'chip-inactive'}` }, u.isActive ? 'Aktif' : 'Pasif')),
             h('td', { class: 'nowrap' }, u.lastLoginAt ? fmtUtc(u.lastLoginAt) : h('span', { class: 'muted' }, 'Hiç')),

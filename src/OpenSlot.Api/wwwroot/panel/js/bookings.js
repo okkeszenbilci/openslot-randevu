@@ -3,6 +3,7 @@ import { api, tenantPath, qs } from './api.js';
 import { h, field, replace, openModal, toast, busy, confirmButton, avatar } from './dom.js';
 import { parseLocal, fmtTime, fmtDate, addDays, today } from './time.js';
 import { openBookingDetail, openCreateBooking, statusChip, STATUS } from './booking-modals.js';
+import { icon } from './icons.js';
 
 const LIMIT = 500;
 const filters = { from: null, to: null, serviceId: '', resourceId: '', status: '', q: '' };
@@ -50,15 +51,31 @@ export async function renderBookings(main, ctx) {
         renderBookings(main, ctx);
       } }, 'Temizle')));
 
+  // Dar ekranda filtre formu katlanır; düğme etkin süzgeçleri özetler.
+  const filterCount = h('span', { class: 'filter-count' });
+  const filterToggle = h('button', { type: 'button', class: 'btn btn-ghost filter-toggle', 'aria-expanded': 'false', onClick: () => {
+    const open = form.classList.toggle('is-open');
+    filterToggle.setAttribute('aria-expanded', String(open));
+  } }, icon('filter'), h('span', {}, 'Filtreler'), filterCount);
+  const syncToggle = () => {
+    const n = [filters.serviceId, filters.resourceId, filters.status, filters.q].filter(Boolean).length;
+    filterCount.textContent = `${fmtDate(filters.from, { weekday: false, year: false })} – ${fmtDate(filters.to, { weekday: false, year: false })}${n ? ` · ${n} süzgeç` : ''}`;
+  };
+  form.addEventListener('submit', () => {
+    form.classList.remove('is-open');
+    filterToggle.setAttribute('aria-expanded', 'false');
+  });
+
   main.append(
     h('div', { class: 'page-head' },
       h('h1', {}, 'Rezervasyonlar'),
       h('div', { class: 'toolbar' },
         h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => openWaitlist() }, 'Bekleme listesi'),
         h('button', { type: 'button', class: 'btn btn-primary', onClick: () => openCreateBooking(ctx, { date: filters.from }, load) }, '+ Yeni rezervasyon'))),
-    form, summary, tableBox);
+    filterToggle, form, summary, tableBox);
 
   async function load() {
+    syncToggle();
     tableBox.setAttribute('aria-busy', 'true');
     summary.textContent = 'Yükleniyor…';
     try {
