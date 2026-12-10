@@ -1723,3 +1723,10 @@ tr.is-warning td { background: #fff7e0; }
 .revenue .section-title { margin-top: .25rem; }
 .trend-up { color: #15803d; font-weight: 700; }
 .trend-down { color: #b91c1c; font-weight: 700; }
+
+/* Müşteri listesi: isim kartı açar (koyu yazı, üzerine gelince altı çizili). */
+.customer-name { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--text); cursor: pointer;
+  text-align: left; text-decoration: none; }
+.customer-name:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+/* Satır içi formda açıklama, alanların altında tüm satırı kaplar (alanların hizasını bozmaz). */
+.inline-form .inline-form-hint { flex-basis: 100%; margin-top: -.2rem; }

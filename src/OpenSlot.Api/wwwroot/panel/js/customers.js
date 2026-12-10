@@ -64,7 +64,9 @@ export async function renderCustomers(main, ctx) {
       h('thead', {}, h('tr', {}, ['Müşteri', 'Telefon', 'Rezervasyon', 'Geldi', 'Gelmedi', 'İptal', 'Son ziyaret', 'Sıradaki', '']
         .map(t => h('th', { scope: 'col' }, t)))),
       h('tbody', {}, items.map(c => h('tr', { class: c.anonymized ? 'is-inactive' : '' },
-        h('td', {}, h('strong', {}, c.name),
+        // İsim de kartı açar (Kart düğmesiyle aynı); klavyeyle de kullanılabilsin diye düğme.
+        h('td', {}, h('button', { class: 'customer-name', type: 'button', title: 'Müşteri kartını aç',
+          onClick: () => openCustomerCard(ctx, c.id, load) }, c.name),
           c.blocked ? h('span', { class: 'chip chip-blocked', title: 'Widget\'tan rezervasyon yapamaz' }, 'Engelli') : null,
           c.packageLeft != null ? h('span', { class: `chip chip-package${c.packageLeft <= 1 ? ' is-low' : ''}`,
             title: 'Geçerli seans paketlerinde kalan hak' }, `Paket: ${c.packageLeft} seans`) : null,
@@ -120,7 +122,8 @@ export async function openCustomerCard(ctx, id, onChanged) {
   let editForm = null;
   if (!c.anonymized) {
     const name = h('input', { type: 'text', required: true, maxlength: 200, value: c.name });
-    const email = h('input', { type: 'email', maxlength: 256, value: c.email ?? '', placeholder: 'ornek@posta.com' });
+    const email = h('input', { type: 'email', maxlength: 256, value: c.email ?? '', placeholder: 'ornek@posta.com',
+      'aria-describedby': `customer-email-hint-${id}` });
     const save = h('button', { class: 'btn btn-ghost btn-sm', type: 'submit' }, 'Kaydet');
     editForm = h('form', { class: 'inline-form', novalidate: true, onSubmit: e => {
       e.preventDefault();
@@ -132,7 +135,9 @@ export async function openCustomerCard(ctx, id, onChanged) {
           reopen();
         } catch (ex) { err.show(ex.message); }
       });
-    } }, field('Ad', name), field('E-posta', email, 'Onay ve hatırlatma e-postaları bu adrese gider.'), save);
+    } }, field('Ad', name), field('E-posta', email), save,
+      // Açıklama satırın altında: alanın içinde olsaydı E-posta kutusunu yukarı iter, Ad ile hizası bozulurdu.
+      h('small', { class: 'hint inline-form-hint', id: `customer-email-hint-${id}` }, 'Onay ve hatırlatma e-postaları bu adrese gider.'));
   }
 
   // MÜŞ-03: personel içi not (müşteri görmez).
