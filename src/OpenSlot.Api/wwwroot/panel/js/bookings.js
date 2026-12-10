@@ -1,6 +1,6 @@
 // PAN-05: tarih, hizmet, kaynak, durum ve müşteriye göre filtrelenebilir rezervasyon listesi.
 import { api, tenantPath, qs } from './api.js';
-import { h, field, replace, openModal, toast, busy, confirmButton } from './dom.js';
+import { h, field, replace, openModal, toast, busy, confirmButton, avatar } from './dom.js';
 import { parseLocal, fmtTime, fmtDate, addDays, today } from './time.js';
 import { openBookingDetail, openCreateBooking, statusChip, STATUS } from './booking-modals.js';
 
@@ -32,7 +32,7 @@ export async function renderBookings(main, ctx) {
   status.value = filters.status;
   const q = h('input', { type: 'search', placeholder: 'Ad veya telefon', value: filters.q, maxlength: 100 });
 
-  const summary = h('p', { class: 'muted', 'aria-live': 'polite' });
+  const summary = h('div', { class: 'summary-bar', 'aria-live': 'polite' });
   const tableBox = h('div', { class: 'table-wrap', 'aria-busy': 'true' });
 
   const form = h('form', { class: 'filters', onSubmit: e => {
@@ -64,9 +64,7 @@ export async function renderBookings(main, ctx) {
     try {
       const { data, headers } = await api(tenantPath(`/bookings${qs({ ...filters, limit: LIMIT })}`), { raw: true });
       const truncated = headers.get('X-Truncated') === 'true';
-      summary.textContent = data.length
-        ? `${data.length} rezervasyon${truncated ? ` (ilk ${LIMIT} gösteriliyor; aralığı daraltın)` : ''}`
-        : '';
+      replace(summary, data.length ? summaryBar(data, truncated) : null);
       tableBox.replaceChildren(data.length ? table(data) : h('p', { class: 'empty' }, 'Bu filtrelere uyan rezervasyon yok.'));
     } catch (ex) {
       summary.textContent = '';
@@ -76,6 +74,21 @@ export async function renderBookings(main, ctx) {
     }
   }
 
+  // Durumlara göre sayılar; birine tıklamak listeyi o duruma süzer (tekrar tıklamak süzgeci kaldırır).
+  function summaryBar(rows, truncated) {
+    const counts = {};
+    for (const b of rows) counts[b.status] = (counts[b.status] ?? 0) + 1;
+    return [
+      h('strong', { class: 'summary-total' }, `${rows.length} rezervasyon`),
+      truncated ? h('span', { class: 'muted' }, `(ilk ${LIMIT} gösteriliyor; aralığı daraltın)`) : null,
+      Object.entries(STATUS).filter(([k]) => counts[k]).map(([k, v]) => h('button', {
+        type: 'button', class: `chip summary-chip ${v.cls}`, 'aria-pressed': String(filters.status === k),
+        title: filters.status === k ? 'Süzgeci kaldır' : `Yalnızca "${v.label}"`,
+        onClick: () => { filters.status = filters.status === k ? '' : k; status.value = filters.status; load(); }
+      }, `${v.label} · ${counts[k]}`))
+    ];
+  }
+
   function table(rows) {
     return h('table', { class: 'table' },
       h('thead', {}, h('tr', {}, ['Tarih', 'Saat', 'Hizmet', 'Kaynaklar', 'Müşteri', 'Telefon', 'Durum', ''].map(t => h('th', { scope: 'col' }, t)))),
@@ -83,11 +96,11 @@ export async function renderBookings(main, ctx) {
         const s = parseLocal(b.start), e = parseLocal(b.end);
         const open = () => openBookingDetail(b, load, ctx);
         return h('tr', { class: b.status === 'Cancelled' ? 'is-cancelled' : '' },
-          h('td', {}, fmtDate(s.date, { year: false })),
-          h('td', { class: 'nowrap' }, `${fmtTime(s.min)}–${fmtTime(e.min)}`),
-          h('td', {}, b.serviceName),
-          h('td', {}, b.resources.map(r => r.resourceName).join(', ')),
-          h('td', {}, b.customerName),
+          h('td', {}, dateBadge(s.date)),
+          h('td', { class: 'nowrap' }, h('span', { class: 'time-pill' }, `${fmtTime(s.min)}–${fmtTime(e.min)}`)),
+          h('td', {}, h('strong', { class: 'cell-strong' }, b.serviceName)),
+          h('td', {}, b.resources.map(r => h('span', { class: 'tag' }, r.resourceName))),
+          h('td', {}, h('span', { class: 'person' }, avatar(b.customerName), h('span', {}, b.customerName))),
           h('td', { class: 'nowrap' }, b.customerPhone),
           h('td', {}, statusChip(b.status)),
           h('td', {}, h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: open,
@@ -96,6 +109,15 @@ export async function renderBookings(main, ctx) {
   }
 
   await load();
+}
+
+/** 2026-12-10 → [10 | Ara · Per] */
+function dateBadge(date) {
+  const d = new Date(`${date}T12:00:00`);
+  const month = d.toLocaleDateString('tr-TR', { month: 'short' });
+  const weekday = d.toLocaleDateString('tr-TR', { weekday: 'short' });
+  return h('span', { class: `date-badge${date === today() ? ' is-today' : ''}`, title: fmtDate(date) },
+    h('strong', {}, String(d.getDate())), h('span', {}, h('small', {}, month), h('small', {}, weekday)));
 }
 
 // REZ-11: dolu günler için bekleme listesi. Yer açılınca (iptal, ret, saat değişikliği) bekleyenlere bir kez mesaj gider.

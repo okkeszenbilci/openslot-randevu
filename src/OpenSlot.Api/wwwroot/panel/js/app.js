@@ -19,13 +19,20 @@ const ROLE_LABELS = { PlatformAdmin: 'Platform yöneticisi', Owner: 'İşletme s
 
 const ROUTES = {
   bugun: { title: 'Bugün', icon: 'home', group: 'Günlük', render: renderToday },
-  takvim: { title: 'Takvim', icon: 'calendar', group: 'Günlük', render: renderCalendar },
-  rezervasyonlar: { title: 'Rezervasyonlar', icon: 'list', group: 'Günlük', render: renderBookings },
-  musteriler: { title: 'Müşteriler', icon: 'users', group: 'Günlük', render: renderCustomers },
-  raporlar: { title: 'Raporlar', icon: 'chart', group: 'İşletme', render: renderReports },
-  kaynaklar: { title: 'Kaynaklar', icon: 'layers', group: 'İşletme', render: renderResources },
-  hizmetler: { title: 'Hizmetler', icon: 'tag', group: 'İşletme', render: renderServices },
-  ayarlar: { title: 'Ayarlar', icon: 'settings', group: 'İşletme', render: renderSettings }
+  takvim: { title: 'Takvim', icon: 'calendar', group: 'Günlük', render: renderCalendar,
+    sub: 'Kaynak kaynak gün ve hafta görünümü. Boş bir alana tıklayarak randevu ekleyin.' },
+  rezervasyonlar: { title: 'Rezervasyonlar', icon: 'list', group: 'Günlük', render: renderBookings,
+    sub: 'Tüm randevular; tarihe, hizmete, kaynağa ve duruma göre süzün.' },
+  musteriler: { title: 'Müşteriler', icon: 'users', group: 'Günlük', render: renderCustomers,
+    sub: 'Müşteri geçmişi, notlar, seans paketleri ve gelme alışkanlıkları.' },
+  raporlar: { title: 'Raporlar', icon: 'chart', group: 'İşletme', render: renderReports,
+    sub: 'Doluluk, gelmeme ve ciro; seçtiğiniz tarih aralığı için.' },
+  kaynaklar: { title: 'Kaynaklar', icon: 'layers', group: 'İşletme', render: renderResources,
+    sub: 'Randevuya atanan kişi, oda, saha ve ekipmanlar; çalışma saatleri ve kapalı dönemler.' },
+  hizmetler: { title: 'Hizmetler', icon: 'tag', group: 'İşletme', render: renderServices,
+    sub: 'Müşterilerin seçtiği hizmetler; süre, fiyat, gereken kaynaklar ve kurallar.' },
+  ayarlar: { title: 'Ayarlar', icon: 'settings', group: 'İşletme', render: renderSettings,
+    sub: 'İşletme bilgileri, widget tasarımı, bildirimler, kullanıcılar ve entegrasyonlar.' }
 };
 
 /** Görünümlerin paylaştığı bağlam: işletme ayarları, kullanıcı, kaynak türü/kaynak/hizmet listeleri. */
@@ -750,11 +757,21 @@ function route() {
   });
 }
 
-/** Sayfa başlığının önüne bölümün ikonunu koyar (Bugün sayfasının kendi karşılama alanı var). */
+/**
+ * Sayfa başlığını sektöre göre giydirilmiş bir banda çevirir: bölüm ikonu, üst satırda sektör ve bölüm,
+ * altta kısa açıklama; sağda sayfanın kendi düğmeleri. Deseni ve büyük amblemi temadan gelir (app.css → .page-banner).
+ * Bugün sayfasının kendi karşılama alanı var.
+ */
 function decorateHead(r) {
-  const h1 = main.querySelector(':scope > .page-head h1');
-  if (!h1 || h1.querySelector('.page-icon')) return;
-  h1.prepend(h('span', { class: 'page-icon', 'aria-hidden': 'true' }, icon(r.icon)));
+  const head = main.querySelector(':scope > .page-head');
+  const h1 = head?.querySelector(':scope > h1');
+  if (!h1 || head.classList.contains('page-banner')) return;
+  const theme = document.documentElement.dataset.theme in SECTOR_LABELS ? document.documentElement.dataset.theme : 'modern';
+  const title = h('div', { class: 'page-title' }, h('p', { class: 'page-kicker' }, `${SECTOR_LABELS[theme]} · ${r.group}`));
+  h1.replaceWith(h('div', { class: 'page-lead' }, h('span', { class: 'page-icon', 'aria-hidden': 'true' }, icon(r.icon)), title));
+  title.append(h1, r.sub ? h('p', { class: 'page-sub' }, r.sub) : null);
+  head.classList.add('page-banner');
+  head.prepend(h('span', { class: 'page-emblem', 'aria-hidden': 'true' }, icon(theme)));
 }
 
 window.addEventListener('hashchange', () => {

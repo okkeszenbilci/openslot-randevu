@@ -1,7 +1,7 @@
 // Müşteriler: telefonla eşleşen müşteri kartları (MÜŞ-01/02), personel notu (MÜŞ-03), engelleme (MÜŞ-04)
 // ve KVKK anonimleştirme (KVK-03).
 import { api, tenantPath, qs } from './api.js';
-import { h, replace, field, errorBox, busy, openModal, toast, confirmButton, css } from './dom.js';
+import { h, replace, field, errorBox, busy, openModal, toast, confirmButton, css, avatar } from './dom.js';
 import { parseLocal, fmtDate, fmtTime, fmtDateTime, fmtUtc } from './time.js';
 import { statusChip, openBookingDetail } from './booking-modals.js';
 
@@ -65,12 +65,12 @@ export async function renderCustomers(main, ctx) {
         .map(t => h('th', { scope: 'col' }, t)))),
       h('tbody', {}, items.map(c => h('tr', { class: c.anonymized ? 'is-inactive' : '' },
         // İsim de kartı açar (Kart düğmesiyle aynı); klavyeyle de kullanılabilsin diye düğme.
-        h('td', {}, h('button', { class: 'customer-name', type: 'button', title: 'Müşteri kartını aç',
+        h('td', {}, h('div', { class: 'person' }, avatar(c.name), h('div', {}, h('button', { class: 'customer-name', type: 'button', title: 'Müşteri kartını aç',
           onClick: () => openCustomerCard(ctx, c.id, load) }, c.name),
           c.blocked ? h('span', { class: 'chip chip-blocked', title: 'Widget\'tan rezervasyon yapamaz' }, 'Engelli') : null,
           c.packageLeft != null ? h('span', { class: `chip chip-package${c.packageLeft <= 1 ? ' is-low' : ''}`,
             title: 'Geçerli seans paketlerinde kalan hak' }, `Paket: ${c.packageLeft} seans`) : null,
-          c.email ? h('span', { class: 'sub' }, c.email) : null),
+          c.email ? h('span', { class: 'sub' }, c.email) : null))),
         h('td', { class: 'nowrap' }, c.phone || '—'),
         h('td', {}, String(c.total)),
         h('td', {}, String(c.completed)),

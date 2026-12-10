@@ -1,6 +1,6 @@
 // PAN-03: kaynaklar, kaynak türleri, haftalık çalışma saatleri ve kapalı dönemler.
 import { api, tenantPath, qs } from './api.js';
-import { h, replace, field, errorBox, busy, openModal, toast, tabs, confirmButton } from './dom.js';
+import { h, replace, field, errorBox, busy, openModal, toast, tabs, confirmButton, avatar } from './dom.js';
 import { copyButton } from './booking-modals.js';
 import { icon } from './icons.js';
 import { fmtTime, timeToMin, dayIndex, DAY_NAMES, DAY_SHORT, today, addDays, parseLocal, fmtDate, toLocal } from './time.js';
@@ -63,11 +63,12 @@ function renderResourceList(body, ctx, refresh) {
       h('td', {}, String(r.sortOrder)),
       h('td', {}, h('div', { class: 'resource-name' },
         r.photoUrl ? h('img', { class: 'resource-thumb', src: r.photoUrl, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : null,
+        r.photoUrl ? null : avatar(r.name),
         h('div', {}, h('strong', {}, r.name), r.description ? h('span', { class: 'sub' }, r.description) : null))),
-      h('td', {}, r.type),
+      h('td', {}, h('span', { class: 'tag' }, r.type)),
       h('td', {}, String(r.capacity)),
       h('td', { class: 'nowrap' }, r.bufferMinutes ? `${r.bufferMinutes} dk` : '—'),
-      h('td', {}, summarizeHours(r.workingHours)),
+      h('td', {}, hoursChips(r.workingHours)),
       h('td', {}, activeChip(r.isActive)),
       h('td', {}, h('div', { class: 'row-actions' },
         h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openCalendarFeed(ctx, r),
@@ -151,6 +152,16 @@ export function summarizeHours(hours) {
     else groups.push({ from: d, to: d, key });
   }
   return groups.map(g => `${DAY_SHORT[g.from]}${g.to !== g.from ? `–${DAY_SHORT[g.to]}` : ''} ${g.key}`).join(' · ');
+}
+
+/** Tabloda: her gün grubu ayrı bir satır ("Pzt–Cum  09:00–12:00, 13:00–17:00"). */
+function hoursChips(hours) {
+  const text = summarizeHours(hours);
+  if (typeof text !== 'string') return text;
+  return h('ul', { class: 'hours' }, text.split(' · ').map(g => {
+    const i = g.indexOf(' ');
+    return h('li', {}, h('strong', {}, g.slice(0, i)), h('span', {}, g.slice(i + 1).split(', ').join(' · ')));
+  }));
 }
 
 // ------------------------------------------------------------------ Kaynak formu

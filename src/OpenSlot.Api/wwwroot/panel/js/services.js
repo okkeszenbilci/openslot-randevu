@@ -2,6 +2,7 @@
 import { api, tenantPath } from './api.js';
 import { h, field, errorBox, busy, openModal, toast, confirmButton } from './dom.js';
 import { activeChip } from './resources.js';
+import { icon } from './icons.js';
 
 export async function renderServices(main, ctx) {
   const canEdit = ctx.canEdit;
@@ -27,11 +28,12 @@ export async function renderServices(main, ctx) {
     h('thead', {}, h('tr', {}, ['Hizmet', 'Süre', 'Adım', 'Fiyat', 'Gereksinimler', 'Kurallar', 'Durum', '']
       .map(t => h('th', { scope: 'col' }, t)))),
     h('tbody', {}, ctx.services.map(s => h('tr', { class: s.isActive ? '' : 'is-inactive' },
-      h('td', {}, h('strong', {}, s.name), s.description ? h('span', { class: 'sub' }, s.description) : null),
-      h('td', { class: 'nowrap' }, `${s.durationMinutes} dk`),
+      h('td', {}, h('div', { class: 'service-name' }, h('span', { class: 'service-mark', 'aria-hidden': 'true' }, icon('tag')),
+        h('div', {}, h('strong', {}, s.name), s.description ? h('span', { class: 'sub' }, s.description) : null))),
+      h('td', { class: 'nowrap' }, h('span', { class: 'time-pill' }, icon('clock'), fmtDuration(s.durationMinutes))),
       h('td', { class: 'nowrap' }, `${s.slotStepMinutes} dk`),
-      h('td', { class: 'nowrap' }, s.price != null ? ctx.money(s.price) : '—'),
-      h('td', {}, s.requirements.map(r => `${r.type} × ${r.quantity}`).join(', ')),
+      h('td', { class: 'nowrap' }, s.price != null ? h('strong', { class: 'price' }, ctx.money(s.price)) : h('span', { class: 'muted' }, '—')),
+      h('td', {}, s.requirements.map(r => h('span', { class: 'tag' }, `${r.type} × ${r.quantity}`))),
       h('td', {}, rulesSummary(s)),
       h('td', {}, activeChip(s.isActive)),
       h('td', {}, h('div', { class: 'row-actions' },
@@ -52,7 +54,7 @@ function rulesSummary(s) {
   if (s.maxAdvanceDays) parts.push(`En fazla ${s.maxAdvanceDays} gün ileri`);
   if (s.requiresApproval) parts.push('Onay gerektirir');
   if (s.cancelNoticeMinutes) parts.push(`İptal: ${fmtDuration(s.cancelNoticeMinutes)} öncesine kadar`);
-  return parts.length ? h('span', { class: 'sub' }, parts.join(' · ')) : h('span', { class: 'muted' }, '—');
+  return parts.length ? h('ul', { class: 'rules' }, parts.map(t => h('li', {}, t))) : h('span', { class: 'muted' }, '—');
 }
 
 function openServiceForm(ctx, service, onSaved) {

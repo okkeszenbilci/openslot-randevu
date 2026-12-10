@@ -155,3 +155,17 @@ export function confirmButton(label, confirmLabel, onConfirm, cls = 'btn-danger'
   });
   return b;
 }
+
+/** "Dr. Ayşe Yılmaz" → "AY" (unvanlar atlanır). */
+export function initials(name) {
+  const words = String(name ?? '').split(/\s+/).filter(w => w && !/\.$/.test(w) && /\p{L}|\d/u.test(w[0]));
+  return words.length > 1 ? (words[0][0] + words.at(-1)[0]).toLocaleUpperCase('tr')
+    : (words[0]?.slice(0, 2) ?? '?').toLocaleUpperCase('tr');
+}
+
+/** İsimden her seferinde aynı tonu seçen baş harf rozeti; tonlar temanın renklerinden türetilir (app.css → .ava-N). */
+export function avatar(name, extra = '') {
+  let n = 0;
+  for (const ch of String(name ?? '')) n = (n * 31 + ch.codePointAt(0)) >>> 0;
+  return h('span', { class: `ava ava-${n % 5}${extra ? ` ${extra}` : ''}`, 'aria-hidden': 'true' }, initials(name));
+}

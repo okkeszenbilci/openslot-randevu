@@ -1,6 +1,6 @@
 // PAN-01 / PAN-02: günlük (kaynaklar sütunlarda) ve haftalık (tek kaynak, günler sütunlarda) takvim.
 import { api, tenantPath, qs } from './api.js';
-import { h, css, toast } from './dom.js';
+import { h, css, toast, avatar } from './dom.js';
 import { parseLocal, fmtTime, fmtDate, timeToMin, addDays, dayOfWeek, weekStart, today, nowMinutes,
   dayIndex, DAY_SHORT } from './time.js';
 import { openCreateBooking, openBookingDetail, STATUS } from './booking-modals.js';
@@ -140,7 +140,8 @@ function draw(body, ctx, columns, bookings, timeOffs, reload) {
   grid.append(h('div', { class: 'cal-corner' }));
   for (const c of columns)
     grid.append(h('div', { class: `cal-head${c.date === today() && state.mode === 'week' ? ' is-today' : ''}` },
-      h('strong', {}, c.label), c.sub ? h('small', {}, c.sub) : null));
+      state.mode === 'day' ? avatar(c.label) : null,
+      h('span', { class: 'cal-head-text' }, h('strong', {}, c.label), c.sub ? h('small', {}, c.sub) : null)));
 
   // Saat etiketleri
   const gutter = h('div', { class: 'cal-gutter', 'aria-hidden': 'true' });

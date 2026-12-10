@@ -1,7 +1,7 @@
 // "Bugün" ana sayfası: günün rezervasyon sayısı, doluluk oranı, sıradaki 5 randevu, iptaller.
 // Saatler işletmenin saat diliminde. Ekran açıkken 60 sn'de bir yenilenir.
 import { api, tenantPath, qs } from './api.js';
-import { h, replace, toast } from './dom.js';
+import { h, replace, toast, avatar } from './dom.js';
 import { parseLocal, fmtTime, fmtDate } from './time.js';
 import { openCreateBooking, openBookingDetail, statusChip } from './booking-modals.js';
 import { icon, SECTOR_LABELS } from './icons.js';
@@ -65,18 +65,19 @@ export async function renderToday(main, ctx) {
 
   function view(d) {
     const c = d.counts;
-    const tile = (label, value, sub, cls = '') => h('div', { class: `stat ${cls}` },
+    const tile = (label, value, sub, cls = '', ico = null) => h('div', { class: `stat ${cls}` },
+      ico ? h('span', { class: 'stat-icon', 'aria-hidden': 'true' }, icon(ico)) : null,
       h('strong', {}, value), h('span', {}, label), sub ? h('small', {}, sub) : null);
 
     const stats = h('div', { class: 'stats' },
       tile('Rezervasyon', String(c.total),
-        c.total ? `${c.upcoming} sırada · ${c.inProgress} devam ediyor` : 'Bugün rezervasyon yok', 'stat-info'),
+        c.total ? `${c.upcoming} sırada · ${c.inProgress} devam ediyor` : 'Bugün rezervasyon yok', 'stat-info', 'calendar'),
       d.occupancy.map(o => tile(`${o.name} doluluğu`, fmtPct(o.rate),
         o.availableMinutes ? `${Math.round(o.bookedMinutes / 60 * 10) / 10} / ${Math.round(o.availableMinutes / 60 * 10) / 10} saat${o.resources > 1 ? ` · ${o.resources} kaynak` : ''}` : 'Bugün kapalı',
-        o.rate >= 0.85 ? 'stat-warn' : '')),
-      tile('Tamamlandı', String(c.completed), null, c.completed ? 'stat-ok' : ''),
-      tile('Gelmedi', String(c.noShow), null, c.noShow ? 'stat-warn' : ''),
-      tile('İptal', String(c.cancelled)));
+        o.rate >= 0.85 ? 'stat-warn' : '', 'gauge')),
+      tile('Tamamlandı', String(c.completed), null, c.completed ? 'stat-ok' : '', 'check'),
+      tile('Gelmedi', String(c.noShow), null, c.noShow ? 'stat-warn' : '', 'userx'),
+      tile('İptal', String(c.cancelled), null, '', 'ban'));
 
     const awaiting = d.awaitingStatus.length
       ? h('section', { class: 'callout' },
@@ -119,6 +120,7 @@ export async function renderToday(main, ctx) {
           h('span', { class: 'today-time' },
             h('strong', {}, fmtTime(s.min)), h('small', {}, fmtTime(e.min)),
             otherDay ? h('small', { class: 'today-day' }, fmtDate(s.date, { year: false })) : null),
+          compact ? null : avatar(b.customerName),
           h('span', { class: 'today-main' },
             h('strong', {}, b.customerName),
             h('span', { class: 'muted' }, [b.serviceName, ...b.resources].join(' · '))),

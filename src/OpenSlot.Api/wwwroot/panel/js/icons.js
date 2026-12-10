@@ -28,6 +28,12 @@ const ICONS = {
   login: [p('M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4'), p('M10 16l4-4-4-4'), p('M14 12H4')],
   search: [c(11, 11, 6.5), p('M20 20l-4.2-4.2')],
   back: [p('M19 12H5M11 6l-6 6 6 6')],
+  // Sayı kutuları ve küçük işaretler
+  clock: [c(12, 12, 9), p('M12 7.5V12l3 2')],
+  gauge: [p('M4.5 17a8.5 8.5 0 1 1 15 0'), p('M12 13l3.5-4')],
+  userx: [c(9, 8, 3.5), p('M2.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.6 0 3 .5 4.1 1.4'), p('M16.5 14.5l4.5 4.5M21 14.5 16.5 19')],
+  ban: [c(12, 12, 9), p('M5.6 5.6l12.8 12.8')],
+  hourglass: [p('M7 3h10M7 21h10'), p('M8 3c0 4.5 8 5.5 8 9s-8 4.5-8 9'), p('M16 3c0 4.5-8 5.5-8 9s8 4.5 8 9')],
   plus: [p('M12 5v14M5 12h14')],
 
   // Sektör amblemleri (işletmenin tasarım anahtarıyla aynı adlar)
