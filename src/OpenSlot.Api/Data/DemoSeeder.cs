@@ -325,10 +325,104 @@ public static class DemoSeeder
         }
     }
 
+    // ---------------------------------------------------------------- Vitrin işletmeleri
+
+    private static readonly string[] ShowcaseNotes =
+        ["İlk kez geliyorum", "Biraz geç kalabilirim", "Arkadaşımla geleceğim", "Önceki randevunun devamı", "Mümkünse aynı kişi olsun", "Fatura istiyorum"];
+
+    private static readonly string[] ReviewComments =
+        ["Çok memnun kaldım, teşekkürler.", "Zamanında başladı, hiç beklemedim.", "Güler yüzlü ve ilgili bir ekip.", "Fiyat / hizmet dengesi iyi.",
+         "Online randevu çok pratik.", "Tekrar geleceğim.", "Biraz beklettiler ama sonuç güzel.", "Temiz ve düzenli bir yer."];
+
+    /// <summary>
+    /// Tasarım vitrinindeki işletmelere (şablonla açılmış, rezervasyonsuz) sektöre bakmadan genel bir desenle
+    /// geçmiş ve ileri tarihli rezervasyon, müşteri ve değerlendirme üretir. Sonuçlanmış rezervasyonu olan işletme atlanır,
+    /// yani her açılışta güvenle çağrılabilir. Var olan ileri tarihli rezervasyonlar kapasite hesabına katılır.
+    /// </summary>
+    public static async Task FillShowcaseAsync(OpenSlotDbContext db, DateTime? utcNow = null)
+    {
+        var nowUtc = utcNow ?? DateTime.UtcNow;
+        var slugs = Showcase.Select(x => x.Slug).ToList();
+        var tenants = await db.Tenants.Where(t => slugs.Contains(t.Slug)).OrderBy(t => t.Id).ToListAsync();
+
+        foreach (var t in tenants)
+        {
+            if (await db.Bookings.AnyAsync(b => b.TenantId == t.Id && (b.Status == BookingStatus.Completed || b.Status == BookingStatus.NoShow)))
+                continue;
+
+            var resources = await db.Resources.Include(r => r.ResourceType).Include(r => r.WorkingHours)
+                .Where(r => r.TenantId == t.Id).ToListAsync();
+            var services = await db.Services.Include(s => s.Requirements).ThenInclude(q => q.ResourceType)
+                .Where(s => s.TenantId == t.Id && s.IsActive && s.Requirements.Count > 0).ToListAsync();
+            var offs = await db.TimeOffs.Where(o => o.TenantId == t.Id).ToListAsync();
+            if (resources.Count == 0 || services.Count == 0) continue;
+
+            var g = new DemoBookingGenerator(t, resources, offs, nowUtc, seed: 400 + slugs.IndexOf(t.Slug), customerCount: 110, ShowcaseNotes);
+
+            var existing = await db.Bookings.Include(b => b.Resources)
+                .Where(b => b.TenantId == t.Id && b.Status != BookingStatus.Cancelled).ToListAsync();
+            foreach (var b in existing)
+                foreach (var br in b.Resources)
+                    if (resources.FirstOrDefault(r => r.Id == br.ResourceId) is { } r) g.Occupy(r, b.Start, b.End, br.Quantity);
+
+            // Hizmetler ilk gereksinimlerinin türüne göre gruplanır; o türdeki her kaynak kendi gününü doldurur.
+            var byType = services.GroupBy(s => s.Requirements.OrderBy(q => q.Id).First().ResourceTypeId)
+                .ToDictionary(x => x.Key, x => x.ToList());
+
+            for (var day = g.Today.AddDays(-PastDays); day <= g.Today.AddDays(FutureDays); day = day.AddDays(1))
+            {
+                foreach (var r in resources.Where(r => r.IsActive && byType.ContainsKey(r.ResourceTypeId)))
+                {
+                    foreach (var wh in r.WorkingHours.Where(w => w.DayOfWeek == day.DayOfWeek).OrderBy(w => w.StartTime))
+                    {
+                        var cursor = day + wh.StartTime.ToTimeSpan();
+                        var close = day + wh.EndTime.ToTimeSpan();
+                        while (cursor < close)
+                        {
+                            var service = g.Pick(byType[r.ResourceTypeId]);
+                            var peak = cursor.Hour is >= 17 and < 21 ? 0.78 : cursor.Hour is >= 12 and < 14 ? 0.45 : 0.6;
+                            if (g.Next() < g.Fill(day, peak))
+                            {
+                                var tries = r.Capacity > 1 ? Math.Max(1, (int)Math.Round(r.Capacity * g.Fill(day, 0.7) * (0.5 + g.Next() * 0.5))) : 1;
+                                var booked = false;
+                                for (var i = 0; i < tries; i++) booked |= g.TryBook(service, cursor, r);
+                                if (booked)
+                                {
+                                    var next = cursor.AddMinutes(service.DurationMinutes + r.BufferMinutes);
+                                    cursor = next.AddMinutes((15 - next.Minute % 15) % 15);
+                                    continue;
+                                }
+                            }
+                            cursor = cursor.AddMinutes(30);
+                        }
+                    }
+                }
+            }
+
+            // Son altı haftada gerçekleşen randevuların bir kısmına değerlendirme.
+            var reviews = g.Bookings
+                .Where(b => b.Status == BookingStatus.Completed && b.Start >= g.Today.AddDays(-42) && g.Next() < 0.06)
+                .Select(b => new Review
+                {
+                    TenantId = t.Id, Booking = b,
+                    Rating = g.Weighted((5, 6.0), (4, 3.0), (3, 0.8), (2, 0.25), (1, 0.1)),
+                    Comment = g.Next() < 0.6 ? g.Pick(ReviewComments) : null,
+                    CreatedAt = Min(b.End.AddHours(g.Next(2, 48)), nowUtc)
+                }).ToList();
+
+            db.AddRange(g.Bookings);
+            db.AddRange(g.Consents);
+            db.AddRange(reviews);
+            await db.SaveChangesAsync();
+        }
+    }
+
     // ---------------------------------------------------------------- tarih yardımcıları
 
     private static DateTime TenantLocalToday(DateTime utcNow, string tz) =>
         Engine.TenantTime.LocalNow(new DateTimeOffset(utcNow, TimeSpan.Zero), tz).Date;
+
+    private static DateTime Min(DateTime a, DateTime b) => DateTime.SpecifyKind(a < b ? a : b, DateTimeKind.Utc);
 
     private static DateTime NextWeekday(DateTime d)
     {

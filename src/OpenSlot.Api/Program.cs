@@ -213,7 +213,10 @@ using (var scope = app.Services.CreateScope())
     await db.Database.MigrateAsync();
     await Bootstrap.EnsurePlatformAdminAsync(db, passwords, app.Configuration, app.Logger);
     if (app.Configuration.GetValue<bool>("Demo:Seed"))
+    {
         await DemoSeeder.SeedAsync(db, passwords, app.Configuration["Demo:UserPassword"]);
+        await DemoSeeder.FillShowcaseAsync(db);
+    }
 }
 
 // "/" → wwwroot/index.html (tanıtım sayfası; UseDefaultFiles ile).

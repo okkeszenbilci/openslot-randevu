@@ -85,7 +85,7 @@ public sealed class DemoBookingGenerator
             TenantId = tenant.Id, Service = service, Start = start, End = end,
             CustomerName = who.Name, CustomerPhone = who.Phone, CustomerEmail = who.Email, Customer = who,
             Note = rnd.NextDouble() < 0.12 ? notes[rnd.Next(notes.Length)] : null,
-            Code = NewCode(), Status = status, CreatedAt = created
+            Code = NewCode(), Status = status, CreatedAt = created, Price = service.Price
         };
         foreach (var (r, q) in assigned)
         {
@@ -99,6 +99,9 @@ public sealed class DemoBookingGenerator
             Consents.Add(new Consent { TenantId = tenant.Id, Booking = booking, TextVersion = tenant.PrivacyNoticeVersion, GivenAt = created });
         return true;
     }
+
+    /// <summary>Veritabanında zaten olan bir rezervasyonun kaynak kullanımını hesaba katar (üst üste binmesin).</summary>
+    public void Occupy(Resource r, DateTime start, DateTime end, int quantity) => Usage(r).Add((start, end, quantity));
 
     public double Next() => rnd.NextDouble();
     public int Next(int min, int max) => rnd.Next(min, max);
