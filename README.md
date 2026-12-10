@@ -26,6 +26,56 @@ kurallarına uyar (çakışma denetimi 0 döner). Sıfırdan yüklemek için: `d
 
 ---
 
+## Ekran görüntüleri
+
+> Görüntüler demo verisiyle çalışan yerel kurulumdan alınmıştır (`docker compose up --build`). Kişiler ve telefonlar örnektir.
+
+### Tanıtım sayfası
+
+![OpenSlot tanıtım sayfası: karşılama alanı, haftalık takvim ve telefonda rezervasyon örneği](docs/gorseller/01-tanitim.jpg)
+
+### Yönetim paneli
+
+Panel, işletmenin sektörüne göre giyinir: renk, desen, köşe dili ve amblem sektörden gelir. Aşağıdaki görüntüler klinik temasıyla.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/gorseller/02-bugun.jpg" alt="Bugün ekranı: günün rezervasyonları, doluluk oranları ve sıradaki randevular"><br><b>Bugün</b>: günün özeti, doluluk ve sıradaki randevular</td>
+    <td width="50%"><img src="docs/gorseller/03-takvim.jpg" alt="Takvim: kaynak sütunlarında günlük randevular"><br><b>Takvim</b>: kaynak kaynak gün ve hafta görünümü</td>
+  </tr>
+  <tr>
+    <td><img src="docs/gorseller/04-rezervasyonlar.jpg" alt="Rezervasyon listesi: filtreler, durum özeti ve tablo"><br><b>Rezervasyonlar</b>: filtreler ve tıklanınca süzen durum özeti</td>
+    <td><img src="docs/gorseller/08-musteri-karti.jpg" alt="Müşteri kartı: rezervasyon sayıları, iletişim, seans paketleri ve notlar"><br><b>Müşteri kartı</b>: geçmiş, paketler, notlar ve KVKK işlemleri</td>
+  </tr>
+  <tr>
+    <td><img src="docs/gorseller/05-raporlar.jpg" alt="Raporlar: doluluk ve gelmeme oranları"><br><b>Raporlar</b>: doluluk, iptal ve gelmeme oranları</td>
+    <td><img src="docs/gorseller/06-ciro.jpg" alt="Ciro raporu: toplam ciro, günlük grafik ve hizmete göre tablo"><br><b>Ciro</b>: gerçekleşen, beklenen ve kaybedilen ciro (yalnızca işletme sahibi)</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/gorseller/07-kaynaklar.jpg" alt="Kaynaklar: doktorlar ve odalar, çalışma saatleri"><br><b>Kaynaklar</b>: kişi, oda, saha ve ekipmanlar; çalışma saatleri ve kapalı dönemler</td>
+  </tr>
+</table>
+
+### Rezervasyon widget'ı
+
+Tek satır kodla herhangi bir siteye eklenir; Shadow DOM içinde çalıştığı için sitenin stillerinden etkilenmez.
+
+![Örnek bir klinik sitesine gömülü rezervasyon widget'ı](docs/gorseller/09-widget.jpg)
+
+Her sektöre ayrı tasarım: berberde direk şeritli klasik dükkân, güzellik merkezinde pudra ve altın, klinikte sade ve ferah…
+
+![Widget'ın berber, güzellik merkezi ve klinik tasarımları yan yana](docs/gorseller/10-sektor-temalari.jpg)
+
+### Mobil
+
+<p>
+  <img src="docs/gorseller/11-mobil-panel.jpg" alt="Mobilde yönetim paneli, Bugün ekranı" width="280">
+  &nbsp;&nbsp;
+  <img src="docs/gorseller/12-mobil-widget.jpg" alt="Mobilde rezervasyon widget'ı" width="280">
+</p>
+
+---
+
 ## Neden OpenSlot? Çift rezervasyon problemi
 
 Çoğu randevu sistemi şöyle yazılır:
