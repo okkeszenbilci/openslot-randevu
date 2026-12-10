@@ -42,6 +42,9 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
   const email = h('input', { type: 'email', maxlength: 256, autocomplete: 'off', placeholder: 'İsteğe bağlı' });
   const note = h('textarea', { rows: 2, maxlength: 1000 });
   const slotsBox = h('div', { class: 'slot-chips', 'aria-live': 'polite' });
+  const slotNote = h('p', { class: 'hint', hidden: true, 'aria-live': 'polite' });
+  // Takvimden tıklanan saat yalnızca bir öneridir: dolu çıkarsa ilk yüklemede en yakın boş saate kaydırılır.
+  let snapTo = min;
   const err = errorBox();
 
   // REZ-12: tekrarlayan randevu (ör. 8 hafta boyunca her Salı aynı saatte).
@@ -76,27 +79,46 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
     const req = ++slotReq;
     slotsBox.replaceChildren(h('span', { class: 'muted' }, 'Boş saatler yükleniyor…'));
     try {
-      const slots = await api(tenantPath(`/services/${service.value}/availability${qs({ date: dateIn.value })}`));
+      const slots = await api(tenantPath(`/services/${service.value}/availability${qs({ date: dateIn.value, resourceId: resourceSel.value || undefined })}`));
       if (req !== slotReq) return;
+      if (snapTo != null) adjustToFree(slots.map(sl => parseLocal(sl.start).min));
       replace(slotsBox, slots.length
         ? slots.map(sl => {
             const t = fmtTime(parseLocal(sl.start).min);
             return h('button', { type: 'button', class: `slot-chip${timeIn.value === t ? ' is-selected' : ''}`,
-              onClick: () => { timeIn.value = t; markSelected(); } }, t);
+              onClick: () => { timeIn.value = t; slotNote.hidden = true; markSelected(); } }, t);
           })
         : h('span', { class: 'muted' }, 'Bu tarihte boş saat yok.'));
     } catch (ex) {
       if (req === slotReq) slotsBox.replaceChildren(h('span', { class: 'muted' }, ex.message));
     }
   }
+  // Seçili saat boş değilse tıklanan saate en yakın boş başlangıcı (önce sonrakileri) seçer ve bunu söyler.
+  function adjustToFree(free) {
+    const wanted = snapTo;
+    snapTo = null;
+    if (!free.length) {
+      slotNote.textContent = `${fmtTime(wanted)} için bu tarihte boş saat yok; başka bir gün ya da kaynak seçin.`;
+      slotNote.hidden = false;
+      return;
+    }
+    if (free.includes(wanted)) return;
+    const after = free.filter(m => m >= wanted);
+    const pick = after.length ? after[0] : free[free.length - 1];
+    timeIn.value = fmtTime(pick);
+    slotNote.textContent = `${fmtTime(wanted)} dolu ya da uygun değil; en yakın boş saat ${fmtTime(pick)} seçildi.`;
+    slotNote.hidden = false;
+  }
   function markSelected() {
     for (const b of slotsBox.querySelectorAll('.slot-chip'))
       b.classList.toggle('is-selected', b.textContent === timeIn.value);
   }
 
-  service.addEventListener('change', () => { fillResources(); loadSlots(); });
-  dateIn.addEventListener('change', loadSlots);
-  timeIn.addEventListener('input', markSelected);
+  const userChanged = () => { slotNote.hidden = true; };
+  service.addEventListener('change', () => { userChanged(); fillResources(); loadSlots(); });
+  dateIn.addEventListener('change', () => { userChanged(); loadSlots(); });
+  resourceSel.addEventListener('change', () => { userChanged(); loadSlots(); });
+  timeIn.addEventListener('input', () => { userChanged(); markSelected(); });
   fillResources();
   loadSlots();
 
@@ -141,7 +163,7 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
   } },
     field('Hizmet', service),
     h('div', { class: 'field-row' }, field('Tarih', dateIn), field('Saat', timeIn)),
-    h('div', { class: 'field' }, h('span', { class: 'label' }, 'Boş saatler'), slotsBox),
+    h('div', { class: 'field' }, h('span', { class: 'label' }, 'Boş saatler'), slotsBox, slotNote),
     field('Kaynak tercihi', resourceSel, 'Belirli bir kaynak seçilirse o türde yalnızca o kullanılır.'),
     h('div', { class: 'field-row' }, field('Tekrar', repeat), countField),
     field('Müşteri adı', name),
