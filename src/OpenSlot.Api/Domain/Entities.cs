@@ -92,6 +92,16 @@ public class Resource
 
     /// <summary>TAK-01: abone olunabilen iCal akışının gizli anahtarı (/ical/{anahtar}.ics). Boşsa akış kapalı.</summary>
     public string? CalendarToken { get; set; }
+
+    /// <summary>
+    /// TAK-02: kişinin Google / Outlook / Apple takviminin gizli iCal adresi. Düzenli aralıklarla okunur; oradaki
+    /// etkinlikler bu kaynak için kapalı dönem sayılır (dış takvimde dolu olan saat OpenSlot'ta da dolu görünür).
+    /// </summary>
+    public string? ExternalCalendarUrl { get; set; }
+    /// <summary>Son başarılı eşitleme anı (UTC).</summary>
+    public DateTime? ExternalCalendarSyncedAt { get; set; }
+    /// <summary>Son eşitleme hatası (başarılı eşitlemede temizlenir).</summary>
+    public string? ExternalCalendarError { get; set; }
 }
 
 /// <summary>Kaynağın haftalık çalışma saatleri. Aynı gün için birden fazla aralık olabilir (öğle arası).</summary>
@@ -171,6 +181,9 @@ public class TimeOff
     public DateTime End { get; set; }
 
     public string? Reason { get; set; }
+
+    /// <summary>TAK-02: dış takvimden eşitlenen meşgul aralık. Eşitleme bunları siler ve yeniden yazar; elle düzenlenmez.</summary>
+    public bool IsExternal { get; set; }
 
     public Resource? Resource { get; set; }
 }
@@ -402,7 +415,9 @@ public enum NotificationKind
     /// <summary>REZ-11: bekleme listesindeki müşteriye "yer açıldı" (rezervasyona değil bekleme kaydına bağlı).</summary>
     WaitlistSlotOpened = 6,
     /// <summary>DEĞ-01: randevudan sonra "bizi değerlendirin" bağlantısı.</summary>
-    ReviewRequest = 7
+    ReviewRequest = 7,
+    /// <summary>REZ-13: bekleme listesinde sıradaki kişiye süreli olarak ayrılan saat ve onay bağlantısı.</summary>
+    WaitlistHoldOffered = 8
 }
 
 public enum WaitlistStatus
@@ -412,7 +427,11 @@ public enum WaitlistStatus
     /// <summary>Yer açıldı mesajı gönderildi (bir kez; ilk rezervasyon yapan alır).</summary>
     Notified = 2,
     /// <summary>Müşteri o gün için rezervasyon yaptı.</summary>
-    Booked = 3
+    Booked = 3,
+    /// <summary>REZ-13: sıradaki kişi olarak bir saat süreli olarak onun için ayrıldı; onay bağlantısı gönderildi.</summary>
+    Offered = 4,
+    /// <summary>REZ-13: ayrılan saat süresi içinde onaylanmadı; yer sıradakine geçti.</summary>
+    Expired = 5
 }
 
 /// <summary>
@@ -436,6 +455,14 @@ public class WaitlistEntry
     public WaitlistStatus Status { get; set; } = WaitlistStatus.Waiting;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? NotifiedAt { get; set; }
+
+    // REZ-13: süreli yer ayırma. Ayrılan saat (işletmenin yerel saati), son onay anı (UTC), tutulan kaynaklar
+    // ("kaynakId:miktar,..." biçiminde) ve müşteriye giden onay bağlantısının anahtarı.
+    public DateTime? HoldStart { get; set; }
+    public DateTime? HoldEnd { get; set; }
+    public DateTime? HoldUntil { get; set; }
+    public string? HoldResources { get; set; }
+    public string? HoldToken { get; set; }
 
     public Service? Service { get; set; }
 }

@@ -131,9 +131,63 @@ async function openCalendarFeed(ctx, resource) {
   render();
   const modal = openModal({
     title: `Takvim senkronu · ${resource.name}`,
-    body: [body, err.el],
+    wide: true,
+    body: [h('h3', { class: 'section-title' }, '1. OpenSlot → telefon takvimi'), body, err.el,
+      h('h3', { class: 'section-title' }, '2. Dış takvim → OpenSlot'), await externalCalendar(ctx, resource)],
     footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Kapat')]
   });
+}
+
+/**
+ * TAK-02: iki yönlü takvimin ikinci yarısı. Kişinin Google / Outlook / Apple takviminin gizli iCal adresi girilir;
+ * oradaki etkinlikler 15 dakikada bir okunur ve OpenSlot'ta o kaynak için dolu sayılır.
+ */
+async function externalCalendar(ctx, resource) {
+  const box = h('div', { class: 'feed-body' });
+  const err = errorBox();
+  const path = tenantPath(`/resources/${resource.id}/external-calendar`);
+  let state;
+  try { state = await api(path); } catch (ex) { return h('p', { class: 'form-error' }, ex.message); }
+
+  const when = iso => iso ? new Date(iso.endsWith('Z') ? iso : iso + 'Z').toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+  const run = (button, fn, message) => busy(button, async () => {
+    err.hide();
+    try {
+      state = await fn();
+      render();
+      if (state.error) err.show(`Takvim okunamadı: ${state.error}`);
+      else if (message) toast(message, 'success');
+    } catch (ex) { err.show(ex.message); }
+  });
+
+  function render() {
+    if (!state.connected) {
+      const url = h('input', { type: 'url', placeholder: 'https://calendar.google.com/calendar/ical/…/basic.ics', autocomplete: 'off' });
+      const connect = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Bağla ve eşitle');
+      const form = h('form', { class: 'form-grid', novalidate: true, onSubmit: e => {
+        e.preventDefault();
+        run(connect, () => api(path, { method: 'PUT', body: { url: url.value.trim() } }), 'Dış takvim bağlandı.');
+      } },
+        field('Gizli iCal adresi', url, 'Google Takvim: Ayarlar → takvimi seçin → "iCal biçiminde gizli adres". Outlook: Ayarlar → Takvim → Paylaşılan takvimler → Takvim yayımla → ICS bağlantısı.'),
+        ctx.canEdit ? connect : h('p', { class: 'callout callout-info' }, 'Dış takvimi işletme sahibi bağlayabilir.'));
+      replace(box, h('p', { class: 'muted' }, `${resource.name} kişisinin kendi takvimindeki toplantı, izin gibi etkinlikler OpenSlot'ta o saatleri doldurur; müşteri o saatlere randevu alamaz. Etkinliklerin yalnızca saatleri okunur, başlık ve içerikleri saklanmaz.`), form);
+      return;
+    }
+    const sync = h('button', { class: 'btn btn-ghost btn-sm', type: 'button' }, 'Şimdi eşitle');
+    sync.addEventListener('click', () => run(sync, () => api(`${path}/sync`, { method: 'POST' }), 'Eşitlendi.'));
+    const off = confirmButton('Bağlantıyı kaldır', 'Dış takvimden gelen dolu saatler silinecek — kaldır', b =>
+      run(b, async () => { await api(path, { method: 'DELETE' }); return { connected: false }; }, 'Dış takvim bağlantısı kaldırıldı.'), 'btn-ghost btn-sm');
+    replace(box,
+      h('dl', { class: 'detail-list' },
+        h('dt', {}, 'Takvim'), h('dd', {}, h('code', {}, state.url)),
+        h('dt', {}, 'Son eşitleme'), h('dd', {}, when(state.syncedAt)),
+        h('dt', {}, 'Dolu aralık'), h('dd', {}, `${state.busy} (bugünden itibaren)`),
+        state.error ? [h('dt', {}, 'Durum'), h('dd', { class: 'form-error' }, state.error)] : null),
+      h('p', { class: 'hint' }, 'Takvim 15 dakikada bir kendiliğinden okunur. Dış takvimden gelen aralıklar takvimde "Dış takvimde dolu" olarak görünür ve yalnızca dış takvimde değiştirilebilir.'),
+      h('div', { class: 'row-actions' }, sync, ctx.canEdit ? off : null));
+  }
+  render();
+  return h('div', {}, box, err.el);
 }
 
 export const activeChip = active =>
@@ -443,7 +497,7 @@ async function renderTimeOffs(body, ctx) {
   async function load() {
     list.setAttribute('aria-busy', 'true');
     try {
-      const rows = await api(tenantPath(`/time-offs${qs({ from: view.showPast ? '' : toLocal(today(), 0) })}`));
+      const rows = await api(tenantPath(`/time-offs${qs({ from: view.showPast ? '' : toLocal(today(), 0), includeExternal: false })}`));
       replace(list, rows.length ? h('table', { class: 'table' },
         h('thead', {}, h('tr', {}, ['Kapsam', 'Başlangıç', 'Bitiş', 'Açıklama', ''].map(t => h('th', { scope: 'col' }, t)))),
         h('tbody', {}, rows.map(t => h('tr', {},

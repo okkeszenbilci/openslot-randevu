@@ -141,8 +141,13 @@ function dateBadge(date) {
 const WAIT_STATUS = {
   Waiting: { label: 'Bekliyor', cls: 'st-pending' },
   Notified: { label: 'Haber verildi', cls: 'st-confirmed' },
+  Offered: { label: 'Yer ayrıldı', cls: 'st-confirmed' },
+  Expired: { label: 'Süre doldu', cls: 'st-noshow' },
   Booked: { label: 'Rezervasyon yaptı', cls: 'st-completed' }
 };
+
+// Son onay anı UTC gelir; panelde tarayıcının saatiyle gösterilir (işletme ile aynı saat dilimi varsayılır).
+const holdDeadline = utc => utc ? new Date(utc.endsWith('Z') ? utc : utc + 'Z').toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
 
 function openWaitlist() {
   const box = h('div', { class: 'table-wrap', 'aria-busy': 'true' }, h('p', { class: 'muted' }, 'Yükleniyor…'));
@@ -156,7 +161,8 @@ function openWaitlist() {
           h('td', {}, w.serviceName),
           h('td', {}, w.customerName, h('span', { class: 'sub' },
             h('a', { href: `tel:${w.customerPhone.replace(/[^\d+]/g, '')}` }, w.customerPhone), w.customerEmail ? ` · ${w.customerEmail}` : '')),
-          h('td', {}, h('span', { class: `chip ${WAIT_STATUS[w.status]?.cls ?? ''}` }, WAIT_STATUS[w.status]?.label ?? w.status)),
+          h('td', {}, h('span', { class: `chip ${WAIT_STATUS[w.status]?.cls ?? ''}` }, WAIT_STATUS[w.status]?.label ?? w.status),
+            w.holdStart ? h('span', { class: 'sub' }, `${fmtTime(parseLocal(w.holdStart).min)} ayrıldı · onay için son ${holdDeadline(w.holdUntil)}`) : null),
           h('td', {}, h('div', { class: 'row-actions' }, confirmButton('Kaldır', 'Emin misiniz?', async btn => {
             await busy(btn, async () => {
               try {
@@ -174,7 +180,7 @@ function openWaitlist() {
   const modal = openModal({
     title: 'Bekleme listesi',
     wide: true,
-    body: [h('p', { class: 'muted' }, 'Müşteriler widget\'ta dolu günlere bekleme listesi bırakır. O gün yer açılınca bekleyenlerin hepsine bir kez mesaj gider; ilk rezervasyon yapan alır. Rezervasyon yapan otomatik olarak "Rezervasyon yaptı" olur.'), box],
+    body: [h('p', { class: 'muted' }, 'Müşteriler widget\'ta dolu günlere bekleme listesi bırakır. O gün yer açılınca ilk boş saat kayıt sırasıyla sıradaki kişiye süreli olarak ayrılır ve ona onay bağlantısı gider; ayrılan saat başkasına dolu görünür. Süresinde onaylanmazsa yer bir sonrakine geçer. Rezervasyon yapan otomatik olarak "Rezervasyon yaptı" olur.'), box],
     footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Kapat')]
   });
   load();

@@ -83,6 +83,8 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.Name).HasMaxLength(200).IsRequired();
             e.Property(x => x.Description).HasMaxLength(1000);
             e.Property(x => x.PhotoUrl).HasMaxLength(500);
+            e.Property(x => x.ExternalCalendarUrl).HasMaxLength(1000);
+            e.Property(x => x.ExternalCalendarError).HasMaxLength(300);
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("CK_Resource_Capacity", "[Capacity] >= 1");
@@ -134,6 +136,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
         {
             e.Property(x => x.Reason).HasMaxLength(200);
             e.ToTable(t => t.HasCheckConstraint("CK_TimeOff_Range", "[End] > [Start]"));
+            e.HasIndex(x => new { x.ResourceId, x.IsExternal });
             // Kaynak silinirse kapalı dönemleri de silinir. Tenant FK'si NO ACTION: SQL Server
             // Tenant → Resource → TimeOff ile Tenant → TimeOff arasında iki cascade yoluna izin vermez.
             e.HasOne(x => x.Resource).WithMany()
@@ -271,6 +274,10 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.Status).HasConversion<byte>();
             e.HasIndex(x => new { x.TenantId, x.ServiceId, x.Date, x.PhoneKey }).IsUnique();
             e.HasIndex(x => new { x.Status, x.Date });
+            e.Property(x => x.HoldResources).HasMaxLength(200).IsUnicode(false);
+            e.Property(x => x.HoldToken).HasMaxLength(64).IsUnicode(false);
+            e.HasIndex(x => x.HoldToken).IsUnique().HasFilter("[HoldToken] IS NOT NULL");
+            e.HasIndex(x => new { x.TenantId, x.Status, x.HoldUntil });
             e.HasOne(x => x.Service).WithMany().HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
         });

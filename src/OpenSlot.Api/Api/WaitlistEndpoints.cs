@@ -75,6 +75,8 @@ public static class WaitlistEndpoints
             existing.IpAddress = ip?.ToString();
             existing.Status = WaitlistStatus.Waiting;
             existing.NotifiedAt = null;
+            existing.HoldStart = existing.HoldEnd = existing.HoldUntil = null;
+            existing.HoldResources = existing.HoldToken = null;
             try
             {
                 await db.SaveChangesAsync();
@@ -98,15 +100,84 @@ public static class WaitlistEndpoints
             if (includeClosed != true) q = q.Where(w => w.Status != WaitlistStatus.Booked);
             return await q.OrderBy(w => w.Date).ThenBy(w => w.CreatedAt).Take(500)
                 .Select(w => new WaitlistView(w.Id, w.ServiceId, w.Service!.Name, w.Date, w.CustomerName, w.CustomerPhone,
-                    w.CustomerEmail, w.Status.ToString(), w.CreatedAt, w.NotifiedAt))
+                    w.CustomerEmail, w.Status.ToString(), w.CreatedAt, w.NotifiedAt,
+                    w.Status == WaitlistStatus.Offered ? w.HoldStart : null,
+                    w.Status == WaitlistStatus.Offered ? w.HoldUntil : null))
                 .ToListAsync();
         }).WithTags("Bekleme listesi").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
         t.MapDelete("/waitlist/{id:int}", async (int id, HttpContext http, OpenSlotDbContext db) =>
         {
             var affected = await db.WaitlistEntries.Where(w => w.Id == id && w.TenantId == http.TenantId()).ExecuteDeleteAsync();
-            return affected == 1 ? Results.NoContent() : Results.NotFound(new { error = "Kayıt bulunamadı." });
+            if (affected != 1) return Results.NotFound(new { error = "Kayıt bulunamadı." });
+            await http.NotifyWaitlistAsync(); // kaldırılan kayıt bir saati tutuyorduysa sıradakine geçer
+            return Results.NoContent();
         }).WithTags("Bekleme listesi").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+    }
+
+    /// <summary>
+    /// REZ-13: sıradaki kişiye giden onay bağlantısının arka ucu (girişsiz). Anahtar adresin # kısmındadır; sayfa
+    /// (bekleme.html) bunu okuyup buraya gönderir. Onaylanınca ayrılan saat normal rezervasyona dönüşür.
+    /// </summary>
+    public static void MapWaitlistHolds(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/waitlist-holds").WithTags("Bekleme listesi");
+
+        g.MapGet("/{token}", async (string token, OpenSlotDbContext db, TimeProvider clock) =>
+        {
+            var h = await FindHoldAsync(db, token);
+            if (h is null) return Results.NotFound(new { error = "Bağlantı geçersiz." });
+            var zone = TenantTime.Find(h.TimeZone) ?? TimeZoneInfo.Utc;
+            return Results.Ok(new
+            {
+                tenant = h.TenantName, h.PrimaryColor, service = h.ServiceName, start = h.Entry.HoldStart, end = h.Entry.HoldEnd,
+                holdUntil = h.Entry.HoldUntil is { } u ? TimeZoneInfo.ConvertTimeFromUtc(u, zone) : (DateTime?)null,
+                firstName = h.Entry.CustomerName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "",
+                status = HoldState(h.Entry, clock.GetUtcNow().UtcDateTime)
+            });
+        }).RequireRateLimiting(RateLimits.PublicRead);
+
+        g.MapPost("/{token}", async (string token, OpenSlotDbContext db, BookingEngine engine, TimeProvider clock) =>
+        {
+            var h = await FindHoldAsync(db, token);
+            if (h is null) return Results.NotFound(new { error = "Bağlantı geçersiz." });
+            var state = HoldState(h.Entry, clock.GetUtcNow().UtcDateTime);
+            if (state == "booked") return Results.Conflict(new { error = "Bu randevuyu zaten aldınız.", code = "already_booked" });
+            if (state != "active")
+                return Results.Json(new { error = "Ayrılan saatin onay süresi doldu; yer sıradaki kişiye verildi.", code = "expired" },
+                    statusCode: StatusCodes.Status410Gone);
+            var e = h.Entry;
+            if (await db.Customers.AnyAsync(c => c.TenantId == e.TenantId && c.PhoneKey == e.PhoneKey && c.BlockedAt != null))
+                return Results.Json(new { error = "Bu telefon numarasıyla çevrimiçi rezervasyon yapılamıyor. Lütfen işletmeyle iletişime geçin.",
+                    code = "customer_blocked" }, statusCode: StatusCodes.Status403Forbidden);
+
+            var request = new BookingRequest(e.ServiceId, e.HoldStart!.Value, e.CustomerName, e.CustomerPhone,
+                PreferredResourceIds: BookingEngine.ParseHoldResources(e.HoldResources).Select(r => r.ResourceId).ToList(),
+                ConsentVersion: e.ConsentVersion, CustomerEmail: e.CustomerEmail);
+            var result = await engine.CreateAsync(e.TenantId, request, new ConsentInfo(e.ConsentVersion, e.IpAddress));
+            if (!result.Success)
+                return Results.Conflict(new { error = result.Message, code = result.Error.ToString() });
+            var b = result.Booking!;
+            return Results.Ok(new { code = b.Code, start = b.Start, end = b.End, pending = b.Status == BookingStatus.Pending });
+        }).RequireRateLimiting(RateLimits.PublicWrite);
+    }
+
+    private static string HoldState(WaitlistEntry e, DateTime nowUtc) => e.Status switch
+    {
+        WaitlistStatus.Booked => "booked",
+        WaitlistStatus.Offered when e.HoldUntil > nowUtc => "active",
+        _ => "expired"
+    };
+
+    private record HoldInfo(WaitlistEntry Entry, string TenantName, string PrimaryColor, string? TimeZone, string ServiceName);
+
+    private static async Task<HoldInfo?> FindHoldAsync(OpenSlotDbContext db, string token)
+    {
+        if (!Signup.SignupTokens.LooksValid(token)) return null;
+        return await db.WaitlistEntries.AsNoTracking()
+            .Where(w => w.HoldToken == token)
+            .Join(db.Tenants, w => w.TenantId, t => t.Id, (w, t) => new HoldInfo(w, t.Name, t.PrimaryColor, t.TimeZone, w.Service!.Name))
+            .FirstOrDefaultAsync();
     }
 
     /// <summary>

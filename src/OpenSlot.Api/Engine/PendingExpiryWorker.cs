@@ -33,6 +33,8 @@ public class PendingExpiryWorker(IServiceScopeFactory scopes, IConfiguration con
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<OpenSlotDbContext>();
         // "Saati geldi mi" işletmenin saat diliminde değerlendirilir; burada yalnızca bekleyen talebi olan işletmeler seçilir.
+        await using var exclusive = await Hosting.DistributedLock.TryAcquireAsync(db, Hosting.DistributedLock.Names.PendingExpiry, ct: ct);
+        if (exclusive is null) return; // başka bir sunucu çalıştırıyor
         var tenantIds = await db.Bookings.AsNoTracking()
             .Where(b => b.Status == BookingStatus.Pending)
             .Select(b => b.TenantId).Distinct().ToListAsync(ct);

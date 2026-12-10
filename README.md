@@ -201,6 +201,12 @@ saf HTML/CSS/JS modülleri):
   seans düşer; iptal edilen seans geri gelir. Kalan hak müşteri listesinde ve kartında, kullanım rezervasyon detayında görünür.
 - **Takvim senkronu (iCal):** Kaynaklar → bir kaynağın "Takvim" düğmesi → bağlantı oluştur. Google Takvim'e tek tıkla,
   Apple Takvim / Outlook'a `webcal://` ile abone olunur. Bağlantı gizli bir anahtar taşır; yenilenince eskisi çalışmaz.
+- **İki yönlü takvim (dış takvim → OpenSlot, TAK-02):** aynı penceredeki "Dış takvim" bölümüne kişinin Google / Outlook /
+  Apple takviminin gizli iCal adresi girilir. Oradaki etkinlikler 15 dakikada bir okunur ve o kaynak için dolu sayılır:
+  müşteri o saatlere randevu alamaz, takvimde "Dış takvimde dolu" olarak görünür. Yalnızca saatler alınır (başlık ve
+  içerik saklanmaz); iptal edilmiş ve "serbest" işaretli etkinlikler, tüm gün etkinlikleri, saat dilimleri, tekrarlayan
+  etkinlikler (günlük / haftalık / aylık / yıllık, istisna günleri, tek tekrarı değiştirilmiş seriler) desteklenir.
+  Adres https olmalı (`webcal://` kendiliğinden çevrilir); yerel ağ adresleri reddedilir. "Şimdi eşitle" ile hemen okunur.
 - **Randevu sonrası değerlendirme:** randevu bittikten 30 dk sonra müşteriye (e-posta / SMS / WhatsApp) değerlendirme
   bağlantısı gider (`/degerlendir.html#anahtar`, en geç 30 gün açık). Müşteri 1–5 yıldız ve isteğe bağlı yorum bırakır;
   Raporlar sayfasında ortalama, dağılım ve son yorumlar görünür. Ayarlar → Bildirimler'den kapatılabilir; bildirim kanalı
@@ -226,8 +232,12 @@ saf HTML/CSS/JS modülleri):
   içerikleri ve rıza kayıtlarındaki IP silinir; rezervasyonlar ve durumları istatistik için kalır. İleri tarihli
   onaylı rezervasyonu olan müşteri önce iptal edilmelidir. Geri alınamaz.
 - **Rezervasyonlar listesi:** tarih aralığı, hizmet, kaynak, durum ve müşteri adı/telefonuna göre filtre.
-  **Bekleme listesi** (REZ-11) düğmesi dolu günlere yazılan müşterileri ve durumlarını (bekliyor / haber verildi /
-  rezervasyon yaptı) gösterir.
+  **Bekleme listesi** (REZ-11) düğmesi dolu günlere yazılan müşterileri ve durumlarını (bekliyor / yer ayrıldı /
+  süre doldu / rezervasyon yaptı) gösterir. **Süreli yer ayırma (REZ-13):** iptal ya da kapalı dönemin kalkmasıyla yer
+  açılınca saat, listedeki **sıradaki** kişiye `Waitlist:HoldMinutes` (varsayılan 30 dk; randevu daha yakınsa randevu
+  saatine kadar) ayrılır. Bu sürede o saat başkasına dolu görünür. Kişiye onay bağlantısı (`/bekleme.html#anahtar`)
+  gider; tek tıkla onaylarsa rezervasyon oluşur. Süre dolarsa yer kendiliğinden sıradaki kişiye geçer.
+  `HoldMinutes=0` ya da `Signup__PublicBaseUrl` tanımsızsa eski davranış sürer (hepsine "yer açıldı" mesajı).
 - **Kaynaklar:** kaynak listesi ve formu (ad, tür, kapasite, tampon, sıra, açıklama, aktiflik); gün gün
   çalışma saati düzenleyici (bir güne birden çok aralık, ör. öğle arası; Pazartesi'yi hafta içine kopyalama).
   Kaynak türleri ekleme/yeniden adlandırma/silme (kullanımdaki tür silinemez). Kapalı dönemler: kaynak veya
@@ -426,7 +436,11 @@ haliyle gerçek Kestrel sunucusunda (rastgele yerel port) bu veritabanına bağl
 - webhook HMAC imzası ve geçici hatada yeniden deneme,
 - özel gün saatlerinin müsaitliği daraltması ve kapalı günü açması,
 - onay gerektiren hizmette talebin "Onay bekliyor" kalması, onay/ret ve bildirimleri,
-- dolu güne bekleme listesi kaydı ve iptal sonrası "yer açıldı" mesajı,
+- dolu güne bekleme listesi kaydı; iptalde yerin sıradakine süreli ayrılması, başkasına dolu görünmesi, bağlantıyla
+  onay; süre dolunca yerin bir sonraki kişiye geçmesi,
+- dış takvim (iCal) eşitlemesi: etkinliğin saatleri doldurması, iptal / serbest etkinliklerin atlanması, etkinlik
+  silinince saatin açılması, okunamayan adresin kaydedilmesi,
+- birden fazla sunucu için dağıtık kilidin aynı anda tek sahibe verilmesi ve bağlantı kapanınca bırakılması,
 - saklama süresi dolan müşterinin anonimleştirilmesi (yenisi korunur),
 - denetim kaydının değişiklikleri, girişleri ve yetkisiz denemeleri tutması,
 - işletmenin kendi kaydı: doğrulamadan önce hesap/işletme olmaması, kısa ad ayrımı, tek kullanımlık ve süreli bağlantı,
@@ -440,6 +454,15 @@ haliyle gerçek Kestrel sunucusunda (rastgele yerel port) bu veritabanına bağl
 - saat bu arada dolarsa "az önce doldu" mesajı ve güncel saatler,
 - sitenin saldırgan stillerinin widget'ı bozmaması (Shadow DOM), İngilizce widget, askıdaki işletme,
 - mobilde her adımda yatay taşma olmaması, ≥ 44 px dokunma hedefleri (takvim günleri ≥ 40 px), telefon alanında `type=tel`.
+
+Yönetim paneli de aynı şekilde (masaüstü ve mobil) sınanır (`tests/panel.spec.js`):
+
+- ilk girişte tanıtım turunun açılması ve kapatılınca bir daha açılmaması,
+- menüdeki tüm ekranların (Bugün, Takvim, Rezervasyonlar, Müşteriler, Raporlar, Kaynaklar, Hizmetler, Ayarlar)
+  konsol hatası olmadan, hata kutusu göstermeden ve yatay taşmadan açılması,
+- panelden rezervasyon ekleme (boş saat seçimi), listede arama, iki adımlı iptal,
+- ayarların kaydedilip yeniden açılınca korunması, müşteri arama, raporlar,
+- kaynağın takvim penceresinde dış takvim bölümü ve geçersiz adresin reddedilmesi.
 
 ```bash
 docker compose up -d                 # testler çalışan sisteme bağlanır
@@ -492,6 +515,20 @@ Let's Encrypt sertifikasını kendisi alır ve yeniler, http'yi https'ye yönlen
 
 **Güncelleme:** `git pull && docker compose -f docker-compose.prod.yml up -d --build` (migration'lar açılışta uygulanır;
 öncesinde yedek alın).
+
+### Birden fazla sunucuda çalıştırma
+
+API sunucuları durumsuzdur; aynı veritabanına bağlı birden çok kopya bir yük dengeleyicinin arkasında çalışabilir:
+
+- **Arka plan işleri tek sunucuda çalışır.** Hatırlatma / değerlendirme / bekleme listesi taraması, saklama süresi
+  temizliği, onay taleplerinin kapanması ve dış takvim eşitlemesi, SQL Server uygulama kilidiyle (`sp_getapplock`)
+  korunur: kilidi alan sunucu o turu çalıştırır, diğerleri atlar. Sunucu çökerse bağlantısı kapanır, kilit kendiliğinden
+  bırakılır. Bildirim ve webhook gönderimi zaten satır bazında kiralanır; her sunucu çalışabilir, aynı mesaj iki kez gitmez.
+- **Açılış:** migration ve demo verisi de kilitle korunur; aynı anda açılan sunucular sırayla bekler.
+- **Aynı `JWT_KEY`** bütün sunucularda olmalı (bir sunucunun verdiği oturum diğerinde geçsin).
+- **Hız sınırları sunucu başınadır** (bellekte tutulur): N sunucuda toplam sınır yaklaşık N katıdır. Sıkı sınır
+  gerekiyorsa yük dengeleyicide de sınır koyun.
+- Yüklenen görseller veritabanında tutulduğu için paylaşılan disk gerekmez.
 
 ### Güvenlik ayarları
 
@@ -688,6 +725,8 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | POST | `/api/t/{slug}/waitlist` | 🌐 Bekleme listesine yazıl: `{ serviceId, date, customerName, customerPhone, customerEmail?, consentVersion }`. Gün dolu değilse 409 `has_slots`; mesaj kanalı yoksa 409 `waitlist_unavailable` |
 | GET | `/api/t/{slug}/waitlist?includeClosed=true` | 👤 Bekleme listesi (bugünden itibaren) |
 | DELETE | `/api/t/{slug}/waitlist/{id}` | 👤 Bekleme kaydını kaldır |
+| GET | `/api/waitlist-holds/{anahtar}` | 🌐 Ayrılan yer: işletme, hizmet, saat, son onay anı, durum (`active` / `expired` / `booked`) |
+| POST | `/api/waitlist-holds/{anahtar}` | 🌐 Ayrılan yeri onayla → rezervasyon. Süresi dolduysa 410, zaten alındıysa 409 `already_booked` |
 | POST | `/api/t/{slug}/bookings` | 🌐 Rezervasyon oluştur. Girişsiz isteklerde `consentVersion` güncel aydınlatma metni sürümü olmalı (yoksa 400 `consent_required`). Askıdaki işletmede 403 `tenant_suspended`; telefon başına günlük sınır aşılırsa 429 `daily_limit`. İsteğe bağlı `customerEmail` onay/hatırlatma e-postası içindir. Yanıtta 8 karakterlik rezervasyon `code` döner |
 | POST | `/api/t/{slug}/bookings/series` | 👤 Tekrarlayan randevu: rezervasyon alanları + `intervalDays` (1–28; 7 = her hafta) ve `count` (2–52, ilki dahil). Her tarih ayrı ayrı (aynı kilit ve kurallarla) alınır; dolu/kapalı olanlar `skipped` listesinde nedeniyle döner. Hiçbiri alınamazsa 409 `series_empty`. Personelin serisinde hizmetin "en fazla N gün ileri" sınırı uygulanmaz |
 | POST | `/api/t/{slug}/bookings/series/{seriesId}/cancel` | 👤 Serinin henüz başlamamış randevularını iptal et → `{ cancelled }` |
@@ -697,6 +736,8 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET/POST | `/api/t/{slug}/customers/{id}/packages` | 👤 Müşterinin seans paketleri (kullanılan / kalan) / yeni paket `{ name, sessions, serviceId?, expiresOn?, note? }` |
 | DELETE | `/api/t/{slug}/customers/{id}/packages/{packageId}` | 👤 Hiç kullanılmamış paketi sil (kullanılmışsa 409 `package_used`) |
 | GET/POST/DELETE | `/api/t/{slug}/resources/{id}/calendar-feed` | 👤/🔑 Kaynağın iCal bağlantısı: durum / oluştur ya da yenile (eskisi geçersiz olur) / kapat |
+| GET/PUT/DELETE | `/api/t/{slug}/resources/{id}/external-calendar` | 👤 Dış takvim: durum (gizli adres maskeli, son eşitleme, hata, dolu aralık sayısı) / `{ url }` bağla ve hemen eşitle / kaldır (dış aralıklar silinir) |
+| POST | `/api/t/{slug}/resources/{id}/external-calendar/sync` | 👤 Dış takvimi şimdi eşitle |
 | GET | `/ical/{token}.ics` | 🌐 iCal akışı (RFC 5545, UTC saatler): son 30 gün + önümüzdeki 180 gün, iptaller hariç |
 | POST | `/api/t/{slug}/bookings/lookup` | 🌐 Müşteri rezervasyonunu görüntüler: `{ "code": "...", "customerPhone": "..." }` |
 | GET | `/api/t/{slug}/bookings?from=…&to=…` | 👤 Rezervasyonları listele. Filtreler: `date`, `from`/`to` (dahil), `serviceId`, `resourceId`, `status`, `q` (ad/telefon), `limit` (≤2000; kesilirse `X-Truncated: true`) |
@@ -867,6 +908,10 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Ciro raporu (rezervasyon anındaki fiyatla, paket satışı dahil) ve saati geçen onay taleplerinin otomatik kapanması
 - [x] Canlıya çıkış: üretim compose dosyası (Caddy + otomatik https), katı üretim denetimi, ters vekil ayarı, sağlık kontrolleri, yedekleme/geri yükleme betikleri, GitHub Actions CI
 - [x] Tanıtım sayfası (`/`): özellikler, sektör seçicili canlı panel maketi, nasıl çalışır, geliştirici bölümü, SSS
+- [x] İki yönlü takvim: kişinin dış takvimindeki (Google / Outlook / Apple) meşgul saatler OpenSlot'ta dolu sayılır
+- [x] Bekleme listesinde sıradaki kişiye süreli yer ayırma ve tek tıkla onay
+- [x] Birden fazla sunucuda çalışma (arka plan işleri ve açılış için dağıtık kilit)
+- [x] Panel ekranları için otomatik arayüz testleri (masaüstü + mobil)
 
 ## Bilinen sınırlamalar (MVP)
 
@@ -882,8 +927,9 @@ POST /api/t/sehir-poliklinigi/bookings
 - Hatırlatma süresi içine taşınan rezervasyonda müşteri hem "saat değişti" hem hatırlatma mesajı alabilir.
 - Netgsm ve WhatsApp adaptörleri gerçek hesapla denenmemiştir (sahte HTTP ile birim testli). WhatsApp'ta işletmenin
   başlattığı mesaj için Meta onaylı şablon gerekir; varsayılan metinler SMS metinleriyle aynıdır.
-- Bekleme listesinde yer tutulmaz: yer açılınca bekleyenlerin hepsine bir kez mesaj gider, ilk rezervasyon yapan
-  alır. Liste hizmet ve gün bazındadır (belirli kaynak / saat seçilemez).
+- Bekleme listesi hizmet ve gün bazındadır (belirli kaynak / saat seçilemez); ayrılan saat o günün ilk boş saatidir.
+- Dış takvim okunur ama OpenSlot dış takvime yazmaz; OpenSlot randevuları dış takvime iCal aboneliğiyle gider
+  (takvim uygulamasının yenileme sıklığına bağlıdır). Dış takvimdeki değişiklik en geç 15 dakikada yansır.
 - Denetim kaydı uygulama içinden silinmez; uzun vadeli arşivleme veritabanı yöneticisinin işidir. İstek gövdeleri
   kaydedilmez (yalnızca kim, ne, hangi kayıt, ne zaman, IP).
 - Müşteri telefonun son 10 hanesiyle eşleşir; aynı numarayı paylaşan iki kişi aynı kartta görünür.

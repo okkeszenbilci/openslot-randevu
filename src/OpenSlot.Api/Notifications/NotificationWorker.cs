@@ -41,10 +41,16 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<OpenSlotDbContext>();
-        await EnqueueRemindersAsync(db, scope.ServiceProvider.GetRequiredService<NotificationOutbox>(), ct);
-        await EnqueueReviewRequestsAsync(db, scope.ServiceProvider.GetRequiredService<NotificationOutbox>(),
-            scope.ServiceProvider.GetServices<INotificationChannel>(), scope.ServiceProvider.GetRequiredService<IOptions<SignupOptions>>().Value, ct);
-        await CheckWaitlistsAsync(db, scope.ServiceProvider.GetRequiredService<WaitlistNotifier>(), ct);
+        // Kuyruğa ekleme adımları ("henüz eklenmemiş mi?" diye bakıp ekler) birden fazla sunucuda aynı anda çalışırsa
+        // aynı hatırlatma iki kez eklenebilir; bu yüzden tek sunucuda çalışır. Gönderim satır kiralamasıyla zaten güvenli.
+        await Hosting.DistributedLock.RunExclusiveAsync(db, Hosting.DistributedLock.Names.NotificationScheduling, async () =>
+        {
+            await EnqueueRemindersAsync(db, scope.ServiceProvider.GetRequiredService<NotificationOutbox>(), ct);
+            await EnqueueReviewRequestsAsync(db, scope.ServiceProvider.GetRequiredService<NotificationOutbox>(),
+                scope.ServiceProvider.GetServices<INotificationChannel>(), scope.ServiceProvider.GetRequiredService<IOptions<SignupOptions>>().Value, ct);
+            await scope.ServiceProvider.GetRequiredService<WaitlistNotifier>().ExpireHoldsAsync(ct);
+            await CheckWaitlistsAsync(db, scope.ServiceProvider.GetRequiredService<WaitlistNotifier>(), ct);
+        }, ct);
         await SendDueAsync(db, scope.ServiceProvider.GetServices<INotificationChannel>().ToList(), ct);
     }
 

@@ -118,9 +118,12 @@ public class RetentionWorker(IServiceScopeFactory scopes, IConfiguration config,
                 using var scope = scopes.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<OpenSlotDbContext>();
                 var service = scope.ServiceProvider.GetRequiredService<RetentionService>();
-                var ids = await db.Tenants.AsNoTracking().Where(t => t.DataRetentionMonths > 0).Select(t => t.Id).ToListAsync(stoppingToken);
-                foreach (var id in ids)
-                    await service.RunAsync(id, dryRun: false, stoppingToken);
+                await Hosting.DistributedLock.RunExclusiveAsync(db, Hosting.DistributedLock.Names.Retention, async () =>
+                {
+                    var ids = await db.Tenants.AsNoTracking().Where(t => t.DataRetentionMonths > 0).Select(t => t.Id).ToListAsync(stoppingToken);
+                    foreach (var id in ids)
+                        await service.RunAsync(id, dryRun: false, stoppingToken);
+                }, stoppingToken);
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {

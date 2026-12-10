@@ -25,17 +25,17 @@ function hostOrigin() {
  * Şablonla yeni işletme açar. Platform yöneticisi her işletmede işletme sahibi yetkisine sahip olduğu için
  * global-setup'ta alınan yönetici token'ı kullanılır.
  */
-async function createTenant(request, template = 'berber') {
+async function createTenant(request, template = 'berber', ownerPassword = `UiTest-${Math.random().toString(36).slice(2)}-2026`) {
   const slug = `ui-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const admin = process.env.OPENSLOT_ADMIN_TOKEN;
   const auth = { Authorization: `Bearer ${admin}` };
   const res = await request.post('/api/tenants', {
     headers: auth,
     data: { name: `UI Test ${slug}`, slug, ownerEmail: `sahip@${slug}.test`, ownerName: 'UI Test',
-      ownerPassword: `UiTest-${Math.random().toString(36).slice(2)}-2026`, template }
+      ownerPassword, template }
   });
   expect(res.status(), 'işletme açılamadı').toBe(201);
-  return { slug, tenantId: (await res.json()).id, adminToken: admin, auth, path: p => `/api/t/${slug}${p}` };
+  return { slug, ownerEmail: `sahip@${slug}.test`, tenantId: (await res.json()).id, adminToken: admin, auth, path: p => `/api/t/${slug}${p}` };
 }
 
 /**

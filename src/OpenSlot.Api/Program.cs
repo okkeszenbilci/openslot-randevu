@@ -45,6 +45,11 @@ builder.Services.Configure<OpenSlot.Api.Integrations.WebhookOptions>(builder.Con
 builder.Services.AddScoped<OpenSlot.Api.Integrations.WebhookOutbox>();
 builder.Services.AddSingleton<OpenSlot.Api.Integrations.WebhookSender>();
 builder.Services.AddHostedService<OpenSlot.Api.Integrations.WebhookWorker>();
+// TAK-02: dış takvim (Google / Outlook / Apple iCal) eşitlemesi.
+builder.Services.Configure<OpenSlot.Api.Integrations.CalendarSyncOptions>(builder.Configuration.GetSection("CalendarSync"));
+builder.Services.AddSingleton<OpenSlot.Api.Integrations.ICalendarFetcher, OpenSlot.Api.Integrations.HttpCalendarFetcher>();
+builder.Services.AddScoped<OpenSlot.Api.Integrations.CalendarSyncService>();
+builder.Services.AddHostedService<OpenSlot.Api.Integrations.CalendarSyncWorker>();
 
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -162,7 +167,7 @@ app.Use(async (ctx, next) =>
         // Panel güncellenince eski JS/CSS kullanılmasın: her açılışta ETag ile doğrulanır (değişmediyse 304).
         ctx.Response.Headers.CacheControl = "no-cache";
     }
-    else if (ctx.Request.Path == "/" || ctx.Request.Path == "/index.html" || ctx.Request.Path == "/degerlendir.html"
+    else if (ctx.Request.Path == "/" || ctx.Request.Path == "/index.html" || ctx.Request.Path == "/degerlendir.html" || ctx.Request.Path == "/bekleme.html"
              || ctx.Request.Path.StartsWithSegments("/site"))
     {
         // Tanıtım sayfası (wwwroot/index.html + wwwroot/site): panelle aynı katı CSP, yalnızca kendi kaynakları.
@@ -210,6 +215,11 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<OpenSlotDbContext>();
     var passwords = scope.ServiceProvider.GetRequiredService<PasswordService>();
+    // Birden fazla sunucu aynı anda açılırsa migration ve demo verisi yalnızca birinde çalışsın; diğerleri bekler.
+    // Kilit veritabanının içinde tutulduğu için ilk kurulumda önce (boş) veritabanı oluşturulur.
+    await DistributedLock.EnsureDatabaseAsync(db);
+    await using var startupLock = await DistributedLock.TryAcquireAsync(db, DistributedLock.Names.Startup, TimeSpan.FromMinutes(5))
+        ?? throw new InvalidOperationException("Açılış kilidi 5 dakika içinde alınamadı (başka bir sunucu migration çalıştırıyor olabilir).");
     await db.Database.MigrateAsync();
     await Bootstrap.EnsurePlatformAdminAsync(db, passwords, app.Configuration, app.Logger);
     if (app.Configuration.GetValue<bool>("Demo:Seed"))
@@ -225,6 +235,7 @@ app.MapAuth();
 app.MapSignup();
 app.MapPasswordReset();
 app.MapCarePublic();
+app.MapWaitlistHolds();
 app.MapAdmin();
 app.MapOpenSlot();
 app.MapImages();

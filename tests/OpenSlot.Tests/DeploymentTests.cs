@@ -46,6 +46,8 @@ public class DeploymentTests
     [InlineData("Demo:EnableNaiveEndpoint", "true", "Demo__EnableNaiveEndpoint")]
     [InlineData("Webhooks:AllowHttp", "true", "Webhooks__AllowHttp")]
     [InlineData("Webhooks:AllowPrivateNetworks", "true", "Webhooks__AllowHttp")]
+    [InlineData("CalendarSync:AllowHttp", "true", "CalendarSync__AllowHttp")]
+    [InlineData("CalendarSync:AllowPrivateNetworks", "true", "CalendarSync__AllowHttp")]
     [InlineData("Signup:LogLinks", "true", "Signup__LogLinks")]
     [InlineData("Signup:PublicBaseUrl", "http://randevu.ornek.com", "Signup__PublicBaseUrl")]
     [InlineData("Signup:PublicBaseUrl", null, "Signup__PublicBaseUrl")]

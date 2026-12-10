@@ -13,8 +13,10 @@ public record NotificationData(
     IReadOnlyList<string> Resources,
     string? ContactPhone,
     string? Address,
-    /// <summary>DEĞ-01: değerlendirme bağlantısı (yalnızca o mesajda dolu).</summary>
-    string? Link = null);
+    /// <summary>DEĞ-01 / REZ-13: değerlendirme ya da bekleme listesi onay bağlantısı (yalnızca o mesajlarda dolu).</summary>
+    string? Link = null,
+    /// <summary>REZ-13: ayrılan saatin son onay anı (işletmenin yerel saati).</summary>
+    DateTime? Deadline = null);
 
 /// <summary>
 /// Bildirim metinleri. Buradaki sabit şablonlar varsayılandır; işletme her tür × kanal için kendi metnini
@@ -64,6 +66,12 @@ public static class NotificationTemplates
             "(ilk boş saat: {baslangic}).\n\nYer sizin için ayrılmadı: ilk rezervasyon yapan alır. " +
             "Web sitemizden hemen rezervasyon yapabilirsiniz.{iletisim}\n\n{isletme}"),
 
+        [(NotificationKind.WaitlistHoldOffered, NotificationChannelKind.Email)] = (
+            "{tarih} {baslangic} sizin için ayrıldı · {isletme}",
+            "Merhaba {ad},\n\nBekleme listesine yazıldığınız {tarih} günü için {hizmet} randevusunda yer açıldı ve " +
+            "{saat} saati sıradaki kişi olarak sizin için ayrıldı.\n\nRandevuyu almak için {son} saatine kadar bu bağlantıdan " +
+            "onaylayın:\n\n{baglanti}\n\nBu süre içinde onaylanmazsa yer bekleme listesindeki bir sonraki kişiye verilir.{iletisim}\n\n{isletme}"),
+
         [(NotificationKind.ReviewRequest, NotificationChannelKind.Email)] = (
             "Ziyaretiniz nasıldı? · {isletme}",
             "Merhaba {ad},\n\n{tarih} tarihli {hizmet} randevunuz için teşekkür ederiz. Deneyiminizi 1–5 yıldızla " +
@@ -79,6 +87,8 @@ public static class NotificationTemplates
             "{isletme}: Sayın {ad}, {tarih} {baslangic} {hizmet} talebiniz alındı, onay bekleniyor. Kod: {kod}"),
         [(NotificationKind.WaitlistSlotOpened, NotificationChannelKind.Sms)] = (null,
             "{isletme}: {tarih} {hizmet} için yer açıldı (ilk boş saat {baslangic}). İlk rezervasyon yapan alır."),
+        [(NotificationKind.WaitlistHoldOffered, NotificationChannelKind.Sms)] = (null,
+            "{isletme}: {tarih} {baslangic} {hizmet} sizin için {son} saatine kadar ayrıldı. Onaylamak için: {baglanti}"),
         [(NotificationKind.ReviewRequest, NotificationChannelKind.Sms)] = (null,
             "{isletme}: Ziyaretiniz için teşekkürler {ad}. Bizi değerlendirir misiniz? {baglanti}"),
         [(NotificationKind.BookingRescheduled, NotificationChannelKind.Sms)] = (null,
@@ -97,7 +107,8 @@ public static class NotificationTemplates
         ("{kod}", "Rezervasyon kodu"),
         ("{kaynak}", "Yer / görevli satırı (varsa)"),
         ("{iletisim}", "İşletmenin iletişim satırı (varsa)"),
-        ("{baglanti}", "Değerlendirme bağlantısı (yalnızca değerlendirme isteğinde)"),
+        ("{baglanti}", "Değerlendirme ya da bekleme listesi onay bağlantısı (yalnızca o mesajlarda)"),
+        ("{son}", "Ayrılan saatin son onay saati (yalnızca bekleme listesinde yer ayırma mesajında)"),
     ];
 
     public const int MaxSubjectLength = 200;
@@ -150,6 +161,7 @@ public static class NotificationTemplates
             ["{kaynak}"] = d.Resources.Count > 0 ? $"\nYer / görevli: {string.Join(", ", d.Resources)}" : "",
             ["{iletisim}"] = contact.Length > 0 ? $"\nİletişim: {contact}" : "",
             ["{baglanti}"] = d.Link ?? "",
+            ["{son}"] = d.Deadline is { } dl ? (dl.Date == d.Start.Date ? dl.ToString("HH:mm") : $"{FormatDate(dl)} {dl:HH:mm}") : "",
         };
         // Konu başlığa yazılır: değerlerden (ör. müşteri adı) satır sonu gelse bile tek satıra indirilir.
         var filledSubject = subject is null ? null : string.Join(' ', Fill(subject, values).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)).Trim();

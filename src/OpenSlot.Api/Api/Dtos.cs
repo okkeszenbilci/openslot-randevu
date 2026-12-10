@@ -137,13 +137,16 @@ public record SpecialHoursDto(int? ResourceId, DateOnly Date, List<TimeRangeDto>
 public record TimeRangeDto(TimeOnly Start, TimeOnly End);
 public record SpecialHoursView(int? ResourceId, string? ResourceName, DateOnly Date, string? Note, List<TimeRangeDto> Intervals);
 
-public record TimeOffView(int Id, int? ResourceId, string? ResourceName, DateTime Start, DateTime End, string? Reason);
+/// <param name="IsExternal">TAK-02: dış takvimden eşitlendi (panelden silinemez; dış takvimde değiştirilir).</param>
+public record TimeOffView(int Id, int? ResourceId, string? ResourceName, DateTime Start, DateTime End, string? Reason, bool IsExternal = false);
 
 /// <summary>REZ-11: widget'tan bekleme listesine yazılma (KVKK onayıyla).</summary>
 public record JoinWaitlistDto(int ServiceId, DateOnly Date, string CustomerName, string CustomerPhone, string? CustomerEmail = null,
     int? ConsentVersion = null);
 public record WaitlistView(int Id, int ServiceId, string ServiceName, DateOnly Date, string CustomerName, string CustomerPhone,
-    string? CustomerEmail, string Status, DateTime CreatedAt, DateTime? NotifiedAt);
+    string? CustomerEmail, string Status, DateTime CreatedAt, DateTime? NotifiedAt,
+    /// <summary>REZ-13: ayrılan saat (yerel) ve son onay anı (UTC); yalnızca "Offered" durumunda dolu.</summary>
+    DateTime? HoldStart = null, DateTime? HoldUntil = null);
 
 /// <summary>REZ-09: müşteri kendi rezervasyonunu rezervasyon kodu + telefonla görür ve iptal eder.</summary>
 public record CustomerBookingDto(string Code, string CustomerPhone);
@@ -280,3 +283,6 @@ public record ReviewItemView(int Id, int BookingId, int Rating, string? Comment,
     DateTime CreatedAt);
 
 public record ReviewSummaryView(double? Average, int Count, int[] Distribution, List<ReviewItemView> Items);
+
+/// <summary>TAK-02: kaynağın dış takviminin gizli iCal adresi (Google: "iCal biçiminde gizli adres", Outlook: "ICS bağlantısı").</summary>
+public record ExternalCalendarDto(string? Url);

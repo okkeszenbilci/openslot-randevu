@@ -1983,3 +1983,136 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210130108_AddWaitlistHoldsAndCalendarSync'
+)
+BEGIN
+    DROP INDEX [IX_TimeOffs_ResourceId] ON [TimeOffs];
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210130108_AddWaitlistHoldsAndCalendarSync'
+)
+BEGIN
+    ALTER TABLE [WaitlistEntries] ADD [HoldEnd] datetime2 NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210130108_AddWaitlistHoldsAndCalendarSync'
+)
+BEGIN
+    ALTER TABLE [WaitlistEntries] ADD [HoldResources] varchar(200) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210130108_AddWaitlistHoldsAndCalendarSync'
+)
+BEGIN
+    ALTER TABLE [WaitlistEntries] ADD [HoldStart] datetime2 NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210130108_AddWaitlistHoldsAndCalendarSync'
+)
+BEGIN
+    ALTER TABLE [WaitlistEntries] ADD [HoldToken] varchar(64) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210130108_AddWaitlistHoldsAndCalendarSync'
+)
+BEGIN
+    ALTER TABLE [WaitlistEntries] ADD [HoldUntil] datetime2 NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210130108_AddWaitlistHoldsAndCalendarSync'
+)
+BEGIN
+    ALTER TABLE [TimeOffs] ADD [IsExternal] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210130108_AddWaitlistHoldsAndCalendarSync'
+)
+BEGIN
+    ALTER TABLE [Resources] ADD [ExternalCalendarError] nvarchar(300) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210130108_AddWaitlistHoldsAndCalendarSync'
+)
+BEGIN
+    ALTER TABLE [Resources] ADD [ExternalCalendarSyncedAt] datetime2 NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210130108_AddWaitlistHoldsAndCalendarSync'
+)
+BEGIN
+    ALTER TABLE [Resources] ADD [ExternalCalendarUrl] nvarchar(1000) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210130108_AddWaitlistHoldsAndCalendarSync'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_WaitlistEntries_HoldToken] ON [WaitlistEntries] ([HoldToken]) WHERE [HoldToken] IS NOT NULL');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210130108_AddWaitlistHoldsAndCalendarSync'
+)
+BEGIN
+    CREATE INDEX [IX_WaitlistEntries_TenantId_Status_HoldUntil] ON [WaitlistEntries] ([TenantId], [Status], [HoldUntil]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210130108_AddWaitlistHoldsAndCalendarSync'
+)
+BEGIN
+    CREATE INDEX [IX_TimeOffs_ResourceId_IsExternal] ON [TimeOffs] ([ResourceId], [IsExternal]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210130108_AddWaitlistHoldsAndCalendarSync'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261210130108_AddWaitlistHoldsAndCalendarSync', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

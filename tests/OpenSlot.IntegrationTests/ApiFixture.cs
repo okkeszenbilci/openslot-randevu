@@ -90,6 +90,10 @@ public sealed class ApiFixture : IAsyncLifetime
         env["Webhooks__AllowPrivateNetworks"] = "true";
         env["Webhooks__WorkerIntervalSeconds"] = "1";
         env["Webhooks__RetrySchedule"] = "2,2"; // ENT-03: testte yeniden deneme saniyeler içinde
+        // TAK-02: testteki dış takvim yerel bir HttpListener'dan (http, 127.0.0.1) sunulur; arka plan eşitlemesi kapalı.
+        env["CalendarSync__AllowHttp"] = "true";
+        env["CalendarSync__AllowPrivateNetworks"] = "true";
+        env["CalendarSync__Enabled"] = "false";
 
         _api = Process.Start(psi)!;
         _api.OutputDataReceived += (_, e) => { lock (_log) _log.AppendLine(e.Data); };

@@ -41,9 +41,13 @@ public static class NotificationRules
 /// </summary>
 public class NotificationOutbox(OpenSlotDbContext db, IEnumerable<INotificationChannel> channels)
 {
-    /// <summary>REZ-11: bekleme listesindeki müşteriye "yer açıldı" mesajı. {baslangic} o günün ilk boş saatidir.</summary>
+    /// <summary>
+    /// REZ-11: bekleme listesindeki müşteriye "yer açıldı" mesajı ({baslangic} o günün ilk boş saatidir) ya da
+    /// REZ-13: "bu saat sizin için ayrıldı" mesajı (<paramref name="kind"/> = WaitlistHoldOffered; bağlantı ve son onay anıyla).
+    /// </summary>
     public async Task<int> EnqueueWaitlistAsync(WaitlistEntry entry, string serviceName, DateTime firstFree, DateTime firstFreeEnd,
-        CancellationToken ct = default)
+        CancellationToken ct = default, NotificationKind kind = NotificationKind.WaitlistSlotOpened, string? link = null,
+        DateTime? deadline = null)
     {
         var tenant = await db.Tenants.AsNoTracking()
             .Where(t => t.Id == entry.TenantId)
@@ -51,9 +55,9 @@ public class NotificationOutbox(OpenSlotDbContext db, IEnumerable<INotificationC
             .FirstAsync(ct);
         if (!tenant.NotificationsEnabled) return 0;
         var data = new NotificationData(tenant.Name, entry.CustomerName, serviceName, firstFree, firstFreeEnd, "", [],
-            tenant.ContactPhone, tenant.Address);
+            tenant.ContactPhone, tenant.Address, link, deadline);
         var custom = await db.NotificationTemplates.AsNoTracking()
-            .Where(x => x.TenantId == entry.TenantId && x.Kind == NotificationKind.WaitlistSlotOpened)
+            .Where(x => x.TenantId == entry.TenantId && x.Kind == kind)
             .ToDictionaryAsync(x => x.Channel, x => (x.Subject, x.Body), ct);
 
         var added = 0;
@@ -66,11 +70,11 @@ public class NotificationOutbox(OpenSlotDbContext db, IEnumerable<INotificationC
                 _ => null
             };
             if (string.IsNullOrWhiteSpace(recipient)) continue;
-            var (subject, body) = NotificationTemplates.Render(NotificationKind.WaitlistSlotOpened, channel.Kind, data,
+            var (subject, body) = NotificationTemplates.Render(kind, channel.Kind, data,
                 custom.TryGetValue(channel.Kind, out var c) ? c : null);
             db.NotificationLogs.Add(new NotificationLog
             {
-                TenantId = entry.TenantId, WaitlistEntryId = entry.Id, Kind = NotificationKind.WaitlistSlotOpened,
+                TenantId = entry.TenantId, WaitlistEntryId = entry.Id, Kind = kind,
                 Channel = channel.Kind, Recipient = recipient.Trim(), Subject = subject, Body = body
             });
             added++;

@@ -58,6 +58,12 @@ public record BookingResult(Domain.Booking? Booking, BookingError Error, string?
 
 public record SlotDto(DateTime Start, DateTime End);
 
+/// <summary>REZ-13: bekleme listesinde bu kişiye ayrılmış saat, kendi rezervasyonu için dolu sayılmaz.</summary>
+public sealed record HoldExemption(string PhoneKey, int ServiceId);
+
+/// <summary>REZ-13: sıradaki kişi için ayrılan saat.</summary>
+public sealed record WaitlistHold(DateTime Start, DateTime End, DateTime HoldUntilUtc, string Token);
+
 /// <summary>REZ-12: tekrarın alınamayan haftası ve nedeni.</summary>
 public record SeriesSkip(DateTime Start, string Reason);
 
@@ -187,8 +193,9 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         if (useLocking)
             await LockResourcesAsync(candidateIds, ct);
 
-        // Kilit alındıktan SONRA güncel durumu oku.
-        var ctx = await LoadContextAsync(tenantId, candidateIds, start, end, ct);
+        // Kilit alındıktan SONRA güncel durumu oku. Bekleme listesinde bu kişiye ayrılmış saat onun için boş sayılır.
+        var ctx = await LoadContextAsync(tenantId, candidateIds, start, end, ct,
+            exempt: new HoldExemption(PhoneKey(req.CustomerPhone), service.Id));
         var assignment = TryAssign(service, start, end, ctx);
         if (assignment is null)
             return BookingResult.Fail(BookingError.NoAvailableResource, "Seçilen saat dolu veya çalışma saatleri dışında.");
@@ -677,6 +684,67 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
     }
 
     // ---------------------------------------------------------------------------------
+    // REZ-13: bekleme listesinde süreli yer ayırma
+    // ---------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Bekleme kaydı için o günün ilk boş saatini <paramref name="holdFor"/> süreyle ayırır. Rezervasyonla aynı kilit
+    /// ve kural kullanılır; ayrılan saat başkasına (widget dahil) dolu görünür. Kayıt hâlâ "Bekliyor" değilse ya da
+    /// boş saat yoksa null döner. Son onay anı saatin başlangıcını geçmez. SaveChanges'ı çağıran yapar (bildirimle birlikte).
+    /// </summary>
+    public async Task<WaitlistHold?> TryHoldForWaitlistAsync(WaitlistEntry entry, TimeSpan holdFor, CancellationToken ct = default)
+    {
+        var service = await LoadServiceAsync(entry.TenantId, entry.ServiceId, ct);
+        if (service is null || service.Requirements.Count == 0) return null;
+        var rules = await RulesAsync(entry.TenantId, ct);
+        if (rules.Suspended) return null;
+
+        var candidateIds = await GetCandidateResourceIdsAsync(entry.TenantId, service, null, ct);
+        if (candidateIds.Count == 0) return null;
+        await LockResourcesAsync(candidateIds, ct);
+
+        var dayStart = entry.Date.ToDateTime(TimeOnly.MinValue);
+        var ctx = await LoadContextAsync(entry.TenantId, candidateIds, dayStart, dayStart.AddDays(1), ct);
+        var slot = SlotsForDay(service, ctx, entry.Date, rules.Now, firstOnly: true).FirstOrDefault();
+        if (slot is null) return null;
+        var assignment = TryAssign(service, slot.Start, slot.End, ctx);
+        if (assignment is null) return null;
+
+        var tz = await db.Tenants.AsNoTracking().Where(t => t.Id == entry.TenantId).Select(t => t.TimeZone).FirstAsync(ct);
+        var zone = TenantTime.Find(tz) ?? TimeZoneInfo.Utc;
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var startUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(slot.Start, DateTimeKind.Unspecified), zone);
+        var until = nowUtc + holdFor < startUtc ? nowUtc + holdFor : startUtc;
+        var token = Signup.SignupTokens.NewToken();
+
+        var claimed = await db.WaitlistEntries
+            .Where(w => w.Id == entry.Id && w.Status == WaitlistStatus.Waiting)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(w => w.Status, WaitlistStatus.Offered)
+                .SetProperty(w => w.NotifiedAt, nowUtc)
+                .SetProperty(w => w.HoldStart, slot.Start)
+                .SetProperty(w => w.HoldEnd, slot.End)
+                .SetProperty(w => w.HoldUntil, until)
+                .SetProperty(w => w.HoldResources, FormatHoldResources(assignment))
+                .SetProperty(w => w.HoldToken, token), ct);
+        return claimed == 1 ? new WaitlistHold(slot.Start, slot.End, until, token) : null;
+    }
+
+    public static string FormatHoldResources(IEnumerable<Assignment> assignment) =>
+        string.Join(",", assignment.Select(a => $"{a.ResourceId}:{a.Quantity}"));
+
+    public static IEnumerable<(int ResourceId, int Quantity)> ParseHoldResources(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) yield break;
+        foreach (var part in value.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var bits = part.Split(':');
+            if (bits.Length == 2 && int.TryParse(bits[0], out var id) && int.TryParse(bits[1], out var q) && q > 0)
+                yield return (id, q);
+        }
+    }
+
+    // ---------------------------------------------------------------------------------
     // Ortak kural: verilen aralık için her gereksinime bir kaynak atanabiliyor mu?
     // ---------------------------------------------------------------------------------
 
@@ -864,7 +932,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
     }
 
     private async Task<EngineContext> LoadContextAsync(int tenantId, List<int> resourceIds, DateTime from, DateTime to, CancellationToken ct,
-        int? excludeBookingId = null)
+        int? excludeBookingId = null, HoldExemption? exempt = null)
     {
         var resources = await db.Resources.AsNoTracking()
             .Include(r => r.WorkingHours)
@@ -884,6 +952,21 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
                          && br.Booking.End > windowFrom)
             .Select(br => new { br.ResourceId, br.Booking!.Start, br.Booking.End, br.Quantity })
             .ToListAsync(ct);
+        var used = usage.Select(u => (u.ResourceId, u.Start, u.End, u.Quantity)).ToList();
+
+        // REZ-13: bekleme listesinde süreli ayrılmış saatler de kapasite tutar (süresi dolmamışsa).
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var holds = await db.WaitlistEntries.AsNoTracking()
+            .Where(w => w.TenantId == tenantId && w.Status == WaitlistStatus.Offered && w.HoldUntil > nowUtc
+                        && w.HoldStart < windowTo && w.HoldEnd > windowFrom)
+            .Select(w => new { w.PhoneKey, w.ServiceId, w.HoldStart, w.HoldEnd, w.HoldResources })
+            .ToListAsync(ct);
+        foreach (var h in holds)
+        {
+            if (exempt is not null && h.PhoneKey == exempt.PhoneKey && h.ServiceId == exempt.ServiceId) continue;
+            foreach (var (rid, qty) in ParseHoldResources(h.HoldResources))
+                if (resourceIds.Contains(rid)) used.Add((rid, h.HoldStart!.Value, h.HoldEnd!.Value, qty));
+        }
 
         var timeOffs = await db.TimeOffs.AsNoTracking()
             .Where(t => t.TenantId == tenantId
@@ -903,7 +986,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         return new EngineContext
         {
             Resources = resources,
-            Usage = usage.ToLookup(u => u.ResourceId, u => (u.Start, u.End, u.Quantity)),
+            Usage = used.ToLookup(u => u.ResourceId, u => (u.Start, u.End, u.Quantity)),
             TimeOffs = timeOffs.Select(t => (t.ResourceId, t.Start, t.End)).ToList(),
             SpecialHours = special
         };

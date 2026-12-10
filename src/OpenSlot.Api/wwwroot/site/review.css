@@ -33,3 +33,9 @@ body { margin: 0; min-height: 100vh; display: grid; place-content: center; paddi
 .rv-done p { color: var(--muted); margin: 0; }
 .rv-loading { padding: 2rem; text-align: center; color: var(--muted); margin: 0; }
 .rv-foot { text-align: center; font-size: .75rem; color: var(--muted); margin: 1rem 0 0; }
+/* REZ-13: bekleme listesi onay sayfası */
+.rv-facts { margin: 0 0 1.1rem; padding: 0; list-style: none; display: grid; gap: .5rem; }
+.rv-facts li { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem .8rem; border: 1px solid var(--border); border-radius: 12px; }
+.rv-facts span { color: var(--muted); }
+.rv-facts strong { text-align: right; }
+.rv-timer { text-align: center; font-weight: 700; margin: 0 0 1rem; color: var(--brand); }

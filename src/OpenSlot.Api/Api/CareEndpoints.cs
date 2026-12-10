@@ -23,6 +23,17 @@ public static class CareEndpoints
     public static string ReviewLink(string baseUrl, string token) => $"{baseUrl.TrimEnd('/')}/degerlendir.html#{token}";
     public static string CalendarLink(string baseUrl, string token) => $"{baseUrl.TrimEnd('/')}/ical/{token}.ics";
 
+    /// <summary>Gizli adresin tamamı gösterilmez: alan adı ve son birkaç karakter yeterli.</summary>
+    private static object ExternalView(string? url, DateTime? syncedAt, string? error, int busy) => new
+    {
+        connected = url is not null,
+        url = url is null ? null : MaskUrl(url),
+        syncedAt, error, busy
+    };
+
+    public static string MaskUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) ? $"{u.Scheme}://{u.Host}/…{(url.Length > 6 ? url[^6..] : "")}" : "…";
+
     // ------------------------------------------------------------------ İşletmeye ait uç noktalar (/api/t/{slug})
 
     public static void MapCare(this RouteGroupBuilder t)
@@ -158,6 +169,55 @@ public static class CareEndpoints
             var n = await db.Resources.Where(r => r.TenantId == http.TenantId() && r.Id == id)
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.CalendarToken, (string?)null));
             return n == 0 ? Results.NotFound(new { error = "Kaynak bulunamadı." }) : Results.NoContent();
+        }).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner);
+
+        // TAK-02: iki yönlü takvim. Kişinin dış takvimindeki (Google / Outlook / Apple) meşgul saatler OpenSlot'ta dolu sayılır.
+        t.MapGet("/resources/{id:int}/external-calendar", async (int id, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var r = await db.Resources.AsNoTracking().Where(x => x.TenantId == http.TenantId() && x.Id == id)
+                .Select(x => new { x.ExternalCalendarUrl, x.ExternalCalendarSyncedAt, x.ExternalCalendarError }).FirstOrDefaultAsync();
+            if (r is null) return Results.NotFound(new { error = "Kaynak bulunamadı." });
+            var busy = await db.TimeOffs.CountAsync(x => x.ResourceId == id && x.IsExternal && x.End > http.TenantNow());
+            return Results.Ok(ExternalView(r.ExternalCalendarUrl, r.ExternalCalendarSyncedAt, r.ExternalCalendarError, busy));
+        }).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+
+        t.MapPut("/resources/{id:int}/external-calendar", async (int id, ExternalCalendarDto dto, HttpContext http, OpenSlotDbContext db,
+            Integrations.CalendarSyncService sync, IOptions<Integrations.CalendarSyncOptions> syncOptions) =>
+        {
+            var (url, error) = Integrations.CalendarSyncService.NormalizeUrl(dto.Url, syncOptions.Value.AllowHttp);
+            if (error is not null) return Results.BadRequest(new { error });
+            var resource = await db.Resources.FirstOrDefaultAsync(r => r.TenantId == http.TenantId() && r.Id == id);
+            if (resource is null) return Results.NotFound(new { error = "Kaynak bulunamadı." });
+            resource.ExternalCalendarUrl = url;
+            resource.ExternalCalendarError = null;
+            await db.SaveChangesAsync();
+            var result = await sync.SyncAsync(id);
+            return Results.Ok(ExternalView(url, result.SyncedAt, result.Error, result.Busy));
+        }).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner);
+
+        t.MapPost("/resources/{id:int}/external-calendar/sync", async (int id, HttpContext http, OpenSlotDbContext db,
+            Integrations.CalendarSyncService sync) =>
+        {
+            var url = await db.Resources.AsNoTracking().Where(r => r.TenantId == http.TenantId() && r.Id == id)
+                .Select(r => new { r.ExternalCalendarUrl }).FirstOrDefaultAsync();
+            if (url is null) return Results.NotFound(new { error = "Kaynak bulunamadı." });
+            if (url.ExternalCalendarUrl is null) return Results.Conflict(new { error = "Dış takvim bağlı değil.", code = "not_connected" });
+            var result = await sync.SyncAsync(id);
+            await http.NotifyWaitlistAsync(); // kalkan meşguliyetler yer açmış olabilir
+            return Results.Ok(ExternalView(url.ExternalCalendarUrl, result.SyncedAt, result.Error, result.Busy));
+        }).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+
+        t.MapDelete("/resources/{id:int}/external-calendar", async (int id, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var n = await db.Resources.Where(r => r.TenantId == http.TenantId() && r.Id == id)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(r => r.ExternalCalendarUrl, (string?)null)
+                    .SetProperty(r => r.ExternalCalendarSyncedAt, (DateTime?)null)
+                    .SetProperty(r => r.ExternalCalendarError, (string?)null));
+            if (n == 0) return Results.NotFound(new { error = "Kaynak bulunamadı." });
+            await db.TimeOffs.Where(x => x.ResourceId == id && x.IsExternal).ExecuteDeleteAsync();
+            await http.NotifyWaitlistAsync();
+            return Results.NoContent();
         }).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner);
 
         // DEĞ-01: ortalama puan, 1–5 dağılımı ve son yorumlar.

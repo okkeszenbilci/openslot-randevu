@@ -119,6 +119,8 @@ public static class Deployment
             problems.Add("Demo__EnableNaiveEndpoint kapalı olmalı.");
         if (config.GetValue<bool>("Webhooks:AllowHttp") || config.GetValue<bool>("Webhooks:AllowPrivateNetworks"))
             problems.Add("Webhooks__AllowHttp ve Webhooks__AllowPrivateNetworks kapalı olmalı (SSRF koruması).");
+        if (config.GetValue<bool>("CalendarSync:AllowHttp") || config.GetValue<bool>("CalendarSync:AllowPrivateNetworks"))
+            problems.Add("CalendarSync__AllowHttp ve CalendarSync__AllowPrivateNetworks kapalı olmalı (SSRF koruması).");
         if (config.GetValue<bool>("Signup:LogLinks"))
             problems.Add("Signup__LogLinks kapalı olmalı (doğrulama bağlantıları loga yazılır).");
         var baseUrl = config["Signup:PublicBaseUrl"];

@@ -412,7 +412,7 @@ public class ApiTests(ApiFixture fx)
         var slots = await t.SlotsAsync(service, ApiFixture.Next(DayOfWeek.Saturday));
 
         var list = await t.GetAsync(t.Owner, "/notification-templates");
-        Assert.Equal(21, list.GetProperty("items").GetArrayLength()); // 7 tür × 3 kanal (e-posta, SMS, WhatsApp)
+        Assert.Equal(24, list.GetProperty("items").GetArrayLength()); // 8 tür × 3 kanal (e-posta, SMS, WhatsApp)
         Assert.Contains(list.GetProperty("placeholders").EnumerateArray(), p => p.GetProperty("key").GetString() == "{kod}");
 
         // Yazım hatalı değişken reddedilir; personel düzenleyemez.
@@ -986,23 +986,43 @@ public class ApiTests(ApiFixture fx)
         var list = (await t.GetAsync(t.Owner, "/waitlist")).EnumerateArray().ToList();
         Assert.Equal("Waiting", Assert.Single(list).GetProperty("status").GetString());
 
-        // İptal yer açar: bekleyene bir kez mesaj gider.
+        // İptal yer açar: o saat sıradaki (tek) bekleyene süreli olarak ayrılır ve ona onay bağlantısı gider (REZ-13).
         Assert.Equal(HttpStatusCode.NoContent, (await t.Owner.PostAsync(t.Path($"/bookings/{booking.GetProperty("id").GetInt32()}/cancel"), null)).StatusCode);
         list = (await t.GetAsync(t.Owner, "/waitlist")).EnumerateArray().ToList();
-        Assert.Equal("Notified", Assert.Single(list).GetProperty("status").GetString());
+        var offered = Assert.Single(list);
+        Assert.Equal("Offered", offered.GetProperty("status").GetString());
+        Assert.Equal(slot, offered.GetProperty("holdStart").GetDateTime());
         var messages = (await t.GetAsync(t.Owner, "/notifications")).GetProperty("items").EnumerateArray()
-            .Where(n => n.GetProperty("kind").GetString() == "WaitlistSlotOpened").ToList();
+            .Where(n => n.GetProperty("kind").GetString() == "WaitlistHoldOffered").ToList();
         var sms = Assert.Single(messages);
-        Assert.Contains("yer açıldı", sms.GetProperty("body").GetString());
+        Assert.Contains("ayrıldı", sms.GetProperty("body").GetString());
         Assert.Equal(JsonValueKind.Null, sms.GetProperty("bookingCode").ValueKind);
+        var token = HoldToken(sms.GetProperty("body").GetString()!);
 
-        // Bekleyen kişi rezervasyon yapınca kaydı kapanır.
-        Assert.Equal(HttpStatusCode.Created, (await t.BookPublicAsync(service, slot, phone: "0555 801 00 02")).StatusCode);
+        // Ayrılan saat başkasına dolu görünür.
+        Assert.Empty(await t.SlotsAsync(service, day));
+        Assert.Equal(HttpStatusCode.Conflict, (await t.BookPublicAsync(service, slot, phone: "0555 801 00 03")).StatusCode);
+
+        // Bekleyen kişi bağlantıdan onaylayınca rezervasyon oluşur ve kaydı kapanır.
+        var info = await Body(await anon.GetAsync($"/api/waitlist-holds/{token}"));
+        Assert.Equal("active", info.GetProperty("status").GetString());
+        Assert.Equal(slot, info.GetProperty("start").GetDateTime());
+        var claim = await anon.PostAsync($"/api/waitlist-holds/{token}", null);
+        Assert.Equal(HttpStatusCode.OK, claim.StatusCode);
+        Assert.False(string.IsNullOrEmpty((await Body(claim)).GetProperty("code").GetString()));
+        var again = await anon.PostAsync($"/api/waitlist-holds/{token}", null);
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        Assert.Equal("already_booked", (await Body(again)).GetProperty("code").GetString());
         Assert.Empty((await t.GetAsync(t.Owner, "/waitlist")).EnumerateArray());
         var closed = (await t.GetAsync(t.Owner, "/waitlist?includeClosed=true")).EnumerateArray().ToList();
         Assert.Equal("Booked", Assert.Single(closed).GetProperty("status").GetString());
         Assert.Equal(HttpStatusCode.NoContent, (await t.Owner.DeleteAsync(t.Path($"/waitlist/{closed[0].GetProperty("id").GetInt32()}"))).StatusCode);
     }
+
+    /// <summary>REZ-13: mesajdaki onay bağlantısının anahtarı (…/bekleme.html#ANAHTAR).</summary>
+    public static string HoldToken(string body) =>
+        System.Text.RegularExpressions.Regex.Match(body, @"bekleme\.html#([A-Za-z0-9_-]{43})").Groups[1].Value is { Length: 43 } k
+            ? k : throw new Xunit.Sdk.XunitException($"Onay bağlantısı bulunamadı: {body}");
 
     // ------------------------------------------------------------------ ÇAL-05: özel çalışma saatleri
 

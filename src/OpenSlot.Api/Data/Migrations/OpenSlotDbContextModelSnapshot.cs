@@ -566,6 +566,17 @@ namespace OpenSlot.Api.Data.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("ExternalCalendarError")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("ExternalCalendarSyncedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ExternalCalendarUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -1032,6 +1043,9 @@ namespace OpenSlot.Api.Data.Migrations
                     b.Property<DateTime>("End")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("IsExternal")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Reason")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -1047,7 +1061,7 @@ namespace OpenSlot.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ResourceId");
+                    b.HasIndex("ResourceId", "IsExternal");
 
                     b.HasIndex("TenantId", "Start");
 
@@ -1148,6 +1162,25 @@ namespace OpenSlot.Api.Data.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
+                    b.Property<DateTime?>("HoldEnd")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("HoldResources")
+                        .HasMaxLength(200)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime?>("HoldStart")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("HoldToken")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime?>("HoldUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("IpAddress")
                         .HasMaxLength(45)
                         .HasColumnType("nvarchar(45)");
@@ -1172,9 +1205,15 @@ namespace OpenSlot.Api.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("HoldToken")
+                        .IsUnique()
+                        .HasFilter("[HoldToken] IS NOT NULL");
+
                     b.HasIndex("ServiceId");
 
                     b.HasIndex("Status", "Date");
+
+                    b.HasIndex("TenantId", "Status", "HoldUntil");
 
                     b.HasIndex("TenantId", "ServiceId", "Date", "PhoneKey")
                         .IsUnique();

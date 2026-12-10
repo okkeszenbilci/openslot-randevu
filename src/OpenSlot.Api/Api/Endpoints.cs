@@ -710,15 +710,17 @@ public static class Endpoints
         }).WithTags("Rezervasyon").RequireRateLimiting(RateLimits.PublicWrite);
 
         // ------------------------------------------------------------------ Kapalı dönemler (K11, ÇAL-03/04)
-        t.MapGet("/time-offs", async (DateTime? from, DateTime? to, int? resourceId, HttpContext http, OpenSlotDbContext db) =>
+        t.MapGet("/time-offs", async (DateTime? from, DateTime? to, int? resourceId, bool? includeExternal, HttpContext http, OpenSlotDbContext db) =>
         {
             var q = db.TimeOffs.AsNoTracking().Where(x => x.TenantId == http.TenantId());
+            // TAK-02: dış takvimden gelen meşgul aralıklar varsayılan olarak dahildir (takvimde görünsün); listede gizlenebilir.
+            if (includeExternal == false) q = q.Where(x => !x.IsExternal);
             if (from is { } f) q = q.Where(x => x.End > f);
             if (to is { } tt) q = q.Where(x => x.Start < tt);
             // Bir kaynağın kapalı dönemleri istenirse işletme geneli tatiller de dahil edilir.
             if (resourceId is { } rid) q = q.Where(x => x.ResourceId == rid || x.ResourceId == null);
             return await q.OrderBy(x => x.Start)
-                .Select(x => new TimeOffView(x.Id, x.ResourceId, x.Resource != null ? x.Resource.Name : null, x.Start, x.End, x.Reason))
+                .Select(x => new TimeOffView(x.Id, x.ResourceId, x.Resource != null ? x.Resource.Name : null, x.Start, x.End, x.Reason, x.IsExternal))
                 .ToListAsync();
         }).WithTags("Kapalı dönemler").RequireTenantRole(UserRole.Owner, UserRole.Staff).AllowApiKey(ApiScopes.CatalogRead);
 
@@ -796,6 +798,8 @@ public static class Endpoints
 
         t.MapDelete("/time-offs/{id:int}", async (int id, HttpContext http, OpenSlotDbContext db) =>
         {
+            if (await db.TimeOffs.AnyAsync(x => x.Id == id && x.TenantId == http.TenantId() && x.IsExternal))
+                return Results.Conflict(new { error = "Bu aralık kişinin dış takviminden geliyor; orada silinince bir sonraki eşitlemede kalkar.", code = "external" });
             var affected = await db.TimeOffs.Where(x => x.Id == id && x.TenantId == http.TenantId()).ExecuteDeleteAsync();
             if (affected == 1) await http.NotifyWaitlistAsync(); // REZ-11: kapanan saatler yeniden açıldı
             return affected == 1 ? Results.NoContent() : Results.NotFound(new { error = "Kapalı dönem bulunamadı." });
