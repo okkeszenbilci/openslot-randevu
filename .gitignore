@@ -6,3 +6,6 @@ obj/
 .idea/
 TestResults/
 .DS_Store
+# Canlı ortam sırları (.env.example dosyasından kopyalanır)
+.env
+deploy/yedekler/

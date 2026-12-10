@@ -399,6 +399,76 @@ otomatik testler [docs/KABUL-KONTROL-LISTESI.md](docs/KABUL-KONTROL-LISTESI.md) 
 
 ---
 
+## Canlıya çıkış
+
+Tek sunucuda (ör. 2 vCPU / 4 GB RAM bir VPS) Docker ile. Dışarıya yalnızca **Caddy** açılır: alan adı için
+Let's Encrypt sertifikasını kendisi alır ve yeniler, http'yi https'ye yönlendirir. API ve SQL Server yalnızca iç ağdadır.
+
+```
+İnternet ──443──▶ Caddy ──http──▶ api:8080 ──▶ db:1433
+                 (TLS, sıkıştırma,    (kök olmayan kullanıcı)
+                  /health/ready)
+```
+
+1. Alan adının DNS **A** kaydını sunucunun IP'sine yönlendirin; 80 ve 443 portları açık olsun.
+2. Ayarları hazırlayın:
+
+   ```bash
+   cp .env.example .env
+   openssl rand -base64 48   # JWT_KEY için
+   ```
+
+   `.env` içinde en az `OPENSLOT_DOMAIN`, `ACME_EMAIL`, `DB_PASSWORD`, `JWT_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`
+   doldurulmalı. Kayıt ve şifre sıfırlama e-postası için `SMTP_*` da gerekir.
+3. Başlatın:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d --build
+   ```
+
+4. `https://<alan-adı>/health/ready` → `{"status":"healthy"}` dönünce `https://<alan-adı>/panel/` adresinden
+   `ADMIN_EMAIL` ile giriş yapın.
+
+**Güncelleme:** `git pull && docker compose -f docker-compose.prod.yml up -d --build` (migration'lar açılışta uygulanır;
+öncesinde yedek alın).
+
+### Güvenlik ayarları
+
+- **Katı üretim denetimi** (`Production__Strict=true`): uygulama örnek JWT anahtarı, demo verisi, http/yerel ağ
+  webhook'u, loga yazılan doğrulama bağlantıları, https olmayan `Signup__PublicBaseUrl` veya örnek yönetici şifresiyle
+  **açılmaz** ve hangi ayarın düzeltilmesi gerektiğini yazar.
+- **Ters vekil** (`ReverseProxy__Enabled=true`): `X-Forwarded-For` / `X-Forwarded-Proto` yalnızca
+  `ReverseProxy__KnownNetworks` (CIDR, virgülle; compose'da Caddy'nin bulunduğu `172.30.0.0/24`) ve
+  `ReverseProxy__KnownProxies` adreslerinden kabul edilir. Böylece hız sınırı ve denetim kaydı gerçek istemci IP'sini
+  görür, istemci sahte başlıkla sınırı aşamaz. HSTS (1 yıl) bu modda https isteklerine eklenir.
+- İmaj kök olmayan `app` kullanıcısıyla çalışır; `.dockerignore` `.git`, testler ve `.env` dosyalarını imaja almaz.
+- Kapsayıcı logları 5 × 20 MB ile sınırlıdır (`docker compose -f docker-compose.prod.yml logs -f api`).
+
+### Sağlık kontrolleri
+
+| Adres | Ne kontrol eder | Kullanım |
+|---|---|---|
+| `GET /health/live` | Süreç ayakta mı (veritabanına bakmaz) | Yeniden başlatma kararı |
+| `GET /health/ready` | Veritabanına bağlanabiliyor mu (değilse 503) | Trafik yönlendirme; Caddy 15 sn'de bir bakar |
+
+Yanıt yalnızca `{"status": "healthy" | "unhealthy"}` içerir; hata ayrıntısı dışarı verilmez.
+
+### Yedekleme ve geri yükleme
+
+```bash
+./deploy/yedekle.sh                                  # deploy/yedekler/openslot-<tarih>.bak (son 14 tutulur)
+./deploy/geri-yukle.sh deploy/yedekler/openslot-20261210-031500.bak
+```
+
+Yedek sıkıştırılmış ve sağlama toplamlıdır; alındıktan sonra `RESTORE VERIFYONLY` ile doğrulanır. Günlük yedek için
+crontab örneği betiğin başındadır. Yedekleri sunucu dışına da (ör. nesne deposu) kopyalayın.
+
+### Sürekli entegrasyon
+
+`.github/workflows/ci.yml` her push ve pull request'te dört işi paralel çalıştırır: derleme + birim testleri,
+entegrasyon testleri (Testcontainers ile gerçek SQL Server), Playwright arayüz testleri (`docker compose` ile açılan
+demo ortamına karşı) ve canlı ortam yapılandırmasının (`docker-compose.prod.yml`, `Caddyfile`, betikler) doğrulanması.
+
 ## Mimari
 
 ```
@@ -724,6 +794,7 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Kaynak başına iCal takvim aboneliği (Google, Apple, Outlook)
 - [x] Randevu sonrası 1–5 yıldız değerlendirme ve yorum; panelde ortalama ve dağılım
 - [x] Platform konsolu: tüm işletmeler, kullanıcılar, bekleyen kayıtlar, denetim kaydı; işletme paneline tek tıkla giriş
+- [x] Canlıya çıkış: üretim compose dosyası (Caddy + otomatik https), katı üretim denetimi, ters vekil ayarı, sağlık kontrolleri, yedekleme/geri yükleme betikleri, GitHub Actions CI
 - [x] Tanıtım sayfası (`/`): özellikler, sektör seçicili canlı panel maketi, nasıl çalışır, geliştirici bölümü, SSS
 
 ## Bilinen sınırlamalar (MVP)

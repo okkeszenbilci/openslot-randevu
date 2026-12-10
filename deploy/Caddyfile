@@ -1,0 +1,26 @@
+# OpenSlot önündeki ters vekil. Alan adı için Let's Encrypt sertifikasını otomatik alır/yeniler,
+# http → https yönlendirir ve isteği iç ağdaki API'ye iletir (X-Forwarded-For / -Proto ekleyerek).
+{
+	email {$ACME_EMAIL}
+}
+
+{$OPENSLOT_DOMAIN} {
+	encode zstd gzip
+
+	# Kendi sağlık kontrolü: veritabanına ulaşamayan API'ye trafik gönderilmez.
+	reverse_proxy api:8080 {
+		health_uri /health/ready
+		health_interval 15s
+		health_timeout 5s
+	}
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

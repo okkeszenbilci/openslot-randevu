@@ -7,8 +7,11 @@ using OpenSlot.Api.Api;
 using OpenSlot.Api.Auth;
 using OpenSlot.Api.Engine;
 using OpenSlot.Api.Data;
+using OpenSlot.Api.Hosting;
 
 var builder = WebApplication.CreateBuilder(args);
+// Production:Strict=true (docker-compose.prod.yml) ise demo/geliştirme değerleriyle açılmaz.
+Deployment.EnsureProductionReady(builder.Configuration);
 
 builder.Services.AddDbContext<OpenSlotDbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("OpenSlot")));
@@ -73,7 +76,7 @@ builder.Services.AddAuthentication("Smart")
 builder.Services.AddAuthorization();
 
 // ------------------------------------------------------------------ Hız sınırı (YET-05)
-// IP başına dakikalık sabit pencere. Ters vekil (proxy) arkasında çalışırken ForwardedHeaders ayarlanmalı.
+// IP başına dakikalık sabit pencere. Ters vekil arkasında gerçek istemci IP'si için ReverseProxy__Enabled (aşağıda).
 var limits = builder.Configuration.GetSection("RateLimit");
 builder.Services.AddRateLimiter(o =>
 {
@@ -92,6 +95,12 @@ builder.Services.AddRateLimiter(o =>
     PerIp(RateLimits.PublicWrite, limits.GetValue("PublicWritePerMinute", 20));
     PerIp(RateLimits.Signup, limits.GetValue("SignupPerMinute", 5));
 });
+
+// ------------------------------------------------------------------ Canlı ortam
+// Ters vekil (Caddy/Nginx) arkasında: X-Forwarded-For/Proto yalnızca güvenilen ağlardan kabul edilir.
+builder.Services.AddReverseProxy(builder.Configuration);
+builder.Services.AddOpenSlotHealthChecks();
+builder.Services.AddHsts(o => { o.MaxAge = TimeSpan.FromDays(365); o.IncludeSubDomains = false; });
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(o =>
@@ -126,6 +135,14 @@ builder.Services.AddSwaggerGen(o =>
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();
+
+// En başta: sonraki her şey (hız sınırı, denetim kaydındaki IP, https algısı) gerçek istemciyi görsün.
+if (Deployment.ReverseProxyEnabled(app.Configuration))
+{
+    app.UseForwardedHeaders();
+    // Yalnızca https isteklerine eklenir; localhost hariç tutulur.
+    app.UseHsts();
+}
 
 app.UseSwagger();
 app.UseSwaggerUI();
@@ -181,6 +198,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 // "/" → wwwroot/index.html (tanıtım sayfası; UseDefaultFiles ile).
+app.MapOpenSlotHealthChecks();
 app.MapAuth();
 app.MapSignup();
 app.MapPasswordReset();

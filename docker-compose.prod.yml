@@ -1,0 +1,107 @@
+# OpenSlot — canlı ortam (tek sunucu).
+#
+#   cp .env.example .env        # değerleri doldurun
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Dışarıya yalnızca Caddy açılır (80/443): alan adı için Let's Encrypt sertifikasını kendisi alır ve yeniler,
+# http'yi https'ye yönlendirir. API ve veritabanı yalnızca iç ağdadır. Ayrıntı: README → "Canlıya çıkış".
+
+name: openslot
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "${MSSQL_PID:-Express}"
+      MSSQL_SA_PASSWORD: "${DB_PASSWORD:?.env dosyasında DB_PASSWORD gerekli}"
+    volumes:
+      - openslot-db:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      retries: 20
+    networks: [openslot]
+    logging: *logging
+
+  api:
+    build:
+      context: .
+      dockerfile: src/OpenSlot.Api/Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      TZ: "Europe/Istanbul"
+      # Demo/geliştirme değerleriyle açılmayı engeller (örnek JWT anahtarı, demo verisi, http webhook, ...).
+      Production__Strict: "true"
+      ConnectionStrings__OpenSlot: "Server=db,1433;Database=OpenSlot;User Id=sa;Password=${DB_PASSWORD};TrustServerCertificate=True;Max Pool Size=200"
+      Jwt__Key: "${JWT_KEY:?.env dosyasında JWT_KEY gerekli}"
+      Bootstrap__AdminEmail: "${ADMIN_EMAIL:?.env dosyasında ADMIN_EMAIL gerekli}"
+      Bootstrap__AdminPassword: "${ADMIN_PASSWORD:?.env dosyasında ADMIN_PASSWORD gerekli}"
+      Demo__Seed: "false"
+      Demo__EnableNaiveEndpoint: "false"
+      Signup__Enabled: "${SIGNUP_ENABLED:-true}"
+      Signup__PublicBaseUrl: "https://${OPENSLOT_DOMAIN:?.env dosyasında OPENSLOT_DOMAIN gerekli}"
+      Signup__LogLinks: "false"
+      Webhooks__AllowHttp: "false"
+      Webhooks__AllowPrivateNetworks: "false"
+      # Caddy bu ağdan bağlanır; X-Forwarded-For yalnızca buradan kabul edilir (hız sınırı gerçek IP'yi görür).
+      ReverseProxy__Enabled: "true"
+      ReverseProxy__KnownNetworks: "172.30.0.0/24"
+      # E-posta (SMTP). Boş bırakılırsa e-posta gönderilmez.
+      Notifications__Email__Host: "${SMTP_HOST:-}"
+      Notifications__Email__Port: "${SMTP_PORT:-587}"
+      Notifications__Email__EnableSsl: "${SMTP_SSL:-true}"
+      Notifications__Email__UserName: "${SMTP_USER:-}"
+      Notifications__Email__Password: "${SMTP_PASSWORD:-}"
+      Notifications__Email__From: "${SMTP_FROM:-OpenSlot <bildirim@openslot.local>}"
+      # SMS: log (sahte) | netgsm. WhatsApp: log (sahte) | cloud.
+      Notifications__Sms__Provider: "${SMS_PROVIDER:-log}"
+      Notifications__Sms__Netgsm__UserCode: "${NETGSM_USERCODE:-}"
+      Notifications__Sms__Netgsm__Password: "${NETGSM_PASSWORD:-}"
+      Notifications__Sms__Netgsm__Header: "${NETGSM_HEADER:-}"
+      Notifications__WhatsApp__Provider: "${WHATSAPP_PROVIDER:-log}"
+      Notifications__WhatsApp__PhoneNumberId: "${WHATSAPP_PHONE_NUMBER_ID:-}"
+      Notifications__WhatsApp__AccessToken: "${WHATSAPP_ACCESS_TOKEN:-}"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [openslot]
+    logging: *logging
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    environment:
+      OPENSLOT_DOMAIN: "${OPENSLOT_DOMAIN}"
+      ACME_EMAIL: "${ACME_EMAIL:?.env dosyasında ACME_EMAIL gerekli}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+    networks: [openslot]
+    logging: *logging
+
+networks:
+  openslot:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  openslot-db:
+  caddy-data:
+  caddy-config:

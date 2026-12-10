@@ -1,0 +1,18 @@
+# Derleme bağlamına yalnızca gerekenler girsin (daha küçük, daha hızlı ve sır sızdırmayan imaj).
+.git
+.github
+.idea
+.vs
+.vscode
+**/bin
+**/obj
+**/node_modules
+**/TestResults
+tests
+samples
+docs
+db
+deploy
+.env
+.env.*
+*.md

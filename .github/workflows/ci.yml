@@ -1,0 +1,113 @@
+# OpenSlot sürekli entegrasyon: her push ve pull request'te derleme + tüm test katmanları.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  unit:
+    name: Derleme ve birim testleri
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet restore OpenSlot.sln
+      - run: dotnet build OpenSlot.sln -c Release --no-restore
+      - run: dotnet test tests/OpenSlot.Tests -c Release --no-build --logger "trx;LogFileName=unit.trx"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: birim-test-sonuclari
+          path: tests/OpenSlot.Tests/TestResults/
+
+  integration:
+    name: Entegrasyon testleri (gerçek SQL Server)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      # Testcontainers, çalıştırıcıdaki Docker ile SQL Server 2022 kapsayıcısı açar.
+      - run: dotnet test tests/OpenSlot.IntegrationTests -c Release --logger "trx;LogFileName=integration.trx"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: entegrasyon-test-sonuclari
+          path: tests/OpenSlot.IntegrationTests/TestResults/
+
+  ui:
+    name: Arayüz testleri (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: OpenSlot'u başlat (docker compose, demo verisiyle)
+        run: docker compose up -d --build
+      - name: Hazır olmasını bekle
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:5080/health/ready && exit 0
+            sleep 5
+          done
+          docker compose logs api
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: tests/OpenSlot.UiTests/package-lock.json
+      - working-directory: tests/OpenSlot.UiTests
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test --reporter=line,html
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-raporu
+          path: tests/OpenSlot.UiTests/playwright-report/
+      - name: API logları
+        if: failure()
+        run: docker compose logs api --tail 300
+
+  deploy-config:
+    name: Canlı ortam yapılandırması
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker-compose.prod.yml geçerli mi
+        env:
+          DB_PASSWORD: ci-only-Placeholder1!
+          JWT_KEY: ci-only-placeholder-key-0123456789-abcdefghijklmnop
+          ADMIN_EMAIL: ci@example.com
+          ADMIN_PASSWORD: ci-only-placeholder-pass
+          OPENSLOT_DOMAIN: ci.example.com
+          ACME_EMAIL: ci@example.com
+        run: docker compose -f docker-compose.prod.yml config -q
+      - name: Caddyfile geçerli mi
+        run: |
+          docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            -e OPENSLOT_DOMAIN=ci.example.com -e ACME_EMAIL=ci@example.com \
+            caddy:2.8-alpine caddy validate --config /etc/caddy/Caddyfile
+      - name: Betikler
+        run: bash -n deploy/yedekle.sh && bash -n deploy/geri-yukle.sh
