@@ -39,17 +39,16 @@
 
   <!-- ───────────── Karşılama ───────────── -->
   <section class="hero">
-    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Türkiye'deki hizmet işletmeleri için</p>
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Türkiye'deki hizmet işletmeleri için online randevu</p>
         <h1>Randevularınız <span class="grad">siz uyurken de</span> dolsun.</h1>
-        <p class="lede">OpenSlot; müşterilerinizin web sitenizden 7/24 randevu almasını, takviminizin
-          çakışmasız kalmasını ve hatırlatmaların kendiliğinden gitmesini sağlar. Telefon trafiği azalır,
-          boş saatler dolar.</p>
+        <p class="lede">Müşterileriniz web sitenizden 7/24 randevu alır, takviminiz hiç çakışmaz, hatırlatmalar
+          kendiliğinden gider. Telefon trafiği azalır, boş saatler dolar.</p>
         <div class="hero-cta">
           <a class="btn btn-primary btn-lg" href="/panel/#/kayit">Ücretsiz başlayın <span data-icon="arrow"></span></a>
-          <a class="btn btn-ghost btn-lg" href="#nasil">Nasıl çalıştığını görün</a>
+          <a class="btn btn-glass btn-lg" href="#nasil">Nasıl çalışır?</a>
         </div>
         <ul class="hero-proof">
           <li><span data-icon="check"></span> Kredi kartı gerekmez</li>
@@ -58,63 +57,57 @@
         </ul>
       </div>
 
-      <div class="hero-visual" aria-label="OpenSlot yönetim paneli ve rezervasyon ekranı örneği" role="img">
-        <div class="mock" data-mock>
-          <div class="mock-bar"><i></i><i></i><i></i><span class="mock-url">openslot.app/panel</span></div>
-          <div class="mock-body">
-            <aside class="mock-side">
-              <span class="mock-emblem" data-mock-icon></span>
-              <b data-mock-name>Usta Berber</b>
-              <span class="mock-nav is-on"></span><span class="mock-nav"></span><span class="mock-nav"></span><span class="mock-nav"></span>
-            </aside>
-            <div class="mock-main">
-              <div class="mock-head">
-                <div><small>Bugün</small><strong>İyi günler 👋</strong></div>
-                <span class="mock-pill" data-mock-count>7 randevu</span>
-              </div>
-              <div class="mock-stats">
-                <div><small>Doluluk</small><b>%82</b><span class="mock-meter"><i class="m82"></i></span></div>
-                <div><small>Bu hafta</small><b>46</b><span class="mock-meter"><i class="m64"></i></span></div>
-              </div>
-              <ol class="mock-list" data-mock-list></ol>
-            </div>
+      <div class="stage" role="img" aria-label="OpenSlot haftalık takvim, rezervasyon ekranı ve bildirim örneği">
+        <div class="cal">
+          <div class="cal-top">
+            <span class="cal-emblem" data-mock-icon></span>
+            <div class="cal-title"><b data-mock-name>Usta Berber</b><small>Haftalık takvim · 14–18 Aralık</small></div>
+            <span class="cal-tabs" aria-hidden="true"><i>Gün</i><i class="on">Hafta</i><i>Ay</i></span>
+            <span class="cal-new" aria-hidden="true">+ Randevu</span>
           </div>
+          <div class="cal-grid" data-cal></div>
+        </div>
+
+        <div class="float f-stat" aria-hidden="true">
+          <small>Bu hafta doluluk</small>
+          <b>%86</b>
+          <span class="bars"><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i><i class="h5"></i><i class="h6"></i><i class="h7"></i></span>
+        </div>
+
+        <div class="float f-toast" aria-hidden="true">
+          <span class="f-ic-round ok"><span data-icon="check"></span></span>
+          <div><b>Yeni rezervasyon</b><small data-toast-text>Ayşe K. · Çar 14:30</small></div>
+        </div>
+
+        <div class="float f-remind" aria-hidden="true">
+          <span class="f-ic-round msg"><span data-icon="inbox"></span></span>
+          <div><b>Hatırlatma gönderildi</b><small>SMS · yarınki randevu için</small></div>
         </div>
 
         <div class="phone" aria-hidden="true">
           <div class="phone-notch"></div>
+          <div class="phone-biz"><span class="phone-emblem" data-phone-icon></span><b data-phone-biz>Usta Berber</b></div>
           <p class="phone-title" data-phone-title>Saç kesimi</p>
-          <p class="phone-sub">Perşembe, 12 Aralık</p>
+          <div class="days"><span>Pzt<b>14</b></span><span>Sal<b>15</b></span><span class="on">Çar<b>16</b></span><span>Per<b>17</b></span></div>
           <div class="slots">
-            <span>10:00</span><span class="is-off">10:30</span><span>11:00</span>
-            <span class="is-off">13:30</span><span class="is-pick">14:30</span><span>15:00</span>
+            <span>10:00</span><span class="is-off">11:00</span><span>13:00</span>
+            <span class="is-off">14:00</span><span class="is-pick">14:30</span><span>16:00</span>
           </div>
           <span class="phone-btn">Randevuyu onayla</span>
         </div>
-
-        <div class="toast-card" aria-hidden="true">
-          <span class="toast-ic"><span data-icon="check"></span></span>
-          <div><b>Yeni rezervasyon</b><small data-toast-text>Ayşe K. · 14:30 · Saç kesimi</small></div>
-        </div>
       </div>
     </div>
-  </section>
 
-  <!-- ───────────── Sektörler ───────────── -->
-  <section class="sectors" id="sektorler" aria-labelledby="sektor-baslik">
-    <div class="wrap">
-      <p class="sectors-title" id="sektor-baslik">15 sektör için hazır şablon · birine tıklayın, panel ona bürünsün</p>
-      <div class="sector-row" role="tablist" aria-label="Sektör örnekleri" data-sectors></div>
+    <div class="wrap sectors" id="sektorler">
+      <p class="sectors-title" id="sektor-baslik">15 sektör için hazır şablon — birini seçin, ekran ona bürünsün</p>
+      <div class="sector-row" role="tablist" aria-labelledby="sektor-baslik" data-sectors></div>
     </div>
-  </section>
 
-  <!-- ───────────── Rakamlar ───────────── -->
-  <section class="facts" aria-label="Kısaca OpenSlot">
-    <div class="wrap facts-grid">
-      <div><b>7/24</b><span>müşterileriniz siz kapalıyken de randevu alır</span></div>
-      <div><b>0</b><span>çift rezervasyon: aynı saat aynı anda iki kişiye verilmez</span></div>
-      <div><b>3 kanal</b><span>e-posta, SMS ve WhatsApp ile onay ve hatırlatma</span></div>
-      <div><b>1 satır</b><span>kodla sitenize gömülen rezervasyon ekranı</span></div>
+    <div class="wrap facts" aria-label="Kısaca OpenSlot">
+      <div><b>7/24</b><span>siz kapalıyken de randevu</span></div>
+      <div><b>0</b><span>çift rezervasyon</span></div>
+      <div><b>3 kanal</b><span>e-posta, SMS, WhatsApp</span></div>
+      <div><b>1 satır</b><span>kodla sitenize eklenir</span></div>
     </div>
   </section>
 
@@ -127,42 +120,69 @@
         <p>Randevu alma, hatırlatma ve takvim düzeni kendiliğinden işler; siz işinize odaklanırsınız.</p>
       </header>
 
-      <div class="features">
-        <article class="feature">
-          <span class="f-ic f-violet"><span data-icon="calendar"></span></span>
-          <h3>Çakışmasız takvim</h3>
-          <p>İki müşteri aynı saniyede aynı saate tıklasa bile saat yalnızca birine verilir. Tampon süreler,
-            kapasiteli kaynaklar ve tatil günleri hesaba katılır.</p>
+      <div class="bento">
+        <article class="tile tile-wide tile-violet">
+          <div class="tile-copy">
+            <span class="tile-kicker"><span data-icon="calendar"></span> Çakışmasız takvim</span>
+            <h3>Aynı saat asla iki kişiye satılmaz.</h3>
+            <p>İki müşteri aynı saniyede aynı saate tıklasa bile saat yalnızca birine verilir. Tampon süreler,
+              kapasiteli kaynaklar ve tatil günleri hesaba katılır.</p>
+          </div>
+          <div class="race" aria-hidden="true">
+            <div class="race-slot"><small>Çarşamba</small><b>14:30</b><span>Saç kesimi · 30 dk</span></div>
+            <div class="race-row win"><span class="av a1">AK</span><div><b>Ayşe K.</b><small>14:30:02.114</small></div><em>Onaylandı</em></div>
+            <div class="race-row lose"><span class="av a2">MT</span><div><b>Mehmet T.</b><small>14:30:02.118</small></div><em>Bu saat doldu</em></div>
+          </div>
         </article>
-        <article class="feature">
-          <span class="f-ic f-pink"><span data-icon="check"></span></span>
-          <h3>Gelmeyen müşteri azalır</h3>
-          <p>Onay, iptal ve hatırlatma mesajları e-posta, SMS (Netgsm) ya da WhatsApp ile kendiliğinden gider.
-            Müşteri kendi kodu ile saatini değiştirebilir veya iptal edebilir.</p>
+
+        <article class="tile tile-pink">
+          <span class="tile-kicker"><span data-icon="inbox"></span> Hatırlatmalar</span>
+          <h3>Gelmeyen müşteri azalır.</h3>
+          <div class="bubbles" aria-hidden="true">
+            <p class="bub b-mail"><b>E-posta</b> Randevunuz onaylandı ✓</p>
+            <p class="bub b-sms"><b>SMS</b> Yarın 14:30'da sizi bekliyoruz.</p>
+            <p class="bub b-wa"><b>WhatsApp</b> Saati değiştirmek için kodunuz: K7QF2M</p>
+          </div>
         </article>
-        <article class="feature">
-          <span class="f-ic f-teal"><span data-icon="layers"></span></span>
-          <h3>Gerçek hayattaki gibi kaynaklar</h3>
-          <p>Doktor + muayene odası, saha + ekipman, usta + koltuk… Bir hizmet birden fazla kaynağa ihtiyaç
-            duyuyorsa OpenSlot hepsinin aynı anda boş olduğu saatleri gösterir.</p>
+
+        <article class="tile">
+          <span class="tile-kicker"><span data-icon="layers"></span> Çoklu kaynak</span>
+          <h3>Doktor + oda, saha + ekipman.</h3>
+          <p>Hizmet birden çok kaynak istiyorsa, hepsinin aynı anda boş olduğu saatler gösterilir.</p>
+          <div class="merge" aria-hidden="true">
+            <span class="chip c1">Dr. Selin</span><span class="plus">+</span><span class="chip c2">Oda 2</span>
+            <span class="arrow">→</span><span class="chip c3">10:15 uygun</span>
+          </div>
         </article>
-        <article class="feature">
-          <span class="f-ic f-amber"><span data-icon="chart"></span></span>
-          <h3>İşinizi rakamlarla görün</h3>
-          <p>Doluluk oranı, iptal ve gelmeme oranları, gün × saat yoğunluk haritası. Raporları tek tıkla
-            Excel uyumlu CSV olarak indirin.</p>
+
+        <article class="tile">
+          <span class="tile-kicker"><span data-icon="chart"></span> Raporlar</span>
+          <h3>İşinizi rakamlarla görün.</h3>
+          <p>Doluluk, iptal ve gelmeme oranları; gün × saat yoğunluğu, CSV dışa aktarım.</p>
+          <div class="heat" data-heat aria-hidden="true"></div>
         </article>
-        <article class="feature">
-          <span class="f-ic f-sky"><span data-icon="users"></span></span>
-          <h3>Müşteri kartı ve bekleme listesi</h3>
-          <p>Her müşterinin geçmişi, gelme/gelmeme sayısı ve notları tek yerde. Dolu günlerde bekleme listesi
-            tutulur, yer açılınca müşteriye haber verilir.</p>
+
+        <article class="tile">
+          <span class="tile-kicker"><span data-icon="users"></span> Müşteri kartı</span>
+          <h3>Her müşteri tek bakışta.</h3>
+          <p>Geçmiş randevular, notlar, gelme sayısı; dolu günler için bekleme listesi.</p>
+          <div class="person" aria-hidden="true">
+            <span class="av a3">ZA</span>
+            <div><b>Zeynep A.</b><small>12 randevu · 11 geldi</small></div>
+            <em>Sadık müşteri</em>
+          </div>
         </article>
-        <article class="feature">
-          <span class="f-ic f-green"><span data-icon="shield"></span></span>
-          <h3>KVKK'ya uygun, güvenli</h3>
-          <p>Açık rıza kaydı, kişisel veri saklama süresi ve otomatik anonimleştirme, her işlemin denetim kaydı.
-            Personel yalnızca yetkili olduğu ekranları görür.</p>
+
+        <article class="tile tile-full tile-dark">
+          <span class="shield"><span data-icon="shield"></span></span>
+          <div class="tile-copy">
+            <h3>KVKK'ya uygun, baştan güvenli.</h3>
+            <p>Açık rıza kaydı, saklama süresi dolunca otomatik anonimleştirme ve her işlemin denetim kaydı.
+              Personel yalnızca yetkili olduğu ekranları görür.</p>
+          </div>
+          <ul class="pills">
+            <li>Açık rıza kaydı</li><li>Otomatik anonimleştirme</li><li>Denetim kaydı</li><li>Rol bazlı yetki</li>
+          </ul>
         </article>
       </div>
     </div>

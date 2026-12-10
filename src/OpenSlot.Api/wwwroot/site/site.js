@@ -1,12 +1,11 @@
-// OpenSlot tanıtım sayfası: ikonlar, mobil menü, sektör seçici ve kaydırınca beliren bölümler.
-// İkonlar panelle aynı modülden gelir; satır içi stil yok (CSP), renkler CSS değişkeniyle verilir.
+// OpenSlot tanıtım sayfası: ikonlar, mobil menü, sektöre bürünen ürün sahnesi ve kaydırınca beliren bölümler.
+// İkonlar panelle aynı modülden gelir; satır içi stil yok (CSP), renk ve konumlar CSSOM ile verilir.
 import { icon } from '/panel/js/icons.js';
 
 document.documentElement.classList.add('js');
-
 for (const el of document.querySelectorAll('[data-icon]')) el.replaceChildren(icon(el.dataset.icon));
 
-// Üst menü: kaydırınca alt çizgi, mobilde aç/kapa.
+// ── Üst menü: kaydırınca koyulaşır, mobilde aç/kapa.
 const top = document.querySelector('.top');
 const onScroll = () => top.classList.toggle('is-scrolled', scrollY > 8);
 addEventListener('scroll', onScroll, { passive: true });
@@ -24,33 +23,36 @@ menuBtn.addEventListener('click', () => setMenu(!nav.classList.contains('is-open
 nav.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
 addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
 
-// Sektörler: tıklanınca panel maketi o sektörün rengine, adına ve hizmetlerine bürünür.
+// ── Sektörler: hizmet adları (svc) ve müşteriler (who). Takvim yerleşimi hepsinde aynıdır.
 const SECTORS = [
-  { theme: 'berber', label: 'Berber', color: '#b45309', name: 'Usta Berber', items: [['10:00', 'Saç kesimi', 'Emre T.'], ['11:00', 'Sakal tıraşı', 'Can Y.'], ['14:30', 'Saç + sakal', 'Ayşe K.'], ['16:00', 'Çocuk tıraşı', 'Deniz A.']] },
-  { theme: 'klinik', label: 'Klinik', color: '#0f766e', name: 'Şehir Polikliniği', items: [['09:00', 'Dahiliye muayenesi', 'Murat Ö.'], ['09:30', 'Kontrol', 'Selin B.'], ['10:15', 'Kardiyoloji', 'Hakan D.', true], ['11:00', 'Göz muayenesi', 'Elif S.']] },
-  { theme: 'dis', label: 'Diş kliniği', color: '#0369a1', name: 'Dentiva Diş Kliniği', items: [['09:30', 'Diş taşı temizliği', 'Zeynep A.'], ['10:30', 'Dolgu', 'Burak K.'], ['13:00', 'Kanal tedavisi', 'Nihan E.', true], ['15:00', 'Muayene', 'Okan Ç.']] },
-  { theme: 'halisaha', label: 'Halı saha', color: '#15803d', name: 'Yıldız Halı Saha', items: [['19:00', 'Saha 1 · 60 dk', 'Kartallar FK'], ['20:00', 'Saha 2 · 60 dk', 'Ofis Ligi'], ['21:00', 'Saha 1 · 90 dk', 'Mahalle Spor'], ['22:30', 'Saha 2 · 60 dk', 'Gece Takımı']] },
-  { theme: 'spor', label: 'Spor salonu', color: '#4d7c0f', name: 'FitLife Spor Salonu', items: [['07:00', 'Pilates · 8/12', 'Grup dersi'], ['09:00', 'PT seansı', 'Gökhan Y.'], ['18:30', 'Spinning · 14/16', 'Grup dersi'], ['20:00', 'Kickboks', 'Melis T.']] },
-  { theme: 'veteriner', label: 'Veteriner', color: '#c2410c', name: 'Pati Veteriner', items: [['10:00', 'Aşı · Boncuk', 'Seda Ç.'], ['11:30', 'Genel muayene · Max', 'Ali R.'], ['14:00', 'Kısırlaştırma', 'Duygu P.', true], ['16:30', 'Tırnak bakımı', 'Kerem İ.']] },
-  { theme: 'danisman', label: 'Psikolog', color: '#4338ca', name: 'Denge Danışmanlık', items: [['10:00', 'Bireysel terapi', 'M. A.'], ['12:00', 'Çift terapisi', 'S. & K.'], ['15:00', 'Online görüşme', 'B. T.'], ['17:00', 'İlk görüşme', 'E. Y.', true]] },
-  { theme: 'guzellik', label: 'Güzellik', color: '#be185d', name: 'Lâl Güzellik', items: [['10:00', 'Cilt bakımı', 'Pınar G.'], ['11:30', 'Manikür', 'Ece D.'], ['13:00', 'Lazer epilasyon', 'İrem S.'], ['15:30', 'Kaş tasarımı', 'Buse N.']] },
-  { theme: 'spa', label: 'Spa & masaj', color: '#0e7490', name: 'Ada Spa & Masaj', items: [['11:00', 'Klasik masaj · 60 dk', 'Gizem K.'], ['13:00', 'Hamam + kese', 'Tolga B.'], ['15:00', 'Çift masajı', 'Arda & Ece'], ['18:00', 'Aromaterapi', 'Nazlı V.']] },
-  { theme: 'kort', label: 'Tenis & padel', color: '#65a30d', name: 'Set Tenis Kulübü', items: [['08:00', 'Kort 1 · Tekler', 'Kaan Ö.'], ['10:00', 'Padel 2 · Çiftler', 'Ece & Mert'], ['18:00', 'Özel ders', 'Yağmur L.'], ['20:00', 'Kort 3 · Çiftler', 'Ofis maçı']] },
-  { theme: 'dovme', label: 'Dövme', color: '#b91c1c', name: 'Mürekkep Dövme Stüdyosu', items: [['12:00', 'Ön görüşme', 'Deniz K.'], ['14:00', 'Dövme · 3 saat', 'Barış E.', true], ['17:30', 'Piercing', 'Nil A.'], ['19:00', 'Rötuş', 'Umut S.']] },
-  { theme: 'foto', label: 'Fotoğraf', color: '#7c3aed', name: 'Kare Fotoğraf Stüdyosu', items: [['10:00', 'Vesikalık', 'Hande Y.'], ['11:00', 'Ürün çekimi', 'Moda Butik'], ['14:00', 'Aile çekimi', 'Kaya ailesi'], ['17:00', 'Portre', 'Efe M.']] },
-  { theme: 'oto', label: 'Oto servis', color: '#c2410c', name: 'Hızlı Oto Servis', items: [['08:30', 'Periyodik bakım', '34 ABC 123'], ['10:00', 'İç-dış yıkama', '06 KL 456'], ['13:00', 'Lastik değişimi', '35 MN 789'], ['15:30', 'Fren kontrolü', '16 PR 321']] },
-  { theme: 'egitim', label: 'Eğitim', color: '#1d4ed8', name: 'Bilgi Etüt Merkezi', items: [['15:00', 'Matematik · LGS', 'Ahmet B.'], ['16:00', 'İngilizce konuşma', 'Grup · 4/6'], ['17:00', 'Fizik · YKS', 'Sena O.'], ['19:00', 'Piyano dersi', 'Ada T.']] },
-  { theme: 'ofis', label: 'Toplantı odası', color: '#334155', name: 'Merkez Ortak Ofis', items: [['09:00', 'Toplantı odası A', 'Nova Yazılım'], ['11:00', 'Sabit masa · gün', 'Cem F.'], ['14:00', 'Etkinlik salonu', 'Girişim Buluşması', true], ['16:00', 'Toplantı odası B', 'Ada Hukuk']] }
+  { theme: 'berber', label: 'Berber', color: '#b45309', name: 'Usta Berber', svc: ['Saç kesimi', 'Sakal tıraşı', 'Saç + sakal', 'Çocuk tıraşı', 'Cilt bakımı'] },
+  { theme: 'klinik', label: 'Klinik', color: '#0f766e', name: 'Şehir Polikliniği', svc: ['Dahiliye', 'Kontrol', 'Kardiyoloji', 'Göz muayenesi', 'Tahlil'] },
+  { theme: 'dis', label: 'Diş kliniği', color: '#0369a1', name: 'Dentiva Diş Kliniği', svc: ['Diş taşı temizliği', 'Dolgu', 'Kanal tedavisi', 'Muayene', 'Beyazlatma'] },
+  { theme: 'halisaha', label: 'Halı saha', color: '#15803d', name: 'Yıldız Halı Saha', svc: ['Saha 1 · 60 dk', 'Saha 2 · 60 dk', 'Saha 1 · 90 dk', 'Turnuva', 'Okul maçı'] },
+  { theme: 'spor', label: 'Spor salonu', color: '#4d7c0f', name: 'FitLife Spor Salonu', svc: ['Pilates', 'PT seansı', 'Spinning', 'Kickboks', 'Yoga'] },
+  { theme: 'veteriner', label: 'Veteriner', color: '#c2410c', name: 'Pati Veteriner', svc: ['Aşı', 'Genel muayene', 'Kısırlaştırma', 'Tırnak bakımı', 'Ultrason'] },
+  { theme: 'danisman', label: 'Psikolog', color: '#4338ca', name: 'Denge Danışmanlık', svc: ['Bireysel terapi', 'Çift terapisi', 'Online görüşme', 'İlk görüşme', 'Aile terapisi'] },
+  { theme: 'guzellik', label: 'Güzellik', color: '#be185d', name: 'Lâl Güzellik', svc: ['Cilt bakımı', 'Manikür', 'Lazer epilasyon', 'Kaş tasarımı', 'Kalıcı oje'] },
+  { theme: 'spa', label: 'Spa & masaj', color: '#0e7490', name: 'Ada Spa & Masaj', svc: ['Klasik masaj', 'Hamam + kese', 'Çift masajı', 'Aromaterapi', 'Refleksoloji'] },
+  { theme: 'kort', label: 'Tenis & padel', color: '#65a30d', name: 'Set Tenis Kulübü', svc: ['Kort 1 · Tekler', 'Padel · Çiftler', 'Özel ders', 'Kort 3 · Çiftler', 'Grup dersi'] },
+  { theme: 'dovme', label: 'Dövme', color: '#b91c1c', name: 'Mürekkep Dövme', svc: ['Ön görüşme', 'Dövme · 3 saat', 'Piercing', 'Rötuş', 'Tasarım'] },
+  { theme: 'foto', label: 'Fotoğraf', color: '#7c3aed', name: 'Kare Fotoğraf Stüdyosu', svc: ['Vesikalık', 'Ürün çekimi', 'Aile çekimi', 'Portre', 'Mezuniyet'] },
+  { theme: 'oto', label: 'Oto servis', color: '#c2410c', name: 'Hızlı Oto Servis', svc: ['Periyodik bakım', 'İç-dış yıkama', 'Lastik değişimi', 'Fren kontrolü', 'Ekspertiz'] },
+  { theme: 'egitim', label: 'Eğitim', color: '#1d4ed8', name: 'Bilgi Etüt Merkezi', svc: ['Matematik', 'İngilizce', 'Fizik', 'Piyano dersi', 'Deneme sınavı'] },
+  { theme: 'ofis', label: 'Toplantı odası', color: '#334155', name: 'Merkez Ortak Ofis', svc: ['Toplantı odası A', 'Sabit masa', 'Etkinlik salonu', 'Toplantı odası B', 'Podcast odası'] }
 ];
+const WHO = ['Emre T.', 'Selin B.', 'Can Y.', 'Zeynep A.', 'Murat Ö.', 'Elif S.', 'Burak K.', 'Deniz A.', 'Hakan D.', 'İrem S.', 'Okan Ç.', 'Ece D.', 'Kerem İ.', 'Nil A.'];
 
-const root = document.documentElement;
-const row = document.querySelector('[data-sectors]');
-const list = document.querySelector('[data-mock-list]');
-const mockIcon = document.querySelector('[data-mock-icon]');
-const mockName = document.querySelector('[data-mock-name]');
-const mockCount = document.querySelector('[data-mock-count]');
-const phoneTitle = document.querySelector('[data-phone-title]');
-const toastText = document.querySelector('[data-toast-text]');
+// [gün 0–4, başlangıç (09:00'dan itibaren yarım saat), uzunluk (yarım saat), hizmet, tür]
+const EVENTS = [
+  [0, 0, 2, 0], [0, 3, 3, 2, 'alt'], [0, 8, 2, 1], [0, 13, 2, 3],
+  [1, 1, 2, 1], [1, 5, 2, 0], [1, 9, 3, 4, 'wait'], [1, 14, 2, 0, 'alt'],
+  [2, 0, 3, 2], [2, 4, 2, 0, 'alt'], [2, 11, 2, 0, 'new'], [2, 15, 2, 1],
+  [3, 2, 2, 3], [3, 6, 4, 2, 'alt'], [3, 12, 2, 1],
+  [4, 0, 2, 0], [4, 3, 2, 1, 'wait'], [4, 7, 3, 4], [4, 13, 3, 2, 'alt']
+];
+const DAYS = [['Pzt', 14], ['Sal', 15], ['Çar', 16], ['Per', 17], ['Cum', 18]];
+const time = half => `${String(9 + Math.floor(half / 2)).padStart(2, '0')}:${half % 2 ? '30' : '00'}`;
 
 function el(tag, cls, ...children) {
   const e = document.createElement(tag);
@@ -58,18 +60,41 @@ function el(tag, cls, ...children) {
   e.append(...children);
   return e;
 }
+const place = (e, col, row, span = 1) => { e.style.gridColumn = String(col); e.style.gridRow = `${row} / span ${span}`; return e; };
+
+const cal = document.querySelector('[data-cal]');
+function drawCalendar(s) {
+  const nodes = [];
+  DAYS.forEach(([d, n], i) => {
+    nodes.push(place(el('div', `cal-day${i === 2 ? ' today' : ''}`, d, el('b', '', String(n))), i + 2, 1));
+    nodes.push(place(el('div', 'cal-col'), i + 2, 2, 18));
+  });
+  for (let h = 0; h < 18; h += 2) nodes.push(place(el('div', 'cal-hour', time(h)), 1, h + 2));
+  EVENTS.forEach(([day, start, len, svc, kind], i) => {
+    const ev = el('div', `ev${kind ? ' ' + kind : ''}`, el('b', '', s.svc[svc]), el('span', '', `${time(start)} · ${WHO[(i + s.svc[0].length) % WHO.length]}`));
+    ev.style.animationDelay = kind === 'new' ? '' : `${(i % 8) * 40}ms`;
+    nodes.push(place(ev, day + 2, start + 2, len));
+  });
+  const now = place(el('div', 'now'), 2, 9);
+  now.style.gridColumn = '2 / -1';
+  now.style.marginTop = 'calc(var(--row) * .6)';
+  nodes.push(now);
+  cal.replaceChildren(...nodes);
+}
+
+const root = document.documentElement;
+const row = document.querySelector('[data-sectors]');
+const q = s => document.querySelector(s);
 
 function show(s, focus = false) {
   root.style.setProperty('--s', s.color);
-  mockIcon.replaceChildren(icon(s.theme));
-  mockName.textContent = s.name;
-  mockCount.textContent = `${s.items.length + 3} randevu`;
-  list.replaceChildren(...s.items.map(([time, what, who, waiting]) =>
-    el('li', '', el('time', '', time), el('span', '', el('b', '', what), el('small', '', who)),
-      el('em', waiting ? 'is-wait' : '', waiting ? 'Onay bekliyor' : 'Onaylı'))));
-  const picked = s.items.find(i => i[0] === '14:30') ?? s.items[2];
-  phoneTitle.textContent = picked[1];
-  toastText.textContent = `${picked[2]} · ${picked[0]} · ${picked[1]}`;
+  drawCalendar(s);
+  q('[data-mock-icon]').replaceChildren(icon(s.theme));
+  q('[data-phone-icon]').replaceChildren(icon(s.theme));
+  q('[data-mock-name]').textContent = s.name;
+  q('[data-phone-biz]').textContent = s.name;
+  q('[data-phone-title]').textContent = s.svc[0];
+  q('[data-toast-text]').textContent = `${WHO[(10 + s.svc[0].length) % WHO.length]} · Çar 14:30 · ${s.svc[0]}`;
   for (const b of row.children) {
     const on = b.dataset.theme === s.theme;
     b.setAttribute('aria-selected', String(on));
@@ -96,24 +121,35 @@ row.addEventListener('keydown', e => {
 });
 show(SECTORS[0]);
 
-// Kullanıcı dokunana kadar sektörler kendiliğinden döner (hareket azaltma tercihine saygı).
+// Kullanıcı dokunana kadar ilk birkaç sektör kendiliğinden döner (hareket azaltma tercihine saygı).
 let timer = null, idx = 0;
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function stopAuto() { clearInterval(timer); timer = null; }
-if (!reduce) {
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   timer = setInterval(() => {
     if (document.hidden) return;
-    idx = (idx + 1) % 5; // ilk beş örnek arasında döner
+    idx = (idx + 1) % 6;
     show(SECTORS[idx]);
-  }, 3800);
+  }, 4200);
 }
-document.querySelector('.hero-visual').addEventListener('pointerenter', stopAuto);
+q('.stage').addEventListener('pointerenter', stopAuto);
 
-// Bölümler kaydırınca belirir.
+// ── Rapor kartındaki yoğunluk haritası (7 gün × 12 saat, öğle ve akşam yoğun).
+const heat = q('[data-heat]');
+if (heat) {
+  const cells = [];
+  for (let d = 0; d < 7; d++) for (let h = 0; h < 12; h++) {
+    const peak = Math.exp(-((h - 3) ** 2) / 4) * .8 + Math.exp(-((h - 9) ** 2) / 3) + (d >= 5 ? .35 : 0) - (d === 6 && h < 3 ? .6 : 0);
+    const level = Math.max(0, Math.min(4, Math.round(peak * 3 + ((d * 7 + h * 3) % 5) / 6)));
+    cells.push(el('i', `l${level}`));
+  }
+  heat.replaceChildren(...cells);
+}
+
+// ── Bölümler kaydırınca belirir.
 const io = new IntersectionObserver(entries => {
   for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
 }, { rootMargin: '0px 0px -8% 0px' });
-for (const e of document.querySelectorAll('.section-head, .feature, .split-card, .step, .code-card, .faq details, .cta-inner, .facts-grid > div')) {
+for (const e of document.querySelectorAll('.section-head, .tile, .split-card, .step, .code-card, .faq details, .cta-inner')) {
   e.classList.add('reveal');
   io.observe(e);
 }
