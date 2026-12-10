@@ -3,6 +3,7 @@ import { h, replace, field, errorBox, busy, toast, openModal } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
 import { renderToday, TAGLINES } from './today.js';
 import { startTour, maybeStartTour } from './tour.js';
+import { renderAdmin, adminRoute } from './admin.js';
 import { renderBookings, resetBookingFilters } from './bookings.js';
 import { renderCustomers } from './customers.js';
 import { renderReports } from './reports.js';
@@ -532,34 +533,34 @@ async function start() {
   setSession(s);
 
   // Platform yöneticisi bir işletmeye bağlı değildir: önce işletme seçer.
-  if (!s.tenant) return renderTenantPicker();
+  if (!s.tenant) return openConsole();
   await enterTenant();
 }
 
-async function renderTenantPicker() {
-  applyPanelTheme(null);
-  document.title = 'İşletme seç · OpenSlot';
-  let tenants;
-  try { tenants = await api('/api/tenants'); }
-  catch (ex) { return renderFatal(ex.message); }
-
-  const list = h('ul', { class: 'tenant-list' }, tenants.map(t =>
-    h('li', {}, h('button', { class: `tenant-item${t.suspendedAt ? ' is-suspended' : ''}`, type: 'button', onClick: async () => {
+/** Platform yöneticisi: işletme seçilmemişken platform konsolu açılır. */
+function openConsole() {
+  renderAdmin({
+    root,
+    logout,
+    openCreateTenant,
+    async enterTenant(t) {
       const s = getSession();
       s.tenant = t;
       setSession(s);
+      history.replaceState(null, '', '#/bugun');
       await enterTenant();
-    } }, h('strong', {}, t.name), h('span', { class: 'muted' }, `/${t.slug}`),
-      t.suspendedAt ? h('span', { class: 'chip chip-locked' }, 'Askıda') : null))));
+    }
+  });
+}
 
-  root.replaceChildren(authPage(
-    h('div', { class: 'login-card' },
-      h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
-      h('h1', { class: 'login-title' }, 'İşletme seçin'),
-      h('p', { class: 'muted' }, 'Yönetmek istediğiniz işletmeyi seçin.'),
-      tenants.length ? list : h('p', {}, 'Henüz işletme yok.'),
-      h('button', { class: 'btn btn-primary btn-block', type: 'button', onClick: openCreateTenant }, '+ Yeni işletme'),
-      h('button', { class: 'btn btn-ghost btn-block', type: 'button', onClick: logout }, 'Çıkış yap'))));
+/** İşletme panelinden konsola dön. */
+function backToConsole() {
+  const s = getSession();
+  s.tenant = null;
+  setSession(s);
+  document.body.classList.remove('nav-open');
+  location.hash = '#/admin/isletmeler';
+  openConsole();
 }
 
 /** İŞL-01: platform yöneticisi işletmeyi ve işletme sahibi hesabını birlikte açar. İŞL-05: sektör şablonu. */
@@ -672,8 +673,8 @@ function renderShell() {
 
   const initials = s.user.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toLocaleUpperCase('tr')).join('');
   const switchTenant = s.user.role === 'PlatformAdmin'
-    ? h('button', { class: 'side-action', type: 'button', title: 'İşletme değiştir', 'aria-label': 'İşletme değiştir', onClick: () => {
-        s.tenant = null; setSession(s); location.hash = ''; renderTenantPicker();
+    ? h('button', { class: 'side-action', type: 'button', title: 'Platform konsoluna dön', 'aria-label': 'Platform konsoluna dön', onClick: () => {
+        backToConsole();
       } }, icon('swap'))
     : null;
 
@@ -704,6 +705,10 @@ function renderShell() {
       sidebar,
       h('div', { class: 'scrim', onClick: closeDrawer }),
       h('div', { class: 'main-col' },
+        s.user.role === 'PlatformAdmin' ? h('div', { class: 'admin-bar', role: 'note' },
+          icon('shield', 'icon icon-sm'),
+          h('span', {}, 'Platform yöneticisi olarak ', h('strong', {}, s.tenant.name), ' panelini yönetiyorsunuz.'),
+          h('button', { class: 'admin-bar-btn', type: 'button', onClick: backToConsole }, icon('back', 'icon icon-sm'), 'Konsola dön')) : null,
         h('header', { class: 'mobile-bar' }, menuBtn,
           h('div', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
           h('span', { class: 'tenant-name' }, s.tenant.name)),
@@ -747,7 +752,9 @@ function route() {
 
 window.addEventListener('hashchange', () => {
   if (location.hash.startsWith('#/dogrula/') || location.hash.startsWith('#/sifre-yenile/')) return void publicRoute();
-  if (!getSession()) { if (!publicRoute()) renderLogin(); return; }
+  const session = getSession();
+  if (!session) { if (!publicRoute()) renderLogin(); return; }
+  if (session.user.role === 'PlatformAdmin' && !session.tenant) { if (!adminRoute()) openConsole(); return; }
   route();
 });
 start();

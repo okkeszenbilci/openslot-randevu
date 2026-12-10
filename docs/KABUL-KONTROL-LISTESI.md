@@ -192,6 +192,7 @@ Sürüm 1.0'a son eklenen "Gelecek" maddeleri:
 | Kayıt sihirbazı | Kayıt ekranında üç adım (İşletme → Sektör → Hesap) ilerler; sektör seçildikçe soldaki panel önizlemesi o sektörün renklerine geçer; kısa ad uygunluğu ve şifre kuralları anında işaretlenir. | ☐ |
 | Tanıtım turu | Yeni kayıtlı hesapla ilk girişte tur açılır, menü öğelerini sırayla gösterir; "Turu geç" ya da bitirince yeniden girişte açılmaz; menünün altındaki `?` düğmesiyle yeniden başlar. Mobil genişlikte menü çekmecesiyle birlikte çalışır. | ☐ |
 | Şifremi unuttum | Giriş ekranı → "Şifremi unuttum": Mailpit'e gelen bağlantıyla yeni şifre belirlenir; eski şifreyle giriş reddedilir, yenisiyle girilir; bağlantı ikinci kez açılınca "kullanılamıyor" der. Kayıtlı olmayan adres için de aynı "e-postanızı kontrol edin" ekranı çıkar, e-posta gitmez. | ☐ |
+| Platform konsolu | `admin@openslot.test` ile girin: Genel bakış sayıları ve grafik görünür. İşletmeler'de arama ve "Askıda" filtresi çalışır; bir işletmede "Panele gir" o işletmenin panelini kendi tasarımıyla açar, üst şeritteki "Konsola dön" geri getirir. İşletme ayrıntısında askıya al → yeniden etkinleştir çalışır. Kullanıcılar'da bir hesaba "Şifre bağlantısı" gönderilince Mailpit'e e-posta düşer; kilitli hesap "Kilidi aç" ile açılır. Denetim kaydı bu işlemleri listeler. İşletme sahibi `/api/admin/...` adreslerine 403 alır. | ☐ |
 
 ## İmza
 

@@ -19,6 +19,44 @@ public static class PasswordResetEndpoints
 {
     public const string InvalidLink = "Şifre sıfırlama bağlantısı geçersiz, kullanılmış ya da süresi dolmuş. Lütfen yeni bir bağlantı isteyin.";
 
+    /// <summary>
+    /// Kullanıcıya yeni sıfırlama bağlantısı üretir ve e-postayla gönderir (önceki bağlantı geçersiz olur).
+    /// "Şifremi unuttum" ve platform yöneticisinin "sıfırlama bağlantısı gönder" işlemi birlikte kullanır.
+    /// </summary>
+    public static async Task<bool> IssueAsync(OpenSlotDbContext db, HttpContext http, SignupMailer mailer, SignupOptions o,
+        TimeProvider clock, User user, ILogger log, bool audit = true)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        db.PasswordResetTokens.RemoveRange(await db.PasswordResetTokens.Where(t => t.UserId == user.Id).ToListAsync());
+        var token = SignupTokens.NewToken();
+        var entry = new PasswordResetToken
+        {
+            UserId = user.Id,
+            TokenHash = SignupTokens.Hash(token),
+            IpAddress = http.Connection.RemoteIpAddress?.ToString(),
+            CreatedAt = now,
+            ExpiresAt = now.AddMinutes(o.ResetMinutes)
+        };
+        db.PasswordResetTokens.Add(entry);
+        // Yöneticinin gönderdiği bağlantı kendi işlemi olarak (denetim ara katmanı) kaydedilir; burada ikinci kez yazılmaz.
+        if (audit) Audit.PasswordReset(db, http, user, "/api/auth/forgot-password", StatusCodes.Status202Accepted);
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateException) { return true; } // aynı anda gelen iki istek: biri kazanır, bağlantı zaten gitti
+
+        try
+        {
+            await mailer.SendAsync(SignupMessages.PasswordReset(user.Email, user.Name,
+                SignupTokens.ResetLink(o.PublicBaseUrl!, token), o.ResetMinutes), http.RequestAborted);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            log.LogError(ex, "Şifre sıfırlama e-postası gönderilemedi.");
+            await db.PasswordResetTokens.Where(t => t.Id == entry.Id).ExecuteDeleteAsync();
+            return false;
+        }
+    }
+
     public static void MapPasswordReset(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/auth").WithTags("Auth");
@@ -46,33 +84,9 @@ public static class PasswordResetEndpoints
             // Art arda isteklerde yeni e-posta gönderilmez; önceki bağlantı geçerli kalır. Yanıt yine aynı.
             if (previous is not null && previous.CreatedAt > now.AddSeconds(-o.ResendSeconds)) return accepted;
 
-            var token = SignupTokens.NewToken();
-            if (previous is not null) db.PasswordResetTokens.Remove(previous);
-            var entry = new PasswordResetToken
-            {
-                UserId = user.Id,
-                TokenHash = SignupTokens.Hash(token),
-                IpAddress = http.Connection.RemoteIpAddress?.ToString(),
-                CreatedAt = now,
-                ExpiresAt = now.AddMinutes(o.ResetMinutes)
-            };
-            db.PasswordResetTokens.Add(entry);
-            Audit.PasswordReset(db, http, user, "/api/auth/forgot-password", StatusCodes.Status202Accepted);
-            try { await db.SaveChangesAsync(); }
-            catch (DbUpdateException) { return accepted; } // aynı anda gelen iki istek: biri kazanır
-
-            try
-            {
-                await mailer.SendAsync(SignupMessages.PasswordReset(user.Email, user.Name,
-                    SignupTokens.ResetLink(o.PublicBaseUrl!, token), o.ResetMinutes), http.RequestAborted);
-            }
-            catch (Exception ex)
-            {
-                log.LogError(ex, "Şifre sıfırlama e-postası gönderilemedi.");
-                await db.PasswordResetTokens.Where(t => t.Id == entry.Id).ExecuteDeleteAsync();
+            if (!await IssueAsync(db, http, mailer, o, clock, user, log))
                 return Results.Json(new { error = "E-posta gönderilemedi. Lütfen biraz sonra tekrar deneyin.", code = "mail_failed" },
                     statusCode: StatusCodes.Status503ServiceUnavailable);
-            }
             return accepted;
         }).RequireRateLimiting(RateLimits.Signup);
 

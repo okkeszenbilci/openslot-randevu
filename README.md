@@ -96,6 +96,25 @@ Kayıt ekranı üç adımlı bir sihirbazdır (İşletme → Sektör → Hesap);
 canlı önizlemesi görünür. Yeni kullanıcı panele ilk girdiğinde menüyü adım adım anlatan bir **tanıtım turu** açılır;
 tur bitirilince ya da atlanınca bir daha kendiliğinden açılmaz, menünün altındaki `?` düğmesiyle yeniden başlatılır.
 
+### Platform konsolu (platform yöneticisi)
+
+Platform yöneticisi (`admin@openslot.test`) giriş yapınca işletme panelinden ayrı, koyu menülü **Platform konsolu**
+açılır:
+
+- **Genel bakış:** işletme, kullanıcı, rezervasyon, bekleyen kayıt ve kilitli hesap sayıları; son 30 günün günlük
+  rezervasyon grafiği, sektörlere göre dağılım, en hareketli ve en yeni işletmeler, son olaylar.
+- **İşletmeler:** tüm işletmeler (sahip, kullanıcı sayısı, 30 günlük rezervasyon, son giriş, durum); arama, durum
+  filtresi ve sıralama. **Panele gir** ile işletmenin kendi paneli (kendi tasarımıyla) açılır; üstteki şeritten
+  "Konsola dön" ile geri dönülür. İşletme ayrıntısında bilgiler, istatistikler, kullanıcılar, son olaylar ve
+  askıya alma / yeniden etkinleştirme / (askıdayken) kısa adı yazarak kalıcı silme.
+- **Kullanıcılar:** tüm işletmelerin panel kullanıcıları; ad, e-posta ya da işletmeyle arama, rol ve durum
+  (kilitli, pasif, hiç giriş yapmamış) filtresi. Kilit açma, şifre sıfırlama bağlantısı gönderme, pasifleştirme.
+- **Kayıt istekleri:** e-postasını henüz doğrulamamış kendi kendine kayıtlar; istek silinebilir.
+- **Denetim kaydı:** tüm işletmelerde girişler, değişiklikler ve yetkisiz denemeler; arama ve işletme filtresi.
+
+Yöneticinin şifreleri görmesi ya da kullanıcı yerine şifreyle girmesi yoktur: işletmeyi kendi yetkisiyle yönetir,
+şifre için kullanıcının e-postasına sıfırlama bağlantısı gönderir. Konsoldaki her değişiklik denetim kaydına yazılır.
+
 ### Şifremi unuttum
 
 Giriş ekranındaki **"Şifremi unuttum"** bağlantısıyla her panel kullanıcısı e-postasına tek kullanımlık, 60 dakika
@@ -481,6 +500,12 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | POST | `/api/auth/forgot-password` | 🌐 Şifre sıfırlama bağlantısı iste (yanıt her zaman 202) |
 | POST | `/api/auth/reset-password` | 🌐 Bağlantıdaki kodla yeni şifre belirle |
 | POST | `/api/auth/onboarding` | 👤 Panel tanıtım turunu tamamlandı olarak işaretle |
+| GET | `/api/admin/overview` | 🛡 Platform özeti (sayılar, 30 günlük rezervasyon, sektörler, son olaylar) |
+| GET | `/api/admin/tenants`, `/api/admin/tenants/{id}` | 🛡 İşletmeler (sahip, kullanım) ve işletme ayrıntısı |
+| GET | `/api/admin/users?q=&role=&status=` | 🛡 Tüm panel kullanıcıları |
+| POST | `/api/admin/users/{id}/unlock`, `/active`, `/send-reset` | 🛡 Kilit aç, etkin/pasif, sıfırlama bağlantısı gönder |
+| GET / DELETE | `/api/admin/signups`, `/api/admin/signups/{id}` | 🛡 Doğrulama bekleyen kayıtlar |
+| GET | `/api/admin/audit?q=&tenantId=&page=` | 🛡 Platform geneli denetim kaydı |
 | GET/POST | `/api/t/{slug}/users` | 🔑 Panel kullanıcıları |
 | PUT | `/api/t/{slug}/users/{id}` | 🔑 Ad, rol, aktiflik |
 | POST | `/api/t/{slug}/users/{id}/reset-password` | 🔑 Şifre sıfırla, kilidi kaldır |
@@ -670,6 +695,7 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] KVKK: kişisel veri saklama süresi (otomatik anonimleştirme) ve denetim kaydı
 - [x] Üç adımlı kayıt sihirbazı (canlı panel önizlemesi) ve ilk girişte panel tanıtım turu
 - [x] E-postayla şifre sıfırlama ("Şifremi unuttum")
+- [x] Platform konsolu: tüm işletmeler, kullanıcılar, bekleyen kayıtlar, denetim kaydı; işletme paneline tek tıkla giriş
 
 ## Bilinen sınırlamalar (MVP)
 

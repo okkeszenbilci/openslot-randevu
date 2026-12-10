@@ -810,6 +810,69 @@ public class ApiTests(ApiFixture fx)
         await fx.LoginAsync(email, "Eski2026sifre");
     }
 
+    // ------------------------------------------------------------------ Platform konsolu
+
+    [Fact]
+    public async Task Platform_konsolu_yalnizca_yoneticiye_acik_isletmeleri_ve_kullanicilari_yonetir()
+    {
+        var t = await fx.CreateTenantAsync("berber", "konsol");
+        var admin = await fx.AdminAsync();
+
+        // İşletme sahibi konsol uçlarına erişemez.
+        foreach (var path in new[] { "/api/admin/overview", "/api/admin/tenants", "/api/admin/users", "/api/admin/signups", "/api/admin/audit" })
+            Assert.Equal(HttpStatusCode.Forbidden, (await t.Owner.GetAsync(path)).StatusCode);
+
+        var overview = await Body(await admin.GetAsync("/api/admin/overview"));
+        Assert.True(overview.GetProperty("tenants").GetProperty("total").GetInt32() >= 1);
+        Assert.Equal(30, overview.GetProperty("bookings").GetProperty("daily").GetArrayLength());
+
+        var row = (await Body(await admin.GetAsync("/api/admin/tenants"))).EnumerateArray().Single(x => x.GetProperty("slug").GetString() == t.Slug);
+        var tenantId = row.GetProperty("id").GetInt32();
+        Assert.Equal("berber", row.GetProperty("theme").GetString());
+        Assert.Equal($"sahip@{t.Slug}.test", row.GetProperty("owner").GetProperty("email").GetString());
+        Assert.True(row.GetProperty("serviceCount").GetInt32() > 0);
+
+        var detail = await Body(await admin.GetAsync($"/api/admin/tenants/{tenantId}"));
+        var owner = detail.GetProperty("users").EnumerateArray().Single();
+        var ownerId = owner.GetProperty("id").GetInt32();
+        Assert.Equal("Owner", owner.GetProperty("role").GetString());
+
+        // Arama işletme adına da bakar.
+        var found = await Body(await admin.GetAsync($"/api/admin/users?q={t.Slug}"));
+        Assert.Contains(found.GetProperty("items").EnumerateArray(), u => u.GetProperty("id").GetInt32() == ownerId);
+
+        // Kilitli hesabı açma.
+        var email = $"sahip@{t.Slug}.test";
+        await fx.ExecuteSqlAsync("UPDATE Users SET LockoutUntil = DATEADD(MINUTE, 15, SYSUTCDATETIME()), FailedLoginCount = 5 WHERE Email = @e", ("@e", email));
+        var locked = await Body(await admin.GetAsync("/api/admin/users?status=locked"));
+        Assert.Contains(locked.GetProperty("items").EnumerateArray(), u => u.GetProperty("id").GetInt32() == ownerId);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync($"/api/admin/users/{ownerId}/unlock", null)).StatusCode);
+        await fx.LoginAsync(email, ApiFixture.OwnerPassword);
+
+        // Pasifleştirilen kullanıcı giriş yapamaz; yönetici kendini pasifleştiremez.
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/api/admin/users/{ownerId}/active", new { isActive = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await fx.Anonymous().PostAsJsonAsync("/api/auth/login", new { email, password = ApiFixture.OwnerPassword })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync($"/api/admin/users/{ownerId}/send-reset", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/api/admin/users/{ownerId}/active", new { isActive = true })).StatusCode);
+        var me = await Body(await admin.GetAsync("/api/auth/me"));
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await admin.PostAsJsonAsync($"/api/admin/users/{me.GetProperty("user").GetProperty("id").GetInt32()}/active", new { isActive = false })).StatusCode);
+
+        // Yöneticinin gönderdiği sıfırlama bağlantısı çalışır.
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/api/admin/users/{ownerId}/send-reset", null)).StatusCode);
+        var token = await ResetTokenAsync(email);
+        Assert.Equal(HttpStatusCode.OK,
+            (await fx.Anonymous().PostAsJsonAsync("/api/auth/reset-password", new { token, newPassword = "Konsol2026yeni" })).StatusCode);
+        await fx.LoginAsync(email, "Konsol2026yeni");
+
+        // Yönetici işlemleri işletmenin denetim kaydında görünür.
+        var audit = await Body(await admin.GetAsync($"/api/admin/audit?tenantId={tenantId}"));
+        var labels = audit.GetProperty("items").EnumerateArray().Select(a => a.GetProperty("label").GetString()).ToList();
+        Assert.Contains("Platform yöneticisi hesap kilidini açtı", labels);
+        Assert.Contains("Platform yöneticisi şifre sıfırlama bağlantısı gönderdi", labels);
+    }
+
     // ------------------------------------------------------------------ KVK-04 / KVK-05
 
     [Fact]

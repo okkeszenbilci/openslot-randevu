@@ -1250,3 +1250,147 @@ tr.is-warning td { background: #fff7e0; }
 .label-row { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
 .label-link { font-size: .82rem; font-weight: 600; text-decoration: none; }
 .label-link:hover { text-decoration: underline; }
+
+/* ------------------------------------------------------------------ Platform konsolu (platform yöneticisi) */
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.admin-side {
+  --side-bg: #0f1222; --side-fg: #c4c8dc; --side-strong: #fff; --side-muted: #8b90ab; --side-border: rgb(255 255 255 / 8%);
+  --side-hover: rgb(255 255 255 / 6%); --side-card: rgb(255 255 255 / 5%); --side-active-bg: rgb(129 140 248 / 16%);
+  --side-active-fg: #fff; --side-active-bar: #818cf8; --side-pattern: radial-gradient(120% 60% at 0% 0%, rgb(99 102 241 / 22%), transparent 60%);
+}
+.admin-side .admin-badge .tenant-emblem { background: linear-gradient(135deg, #6366f1, #a855f7); color: #fff; }
+.nav-badge { margin-left: auto; min-width: 1.35rem; padding: 0 .4rem; border-radius: 999px; background: #f59e0b; color: #1f1300; font-size: .72rem; font-weight: 700; line-height: 1.35rem; text-align: center; }
+.admin-content { max-width: 1320px; }
+.admin-loading { padding: 3rem 0; color: var(--muted); }
+.admin-head h1 { margin: 0; }
+.page-sub { margin: .3rem 0 0; max-width: 62ch; }
+.admin-count { margin: -.4rem 0 .6rem; font-size: .84rem; }
+.admin-toolbar { margin-bottom: 1rem; }
+.admin-toolbar select { width: auto; }
+.search-box { position: relative; display: flex; align-items: center; flex: 1 1 260px; max-width: 380px; }
+.search-box .icon { position: absolute; left: .7rem; color: var(--muted); pointer-events: none; }
+.search-box input { padding-left: 2.3rem; }
+.seg-count { margin-left: .35rem; font-size: .72rem; color: var(--muted); font-weight: 600; }
+
+.admin-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.admin-grid > .card { margin: 0; }
+.admin-span-2 { grid-column: span 2; }
+.admin-span-3 { grid-column: 1 / -1; }
+.card-title { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; font-size: 1rem; margin: 0 0 1rem; }
+.card-title small { font-size: .78rem; font-weight: 500; }
+.card-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+
+.admin-emblem { display: inline-flex; flex: none; }
+.admin-emblem .tenant-emblem { width: 36px; height: 36px; }
+.admin-emblem .tenant-emblem .icon { width: 19px; height: 19px; }
+.admin-emblem.is-sm .tenant-emblem { width: 28px; height: 28px; border-radius: min(var(--emblem-radius), 8px); }
+.admin-emblem.is-sm .tenant-emblem .icon { width: 15px; height: 15px; }
+.admin-emblem.is-xs .tenant-emblem { width: 20px; height: 20px; border-radius: 6px; }
+.admin-emblem.is-xs .tenant-emblem .icon { width: 12px; height: 12px; }
+.tenant-cell { display: flex; align-items: center; gap: .7rem; min-width: 0; }
+.tenant-cell strong { display: block; }
+.tenant-cell .avatar { flex: none; }
+.stack { display: flex; flex-direction: column; line-height: 1.35; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; }
+.block { display: block; }
+.nowrap { white-space: nowrap; }
+.admin-table td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admin-table td.actions { text-align: right; white-space: nowrap; }
+.admin-table tr.is-muted td { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+.admin-table tr.is-warn td { background: #fff7ed; }
+.admin-table tbody tr.clickable:hover td { background: var(--surface-2); }
+.admin-actions { justify-content: flex-end; flex-wrap: nowrap; }
+.btn .icon-sm, .icon-sm { width: 16px; height: 16px; }
+.btn:has(.icon) { display: inline-flex; align-items: center; gap: .4rem; }
+.tenant-link { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; text-decoration: none; }
+.tenant-link:hover { text-decoration: underline; }
+.table-flat { box-shadow: none; }
+
+/* Grafik: tek seri, ince çubuklar */
+.chart-plot { position: relative; display: grid; grid-template-columns: auto 1fr; gap: .6rem; height: 190px; }
+.chart-grid { display: flex; flex-direction: column; justify-content: space-between; font-size: .7rem; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.chart-bars {
+  position: relative; display: flex; align-items: flex-end; gap: 3px; border-bottom: 1px solid var(--border-strong);
+  background: linear-gradient(var(--border) 1px, transparent 1px) 0 0 / 100% 50%;
+}
+.chart-col { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; cursor: default; outline: none; }
+.chart-col::after { content: ""; position: absolute; inset: 0 -1px; border-radius: 4px; }
+.chart-fill { width: 100%; max-width: 14px; margin: 0 auto; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--primary); transition: opacity .15s ease; }
+.chart-col.is-zero .chart-fill { background: var(--border-strong); }
+.chart-bars:hover .chart-fill { opacity: .45; }
+.chart-col:hover .chart-fill, .chart-col:focus-visible .chart-fill { opacity: 1; }
+.chart-col:focus-visible::after { box-shadow: 0 0 0 2px var(--primary); }
+.chart-tip {
+  position: absolute; z-index: 2; transform: translate(-50%, -100%); padding: .3rem .55rem; border-radius: 6px; white-space: nowrap;
+  background: #17152a; color: #fff; font-size: .76rem; font-weight: 600; pointer-events: none; box-shadow: var(--shadow);
+}
+.chart-axis { display: flex; justify-content: space-between; margin: .4rem 0 0 2.2rem; font-size: .72rem; color: var(--muted); }
+
+.hbars { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+.hbars li { display: grid; grid-template-columns: auto 7.5rem 1fr auto; align-items: center; gap: .6rem; font-size: .86rem; }
+.hbar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hbar-track { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.hbar-fill { display: block; height: 100%; border-radius: 4px; background: var(--primary); }
+.hbars strong { font-variant-numeric: tabular-nums; min-width: 1.5rem; text-align: right; }
+
+.rank { list-style: none; margin: 0; padding: 0; }
+.rank-row {
+  width: 100%; display: flex; align-items: center; gap: .65rem; padding: .5rem .45rem; border: 0; border-radius: var(--radius-sm);
+  background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.rank-row:hover, .rank-row:focus-visible { background: var(--surface-2); }
+.rank-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-row strong { font-size: .85rem; font-variant-numeric: tabular-nums; }
+
+.activity { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: .2rem 1.5rem; }
+.activity li { display: flex; gap: .7rem; padding: .55rem 0; border-bottom: 1px solid var(--border); }
+.activity p { margin: 0; font-size: .88rem; }
+.activity-dot { flex: none; width: 8px; height: 8px; margin-top: .45rem; border-radius: 50%; background: var(--primary); }
+.activity-dot.is-warn { background: #ea580c; }
+
+.back-link { display: inline-flex; align-items: center; gap: .35rem; margin-bottom: 1rem; font-weight: 600; text-decoration: none; font-size: .9rem; }
+.back-link:hover { text-decoration: underline; }
+.tenant-hero {
+  position: relative; overflow: hidden; isolation: isolate; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem;
+  padding: 1.5rem 1.75rem; margin-bottom: 1.25rem; border-radius: var(--radius-lg); background: var(--hero-bg); color: var(--hero-fg); box-shadow: var(--shadow);
+}
+.tenant-hero::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--motif);
+  -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000 80%); mask-image: linear-gradient(90deg, transparent 30%, #000 80%);
+}
+.tenant-hero-emblem { width: 60px; height: 60px; border-radius: min(var(--emblem-radius), 16px); }
+.tenant-hero-emblem .icon { width: 30px; height: 30px; }
+.tenant-hero-text { flex: 1; min-width: 220px; }
+.tenant-hero-text h1 { margin: .1rem 0 .2rem; font-family: var(--head-font); font-weight: var(--head-weight); color: inherit; font-size: 1.75rem; }
+.tenant-hero .hero-kicker { margin: 0; color: var(--hero-muted); }
+.tenant-hero-meta { margin: 0; font-size: .86rem; color: var(--hero-muted); }
+.tenant-hero-actions .btn-ghost { background: rgb(255 255 255 / 14%); color: inherit; border-color: rgb(255 255 255 / 30%); }
+.tenant-hero-actions .btn-primary { background: var(--hero-btn-bg); color: var(--hero-btn-fg); border-color: transparent; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: .5rem 1rem; margin: 0; font-size: .88rem; }
+.kv dt { color: var(--muted); font-weight: 600; }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+
+/* İşletme panelinde yönetici şeridi */
+.admin-bar {
+  display: flex; align-items: center; gap: .6rem; padding: .55rem 1.25rem; background: #0f1222; color: #d9dcf0; font-size: .86rem;
+}
+.admin-bar strong { color: #fff; }
+.admin-bar .icon { color: #a5b4fc; }
+.admin-bar-btn {
+  margin-left: auto; display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .75rem; border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 25%); background: rgb(255 255 255 / 8%); color: #fff; font: inherit; font-weight: 600; font-size: .82rem; cursor: pointer;
+}
+.admin-bar-btn:hover { background: rgb(255 255 255 / 16%); }
+
+@media (max-width: 1100px) {
+  .admin-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .admin-span-2 { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  .admin-grid { grid-template-columns: minmax(0, 1fr); }
+  .hbars li { grid-template-columns: auto 1fr auto; }
+  .hbar-track { display: none; }
+  .admin-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tenant-hero { padding: 1.25rem; }
+}
+.tenant-cell small.mono, .admin-table td:nth-last-child(3) { white-space: nowrap; }

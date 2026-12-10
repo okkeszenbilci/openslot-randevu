@@ -128,6 +128,10 @@ public static partial class Audit
     {
         ["POST /api/signup/verify"] = "İşletme kaydı e-postayla doğrulandı",
         ["POST /api/auth/forgot-password"] = "Şifre sıfırlama bağlantısı istendi",
+        ["POST /api/admin/users/{id}/unlock"] = "Platform yöneticisi hesap kilidini açtı",
+        ["POST /api/admin/users/{id}/active"] = "Platform yöneticisi kullanıcı durumunu değiştirdi",
+        ["POST /api/admin/users/{id}/send-reset"] = "Platform yöneticisi şifre sıfırlama bağlantısı gönderdi",
+        ["DELETE /api/admin/signups/{id}"] = "Platform yöneticisi bekleyen kaydı sildi",
         ["POST /api/auth/reset-password"] = "Şifre e-postadaki bağlantıyla yenilendi",
         ["POST /bookings"] = "Rezervasyon eklendi",
         ["POST /bookings/{id}/cancel"] = "Rezervasyon iptal edildi",

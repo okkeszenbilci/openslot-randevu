@@ -33,7 +33,8 @@ const fmtPct = v => v == null ? '—' : `%${Math.round(v * 100)}`;
 export async function renderToday(main, ctx) {
   const body = h('div', { 'aria-live': 'polite' });
   const theme = document.documentElement.dataset.theme in TAGLINES ? document.documentElement.dataset.theme : 'modern';
-  const firstName = (ctx.session?.user?.name ?? '').split(/\s+/)[0];
+  // Platform yöneticisi başka işletmenin panelindeyken adıyla selamlanmaz.
+  const firstName = ctx.session?.user?.role === 'PlatformAdmin' ? '' : (ctx.session?.user?.name ?? '').split(/\s+/)[0];
   const kicker = h('p', { class: 'hero-kicker' }, SECTOR_LABELS[theme]);
   const dateText = h('p', { class: 'hero-date' });
   main.append(h('section', { class: 'hero', 'aria-labelledby': 'hero-title' },

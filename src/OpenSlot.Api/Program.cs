@@ -174,6 +174,7 @@ app.MapGet("/", () => Results.Redirect("/panel/"));
 app.MapAuth();
 app.MapSignup();
 app.MapPasswordReset();
+app.MapAdmin();
 app.MapOpenSlot();
 if (app.Configuration.GetValue<bool>("Demo:EnableNaiveEndpoint")) app.MapDemoWebhookInbox();
 
