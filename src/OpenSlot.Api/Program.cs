@@ -18,6 +18,8 @@ builder.Services.AddDbContext<OpenSlotDbContext>(o =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<BookingEngine>();
 builder.Services.AddScoped<WaitlistNotifier>();
+// HİZ-08: saati gelmiş, onaylanmamış talepleri kapatır.
+builder.Services.AddHostedService<PendingExpiryWorker>();
 // KVK-04: saklama süresi (otomatik anonimleştirme).
 builder.Services.AddScoped<OpenSlot.Api.Privacy.RetentionService>();
 builder.Services.AddHostedService<OpenSlot.Api.Privacy.RetentionWorker>();

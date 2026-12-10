@@ -154,7 +154,9 @@ saf HTML/CSS/JS modülleri):
 - **Onay bekleyen talepler** (HİZ-07): "Onay gerektirir" işaretli hizmette widget'tan gelen rezervasyon
   "Onay bekliyor" durumunda oluşur ve saati tutar. Bugün ekranının en üstünde listelenir; detaydan **Onayla**
   (müşteriye onay mesajı) veya gerekçeyle **Reddet** (müşteriye iptal mesajı, gerekçe yalnızca panelde). Panelden
-  eklenen rezervasyon doğrudan onaylıdır.
+  eklenen rezervasyon doğrudan onaylıdır. Saati gelene kadar karar verilmeyen talep artık onaylanamayacağı için
+  **otomatik kapanır** (HİZ-08): iptal edilir, gerekçesi panelde görünür, müşteriye iptal mesajı ve `booking.cancelled`
+  webhook'u gider. Kontrol dakikada bir yapılır (`Bookings__PendingExpiryIntervalSeconds`).
 - **Rezervasyon detayı:** iki adımlı iptal; **saati değiştir** (REZ-07: tarih ve kaynak tercihiyle boş saatler,
   seçip onaylayınca tek işlemde taşınır, kod aynı kalır, müşteriye "saat değişti" bildirimi gider); saati gelen rezervasyonu "Tamamlandı" / "Gelmedi" olarak işaretleme
   ve bu ikisi arasında düzeltme.
@@ -548,6 +550,12 @@ NotificationWorker (15–30 sn'de bir) ──▶ hatırlatma zamanı gelenleri k
   yani yalnızca sonucu işaretlenenler üzerinden.
 - **Isı haritası (RAP-03)**: her hücre, o gün ve saatte ortalama kaç rezervasyonun sürdüğüdür (saat dilimine
   düşen rezervasyon dakikası / 60, aralıktaki o gün sayısına bölünür).
+- **Ciro (RAP-05, yalnızca işletme sahibi)**: "Geldi" işaretlenen randevuların **rezervasyon anındaki** fiyatı
+  (hizmetin fiyatı sonradan değişse de geçmiş ciro değişmez). Paketten düşen seans ciroya ayrıca girmez; paketin
+  satış fiyatı satıldığı gün yazılır. Ayrıca gösterilenler: **beklenen** (onaylı, henüz sonuçlanmamış), **gelmeme
+  kaybı**, iptal edilen tutar, ortalama randevu tutarı ve önceki eşit uzunluktaki döneme göre değişim. Fiyatı
+  girilmemiş hizmetler ciroya katılmaz, sayıları belirtilir. Bu sürümden önceki rezervasyonlara hizmetin o anki
+  fiyatı yazılmıştır.
 
 ### Rezervasyon akışı
 
@@ -661,7 +669,8 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET | `/api/t/{slug}/today` | 👤 Bugün ekranı: sayılar, kaynak türü doluluğu, sıradaki 5 randevu, devam eden, işaretlenmeyi bekleyen, iptaller |
 | GET | `/api/t/{slug}/reports/occupancy?from=…&to=…` | 👤 Doluluk: kaynak, kaynak türü ve gün bazında (açık / dolu dakika, oran). Varsayılan son 30 gün, en fazla 366 gün |
 | GET | `/api/t/{slug}/reports/activity?from=…&to=…` | 👤 Durum sayıları, iptal ve gelmeme oranları (toplam + hizmet bazında), gün × saat yoğunluğu |
-| GET | `/api/t/{slug}/reports/export?kind=resources\|daily\|services\|bookings&from=…&to=…` | 👤 CSV dışa aktarım (denetim kaydına yazılır) |
+| GET | `/api/t/{slug}/reports/revenue?from=…&to=…` | 🔑 Ciro: gerçekleşen, paket satışı, beklenen, gelmeme kaybı; günlük ve hizmet bazında; önceki döneme göre değişim |
+| GET | `/api/t/{slug}/reports/export?kind=resources\|daily\|services\|revenue\|bookings&from=…&to=…` | 👤 CSV dışa aktarım (denetim kaydına yazılır; `revenue` yalnızca sahip) |
 | POST | `/api/t/{slug}/webhooks/{id}/rotate-secret` | 🔑 İmza anahtarını yenile (yeni anahtar bir kez gösterilir) |
 | GET/POST | `/api/t/{slug}/api-keys` | 🔑 API anahtarları / yeni anahtar `{ "name", "scopes": ["bookings:read", ...] }` (yanıttaki `key` bir kez gösterilir) |
 | POST | `/api/t/{slug}/api-keys/{id}/revoke` | 🔑 Anahtarı iptal et (hemen geçersiz olur) |
@@ -794,6 +803,7 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Kaynak başına iCal takvim aboneliği (Google, Apple, Outlook)
 - [x] Randevu sonrası 1–5 yıldız değerlendirme ve yorum; panelde ortalama ve dağılım
 - [x] Platform konsolu: tüm işletmeler, kullanıcılar, bekleyen kayıtlar, denetim kaydı; işletme paneline tek tıkla giriş
+- [x] Ciro raporu (rezervasyon anındaki fiyatla, paket satışı dahil) ve saati geçen onay taleplerinin otomatik kapanması
 - [x] Canlıya çıkış: üretim compose dosyası (Caddy + otomatik https), katı üretim denetimi, ters vekil ayarı, sağlık kontrolleri, yedekleme/geri yükleme betikleri, GitHub Actions CI
 - [x] Tanıtım sayfası (`/`): özellikler, sektör seçicili canlı panel maketi, nasıl çalışır, geliştirici bölümü, SSS
 
@@ -813,7 +823,6 @@ POST /api/t/sehir-poliklinigi/bookings
   başlattığı mesaj için Meta onaylı şablon gerekir; varsayılan metinler SMS metinleriyle aynıdır.
 - Bekleme listesinde yer tutulmaz: yer açılınca bekleyenlerin hepsine bir kez mesaj gider, ilk rezervasyon yapan
   alır. Liste hizmet ve gün bazındadır (belirli kaynak / saat seçilemez).
-- Onay bekleyen talepler kendiliğinden düşmez; saati geçen talep onaylanamaz, personel reddetmelidir.
 - Denetim kaydı uygulama içinden silinmez; uzun vadeli arşivleme veritabanı yöneticisinin işidir. İstek gövdeleri
   kaydedilmez (yalnızca kim, ne, hangi kayıt, ne zaman, IP).
 - Müşteri telefonun son 10 hanesiyle eşleşir; aynı numarayı paylaşan iki kişi aynı kartta görünür.

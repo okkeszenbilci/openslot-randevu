@@ -1714,3 +1714,12 @@ tr.is-warning td { background: #fff7e0; }
 .package-add { border-top: 0; padding-top: 0; margin-top: 0; }
 /* Puan dağılımı kendi satır düzenini kullanır; genel .hbar mobil kuralları buraya uygulanmaz. */
 .review-dist-row .hbar-track { display: block; grid-column: auto; grid-row: auto; height: 8px; border-radius: 4px; background: var(--surface-2); }
+
+/* ---------------------------------------------------------------- RAP-05: ciro */
+.revenue .revenue-stats { margin-bottom: .75rem; }
+.revenue .revenue-stats .stat { box-shadow: none; background: var(--surface-2, var(--surface)); }
+.revenue .revenue-stats .stat strong { font-size: 1.45rem; }
+.revenue .report-grid { margin-top: .5rem; }
+.revenue .section-title { margin-top: .25rem; }
+.trend-up { color: #15803d; font-weight: 700; }
+.trend-down { color: #b91c1c; font-weight: 700; }

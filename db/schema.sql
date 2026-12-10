@@ -1608,3 +1608,336 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261209140131_AddUserOnboarding'
+)
+BEGIN
+    ALTER TABLE [Users] ADD [OnboardedAt] datetime2 NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261209140131_AddUserOnboarding'
+)
+BEGIN
+    UPDATE Users SET OnboardedAt = LastLoginAt WHERE LastLoginAt IS NOT NULL
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261209140131_AddUserOnboarding'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261209140131_AddUserOnboarding', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261209142439_AddPasswordResetTokens'
+)
+BEGIN
+    CREATE TABLE [PasswordResetTokens] (
+        [Id] int NOT NULL IDENTITY,
+        [UserId] int NOT NULL,
+        [TokenHash] char(64) NOT NULL,
+        [IpAddress] nvarchar(45) NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [ExpiresAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_PasswordResetTokens] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_PasswordResetTokens_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261209142439_AddPasswordResetTokens'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_PasswordResetTokens_TokenHash] ON [PasswordResetTokens] ([TokenHash]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261209142439_AddPasswordResetTokens'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_PasswordResetTokens_UserId] ON [PasswordResetTokens] ([UserId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261209142439_AddPasswordResetTokens'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261209142439_AddPasswordResetTokens', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    ALTER TABLE [Tenants] ADD [ReviewRequestsEnabled] bit NOT NULL DEFAULT CAST(1 AS bit);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    ALTER TABLE [Resources] ADD [CalendarToken] varchar(64) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    ALTER TABLE [Bookings] ADD [PackageId] int NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    ALTER TABLE [Bookings] ADD [ReviewToken] varchar(64) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    ALTER TABLE [Bookings] ADD [SeriesId] uniqueidentifier NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    CREATE TABLE [CustomerPackages] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [CustomerId] int NOT NULL,
+        [ServiceId] int NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Sessions] int NOT NULL,
+        [ExpiresOn] date NULL,
+        [Note] nvarchar(500) NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_CustomerPackages] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_CustomerPackage_Sessions] CHECK ([Sessions] BETWEEN 1 AND 500),
+        CONSTRAINT [FK_CustomerPackages_Customers_CustomerId] FOREIGN KEY ([CustomerId]) REFERENCES [Customers] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_CustomerPackages_Services_ServiceId] FOREIGN KEY ([ServiceId]) REFERENCES [Services] ([Id]),
+        CONSTRAINT [FK_CustomerPackages_Tenants_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [Tenants] ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    CREATE TABLE [Reviews] (
+        [Id] int NOT NULL IDENTITY,
+        [TenantId] int NOT NULL,
+        [BookingId] int NOT NULL,
+        [Rating] int NOT NULL,
+        [Comment] nvarchar(1000) NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_Reviews] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_Review_Rating] CHECK ([Rating] BETWEEN 1 AND 5),
+        CONSTRAINT [FK_Reviews_Bookings_BookingId] FOREIGN KEY ([BookingId]) REFERENCES [Bookings] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_Reviews_Tenants_TenantId] FOREIGN KEY ([TenantId]) REFERENCES [Tenants] ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Resources_CalendarToken] ON [Resources] ([CalendarToken]) WHERE [CalendarToken] IS NOT NULL');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    EXEC(N'CREATE INDEX [IX_Bookings_PackageId] ON [Bookings] ([PackageId]) WHERE [PackageId] IS NOT NULL');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Bookings_ReviewToken] ON [Bookings] ([ReviewToken]) WHERE [ReviewToken] IS NOT NULL');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    EXEC(N'CREATE INDEX [IX_Bookings_SeriesId] ON [Bookings] ([SeriesId]) WHERE [SeriesId] IS NOT NULL');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    CREATE INDEX [IX_CustomerPackages_CustomerId] ON [CustomerPackages] ([CustomerId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    CREATE INDEX [IX_CustomerPackages_ServiceId] ON [CustomerPackages] ([ServiceId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    CREATE INDEX [IX_CustomerPackages_TenantId_CustomerId] ON [CustomerPackages] ([TenantId], [CustomerId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Reviews_BookingId] ON [Reviews] ([BookingId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    CREATE INDEX [IX_Reviews_TenantId_CreatedAt] ON [Reviews] ([TenantId], [CreatedAt]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    ALTER TABLE [Bookings] ADD CONSTRAINT [FK_Bookings_CustomerPackages_PackageId] FOREIGN KEY ([PackageId]) REFERENCES [CustomerPackages] ([Id]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210043433_SeriesPackagesCalendarReviews'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261210043433_SeriesPackagesCalendarReviews', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210052223_BookingPriceAndPackagePrice'
+)
+BEGIN
+    ALTER TABLE [CustomerPackages] ADD [Price] decimal(10,2) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210052223_BookingPriceAndPackagePrice'
+)
+BEGIN
+    ALTER TABLE [Bookings] ADD [Price] decimal(10,2) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210052223_BookingPriceAndPackagePrice'
+)
+BEGIN
+    UPDATE b SET b.[Price] = s.[Price] FROM [Bookings] b INNER JOIN [Services] s ON s.[Id] = b.[ServiceId] WHERE b.[Price] IS NULL
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210052223_BookingPriceAndPackagePrice'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [CustomerPackages] ADD CONSTRAINT [CK_CustomerPackage_Price] CHECK ([Price] IS NULL OR [Price] >= 0)');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210052223_BookingPriceAndPackagePrice'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261210052223_BookingPriceAndPackagePrice', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

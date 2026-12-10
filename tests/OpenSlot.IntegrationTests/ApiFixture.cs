@@ -74,6 +74,7 @@ public sealed class ApiFixture : IAsyncLifetime
         env["Bootstrap__AdminPassword"] = AdminPassword;
         env["Notifications__WorkerEnabled"] = "false"; // giden kutusu doğrudan kontrol edilir
         env["Privacy__RetentionWorkerEnabled"] = "false"; // KVK-04: testte elle çalıştırılır
+        env["Bookings__PendingExpiryIntervalSeconds"] = "1"; // HİZ-08: saati geçen onay talepleri hızlı kapansın
         env["Notifications__Sms__Provider"] = "log";
         env["Notifications__Email__Host"] = "";
         env["RateLimit__LoginPerMinute"] = "100000";

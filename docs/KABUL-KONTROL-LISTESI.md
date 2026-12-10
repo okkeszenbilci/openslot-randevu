@@ -192,6 +192,8 @@ Sürüm 1.0'a son eklenen "Gelecek" maddeleri:
 | ENT-03 | Webhook gönderiminde `X-OpenSlot-Signature` başlığı var; alıcı 500 dönünce gönderim "yeniden denenecek" olur. | ☐ |
 | ÇAL-05 | Kaynaklar → Özel günler: 31 Aralık 09:00–13:00 eklenir; widget'ta o gün yalnızca öğleden önce saat çıkar. | ☐ |
 | HİZ-07 | Hizmette "Onay gerektirir" açılır; widget'tan gelen talep "Onay bekliyor" olur, Bugün ekranında görünür, onaylanır/reddedilir. | ☐ |
+| HİZ-08 | Onay bekleyen bir talebin saati gelince (en geç bir dakika içinde) talep "İptal" olur, detayda "onaylanmadığı için otomatik olarak kapatıldı" yazar; Bildirimler'de müşteriye iptal mesajı görünür. | ☐ |
+| RAP-05 | İşletme sahibiyle Raporlar → **Ciro**: "Geldi" işaretlenen randevuların toplamı, paket satışı (müşteri kartında fiyatla tanımlanan paket), beklenen ve gelmeme kaybı görünür; hizmetin fiyatı değiştirilince geçmiş ciro değişmez. Personel hesabında Ciro bölümü ve CSV seçeneği görünmez. | ☐ |
 | REZ-11 | Dolu gün widget'ta taralı görünür, bekleme listesine yazılınca iptal sonrası "yer açıldı" bildirimi gider. | ☐ |
 | KVK-04 | Ayarlar → KVKK ve denetim: saklama süresi seçilir, etkilenecek müşteri sayısı görünür, "Şimdi uygula" çalışır. | ☐ |
 | KVK-05 | Aynı ekranda yapılan değişiklikler, girişler ve personelin yetkisiz denemesi (403) listelenir. | ☐ |

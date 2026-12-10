@@ -207,6 +207,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
             Status = pending ? BookingStatus.Pending : BookingStatus.Confirmed,
             TenantId = tenantId,
             ServiceId = service.Id,
+            Price = service.Price,
             Start = start,
             End = end,
             CustomerName = req.CustomerName.Trim(),
@@ -498,6 +499,46 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return true;
+    }
+
+    /// <summary>HİZ-08: saati gelince onaylanmamış talebin iptal nedeni (panelde ve rezervasyon ayrıntısında görünür).</summary>
+    public const string PendingExpiredReason = "Saati gelene kadar onaylanmadığı için otomatik olarak kapatıldı.";
+
+    /// <summary>
+    /// HİZ-08: saati gelmiş (başlangıcı geçmiş) ve hâlâ onay bekleyen talepleri iptal eder. Bu talepler artık onaylanamaz
+    /// (<see cref="DecideAsync"/>); kapasiteyi boşuna tutmasınlar ve müşteri cevapsız kalmasın diye müşteriye iptal mesajı,
+    /// işletmenin sistemine booking.cancelled webhook'u gider. Her talep satır kilidiyle ayrı işlenir: aynı anda gelen
+    /// personel kararıyla çakışmaz. Dönen değer: kapatılan talep sayısı.
+    /// </summary>
+    public async Task<int> ExpireOverduePendingAsync(int tenantId, CancellationToken ct = default)
+    {
+        var now = await NowAsync(tenantId, ct);
+        var ids = await db.Bookings.AsNoTracking()
+            .Where(b => b.TenantId == tenantId && b.Status == BookingStatus.Pending && b.Start <= now)
+            .OrderBy(b => b.Start).Select(b => b.Id).Take(200).ToListAsync(ct);
+        var expired = 0;
+        foreach (var id in ids)
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT [Id] FROM [Bookings] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {id}", ct);
+            var booking = await db.Bookings.Include(b => b.Service).Include(b => b.Resources).ThenInclude(r => r.Resource)
+                .FirstOrDefaultAsync(b => b.Id == id && b.TenantId == tenantId, ct);
+            if (booking is { Status: BookingStatus.Pending } && booking.Start <= now)
+            {
+                booking.Status = BookingStatus.Cancelled;
+                booking.CancelReason = PendingExpiredReason;
+                await webhooks.EnqueueAsync(booking, Integrations.WebhookEvents.BookingCancelled, ct);
+                // Saat geçmiş olsa da mesaj gider: müşteri talebine hiç cevap almamıştı.
+                await notifications.EnqueueAsync(booking, NotificationKind.BookingCancelled, ct);
+                await db.SaveChangesAsync(ct);
+                expired++;
+            }
+            await tx.CommitAsync(ct);
+            db.ChangeTracker.Clear();
+        }
+        if (expired > 0) logger.LogInformation("İşletme {TenantId}: saati geçen {Count} onay talebi kapatıldı", tenantId, expired);
+        return expired;
     }
 
     /// <summary>

@@ -1,5 +1,5 @@
 // Raporlar: kaynak doluluğu (RAP-01), iptal ve gelmeme oranları (RAP-02), gün × saat yoğunluğu (RAP-03),
-// CSV dışa aktarım (RAP-04).
+// CSV dışa aktarım (RAP-04), ciro (RAP-05, yalnızca işletme sahibi).
 // Grafikler saf HTML/CSS: boyutlar CSSOM ile atanır (CSP satır içi stile izin vermez).
 import { api, tenantPath, qs, download } from './api.js';
 import { h, replace, css, toast } from './dom.js';
@@ -26,12 +26,15 @@ const EXPORTS = [
   ['resources', 'Kaynak doluluğu'],
   ['daily', 'Günlük doluluk'],
   ['services', 'İptal ve gelmeme (hizmete göre)'],
+  ['revenue', 'Ciro (hizmete göre)', true],
   ['bookings', 'Rezervasyon listesi']
 ];
 
 const view = { preset: 'last30', from: null, to: null, typeId: null };
 
-export async function renderReports(main) {
+export async function renderReports(main, ctx) {
+  // Ciro yalnızca işletme sahibine (ve platform yöneticisine); personel doluluk ve oranları görür.
+  const showRevenue = ctx.canEdit;
   const preset = h('select', { 'aria-label': 'Tarih aralığı' }, PRESETS.map(([k, l]) => h('option', { value: k }, l)));
   preset.value = view.preset;
   const from = h('input', { type: 'date', 'aria-label': 'Başlangıç' });
@@ -56,7 +59,7 @@ export async function renderReports(main) {
   // RAP-04: seçili tarih aralığı için CSV (Excel'de doğrudan açılır).
   const exportSel = h('select', { 'aria-label': 'CSV olarak indir' },
     h('option', { value: '' }, '⬇ CSV indir…'),
-    EXPORTS.map(([k, l]) => h('option', { value: k }, l)));
+    EXPORTS.filter(([, , ownerOnly]) => showRevenue || !ownerOnly).map(([k, l]) => h('option', { value: k }, l)));
   exportSel.addEventListener('change', async () => {
     const kind = exportSel.value;
     if (!kind) return;
@@ -77,12 +80,13 @@ export async function renderReports(main) {
     body.setAttribute('aria-busy', 'true');
     try {
       const q = qs({ from: view.from, to: view.to });
-      const [occ, act, reviews] = await Promise.all([
+      const [occ, act, reviews, revenue] = await Promise.all([
         api(tenantPath(`/reports/occupancy${q}`)),
         api(tenantPath(`/reports/activity${q}`)),
-        api(tenantPath('/reviews?limit=30'))]);
+        api(tenantPath('/reviews?limit=30')),
+        showRevenue ? api(tenantPath(`/reports/revenue${q}`)) : null]);
       if (mine !== req) return;
-      replace(body, render(occ, act, reviews));
+      replace(body, render(occ, act, reviews, revenue));
     } catch (ex) {
       if (mine === req) replace(body, h('p', { class: 'form-error' }, ex.message));
     } finally {
@@ -93,7 +97,7 @@ export async function renderReports(main) {
   await load();
 }
 
-function render(occ, act, reviews) {
+function render(occ, act, reviews, revenue) {
   const t = act.totals;
   const tile = (label, value, sub, cls = '') => h('div', { class: `stat ${cls}` }, h('strong', {}, value), h('span', {}, label),
     sub ? h('small', {}, sub) : null);
@@ -112,6 +116,7 @@ function render(occ, act, reviews) {
 
   return [
     kpis,
+    revenue ? revenueSection(revenue) : null,
     h('div', { class: 'report-grid' },
       h('section', { class: 'card' }, h('h2', {}, 'Kaynak doluluğu'),
         h('p', { class: 'hint' }, 'Dolu süre / çalışma süresi (kapalı dönemler düşülür). Kapasiteli kaynakta birim × saat üzerinden (20 kişilik salonda 5 kişi = %25). İptaller sayılmaz.'),
@@ -125,6 +130,89 @@ function render(occ, act, reviews) {
       statusTable(act)),
     reviewSection(reviews)
   ];
+}
+
+// ---------------------------------------------------------------- RAP-05: ciro
+function revenueSection(r) {
+  const money = v => {
+    try { return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: r.currency, maximumFractionDigits: 0 }).format(v); }
+    catch { return `${num.format(v)} ${r.currency}`; }
+  };
+  const t = r.totals;
+  const change = r.change == null
+    ? (r.previousTotal === 0 && t.total > 0 ? 'Önceki dönemde ciro yok' : null)
+    : h('span', { class: r.change >= 0 ? 'trend-up' : 'trend-down' },
+        `${r.change >= 0 ? '▲' : '▼'} ${pct.format(Math.abs(r.change))} önceki döneme göre`);
+  const tile = (label, value, sub, cls = '') => h('div', { class: `stat ${cls}` }, h('strong', {}, value), h('span', {}, label),
+    sub ? h('small', {}, sub) : null);
+
+  const tiles = h('div', { class: 'stats revenue-stats' },
+    tile('Toplam ciro', money(t.total), change, 'stat-info'),
+    tile('Gerçekleşen randevular', money(t.realized), `${t.completedPaid} randevu${t.averageTicket != null ? ` · ort. ${money(t.averageTicket)}` : ''}`),
+    tile('Paket satışı', money(t.packageSales), t.packagesSold ? `${t.packagesSold} paket · ${t.packageSessionsUsed} seans kullanıldı` : `${t.packageSessionsUsed} seans kullanıldı`),
+    tile('Beklenen', money(t.expected), 'Onaylı, henüz sonuçlanmamış'),
+    tile('Gelmeme kaybı', money(t.noShowLoss), t.cancelledValue ? `İptal edilen: ${money(t.cancelledValue)}` : null, t.noShowLoss > 0 ? 'stat-warn' : ''));
+
+  const notes = [
+    'Ciro, “Geldi” işaretlenen randevuların rezervasyon anındaki fiyatıdır. Paketten kullanılan seanslar ciroya ayrıca girmez; paketin fiyatı satıldığı gün sayılır.',
+    t.completedUnpriced ? ` Fiyatı girilmemiş hizmetlerden ${t.completedUnpriced} randevu ciroya katılamadı (Hizmetler'den fiyat ekleyebilirsiniz).` : ''
+  ].join('');
+
+  return h('section', { class: 'card revenue' },
+    h('div', { class: 'page-head' }, h('h2', {}, 'Ciro'), h('span', { class: 'muted' }, 'Yalnızca işletme sahibi görür')),
+    tiles,
+    h('p', { class: 'hint' }, notes),
+    h('div', { class: 'report-grid' },
+      h('div', {}, h('h3', { class: 'section-title' }, 'Günlük ciro'), revenueChart(r.daily, money)),
+      h('div', {}, h('h3', { class: 'section-title' }, 'Hizmete göre'), revenueTable(r, money))));
+}
+
+function revenueChart(daily, money) {
+  const value = d => d.realized + d.packageSales;
+  const max = Math.max(...daily.map(d => Math.max(value(d), d.expected)), 0);
+  if (!max) return h('p', { class: 'empty' }, 'Bu aralıkta ciro yok.');
+  const every = Math.ceil(daily.length / 10);
+  const todayStr = today();
+  const cols = daily.map((d, i) => {
+    const future = d.date > todayStr || (value(d) === 0 && d.expected > 0);
+    const v = future ? d.expected : value(d);
+    const label = `${fmtDate(d.date, { year: false })}: ${money(value(d))}` +
+      (d.packageSales ? ` (paket ${money(d.packageSales)})` : '') + (d.expected ? ` · beklenen ${money(d.expected)}` : '');
+    return h('div', { class: 'col', title: label, 'aria-label': label, role: 'img' },
+      v ? css(h('span', { class: `col-bar${future ? ' is-future' : ''}` }), { '--v': String(v / max) }) : h('span', { class: 'col-closed' }),
+      h('span', { class: 'col-x' }, i % every === 0 ? `${Number(d.date.slice(8))}.${d.date.slice(5, 7)}` : ''));
+  });
+  const table = h('table', { class: 'table' },
+    h('thead', {}, h('tr', {}, ['Tarih', 'Ciro', 'Paket satışı', 'Beklenen'].map((x, i) => h('th', { scope: 'col', class: i ? 'num' : '' }, x)))),
+    h('tbody', {}, daily.map(d => h('tr', {}, h('td', {}, fmtDate(d.date)),
+      [value(d), d.packageSales, d.expected].map(v => h('td', { class: 'num' }, money(v)))))));
+  return [
+    h('div', { class: 'col-chart' },
+      h('div', { class: 'col-y', 'aria-hidden': 'true' }, [money(max), money(max / 2), money(0)].map(x => h('span', {}, x))),
+      h('div', { class: 'col-plot' }, cols)),
+    h('p', { class: 'hint' }, 'Açık renkli sütunlar beklenen ciro (henüz sonuçlanmamış randevular).'),
+    h('details', { class: 'table-details' }, h('summary', {}, 'Tablo olarak göster'), h('div', { class: 'table-wrap' }, table))
+  ];
+}
+
+function revenueTable(r, money) {
+  if (!r.services.length) return h('p', { class: 'empty' }, 'Bu aralıkta sonuçlanan randevu yok.');
+  const t = r.totals;
+  return h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
+    h('thead', {}, h('tr', {}, ['Hizmet', 'Geldi', 'Ciro', 'Gelmeme kaybı', 'Beklenen']
+      .map((x, i) => h('th', { scope: 'col', class: i ? 'num' : '' }, x)))),
+    h('tbody', {}, r.services.map(x => h('tr', {},
+      h('td', {}, x.name, x.packageSessions ? h('small', { class: 'muted' }, ` · ${x.packageSessions} paket seansı`) : null),
+      h('td', { class: 'num' }, String(x.completed)),
+      h('td', { class: 'num' }, money(x.realized)),
+      h('td', { class: 'num' }, x.noShowLoss ? h('span', { class: 'chip st-noshow' }, money(x.noShowLoss)) : money(0)),
+      h('td', { class: 'num' }, money(x.expected))))),
+    h('tfoot', {},
+      t.packageSales ? h('tr', {}, h('td', {}, `Paket satışı (${t.packagesSold})`), h('td', {}), h('td', { class: 'num' }, money(t.packageSales)),
+        h('td', {}), h('td', {})) : null,
+      h('tr', { class: 'row-total' }, h('td', {}, h('strong', {}, 'Toplam')), h('td', { class: 'num' }, String(t.completedPaid + t.completedUnpriced)),
+        h('td', { class: 'num' }, h('strong', {}, money(t.total))), h('td', { class: 'num' }, money(t.noShowLoss)),
+        h('td', { class: 'num' }, money(t.expected))))));
 }
 
 // ---------------------------------------------------------------- DEĞ-01: müşteri değerlendirmeleri (tüm zamanlar)

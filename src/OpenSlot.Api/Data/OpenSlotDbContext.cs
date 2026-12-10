@@ -146,7 +146,12 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
         {
             e.Property(x => x.Name).HasMaxLength(200).IsRequired();
             e.Property(x => x.Note).HasMaxLength(500);
-            e.ToTable(t => t.HasCheckConstraint("CK_CustomerPackage_Sessions", "[Sessions] BETWEEN 1 AND 500"));
+            e.Property(x => x.Price).HasPrecision(10, 2);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_CustomerPackage_Sessions", "[Sessions] BETWEEN 1 AND 500");
+                t.HasCheckConstraint("CK_CustomerPackage_Price", "[Price] IS NULL OR [Price] >= 0");
+            });
             e.HasOne(x => x.Customer).WithMany(c => c.Packages).HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Service).WithMany().HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.NoAction);
             e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
@@ -174,6 +179,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
         {
             e.Property(x => x.CustomerName).HasMaxLength(200).IsRequired();
             e.Property(x => x.CustomerPhone).HasMaxLength(30).IsRequired();
+            e.Property(x => x.Price).HasPrecision(10, 2);
             e.Property(x => x.CustomerEmail).HasMaxLength(256);
             e.Property(x => x.Note).HasMaxLength(1000);
             e.Property(x => x.Status).HasConversion<byte>();

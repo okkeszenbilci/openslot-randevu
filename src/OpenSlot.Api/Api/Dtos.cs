@@ -267,10 +267,11 @@ public record CreateSeriesDto(
     string? CustomerEmail = null);
 
 /// <summary>PKT-01: müşteriye seans paketi tanımlama.</summary>
-public record CreatePackageDto(string Name, int Sessions, int? ServiceId = null, DateOnly? ExpiresOn = null, string? Note = null);
+public record CreatePackageDto(string Name, int Sessions, int? ServiceId = null, DateOnly? ExpiresOn = null, string? Note = null,
+    decimal? Price = null);
 
 public record PackageView(int Id, string Name, int? ServiceId, string? ServiceName, int Sessions, int Used, int Left,
-    DateOnly? ExpiresOn, bool Active, string? Note, DateTime CreatedAt);
+    DateOnly? ExpiresOn, bool Active, string? Note, DateTime CreatedAt, decimal? Price = null);
 
 /// <summary>DEĞ-01: müşterinin gönderdiği değerlendirme.</summary>
 public record SubmitReviewDto(int Rating, string? Comment = null);

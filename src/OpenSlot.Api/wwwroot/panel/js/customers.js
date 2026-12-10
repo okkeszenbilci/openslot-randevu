@@ -256,7 +256,7 @@ function packageSection(ctx, customerId, packages, anonymized, err, reopen) {
         h('span', { class: `chip ${p.active ? (p.left <= 1 ? 'st-pending' : 'st-confirmed') : 'chip-inactive'}` }, state)),
       h('div', { class: 'package-count' }, h('b', {}, String(p.left)), ` / ${p.sessions} seans kaldı`),
       h('span', { class: 'package-bar', role: 'img', 'aria-label': `${p.sessions} seansın ${p.used} tanesi kullanıldı` }, bar),
-      h('span', { class: 'sub' }, [p.serviceName ?? 'Tüm hizmetler',
+      h('span', { class: 'sub' }, [p.serviceName ?? 'Tüm hizmetler', p.price != null ? ctx.money(p.price) : null,
         p.expiresOn ? `son gün ${fmtDate(p.expiresOn, { weekday: false })}` : null, p.note].filter(Boolean).join(' · ')),
       del);
   }));
@@ -269,6 +269,8 @@ function packageSection(ctx, customerId, packages, anonymized, err, reopen) {
       ctx.services.filter(s => s.isActive).map(s => h('option', { value: s.id }, s.name)));
     const expires = h('input', { type: 'date' });
     const note = h('input', { type: 'text', maxlength: 500, placeholder: 'Ör. Ödendi, fatura no 1042' });
+    // RAP-05: paketin fiyatı satıldığı gün ciroya yazılır; paketten düşen seanslar ayrıca sayılmaz.
+    const price = h('input', { type: 'number', min: 0, step: '0.01', inputmode: 'decimal', placeholder: 'Ör. 4500' });
     const save = h('button', { class: 'btn btn-primary btn-sm', type: 'submit' }, 'Paketi tanımla');
     service.addEventListener('change', () => {
       if (!name.value.trim() && service.value) name.value = `${sessions.value} seans ${ctx.service(Number(service.value))?.name ?? ''}`.trim();
@@ -278,18 +280,19 @@ function packageSection(ctx, customerId, packages, anonymized, err, reopen) {
         e.preventDefault();
         err.hide();
         if (!name.value.trim()) return err.show('Paket adı zorunlu.');
+        if (price.value && !(Number(price.value) >= 0)) return err.show('Fiyat geçerli bir sayı olmalı.');
         busy(save, async () => {
           try {
             await api(tenantPath(`/customers/${customerId}/packages`), { method: 'POST', body: {
               name: name.value.trim(), sessions: Number(sessions.value), serviceId: service.value ? Number(service.value) : null,
-              expiresOn: expires.value || null, note: note.value.trim() || null } });
+              expiresOn: expires.value || null, note: note.value.trim() || null, price: price.value ? Number(price.value) : null } });
             toast('Paket tanımlandı. Bu müşterinin rezervasyonları paketten düşülecek.', 'success');
             reopen();
           } catch (ex) { err.show(ex.message); }
         });
       } },
         h('div', { class: 'field-row' }, field('Hizmet', service, 'Boş bırakılırsa her hizmette kullanılır.'), field('Seans sayısı', sessions)),
-        field('Paket adı', name),
+        h('div', { class: 'field-row' }, field('Paket adı', name), field(`Fiyat (${ctx.settings.currency})`, price, 'Satış günü ciroya yazılır.')),
         h('div', { class: 'field-row' }, field('Son kullanma (isteğe bağlı)', expires), field('Not', note)),
         h('div', {}, save)));
   }

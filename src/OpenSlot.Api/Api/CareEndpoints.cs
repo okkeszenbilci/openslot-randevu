@@ -96,6 +96,7 @@ public static class CareEndpoints
             if (note is { Length: > 500 }) return Results.BadRequest(new { error = "Not en fazla 500 karakter olabilir." });
             var today = DateOnly.FromDateTime(http.TenantNow());
             if (dto.ExpiresOn is { } exp && exp < today) return Results.BadRequest(new { error = "Son kullanma tarihi geçmiş olamaz." });
+            if (Validation.ValidatePrice(dto.Price) is { } priceError) return Results.BadRequest(new { error = priceError });
 
             var customer = await db.Customers.AsNoTracking().Where(c => c.TenantId == tid && c.Id == id)
                 .Select(c => new { c.AnonymizedAt }).FirstOrDefaultAsync();
@@ -107,7 +108,7 @@ public static class CareEndpoints
             var package = new CustomerPackage
             {
                 TenantId = tid, CustomerId = id, ServiceId = dto.ServiceId, Name = name, Sessions = dto.Sessions,
-                ExpiresOn = dto.ExpiresOn, Note = note
+                ExpiresOn = dto.ExpiresOn, Note = note, Price = dto.Price
             };
             db.CustomerPackages.Add(package);
             await db.SaveChangesAsync();
@@ -284,13 +285,13 @@ public static class CareEndpoints
             .Select(p => new
             {
                 p.Id, p.Name, p.ServiceId, ServiceName = p.Service != null ? p.Service.Name : null, p.Sessions,
-                Used = p.Bookings.Count(b => b.Status != BookingStatus.Cancelled), p.ExpiresOn, p.Note, p.CreatedAt
+                Used = p.Bookings.Count(b => b.Status != BookingStatus.Cancelled), p.ExpiresOn, p.Note, p.CreatedAt, p.Price
             }).ToListAsync();
         return rows.Select(p =>
         {
             var left = Math.Max(0, p.Sessions - p.Used);
             return new PackageView(p.Id, p.Name, p.ServiceId, p.ServiceName, p.Sessions, p.Used, left, p.ExpiresOn,
-                left > 0 && (p.ExpiresOn is null || p.ExpiresOn >= today), p.Note, p.CreatedAt);
+                left > 0 && (p.ExpiresOn is null || p.ExpiresOn >= today), p.Note, p.CreatedAt, p.Price);
         }).ToList();
     }
 

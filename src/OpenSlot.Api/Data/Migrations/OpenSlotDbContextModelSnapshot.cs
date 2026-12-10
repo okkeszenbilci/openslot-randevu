@@ -177,6 +177,10 @@ namespace OpenSlot.Api.Data.Migrations
                     b.Property<int?>("PackageId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
                     b.Property<string>("ReviewToken")
                         .HasMaxLength(64)
                         .IsUnicode(false)
@@ -360,6 +364,10 @@ namespace OpenSlot.Api.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
                     b.Property<int?>("ServiceId")
                         .HasColumnType("int");
 
@@ -379,6 +387,8 @@ namespace OpenSlot.Api.Data.Migrations
 
                     b.ToTable("CustomerPackages", t =>
                         {
+                            t.HasCheckConstraint("CK_CustomerPackage_Price", "[Price] IS NULL OR [Price] >= 0");
+
                             t.HasCheckConstraint("CK_CustomerPackage_Sessions", "[Sessions] BETWEEN 1 AND 500");
                         });
                 });

@@ -253,6 +253,8 @@ public class Booking
     public Guid? SeriesId { get; set; }
 
     /// <summary>PKT-01: bu rezervasyonun hakkını düştüğü seans paketi. İptal edilirse hak geri gelir (sayım iptalleri saymaz).</summary>
+    /// <summary>RAP-05: rezervasyon anındaki hizmet fiyatı (sonradan fiyat değişse de ciro raporu değişmez). Fiyatsız hizmette null.</summary>
+    public decimal? Price { get; set; }
     public int? PackageId { get; set; }
     public CustomerPackage? Package { get; set; }
 
@@ -311,6 +313,8 @@ public class CustomerPackage
     public int Sessions { get; set; }
     /// <summary>Bu tarihten (dahil) sonraki randevulara uygulanmaz.</summary>
     public DateOnly? ExpiresOn { get; set; }
+    /// <summary>RAP-05: paketin satış fiyatı; ciroya satıldığı gün yazılır (paketten kullanılan seanslar ciroya ayrıca girmez).</summary>
+    public decimal? Price { get; set; }
     public string? Note { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public List<Booking> Bookings { get; set; } = new();

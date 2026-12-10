@@ -6,7 +6,7 @@ using OpenSlot.Api.Reports;
 
 namespace OpenSlot.Api.Api;
 
-/// <summary>RAP-01..03: doluluk, iptal / gelmeme oranları ve yoğunluk ısı haritası.</summary>
+/// <summary>RAP-01..03, RAP-05: doluluk, iptal / gelmeme oranları, yoğunluk ısı haritası ve ciro.</summary>
 public static class ReportEndpoints
 {
     public const int MaxDays = 366;
@@ -95,6 +95,13 @@ public static class ReportEndpoints
             return Results.Ok(await ActivityAsync(db, http.TenantId(), range.From, range.To));
         }).WithTags("Raporlar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 
+        // RAP-05: ciro. Yalnızca işletme sahibi (personel doluluk ve oranları görür, parayı değil).
+        t.MapGet("/reports/revenue", async (DateOnly? from, DateOnly? to, HttpContext http, OpenSlotDbContext db) =>
+        {
+            if (Range(http, from, to) is not { } range) return RangeError();
+            return Results.Ok(await RevenueAsync(db, http.TenantId(), range.From, range.To));
+        }).WithTags("Raporlar").RequireTenantRole(UserRole.Owner);
+
         // RAP-04: raporların ve rezervasyon listesinin CSV olarak dışa aktarılması (Excel ile açılır).
         t.MapGet("/reports/export", async (string kind, DateOnly? from, DateOnly? to, HttpContext http, OpenSlotDbContext db) =>
         {
@@ -129,6 +136,21 @@ public static class ReportEndpoints
                         csv.Row(c.Name, c.Total, c.Completed, c.NoShow, c.Cancelled, c.Confirmed, Csv.Percent(c.CancelRate), Csv.Percent(c.NoShowRate));
                     break;
                 }
+                case "revenue":
+                {
+                    // Ciro yalnızca işletme sahibine (personel bu dışa aktarımı alamaz).
+                    if (http.User.FindFirst(Claims.Role)?.Value == nameof(UserRole.Staff))
+                        return Results.Json(new { error = "Bu işlem için yetkiniz yok." }, statusCode: StatusCodes.Status403Forbidden);
+                    var r = await RevenueAsync(db, tid, start, end);
+                    csv.Row("Hizmet", "Geldi", $"Ciro ({r.Currency})", "Gelmedi", $"Gelmeme kaybı ({r.Currency})",
+                        $"Beklenen ({r.Currency})", "Paketten seans");
+                    foreach (var x in r.Services)
+                        csv.Row(x.Name, x.Completed, x.Realized, x.NoShow, x.NoShowLoss, x.Expected, x.PackageSessions);
+                    var tt = r.Totals;
+                    csv.Row($"Paket satışı ({tt.PackagesSold} adet)", null, tt.PackageSales, null, null, null, null);
+                    csv.Row("Toplam", tt.CompletedPaid + tt.CompletedUnpriced, tt.Total, null, tt.NoShowLoss, tt.Expected, tt.PackageSessionsUsed);
+                    break;
+                }
                 case "bookings":
                 {
                     var s = start.ToDateTime(TimeOnly.MinValue);
@@ -146,7 +168,7 @@ public static class ReportEndpoints
                     break;
                 }
                 default:
-                    return Results.BadRequest(new { error = "Geçersiz rapor türü: resources, daily, services veya bookings olmalı." });
+                    return Results.BadRequest(new { error = "Geçersiz rapor türü: resources, daily, services, revenue veya bookings olmalı." });
             }
             var file = $"openslot-{kind}-{start:yyyyMMdd}-{end:yyyyMMdd}.csv";
             return Results.File(csv.ToBytes(), "text/csv; charset=utf-8", file);
@@ -207,6 +229,44 @@ public static class ReportEndpoints
             .Select(h => weekdayCount[day] == 0 ? 0 : Math.Round(grid[day, h] / weekdayCount[day], 2)).ToArray()).ToArray();
 
         return new ActivityReport(start, end, total, perService, heat);
+    }
+
+    /// <summary>RAP-05: aralığın cirosu ve hemen önceki eşit uzunluktaki dönemle karşılaştırma.</summary>
+    public static async Task<RevenueReport> RevenueAsync(OpenSlotDbContext db, int tid, DateOnly start, DateOnly end)
+    {
+        var length = end.DayNumber - start.DayNumber + 1;
+        var prevStart = start.AddDays(-length);
+        var tenant = await db.Tenants.AsNoTracking().Where(t => t.Id == tid).Select(t => new { t.TimeZone, t.Currency }).FirstAsync();
+        var zone = Engine.TenantTime.Find(tenant.TimeZone) ?? TimeZoneInfo.Utc;
+
+        var s = prevStart.ToDateTime(TimeOnly.MinValue);
+        var e = end.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        var bookings = (await db.Bookings.AsNoTracking()
+                .Where(b => b.TenantId == tid && b.Start >= s && b.Start < e)
+                .Select(b => new { b.Start, b.Status, b.ServiceId, b.Price, FromPackage = b.PackageId != null })
+                .ToListAsync())
+            .Select(b => new RevenueBooking(DateOnly.FromDateTime(b.Start), b.Status, b.ServiceId, b.Price, b.FromPackage))
+            .ToList();
+
+        // Paket satış zamanı UTC tutulur: bir gün geniş okunup işletmenin yerel takvimine göre süzülür.
+        var packages = (await db.CustomerPackages.AsNoTracking()
+                .Where(p => p.TenantId == tid && p.CreatedAt >= s.AddDays(-1) && p.CreatedAt < e.AddDays(1))
+                .Select(p => new { p.CreatedAt, p.Price })
+                .ToListAsync())
+            .Select(p => new RevenuePackage(
+                DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(p.CreatedAt, DateTimeKind.Utc), zone)), p.Price))
+            .Where(p => p.Date >= prevStart && p.Date <= end)
+            .ToList();
+
+        bool Current(DateOnly d) => d >= start;
+        var curBookings = bookings.Where(b => Current(b.Date)).ToList();
+        var curPackages = packages.Where(p => Current(p.Date)).ToList();
+        var totals = RevenueCalculator.Totals(curBookings, curPackages);
+        var previous = RevenueCalculator.Totals(bookings.Where(b => !Current(b.Date)), packages.Where(p => !Current(p.Date))).Total;
+
+        var names = await db.Services.AsNoTracking().Where(x => x.TenantId == tid).ToDictionaryAsync(x => x.Id, x => x.Name);
+        return new RevenueReport(start, end, tenant.Currency, totals, previous, RevenueCalculator.Change(totals.Total, previous),
+            RevenueCalculator.Daily(start, end, curBookings, curPackages), RevenueCalculator.ByService(curBookings, names));
     }
 
     /// <summary>Varsayılan: son 30 gün (bugün dahil). En fazla <see cref="MaxDays"/> gün.</summary>
