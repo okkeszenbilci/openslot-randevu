@@ -147,19 +147,39 @@ if (heat) {
   heat.replaceChildren(...cells);
 }
 
-// ── Kullanım videosu: bölüm listesi videoyu o ana sarar, oynarken geçerli bölüm işaretlenir.
+// ── Kullanım videosu: oynat düğmesi, bölüm kartları (o ana sarar) ve bölüm içi ilerleme çubuğu.
 const video = document.getElementById('tutorial-video');
 if (video) {
-  const chapterBtns = [...document.querySelectorAll('#tutorial-chapters button[data-t]')];
-  chapterBtns.forEach(b => b.addEventListener('click', () => {
-    video.currentTime = Number(b.dataset.t);
-    video.play().catch(() => {});
-    video.focus({ preventScroll: true });
-  }));
+  const player = video.closest('.player');
+  const startBtn = player.querySelector('.player-start');
+  const chapters = [...document.querySelectorAll('#tutorial-chapters .chapter[data-t]')].map(b => ({ b, t: Number(b.dataset.t) }));
+  const play = () => video.play().catch(() => {});
+  video.controls = false; // kapakta yalnızca oynat düğmesi; kontroller video başlayınca gelir (JS yoksa HTML'deki controls kalır)
+  startBtn.addEventListener('click', () => { play(); video.focus({ preventScroll: true }); });
+  video.addEventListener('play', () => { player.classList.add('is-playing'); video.controls = true; });
+  for (const c of chapters) c.b.addEventListener('click', () => {
+    video.currentTime = c.t;
+    play();
+    if (player.getBoundingClientRect().top < 0) player.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  const fmtLong = s => { const n = Math.round(s), m = Math.floor(n / 60), r = n % 60; return r ? `${m} dk ${r} sn` : `${m} dakika`; };
+  const showDuration = () => {
+    if (!Number.isFinite(video.duration)) return;
+    for (const el of document.querySelectorAll('[data-duration]')) el.textContent = fmtLong(video.duration);
+  };
+  video.addEventListener('loadedmetadata', showDuration);
+  if (video.readyState >= 1) showDuration(); // bilgi betikten önce yüklenmiş olabilir
+
   const mark = () => {
-    let cur = null;
-    for (const b of chapterBtns) if (Number(b.dataset.t) <= video.currentTime + .25) cur = b;
-    for (const b of chapterBtns) b.setAttribute('aria-current', String(b === cur && (video.currentTime > 0 || !video.paused)));
+    const now = video.currentTime, end = video.duration || Infinity, started = now > 0 || !video.paused;
+    chapters.forEach((c, i) => {
+      const next = chapters[i + 1]?.t ?? end;
+      const active = started && now >= c.t - .25 && now < next;
+      const p = now <= c.t ? 0 : Math.min(1, (now - c.t) / (next - c.t));
+      c.b.setAttribute('aria-current', String(active));
+      c.b.querySelector('.chapter-bar')?.style.setProperty('--p', started ? p.toFixed(3) : '0');
+    });
   };
   video.addEventListener('timeupdate', mark);
   video.addEventListener('seeked', mark);
@@ -169,7 +189,7 @@ if (video) {
 const io = new IntersectionObserver(entries => {
   for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
 }, { rootMargin: '0px 0px -8% 0px' });
-for (const e of document.querySelectorAll('.section-head, .tile, .split-card, .step, .tutorial, .code-card, .faq details, .cta-inner')) {
+for (const e of document.querySelectorAll('.section-head, .tile, .split-card, .step, .player, .chapters, .code-card, .faq details, .cta-inner')) {
   e.classList.add('reveal');
   io.observe(e);
 }

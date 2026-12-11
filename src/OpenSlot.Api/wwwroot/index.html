@@ -34,8 +34,8 @@
     <nav class="top-nav" id="top-nav" aria-label="Ana menü">
       <a href="#neden">Neden OpenSlot</a>
       <a href="#sektorler">Sektörler</a>
-      <a href="#nasil">Nasıl çalışır</a>
       <a href="#video">Video</a>
+      <a href="#nasil">Nasıl çalışır</a>
       <a href="#gelistirici">Geliştiriciler</a>
       <a href="#sss">SSS</a>
       <span class="top-nav-cta">
@@ -62,7 +62,7 @@
           kendiliğinden gider. Telefon trafiği azalır, boş saatler dolar.</p>
         <div class="hero-cta">
           <a class="btn btn-primary btn-lg" href="/panel/#/kayit">Ücretsiz başlayın <span data-icon="arrow"></span></a>
-          <a class="btn btn-glass btn-lg" href="#nasil">Nasıl çalışır?</a>
+          <a class="btn btn-glass btn-lg" href="#video"><span class="btn-play" aria-hidden="true"></span>Videoyu izleyin</a>
         </div>
         <ul class="hero-proof">
           <li><span data-icon="check"></span> Kredi kartı gerekmez</li>
@@ -234,6 +234,58 @@
     </div>
   </section>
 
+  <!-- ───────────── Kullanım videosu ───────────── -->
+  <section class="section watch" id="video" aria-labelledby="video-baslik">
+    <div class="watch-glow" aria-hidden="true"><i></i><i></i></div>
+    <div class="wrap">
+      <header class="section-head">
+        <p class="kicker kicker-light">Kullanım videosu</p>
+        <h2 id="video-baslik">Kayıttan ilk randevuya, <span class="grad">adım adım.</span></h2>
+        <p>Yeni bir kuaför işletmesini birlikte kuruyoruz: nerede ne yapılır, hangi ayar ne işe yarar.
+          Gerçek ürünün ekran kaydı; istediğiniz bölüme atlayabilirsiniz.</p>
+        <ul class="watch-meta" aria-label="Video hakkında">
+          <li><span data-icon="clock"></span> <span data-duration>Yaklaşık 6 dakika</span></li>
+          <li><span data-icon="list"></span> 9 bölüm</li>
+          <li><span data-icon="check"></span> Altyazılı, sessiz izlenebilir</li>
+        </ul>
+      </header>
+
+      <div class="player">
+        <div class="player-bar" aria-hidden="true">
+          <span class="player-dots"><i></i><i></i><i></i></span>
+          <span class="player-title">OpenSlot · Kullanım rehberi</span>
+          <span class="player-hd">1080p</span>
+        </div>
+        <div class="player-screen">
+          <video id="tutorial-video" controls preload="metadata" playsinline poster="/site/media/kullanim-poster.jpg">
+            <source src="/site/media/kullanim.webm" type="video/webm">
+            Tarayıcınız bu videoyu oynatamıyor. <a href="/site/media/kullanim.webm">Videoyu indirin</a>.
+          </video>
+          <button class="player-start" type="button" aria-label="Kullanım videosunu oynat">
+            <span class="player-ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg></span>
+            <span class="player-cta"><b>Videoyu izleyin</b><small><span data-duration>≈ 6 dk</span> · 9 bölüm</small></span>
+          </button>
+        </div>
+      </div>
+
+      <nav class="chapters" aria-label="Video bölümleri">
+        <ol id="tutorial-chapters">
+            <!-- bolumler: tests/OpenSlot.UiTests/video/kullanim-videosu.js yazar -->
+            <li><button class="chapter" type="button" data-t="4"><span class="chapter-no">01</span><span class="chapter-body"><b>Kayıt</b><small>İşletme adı, sektör ve yönetici hesabı</small></span><time datetime="PT0M4S">0:04</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
+            <li><button class="chapter" type="button" data-t="66"><span class="chapter-no">02</span><span class="chapter-body"><b>E-posta doğrulama</b><small>Bağlantıya tıklayın, hesabınız açılsın</small></span><time datetime="PT1M6S">1:06</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
+            <li><button class="chapter" type="button" data-t="85"><span class="chapter-no">03</span><span class="chapter-body"><b>Panel turu</b><small>İlk girişte panelin kısa turu</small></span><time datetime="PT1M25S">1:25</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
+            <li><button class="chapter" type="button" data-t="124"><span class="chapter-no">04</span><span class="chapter-body"><b>Kaynaklar</b><small>Usta, oda ya da saha; çalışma saatleri</small></span><time datetime="PT2M4S">2:04</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
+            <li><button class="chapter" type="button" data-t="167"><span class="chapter-no">05</span><span class="chapter-body"><b>Hizmetler</b><small>Süre, fiyat ve gereken kaynak</small></span><time datetime="PT2M47S">2:47</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
+            <li><button class="chapter" type="button" data-t="201"><span class="chapter-no">06</span><span class="chapter-body"><b>Ayarlar ve widget</b><small>İşletme bilgileri ve tek satırlık kod</small></span><time datetime="PT3M21S">3:21</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
+            <li><button class="chapter" type="button" data-t="235"><span class="chapter-no">07</span><span class="chapter-body"><b>Müşteri randevu alır</b><small>Sitenizdeki widget'tan dört adımda</small></span><time datetime="PT3M55S">3:55</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
+            <li><button class="chapter" type="button" data-t="291"><span class="chapter-no">08</span><span class="chapter-body"><b>Randevuları yönetme</b><small>Liste, ayrıntı, takvim ve müşteriler</small></span><time datetime="PT4M51S">4:51</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
+            <li><button class="chapter" type="button" data-t="334"><span class="chapter-no">09</span><span class="chapter-body"><b>Raporlar</b><small>Doluluk, iptal, gelmeme ve ciro</small></span><time datetime="PT5M34S">5:34</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
+            <!-- /bolumler -->
+        </ol>
+      </nav>
+    </div>
+  </section>
+
   <!-- ───────────── Nasıl ───────────── -->
   <section class="section" id="nasil" aria-labelledby="nasil-baslik">
     <div class="wrap">
@@ -262,44 +314,6 @@
             İlk girişte kısa bir tur size her şeyi gösterir.</p>
         </li>
       </ol>
-    </div>
-  </section>
-
-  <!-- ───────────── Kullanım videosu ───────────── -->
-  <section class="section section-tint" id="video" aria-labelledby="video-baslik">
-    <div class="wrap">
-      <header class="section-head">
-        <p class="kicker">Kullanım videosu</p>
-        <h2 id="video-baslik">Kayıttan ilk randevuya, adım adım.</h2>
-        <p>Yeni bir kuaför işletmesini birlikte kuruyoruz: nerede ne yapılır, hangi ayar ne işe yarar.
-          İstediğiniz bölüme, bölüm listesinden atlayabilirsiniz.</p>
-      </header>
-      <div class="tutorial">
-        <div class="tutorial-player">
-          <video id="tutorial-video" controls preload="metadata" playsinline poster="/site/media/kullanim-poster.jpg"
-            aria-describedby="tutorial-note">
-            <source src="/site/media/kullanim.webm" type="video/webm">
-            Tarayıcınız bu videoyu oynatamıyor. <a href="/site/media/kullanim.webm">Videoyu indirin</a>.
-          </video>
-        </div>
-        <nav class="chapters" aria-label="Video bölümleri">
-          <p class="chapters-title">Bölümler</p>
-          <ol id="tutorial-chapters">
-            <!-- bolumler: tests/OpenSlot.UiTests/video/kullanim-videosu.js yazar -->
-            <li><button type="button" data-t="5">Kayıt<time datetime="PT0M5S">0:05</time></button></li>
-            <li><button type="button" data-t="67">E-posta doğrulama<time datetime="PT1M7S">1:07</time></button></li>
-            <li><button type="button" data-t="85">Panel turu<time datetime="PT1M25S">1:25</time></button></li>
-            <li><button type="button" data-t="124">Kaynaklar<time datetime="PT2M4S">2:04</time></button></li>
-            <li><button type="button" data-t="168">Hizmetler<time datetime="PT2M48S">2:48</time></button></li>
-            <li><button type="button" data-t="202">Ayarlar ve widget<time datetime="PT3M22S">3:22</time></button></li>
-            <li><button type="button" data-t="235">Müşteri randevu alır<time datetime="PT3M55S">3:55</time></button></li>
-            <li><button type="button" data-t="290">Randevuları yönetme<time datetime="PT4M50S">4:50</time></button></li>
-            <li><button type="button" data-t="332">Raporlar<time datetime="PT5M32S">5:32</time></button></li>
-            <!-- /bolumler -->
-          </ol>
-          <p class="chapters-note" id="tutorial-note">Videoda ses yok; her adımın açıklaması ekranın altında yazılı.</p>
-        </nav>
-      </div>
     </div>
   </section>
 
@@ -401,7 +415,7 @@
       <p>Hizmet işletmeleri için açık, çok kiracılı online randevu platformu.</p>
     </div>
     <nav aria-label="Alt menü" class="foot-nav">
-      <div><b>Ürün</b><a href="#neden">Özellikler</a><a href="#sektorler">Sektörler</a><a href="#nasil">Nasıl çalışır</a><a href="#video">Kullanım videosu</a></div>
+      <div><b>Ürün</b><a href="#neden">Özellikler</a><a href="#sektorler">Sektörler</a><a href="#video">Kullanım videosu</a><a href="#nasil">Nasıl çalışır</a></div>
       <div><b>Hesap</b><a href="/panel/#/kayit">Kayıt ol</a><a href="/panel/">Giriş yap</a><a href="/panel/#/sifremi-unuttum">Şifremi unuttum</a></div>
       <div><b>Geliştirici</b><a href="/swagger">API belgesi</a><a href="#gelistirici">Webhook'lar</a></div>
     </nav>

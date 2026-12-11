@@ -1,38 +1,47 @@
 [
   {
-    "t": 5.6,
-    "title": "Kayıt"
+    "t": 4.6,
+    "title": "Kayıt",
+    "desc": "İşletme adı, sektör ve yönetici hesabı"
   },
   {
-    "t": 67.3,
-    "title": "E-posta doğrulama"
+    "t": 66.3,
+    "title": "E-posta doğrulama",
+    "desc": "Bağlantıya tıklayın, hesabınız açılsın"
   },
   {
-    "t": 86,
-    "title": "Panel turu"
+    "t": 85.1,
+    "title": "Panel turu",
+    "desc": "İlk girişte panelin kısa turu"
   },
   {
-    "t": 124.9,
-    "title": "Kaynaklar"
+    "t": 124,
+    "title": "Kaynaklar",
+    "desc": "Usta, oda ya da saha; çalışma saatleri"
   },
   {
-    "t": 168.1,
-    "title": "Hizmetler"
+    "t": 167.2,
+    "title": "Hizmetler",
+    "desc": "Süre, fiyat ve gereken kaynak"
   },
   {
-    "t": 202.2,
-    "title": "Ayarlar ve widget"
+    "t": 201.3,
+    "title": "Ayarlar ve widget",
+    "desc": "İşletme bilgileri ve tek satırlık kod"
   },
   {
-    "t": 235.7,
-    "title": "Müşteri randevu alır"
+    "t": 235.9,
+    "title": "Müşteri randevu alır",
+    "desc": "Sitenizdeki widget'tan dört adımda"
   },
   {
-    "t": 290.3,
-    "title": "Randevuları yönetme"
+    "t": 291.1,
+    "title": "Randevuları yönetme",
+    "desc": "Liste, ayrıntı, takvim ve müşteriler"
   },
   {
-    "t": 332.4,
-    "title": "Raporlar"
+    "t": 334.9,
+    "title": "Raporlar",
+    "desc": "Doluluk, iptal, gelmeme ve ciro"
   }
 ]

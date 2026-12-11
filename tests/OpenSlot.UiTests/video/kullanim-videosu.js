@@ -2,7 +2,7 @@
 //
 // Çalışan bir OpenSlot'a (docker compose up -d) karşı, gerçek tarayıcıda baştan sona bir işletme kurar:
 // kayıt → e-posta doğrulama (Mailpit) → panel turu → kaynak → hizmet → ayarlar ve widget →
-// müşterinin sitesinden randevu → panelde yönetim → raporlar. Playwright ekranı WebM olarak kaydeder;
+// müşterinin sitesinden randevu → panelde yönetim → raporlar. Ekran 1920×1080 kareler hâlinde alınıp VP9 WebM olarak kodlanır;
 // imleç, vurgu halkası ve altyazılar sayfanın üstüne çizilir. Bitince açtığı işletmeyi siler.
 //
 // Kullanım (tests/OpenSlot.UiTests içinde):  node video/kullanim-videosu.js
@@ -19,7 +19,7 @@ const ADMIN = { email: process.env.OPENSLOT_ADMIN_EMAIL || 'admin@openslot.test'
 const SAMPLE_TENANT = process.env.VIDEO_SAMPLE_TENANT || 'usta-berber'; // raporlar bölümünde gösterilen örnek işletme
 const SAMPLE_PASSWORD = process.env.VIDEO_SAMPLE_PASSWORD || 'Demo2026pass'; // demo verisinin işletme sahibi şifresi (yalnızca yerel)
 const OUT_DIR = path.resolve(__dirname, '../../../src/OpenSlot.Api/wwwroot/site/media');
-const W = 1280, H = 720;
+const W = 1280, H = 720, SCALE = 1.5, FPS = 30;
 
 // Videoda açılan işletme (yalnızca yerel demo kurulumu için; kayıt bitince silinir).
 const BIZ = { name: 'Işıltı Kuaför', slug: 'isilti-kuafor', owner: 'Elif Kaya', email: 'elif@isilti-kuafor.test', password: 'Isilti2026kuafor' };
@@ -93,9 +93,10 @@ let chapterNo = 0, chapterTitle = '';
 async function vt(fn, ...args) {
   await page.evaluate(([f, a]) => { window.__vt.ensure(); return window.__vt[f](...a); }, [fn, args]);
 }
-async function chapter(title) {
+/** Yeni bölüm: altyazıdaki numara ve tanıtım sayfasındaki bölüm kartı (başlık + kısa açıklama) buradan gelir. */
+async function chapter(title, desc) {
   chapterNo++; chapterTitle = title;
-  chapters.push({ t: Math.max(0, (Date.now() - t0) / 1000 - 0.3), title });
+  chapters.push({ t: Math.max(0, (Date.now() - t0) / 1000 - 0.3), title, desc });
 }
 /** Altyazı gösterir ve okuma süresi kadar bekler (yaklaşık 14 karakter/saniye, en az 2,6 sn). */
 let lastBox = null;
@@ -217,13 +218,46 @@ function findFfmpeg() {
   }
   return null;
 }
-function compress(src, dst) {
-  const ff = findFfmpeg();
-  if (!ff) { console.warn('ffmpeg bulunamadı; sıkıştırılmamış kayıt kullanılıyor.'); fs.copyFileSync(src, dst); return; }
-  console.log('Video sıkıştırılıyor (birkaç dakika sürer)…');
-  const r = require('node:child_process').spawnSync(ff, ['-hide_banner', '-loglevel', 'error', '-y', '-i', src,
-    '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '40', '-deadline', 'good', '-cpu-used', '5', '-row-mt', '1', '-an', dst], { stdio: 'inherit' });
-  if (r.status !== 0) { console.warn('Sıkıştırma başarısız; ham kayıt kullanılıyor.'); fs.copyFileSync(src, dst); }
+// Kayıt: Chrome DevTools screencast ile 1920×1080 JPEG kareler diske yazılır (yalnızca ekran değiştikçe gelir).
+// Sonra sabit 30 fps'lik akışa çevrilip ekran içeriğine uygun VP9 ayarlarıyla tek seferde kodlanır.
+// (Playwright'ın hazır video kaydı düşük bit hızlı 720p VP8 üretir; yazılar bulanıklaşır.)
+async function startCapture(context, pg, dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const cdp = await context.newCDPSession(pg);
+  const frames = [];
+  let stoppedAt = 0;
+  cdp.on('Page.screencastFrame', f => {
+    const file = path.join(dir, `${String(frames.length).padStart(6, '0')}.jpg`);
+    fs.writeFileSync(file, Buffer.from(f.data, 'base64'));
+    frames.push({ t: Date.now(), file });
+    cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+  });
+  return {
+    start: () => cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: W * SCALE, maxHeight: H * SCALE, everyNthFrame: 1 }),
+    async stop() { await sleep(200); stoppedAt = Date.now(); await cdp.send('Page.stopScreencast').catch(() => {}); },
+    async encode(dst) {
+      const ff = findFfmpeg();
+      if (!ff) throw new Error('ffmpeg bulunamadı (Playwright ffmpeg: npx playwright install ffmpeg) ya da FFMPEG değişkenini verin.');
+      if (!frames.length) throw new Error('Hiç kare alınamadı.');
+      console.log(`${frames.length} kare kodlanıyor (birkaç dakika sürer)…`);
+      const proc = require('node:child_process').spawn(ff, ['-hide_banner', '-loglevel', 'error', '-y',
+        '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', 'pipe:0',
+        '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '31', '-tune-content', 'screen', '-deadline', 'good', '-cpu-used', '3',
+        '-row-mt', '1', '-g', String(FPS * 8), '-pix_fmt', 'yuv420p', '-an', dst], { stdio: ['pipe', 'inherit', 'inherit'] });
+      const done = new Promise((res, rej) => proc.on('close', c => c === 0 ? res() : rej(new Error('ffmpeg çıkış kodu ' + c))));
+      const first = frames[0].t, last = stoppedAt || frames.at(-1).t;
+      let k = 0;
+      for (let n = 0; first + (n * 1000) / FPS <= last; n++) {
+        const t = first + (n * 1000) / FPS;
+        while (k + 1 < frames.length && frames[k + 1].t <= t) k++;
+        if (!proc.stdin.write(fs.readFileSync(frames[k].file))) await new Promise(r => proc.stdin.once('drain', r));
+      }
+      proc.stdin.end();
+      await done;
+      // Bölüm zamanları ilk kareye göre: kayıt kartın ekrana gelmesiyle başladı.
+      for (const c of chapters) c.t = Math.max(0, c.t - (first - t0) / 1000);
+    },
+  };
 }
 
 // Tanıtım sayfasındaki bölüm listesini (index.html, "bolumler" işaretleri arası) yeni zamanlarla yazar.
@@ -233,10 +267,13 @@ function writeChapterList(list) {
   const start = '<!-- bolumler: tests/OpenSlot.UiTests/video/kullanim-videosu.js yazar -->', end = '<!-- /bolumler -->';
   const i = html.indexOf(start), j = html.indexOf(end);
   if (i < 0 || j < i) { console.warn('index.html içinde bölüm işaretleri bulunamadı; liste güncellenmedi.'); return; }
+  const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const pad = ' '.repeat(12);
-  const items = list.map(c => { const t = Math.floor(c.t);
-    return `${pad}<li><button type="button" data-t="${t}">${c.title}<time datetime="PT${Math.floor(t / 60)}M${t % 60}S">${mmss(t)}</time></button></li>`; });
+  const items = list.map((c, n) => { const t = Math.floor(c.t);
+    return `${pad}<li><button class="chapter" type="button" data-t="${t}"><span class="chapter-no">${String(n + 1).padStart(2, '0')}</span>`
+      + `<span class="chapter-body"><b>${esc(c.title)}</b><small>${esc(c.desc || '')}</small></span>`
+      + `<time datetime="PT${Math.floor(t / 60)}M${t % 60}S">${mmss(t)}</time><span class="chapter-bar" aria-hidden="true"></span></button></li>`; });
   fs.writeFileSync(file, html.slice(0, i) + start + '\n' + items.join('\n') + '\n' + pad + html.slice(j));
 }
 
@@ -272,14 +309,14 @@ async function deleteTenant(adminToken, slug) {
   const rawDir = path.join(__dirname, '.kayit');
   fs.rmSync(rawDir, { recursive: true, force: true });
   // Tam Chromium (yeni headless): saat alanları Türkçe biçimde (17:00) çizilir; headless-shell 05:00 PM gösterir.
-  const browser = await chromium.launch({ channel: 'chromium', args: ['--lang=tr-TR'] });
+  // Sayfa 1280×720 düzeninde çizilir, 1,5 ölçekle 1920×1080 kare alınır: yazılar keskin kalır.
+  const browser = await chromium.launch({ channel: 'chromium', args: ['--lang=tr-TR', `--force-device-scale-factor=${SCALE}`] });
   const context = await browser.newContext({
-    viewport: { width: W, height: H }, deviceScaleFactor: 1, locale: 'tr-TR', timezoneId: 'Europe/Istanbul',
-    bypassCSP: true, recordVideo: { dir: rawDir, size: { width: W, height: H } },
+    viewport: { width: W, height: H }, deviceScaleFactor: SCALE, locale: 'tr-TR', timezoneId: 'Europe/Istanbul', bypassCSP: true,
   });
   await context.addInitScript(OVERLAY);
   page = await context.newPage();
-  t0 = Date.now();
+  const capture = await startCapture(context, page, rawDir);
   const site = await customerSite(BIZ.slug);
   let ok = false;
 
@@ -288,13 +325,13 @@ async function deleteTenant(adminToken, slug) {
     await page.goto(BASE + '/');
     await vt('card', 'OpenSlot nasıl kullanılır?', 'Kayıttan ilk online randevuya kadar, adım adım. Bu videoda yeni bir kuaför işletmesi kuruyoruz.',
       ['Kayıt', 'Panel turu', 'Kaynaklar', 'Hizmetler', 'Widget', 'Müşteri randevusu', 'Yönetim', 'Raporlar']);
-    await sleep(1200);
-    fs.mkdirSync(OUT_DIR, { recursive: true });
-    await page.screenshot({ path: path.join(OUT_DIR, 'kullanim-poster.jpg'), type: 'jpeg', quality: 86 });
-    await sleep(4000);
+    await sleep(900);
+    await capture.start();
+    t0 = Date.now();
+    await sleep(4300);
     await vt('card', null);
     await sleep(600);
-    await chapter('Kayıt');
+    await chapter('Kayıt', 'İşletme adı, sektör ve yönetici hesabı');
     await say('Her şey tanıtım sayfasından başlar', 'Kredi kartı gerekmez. Sağ üstteki "Ücretsiz başlayın" düğmesine tıklayın.');
     await click(page.getByRole('navigation', { name: 'Ana menü' }).getByRole('link', { name: 'Ücretsiz başlayın' }), { after: 1200 });
 
@@ -318,7 +355,7 @@ async function deleteTenant(adminToken, slug) {
     await say('Doğrulama e-postası gönderildi', 'Hesabınız, e-postadaki bağlantıya tıkladığınızda açılır. Bağlantı 24 saat geçerlidir.');
 
     // ---- 2. E-posta doğrulama (Mailpit)
-    await chapter('E-posta doğrulama');
+    await chapter('E-posta doğrulama', 'Bağlantıya tıklayın, hesabınız açılsın');
     let msg;
     for (let i = 0; i < 20 && !msg; i++) {
       const r = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent('to:' + BIZ.email)}&limit=1`)).json();
@@ -344,7 +381,7 @@ async function deleteTenant(adminToken, slug) {
     await click(page.getByRole('button', { name: 'Giriş yap' }), { after: 1500 });
 
     // ---- 3. Panel turu
-    await chapter('Panel turu');
+    await chapter('Panel turu', 'İlk girişte panelin kısa turu');
     const tour = page.getByRole('dialog').filter({ has: page.locator('#tour-title') });
     await tour.waitFor();
     await say('İlk girişte kısa bir tur açılır', 'Tur, panelin hangi bölümünde ne yapabileceğinizi tek tek gösterir. Birkaç adımına birlikte bakalım.');
@@ -362,7 +399,7 @@ async function deleteTenant(adminToken, slug) {
     await say('"Bugün" ekranı: günün özeti', 'Bugünkü rezervasyonlar, doluluk, gelmeyen ve iptal sayıları ile sıradaki randevular burada. Henüz randevu yok.');
 
     // ---- 4. Kaynaklar
-    await chapter('Kaynaklar');
+    await chapter('Kaynaklar', 'Usta, oda ya da saha; çalışma saatleri');
     await nav('Kaynaklar');
     await say('Kaynaklar: randevuya atanan her şey', 'Usta, doktor, oda, saha ya da ekipman. Berber şablonu üç usta ile geldi. Ekibe yeni bir usta ekleyelim.');
     await click(page.getByRole('button', { name: '+ Yeni kaynak' }), { after: 900 });
@@ -378,7 +415,7 @@ async function deleteTenant(adminToken, slug) {
     await vt('ring', null);
 
     // ---- 5. Hizmetler
-    await chapter('Hizmetler');
+    await chapter('Hizmetler', 'Süre, fiyat ve gereken kaynak');
     await nav('Hizmetler');
     await say('Hizmetler: müşterinin seçtiği işlemler', 'Her hizmetin süresi, fiyatı ve hangi kaynağı gerektirdiği burada tanımlanır. Yeni bir hizmet ekleyelim.');
     await click(page.getByRole('button', { name: '+ Yeni hizmet' }), { after: 900 });
@@ -392,21 +429,21 @@ async function deleteTenant(adminToken, slug) {
     await click(smodal.getByRole('button', { name: 'Kaydet' }), { after: 1400 });
 
     // ---- 6. Ayarlar ve widget
-    await chapter('Ayarlar ve widget');
+    await chapter('Ayarlar ve widget', 'İşletme bilgileri ve tek satırlık kod');
     await nav('Ayarlar');
-    await say('İşletme bilgileri', 'Telefon ve adres, müşterinin gördüğü rezervasyon kartında ve bildirimlerde kullanılır. Sağda canlı önizleme var.');
+    await say('İşletme bilgileri', 'Telefon ve adres, müşterinin gördüğü rezervasyon kartında görünür. Ana renk widget\'ın rengidir; sağda canlı önizleme var.');
     await type(page.getByLabel('Telefon').first(), '0216 555 12 34');
     await type(page.getByLabel('Adres').first(), 'Moda Cad. No: 12, Kadıköy / İstanbul', { delay: 35 });
     await click(page.getByRole('button', { name: 'Kaydet' }).first(), { after: 1200 });
     await click(page.getByRole('tab', { name: 'Tasarım ve widget' }).or(page.getByRole('button', { name: 'Tasarım ve widget' })).first(), { after: 1300 });
-    await say('Tasarım ve widget', 'Widget\'ın tasarımını, rengini ve dilini seçin. Altta, sitenize ekleyeceğiniz tek satırlık kod hazır.');
+    await say('Tasarım ve widget', 'Widget\'ın tasarımını ve dilini (Türkçe / English) seçin. Altta, sitenize ekleyeceğiniz tek satırlık kod hazır.');
     const code = page.locator('main pre, main code, main textarea').filter({ hasText: 'openslot.js' }).first();
     if (await code.count()) await point(code, { wait: 1500 });
     await say('Kodu kopyalayıp sitenize yapıştırın', 'Kendi web siteniz, Instagram bağlantı sayfanız ya da Google profiliniz olabilir. Kodlama bilgisi gerekmez.');
     await vt('ring', null);
 
     // ---- 7. Müşteri randevu alır
-    await chapter('Müşteri randevu alır');
+    await chapter('Müşteri randevu alır', 'Sitenizdeki widget\'tan dört adımda');
     const panelUrl = page.url();
     await hide();
     lastBox = null;
@@ -435,19 +472,19 @@ async function deleteTenant(adminToken, slug) {
     await click(widget.getByRole('button', { name: 'Rezervasyonu onayla' }), { after: 1500 });
     await widget.locator('.code').waitFor();
     await point(widget.locator('.code'), { wait: 600 });
-    await say('Randevu alındı', 'Müşteri bir rezervasyon kodu alır ve randevuyu takvimine ekleyebilir. Bu kodla randevusunu sonradan değiştirip iptal edebilir.');
+    await say('Randevu alındı', 'Müşteri bir rezervasyon kodu alır ve randevuyu takvimine ekleyebilir. Kod ve telefon numarasıyla randevusunu görüntüleyip iptal edebilir.');
     await vt('ring', null);
 
     // ---- 8. Panelde yönetim
-    await chapter('Randevuları yönetme');
+    await chapter('Randevuları yönetme', 'Liste, ayrıntı, takvim ve müşteriler');
     await hide();
     lastBox = null;
     await page.goto(panelUrl.replace(/#.*$/, '#/rezervasyonlar'));
     await page.locator('main tbody tr').first().waitFor();
     await sleep(700);
-    await say('Randevu panelinize düştü', 'Rezervasyonlar ekranında tüm randevular tarih, hizmet, kaynak ve duruma göre süzülebilir. Müşteriye onay e-postası da gitti.');
+    await say('Randevu panelinize düştü', 'Rezervasyonlar ekranında tüm randevular tarih, hizmet, kaynak ve duruma göre süzülebilir. Müşteri e-posta bırakırsa onay e-postası da alır.');
     await click(page.getByRole('button', { name: /Zeynep Arslan rezervasyonunu aç/ }), { after: 1200 });
-    await say('Rezervasyon ayrıntısı', 'Buradan randevuyu taşıyabilir, not ekleyebilir; müşteri gelince "Geldi", gelmezse "Gelmedi" olarak işaretleyebilirsiniz.');
+    await say('Rezervasyon ayrıntısı', 'Buradan saati değiştirebilir ya da iptal edebilirsiniz. Randevu saati gelince "Geldi" veya "Gelmedi" olarak işaretlenir.');
     await page.keyboard.press('Escape');
     await sleep(700);
     await nav('Takvim');
@@ -455,12 +492,20 @@ async function deleteTenant(adminToken, slug) {
     await dateInput.fill(bookedDate);
     await dateInput.dispatchEvent('change');
     await sleep(1400);
+    // Kapak görseli: randevunun düştüğü takvim (altyazısız), tanıtım sayfasında oynat düğmesinin arkasında durur.
+    await hide();
+    await vt('move', W - 40, H - 40);
+    await sleep(500);
+    fs.mkdirSync(OUT_DIR, { recursive: true });
+    await page.evaluate(() => { document.getElementById('vt-root').style.visibility = 'hidden'; });
+    await page.screenshot({ path: path.join(OUT_DIR, 'kullanim-poster.jpg'), type: 'jpeg', quality: 85 });
+    await page.evaluate(() => { document.getElementById('vt-root').style.visibility = ''; });
     await say('Takvim görünümü', 'Her usta bir sütun. Boş bir alana tıklayarak telefonla gelen randevuları da buradan ekleyebilirsiniz.');
     await nav('Müşteriler');
     await say('Müşteri kartları kendiliğinden oluşur', 'Her müşterinin geçmiş randevuları, notları ve gelmeme sayısı burada. İsterseniz müşteriyi engelleyebilirsiniz.');
 
     // ---- 9. Raporlar (örnek işletme)
-    await chapter('Raporlar');
+    await chapter('Raporlar', 'Doluluk, iptal, gelmeme ve ciro');
     const owner = await api('POST', '/api/auth/login', null, { email: `sahip@${SAMPLE_TENANT}.test`, password: SAMPLE_PASSWORD });
     if (owner.status !== 200) throw new Error('Örnek işletme sahibi girişi başarısız: ' + owner.status);
     await page.evaluate(([token, t]) => sessionStorage.setItem('openslot.session', JSON.stringify({ token, tenant: t })),
@@ -482,12 +527,12 @@ async function deleteTenant(adminToken, slug) {
     await vt('card', 'Hepsi bu kadar.', 'Kayıt, kurulum ve ilk online randevu birkaç dakikada tamam. Takıldığınız yerde paneldeki tur her zaman yanınızda.',
       ['Ücretsiz', 'Kredi kartı gerekmez', '17 sektör şablonu', 'KVKK uyumlu']);
     await sleep(5000);
+    await capture.stop();
     ok = true;
   } catch (ex) {
     await page.screenshot({ path: path.join(__dirname, 'hata.png') }).catch(() => {});
     console.error('Kayıt yarıda kaldı:', ex.message);
   } finally {
-    const video = page.video();
     await context.close();
     await browser.close();
     site.close();
@@ -495,9 +540,9 @@ async function deleteTenant(adminToken, slug) {
     console.log(removed ? `"${BIZ.name}" işletmesi silindi.` : `"${BIZ.name}" işletmesi bulunamadı (silinecek bir şey yok).`);
     if (ok) {
       fs.mkdirSync(OUT_DIR, { recursive: true });
-      compress(await video.path(), path.join(OUT_DIR, 'kullanim.webm'));
+      await capture.encode(path.join(OUT_DIR, 'kullanim.webm'));
       writeChapterList(chapters);
-      fs.writeFileSync(path.join(__dirname, 'kullanim-bolumler.json'), JSON.stringify(chapters.map(c => ({ t: Math.round(c.t * 10) / 10, title: c.title })), null, 2) + '\n');
+      fs.writeFileSync(path.join(__dirname, 'kullanim-bolumler.json'), JSON.stringify(chapters.map(c => ({ t: Math.round(c.t * 10) / 10, title: c.title, desc: c.desc })), null, 2) + '\n');
       console.log('Video:', path.join(OUT_DIR, 'kullanim.webm'), `${(fs.statSync(path.join(OUT_DIR, 'kullanim.webm')).size / 1e6).toFixed(1)} MB`,
         `· bölümler: ${chapters.map(c => `${c.title} ${c.t.toFixed(0)} sn`).join(', ')}`);
     }
