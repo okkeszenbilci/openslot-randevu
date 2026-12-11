@@ -38,8 +38,8 @@ async function go(page, isMobile, name) {
 function nextWeekday() {
   const d = new Date();
   d.setDate(d.getDate() + 2);
-  while (d.getDay() === 0) d.setDate(d.getDate() + 1); // berber pazar kapalı
-  return d.toISOString().slice(0, 10);
+  while (d.getDay() === 1) d.setDate(d.getDate() + 1); // berber şablonundaki ustalar pazartesi çalışmaz
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 test.describe('panel', () => {

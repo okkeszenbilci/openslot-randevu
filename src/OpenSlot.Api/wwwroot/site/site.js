@@ -147,11 +147,29 @@ if (heat) {
   heat.replaceChildren(...cells);
 }
 
+// ── Kullanım videosu: bölüm listesi videoyu o ana sarar, oynarken geçerli bölüm işaretlenir.
+const video = document.getElementById('tutorial-video');
+if (video) {
+  const chapterBtns = [...document.querySelectorAll('#tutorial-chapters button[data-t]')];
+  chapterBtns.forEach(b => b.addEventListener('click', () => {
+    video.currentTime = Number(b.dataset.t);
+    video.play().catch(() => {});
+    video.focus({ preventScroll: true });
+  }));
+  const mark = () => {
+    let cur = null;
+    for (const b of chapterBtns) if (Number(b.dataset.t) <= video.currentTime + .25) cur = b;
+    for (const b of chapterBtns) b.setAttribute('aria-current', String(b === cur && (video.currentTime > 0 || !video.paused)));
+  };
+  video.addEventListener('timeupdate', mark);
+  video.addEventListener('seeked', mark);
+}
+
 // ── Bölümler kaydırınca belirir.
 const io = new IntersectionObserver(entries => {
   for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
 }, { rootMargin: '0px 0px -8% 0px' });
-for (const e of document.querySelectorAll('.section-head, .tile, .split-card, .step, .code-card, .faq details, .cta-inner')) {
+for (const e of document.querySelectorAll('.section-head, .tile, .split-card, .step, .tutorial, .code-card, .faq details, .cta-inner')) {
   e.classList.add('reveal');
   io.observe(e);
 }
