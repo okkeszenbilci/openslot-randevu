@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
+using Swashbuckle.AspNetCore.SwaggerUI;
 using OpenSlot.Api.Api;
 using OpenSlot.Api.Auth;
 using OpenSlot.Api.Engine;
@@ -112,7 +113,18 @@ builder.Services.AddHsts(o => { o.MaxAge = TimeSpan.FromDays(365); o.IncludeSubD
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(o =>
 {
-    o.SwaggerDoc("v1", new() { Title = "OpenSlot API", Version = "v1" });
+    o.SwaggerDoc("v1", new()
+    {
+        Title = "OpenSlot API",
+        Version = "v1",
+        // Swagger arayüzünün üst kartında gösterilir (Markdown).
+        Description =
+            "Çok işletmeli randevu ve rezervasyon platformunun REST API'si. " +
+            "Müşteriye açık uçlar (widget, rezervasyon) kimlik istemez; yönetim uçları için iki yol vardır:\n\n" +
+            "- **Panel oturumu** — `POST /api/auth/login` yanıtındaki token, `Authorization: Bearer …` olarak.\n" +
+            "- **Entegrasyon anahtarı** — Ayarlar → Entegrasyon'da oluşturulan `osk_…` anahtarı, `X-Api-Key` başlığında.\n\n" +
+            "Denemek için sağdaki **Authorize** düğmesine token ya da anahtarı yapıştırın."
+    });
     // Swagger arayüzünde "Authorize" düğmesi: /api/auth/login'den alınan token yapıştırılır.
     var bearer = new OpenApiSecurityScheme
     {
@@ -152,7 +164,20 @@ if (Deployment.ReverseProxyEnabled(app.Configuration))
 }
 
 app.UseSwagger();
-app.UseSwaggerUI();
+app.UseSwaggerUI(o =>
+{
+    // Ürünün renkleriyle özel tema (wwwroot/swagger-ui/openslot.css); varsayılan üst çubuk gizlenir.
+    o.DocumentTitle = "OpenSlot API · Belgeler";
+    // HeadContent önce atanmalı: InjectStylesheet bağlantıyı HeadContent'in sonuna ekler.
+    o.HeadContent = """<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta name="theme-color" content="#6d28d9">""";
+    o.InjectStylesheet("/swagger-ui/openslot.css");
+    o.InjectJavascript("/swagger-ui/openslot.js");
+    o.DocExpansion(DocExpansion.None);   // bölümler kapalı başlar: ilk bakışta tüm başlıklar görünür
+    o.EnableFilter();                    // etiket araması
+    o.DisplayRequestDuration();
+    o.DefaultModelsExpandDepth(0);
+    o.EnablePersistAuthorization();      // sayfa yenilenince yapıştırılan token kaybolmasın
+});
 
 // Yönetim paneli (wwwroot/panel): statik dosyalar. Panel yalnızca kendi kaynaklarını yükler;
 // katı CSP, kullanıcı verisinin (müşteri adı vb.) betik olarak çalıştırılmasına karşı ikinci savunma hattıdır.
