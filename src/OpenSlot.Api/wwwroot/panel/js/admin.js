@@ -426,10 +426,11 @@ async function renderTenantDetail(id) {
 
 /** İşletme sitesinin alan adları: ekle, DNS'i denetle, sil. Müşteriye verilecek DNS talimatı da burada. */
 function domainCard(t, { domains, setup }, reload) {
+  const siteUrl = host => `https://${host}${setup.port ? `:${setup.port}` : ''}`;
   const rows = domains.length ? domains.map(d => h('tr', {},
     h('td', {}, h('div', { class: 'stack' },
       d.status === 'active'
-        ? h('a', { href: `https://${d.host}`, target: '_blank', rel: 'noopener', class: 'label-link' }, d.display)
+        ? h('a', { href: siteUrl(d.host), target: '_blank', rel: 'noopener', class: 'label-link' }, d.display)
         : h('strong', {}, d.display),
       d.display !== d.host ? h('small', { class: 'muted mono' }, d.host) : null)),
     h('td', {}, d.status === 'active'
@@ -459,8 +460,13 @@ function domainCard(t, { domains, setup }, reload) {
     onClick: () => openAddDomain(t, setup, reload) }, icon('plus', 'icon icon-sm'), 'Alan adı ekle');
 
   return h('section', { class: 'card admin-span-3' },
-    h('div', { class: 'card-title-row' }, h('h2', { class: 'card-title' }, 'Web sitesi ve alan adları'), add),
-    setup.subdomain ? h('p', { class: 'hint' }, 'Kendiliğinden verilen adres: ', h('span', { class: 'mono' }, setup.subdomain),
+    h('div', { class: 'card-title-row' }, h('h2', { class: 'card-title' }, 'Web sitesi ve alan adları'),
+      h('div', { class: 'toolbar' },
+        setup.siteUrl ? h('a', { href: setup.siteUrl, target: '_blank', rel: 'noopener', class: 'btn btn-ghost btn-sm' }, 'Siteyi aç ↗') : null,
+        setup.adminUrl ? h('a', { href: setup.adminUrl, target: '_blank', rel: 'noopener', class: 'btn btn-ghost btn-sm' }, 'Site yönetimi ↗') : null,
+        add)),
+    setup.subdomain ? h('p', { class: 'hint' }, 'Kendiliğinden verilen adres: ',
+      h('a', { href: siteUrl(setup.subdomain), target: '_blank', rel: 'noopener', class: 'mono label-link' }, setup.subdomain),
       '. Kendi alan adı eklenip doğrulanınca site o adreste yayınlanır.') : null,
     setup.addresses.length ? null : h('div', { class: 'callout', role: 'status' }, h('strong', {}, 'Sunucu adresi ayarlanmamış. '),
       'Alan adları eklenebilir ama doğrulanamaz. Sunucunun genel IP adresini Sites__ServerAddresses (canlıda SERVER_IP) ayarına yazın.'),

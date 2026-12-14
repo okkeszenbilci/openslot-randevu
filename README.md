@@ -530,7 +530,7 @@ bilgiyle açık kalır.
 Let's Encrypt aynı ana alan adı için haftada 50 sertifika verir; alt alan adı kullanan işletme sayısı hızla artarsa
 wildcard sertifikaya (DNS doğrulamalı) geçilmelidir.
 
-Yerelde denemek için `docker compose up -d` yeterlidir (`proxy` ve `sites` servisleri; sertifikaları Caddy'nin yerel
+Bağlantılardaki port `Sites__PublicPort` ile verilir (yalnızca 443 değilse; yerelde 8443). Yerelde denemek için `docker compose up -d` yeterlidir (`proxy` ve `sites` servisleri; sertifikaları Caddy'nin yerel
 sertifika otoritesi verir). Örnek: panelde Usta Berber'e `berberali.test` ekleyin, sonra
 
 ```bash
@@ -548,7 +548,8 @@ randevu bileşeni vardır. Ayrıca `/kvkk` (işletmenin aydınlatma metni; yazı
 Tasarım işletmenin sektörüne (OpenSlot'taki tema) göre seçilir: şimdilik **berber**, diğerleri için **genel** tasarım
 (`sites/src/Sectors.php`, `sites/public/assets/tema-*.css`).
 
-**Site yönetimi (`/yonetim`):** İşletme sahibi kendi sitesinin adresine `/yonetim` ekleyip OpenSlot e-posta ve şifresiyle
+**Site yönetimi (`/yonetim`):** İşletme sahibi panelde **Ayarlar → Web sitem** sekmesinden sitesinin adreslerini görür ve
+"Siteyi düzenle" ile (sitenin adresi + `/yonetim`) OpenSlot e-posta ve şifresiyle
 girer (ayrı şifre yok; yalnızca o işletmenin sahibi ya da platform yöneticisi girebilir). Burada slogan, "Hakkımızda"
 metni, arama motoru açıklaması, Instagram ve WhatsApp ile galeri (en fazla 24 görsel; JPEG/PNG/WebP, 5 MB) düzenlenir.
 Yüklenen fotoğraflardaki konum ve cihaz bilgileri (EXIF/XMP) kaydedilmeden silinir. Oturum çerezi yalnızca `/yonetim`

@@ -7,6 +7,7 @@ import { renderWidget } from './widget-settings.js';
 import { renderNotifications } from './notifications.js';
 import { renderIntegrations } from './integrations.js';
 import { renderPrivacy } from './privacy.js';
+import { renderWebsite } from './website.js';
 
 const view = { tab: 'business' };
 
@@ -15,7 +16,7 @@ const roleLabel = r => ROLE_OPTIONS.find(([k]) => k === r)?.[1] ?? r;
 
 export async function renderSettings(main, ctx) {
   const items = [['business', 'İşletme'], ['widget', 'Tasarım ve widget'],
-    ...(ctx.canEdit ? [['notifications', 'Bildirimler'], ['users', 'Kullanıcılar'], ['integrations', 'Entegrasyon'], ['privacy', 'KVKK ve denetim']] : []), ['account', 'Hesabım']];
+    ...(ctx.canEdit ? [['website', 'Web sitem'], ['notifications', 'Bildirimler'], ['users', 'Kullanıcılar'], ['integrations', 'Entegrasyon'], ['privacy', 'KVKK ve denetim']] : []), ['account', 'Hesabım']];
   if (!items.some(([k]) => k === view.tab)) view.tab = 'business';
   const body = h('div');
   main.append(h('div', { class: 'page-head' }, h('h1', {}, 'Ayarlar')),
@@ -25,6 +26,7 @@ export async function renderSettings(main, ctx) {
     replace(body);
     if (view.tab === 'users') return renderUsers(body, ctx);
     if (view.tab === 'widget') return renderWidget(body, ctx);
+    if (view.tab === 'website') return renderWebsite(body);
     if (view.tab === 'notifications') return renderNotifications(body, ctx);
     if (view.tab === 'integrations') return renderIntegrations(body, ctx);
     if (view.tab === 'privacy') return renderPrivacy(body, ctx);

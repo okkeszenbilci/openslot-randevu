@@ -1947,3 +1947,13 @@ tr.is-warning td { background: #fff7e0; }
 .picker-empty { width: 24px; height: 24px; }
 .picker-body { flex: 1; min-width: 0; display: grid; gap: .45rem; }
 .picker-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
+
+/* Ayarlar → Web sitem */
+.website-head { display: flex; align-items: center; gap: .9rem; margin-bottom: 1rem; }
+.website-head h2 { margin: 0 0 .15rem; }
+.website-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; flex: none;
+  background: color-mix(in srgb, var(--primary, #5b3fd1) 12%, transparent); color: var(--primary, #5b3fd1); }
+.website-icon svg { width: 26px; height: 26px; }
+.website-url { font-weight: 600; text-decoration: none; word-break: break-all; }
+.website-facts { margin: 1.25rem 0 0; padding-left: 1.1rem; display: grid; gap: .45rem; color: var(--muted, #5f5c6b); font-size: .92rem; }
+.website-facts strong { color: var(--text, inherit); }

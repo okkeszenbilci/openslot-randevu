@@ -34,6 +34,7 @@ public static class SiteEndpoints
             var domains = await db.TenantDomains.AsNoTracking().Where(d => d.TenantId == id).OrderBy(d => d.Host).ToListAsync();
             var o = options.CurrentValue;
             var baseDomain = o.NormalizedBaseDomain;
+            var primary = PrimaryHost(t.Slug, domains, o);
             return Results.Ok(new
             {
                 domains = domains.Select(Row),
@@ -42,7 +43,10 @@ public static class SiteEndpoints
                     addresses = o.Addresses.Select(a => a.ToString()),
                     cnameTarget = o.CnameTarget,
                     subdomain = baseDomain is null ? null : $"{t.Slug}.{baseDomain}",
-                    maxDomains = o.MaxDomainsPerTenant
+                    maxDomains = o.MaxDomainsPerTenant,
+                    port = o.PublicPort is null or 443 ? null : o.PublicPort,
+                    siteUrl = primary is null ? null : o.SiteUrl(primary),
+                    adminUrl = primary is null ? null : o.SiteUrl(primary) + "/yonetim"
                 }
             });
         }).RequireRole(UserRole.PlatformAdmin);
@@ -113,10 +117,35 @@ public static class SiteEndpoints
 
         // İşletme sitesinin içeriği tek seferde: işletme bilgileri, hizmetler ve fiyatlar, ekip, çalışma saatleri, puan.
         // Hepsi zaten widget'ta ya da işletmenin kendi yayınladığı bilgiler; müşteri verisi (ad, yorum metni) içermez.
-        app.MapGroup("/api/t/{slug}").AddEndpointFilter<TenantFilter>()
-            .MapGet("/site", async (HttpContext http, OpenSlotDbContext db, CancellationToken ct) =>
+        var tenant = app.MapGroup("/api/t/{slug}").AddEndpointFilter<TenantFilter>();
+        tenant.MapGet("/site", async (HttpContext http, OpenSlotDbContext db, CancellationToken ct) =>
                 Results.Ok(await SiteProfileAsync(http.TenantId(), db, ct)))
             .WithTags("Siteler").RequireRateLimiting(RateLimits.PublicRead);
+
+        // İşletme sahibinin panelinde "Web sitem": sitenin açıldığı adresler ve site yönetimi bağlantısı.
+        tenant.MapGet("/site/addresses", async (HttpContext http, OpenSlotDbContext db, IOptionsMonitor<SiteOptions> options, CancellationToken ct) =>
+        {
+            var tid = http.TenantId();
+            var slug = await db.Tenants.AsNoTracking().Where(t => t.Id == tid).Select(t => t.Slug).FirstAsync(ct);
+            var domains = await db.TenantDomains.AsNoTracking().Where(d => d.TenantId == tid)
+                .OrderBy(d => d.CreatedAt).ThenBy(d => d.Id).ToListAsync(ct);
+            var o = options.CurrentValue;
+            var baseDomain = o.NormalizedBaseDomain;
+            var subdomain = baseDomain is null ? null : $"{slug}.{baseDomain}";
+            var primary = PrimaryHost(slug, domains, o);
+            return Results.Ok(new
+            {
+                url = primary is null ? null : o.SiteUrl(primary),
+                adminUrl = primary is null ? null : o.SiteUrl(primary) + "/yonetim",
+                subdomain = subdomain is null ? null : new { host = subdomain, url = o.SiteUrl(subdomain) },
+                domains = domains.Select(d => new
+                {
+                    d.Host, display = DomainNames.Display(d.Host),
+                    status = d.Status == DomainStatus.Active ? "active" : "pending",
+                    url = o.SiteUrl(d.Host)
+                })
+            });
+        }).WithTags("Siteler").RequireTenantRole(UserRole.Owner);
     }
 
     /// <summary>Site şablonlarının kullandığı herkese açık işletme profili.</summary>
@@ -209,6 +238,18 @@ public static class SiteEndpoints
         var canonical = active.FirstOrDefault(h => !h.StartsWith("www.", StringComparison.Ordinal)) ?? active.FirstOrDefault()
             ?? (baseDomain is null ? host : $"{tenant.Slug}.{baseDomain}");
         return new SiteInfo(tenant.Slug, tenant.Name, tenant.Suspended, host, kind, canonical);
+    }
+
+    /// <summary>
+    /// Sitenin esas adresi (diğer adresler buraya yönlenir): en eski etkin kendi alan adı, www'siz olan tercih edilir;
+    /// yoksa alt alan adı. <see cref="ResolveAsync"/> ile aynı kural. Hiçbiri yoksa null (site yayında değil).
+    /// </summary>
+    private static string? PrimaryHost(string slug, IEnumerable<TenantDomain> domains, SiteOptions o)
+    {
+        var active = domains.Where(d => d.Status == DomainStatus.Active).OrderBy(d => d.CreatedAt).ThenBy(d => d.Id)
+            .Select(d => d.Host).ToList();
+        return active.FirstOrDefault(h => !h.StartsWith("www.", StringComparison.Ordinal)) ?? active.FirstOrDefault()
+            ?? (o.NormalizedBaseDomain is { } b ? $"{slug}.{b}" : null);
     }
 
     private static async Task ApplyCheckAsync(TenantDomain domain, DomainVerifier verifier, TimeProvider clock, CancellationToken ct)

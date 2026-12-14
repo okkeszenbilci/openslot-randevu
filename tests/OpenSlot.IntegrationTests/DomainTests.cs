@@ -190,4 +190,43 @@ public class DomainTests(ApiFixture fx)
 
         Assert.Equal(HttpStatusCode.NotFound, (await fx.Anonymous().GetAsync("/api/t/boyle-bir-isletme-yok/site")).StatusCode);
     }
+
+    [Fact]
+    public async Task Isletme_sahibi_site_adreslerini_ve_yonetim_baglantisini_gorur()
+    {
+        var t = await fx.CreateTenantAsync("berber", "websitem");
+        var admin = await fx.AdminAsync();
+
+        var site = await Body(await t.Owner.GetAsync(t.Path("/site/addresses")));
+        Assert.Equal($"https://{t.Slug}.siteler.test", site.GetProperty("url").GetString());
+        Assert.Equal($"https://{t.Slug}.siteler.test/yonetim", site.GetProperty("adminUrl").GetString());
+        Assert.Equal($"{t.Slug}.siteler.test", site.GetProperty("subdomain").GetProperty("host").GetString());
+        Assert.Equal(0, site.GetProperty("domains").GetArrayLength());
+
+        // Kendi alan adı doğrulanınca esas adres o olur; bekleyen alan adı listede görünür ama esas adres olmaz.
+        var id = await TenantIdAsync(admin, t.Slug);
+        Assert.Equal(HttpStatusCode.Created, (await AddAsync(admin, id, "websitem-bekleyen.test")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await AddAsync(admin, id, "websitem.test")).StatusCode);
+        site = await Body(await t.Owner.GetAsync(t.Path("/site/addresses")));
+        Assert.Equal("https://websitem.test", site.GetProperty("url").GetString());
+        var statuses = site.GetProperty("domains").EnumerateArray()
+            .ToDictionary(d => d.GetProperty("host").GetString()!, d => d.GetProperty("status").GetString());
+        Assert.Equal("pending", statuses["websitem-bekleyen.test"]);
+        Assert.Equal("active", statuses["websitem.test"]);
+
+        // Konsoldaki kart da aynı esas adresi gösterir.
+        var setup = (await Body(await admin.GetAsync($"/api/admin/tenants/{id}/domains"))).GetProperty("setup");
+        Assert.Equal("https://websitem.test/yonetim", setup.GetProperty("adminUrl").GetString());
+
+        // Yalnızca işletme sahibi: personel ve başka işletmenin sahibi göremez.
+        await t.Owner.PostAsJsonAsync(t.Path("/users"), new { email = $"personel@{t.Slug}.test", name = "Personel", password = ApiFixture.OwnerPassword, role = "Staff" });
+        var staff = await fx.LoginAsync($"personel@{t.Slug}.test", ApiFixture.OwnerPassword);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync(t.Path("/site/addresses"))).StatusCode);
+        var other = await fx.CreateTenantAsync("berber", "websitem");
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.Owner.GetAsync(t.Path("/site/addresses"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await fx.Anonymous().GetAsync(t.Path("/site/addresses"))).StatusCode);
+
+        foreach (var host in new[] { "websitem-bekleyen.test", "websitem.test" })
+            await fx.ExecuteSqlAsync($"DELETE FROM TenantDomains WHERE Host = '{host}'");
+    }
 }

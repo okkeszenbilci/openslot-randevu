@@ -95,6 +95,8 @@ public sealed class ApiFixture : IAsyncLifetime
         env["Sites__StaticDns__silinen-isletme.test"] = "198.51.100.7";
         env["Sites__StaticDns__sonradan-duzelen.test"] = "203.0.113.10";
         env["Sites__StaticDns__duzelmis.test"] = "198.51.100.7";
+        env["Sites__StaticDns__websitem.test"] = "198.51.100.7";
+        env["Sites__StaticDns__websitem-bekleyen.test"] = "203.0.113.10";
         env["Logging__LogLevel__Default"] = "Warning";
         // ENT-02: testteki webhook alıcısı yerel bir HttpListener (http, 127.0.0.1).
         env["Webhooks__AllowHttp"] = "true";

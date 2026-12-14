@@ -18,6 +18,8 @@ public sealed class SiteOptions
     public string[] ServerAddresses { get; set; } = [];
     public string? CnameTarget { get; set; }
     public int MaxDomainsPerTenant { get; set; } = 10;
+    /// <summary>Sitelerin https portu; yalnızca 443 değilse (yerelde 8443) bağlantılara eklenir.</summary>
+    public int? PublicPort { get; set; }
     public Dictionary<string, string> StaticDns { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public string? NormalizedBaseDomain => DomainNames.TryNormalize(BaseDomain, out var host, out _) ? host : null;
@@ -26,6 +28,10 @@ public sealed class SiteOptions
         .SelectMany(a => a.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         .Select(a => IPAddress.TryParse(a, out var ip) ? Canonical(ip) : null)
         .OfType<IPAddress>().Distinct().ToList();
+
+    /// <summary>Panelde gösterilen site bağlantısı.</summary>
+    public string SiteUrl(string host) =>
+        PublicPort is null or 443 ? $"https://{host}" : $"https://{host}:{PublicPort}";
 
     internal static IPAddress Canonical(IPAddress ip) => ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip;
 }

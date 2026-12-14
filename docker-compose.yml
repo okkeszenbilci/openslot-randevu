@@ -45,6 +45,7 @@ services:
       Sites__BaseDomain: "openslot.test"
       Sites__ServerAddresses__0: "127.0.0.1"
       Sites__CnameTarget: "siteler.openslot.test"
+      Sites__PublicPort: "8443"
       Sites__StaticDns__berberali.test: "127.0.0.1"
       Sites__StaticDns__www.berberali.test: "127.0.0.1"
       Sites__StaticDns__eski-sunucu.test: "203.0.113.10"
