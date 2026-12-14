@@ -470,7 +470,7 @@ async function renderSignup() {
           businessName: name.value.trim(), slug: slug.value.trim(), template: sector.key || null,
           ownerName: ownerName.value.trim(), email: email.value.trim(), password: password.value, acceptTerms: true
         } });
-        renderSignupSent(res.email, config.tokenHours);
+        renderSignupSent(res.email, config.tokenHours, res.mailFailed);
       } catch (ex) {
         // Kısa ad bu arada alındıysa ilk adıma dön.
         if (/kısa ad/i.test(ex.message)) { go(0); slugOk = null; checkSlug(); }
@@ -488,11 +488,23 @@ async function renderSignup() {
   go(0);
 }
 
-function renderSignupSent(email, hours) {
+function renderSignupSent(email, hours, mailFailed = false) {
   applyPanelTheme(null);
-  document.title = 'E-postanızı kontrol edin · OpenSlot';
   const back = h('a', { href: '#' }, 'Giriş ekranına dön');
   back.addEventListener('click', e => { e.preventDefault(); location.hash = ''; renderLogin(); });
+  if (mailFailed) {
+    // E-posta gönderilemedi: istek silinmedi, platform yöneticisinin onayını bekliyor.
+    document.title = 'Kaydınız onay bekliyor · OpenSlot';
+    root.replaceChildren(authPage(h('div', { class: 'login-card', role: 'status' },
+      h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
+      h('h1', { class: 'login-title' }, 'Kaydınız alındı'),
+      h('p', {}, 'Doğrulama e-postasını ', h('strong', {}, email), ' adresine şu anda gönderemedik. Kaydınız silinmedi; '
+        + 'platform yöneticisinin onayına iletildi.'),
+      h('p', { class: 'muted' }, `Onaylandığında, kayıtta belirlediğiniz şifreyle giriş yapabilirsiniz. Kayıt isteği ${hours} saat geçerlidir.`),
+      h('p', { class: 'login-switch' }, back))));
+    return;
+  }
+  document.title = 'E-postanızı kontrol edin · OpenSlot';
   root.replaceChildren(authPage(h('div', { class: 'login-card', role: 'status' },
     h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
     h('h1', { class: 'login-title' }, 'E-postanızı kontrol edin'),

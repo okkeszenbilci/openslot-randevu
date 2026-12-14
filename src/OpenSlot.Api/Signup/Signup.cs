@@ -89,6 +89,21 @@ public static class SignupMessages
         Bu isteği siz yapmadıysanız bu e-postayı yok sayın; şifreniz değişmez.
         """);
 
+    /// <summary>Platform yöneticisi kaydı e-posta doğrulaması olmadan onayladı.</summary>
+    public static OutgoingMessage Approved(string email, string ownerName, string businessName, string loginUrl) => new(
+        email,
+        "OpenSlot: işletmeniz açıldı",
+        $"""
+        Merhaba {ownerName},
+
+        "{businessName}" için yaptığınız OpenSlot kaydı platform yöneticisi tarafından onaylandı. Kayıt sırasında
+        belirlediğiniz şifreyle giriş yapabilirsiniz:
+
+        {loginUrl}
+
+        Şifrenizi hatırlamıyorsanız giriş ekranındaki "Şifremi unuttum" bağlantısıyla yenisini belirleyebilirsiniz.
+        """);
+
     /// <summary>
     /// E-posta zaten kayıtlıysa yanıt aynı kalır (kimin kayıtlı olduğu dışarıdan anlaşılmasın); adresin sahibine
     /// bilgi verilir.

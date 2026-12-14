@@ -132,6 +132,7 @@ public static partial class Audit
         ["POST /api/admin/users/{id}/active"] = "Platform yöneticisi kullanıcı durumunu değiştirdi",
         ["POST /api/admin/users/{id}/send-reset"] = "Platform yöneticisi şifre sıfırlama bağlantısı gönderdi",
         ["DELETE /api/admin/signups/{id}"] = "Platform yöneticisi bekleyen kaydı sildi",
+        ["POST /api/admin/signups/{id}/approve"] = "Platform yöneticisi kaydı e-posta doğrulaması olmadan onayladı",
         ["POST /api/auth/reset-password"] = "Şifre e-postadaki bağlantıyla yenilendi",
         ["POST /bookings"] = "Rezervasyon eklendi",
         ["POST /bookings/{id}/cancel"] = "Rezervasyon iptal edildi",

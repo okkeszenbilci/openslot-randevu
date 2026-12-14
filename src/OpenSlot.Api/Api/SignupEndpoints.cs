@@ -119,12 +119,11 @@ public static class SignupEndpoints
             }
             catch (Exception ex)
             {
-                log.LogError(ex, "Kayıt doğrulama e-postası gönderilemedi.");
-                await db.SignupRequests.Where(r => r.Id == request.Id).ExecuteDeleteAsync();
-                return Results.Json(new { error = "Doğrulama e-postası gönderilemedi. Lütfen biraz sonra tekrar deneyin.", code = "mail_failed" },
-                    statusCode: StatusCodes.Status503ServiceUnavailable);
+                // İstek silinmez: platform yöneticisi "Kayıt istekleri" ekranından onaylayabilir (bağlantı süresi boyunca).
+                log.LogError(ex, "Kayıt doğrulama e-postası gönderilemedi; istek yönetici onayına kaldı.");
+                return Results.Accepted(value: new { accepted.email, accepted.expiresAt, mailFailed = true });
             }
-            return Results.Accepted(value: accepted);
+            return Results.Accepted(value: new { accepted.email, accepted.expiresAt, mailFailed = false });
         }).RequireRateLimiting(RateLimits.Signup);
 
         g.MapPost("/verify", async (VerifySignupDto dto, HttpContext http, OpenSlotDbContext db, TimeProvider clock) =>
@@ -147,45 +146,74 @@ public static class SignupEndpoints
                 return invalid;
             }
 
-            // Bekleme sırasında kısa ad (platform yöneticisi) ya da e-posta başka yoldan alınmış olabilir.
-            if (await db.Tenants.AnyAsync(t => t.Slug == req.Slug))
+            return await CompleteAsync(db, http, req, byAdmin: false) switch
             {
-                db.SignupRequests.Remove(req);
-                await db.SaveChangesAsync();
-                return Results.Conflict(new { error = "Bu kısa ad siz doğrulamadan önce başka bir işletmeye verildi. Lütfen farklı bir kısa adla yeniden kayıt olun.", code = "slug_taken" });
-            }
-            if (await db.Users.AnyAsync(u => u.Email == req.Email))
-            {
-                db.SignupRequests.Remove(req);
-                await db.SaveChangesAsync();
-                return Results.Conflict(new { error = "Bu e-posta adresiyle zaten bir hesap var. Giriş yapabilirsiniz.", code = "email_taken" });
-            }
-
-            // İşletme, şablon içeriği ve sahibi birlikte oluşur ya da hiçbiri oluşmaz; istek aynı işlemde silinir.
-            await using var tx = await db.Database.BeginTransactionAsync();
-            var tenant = new Tenant { Name = req.BusinessName, Slug = req.Slug };
-            SectorTemplates.Find(req.Template)?.ApplyTo(tenant);
-            db.Tenants.Add(tenant);
-            db.SignupRequests.Remove(req);
-            try { await db.SaveChangesAsync(); }
-            catch (DbUpdateException)
-            {
-                // Aynı bağlantı aynı anda iki kez açıldı ya da kısa ad tam o anda alındı.
-                return invalid;
-            }
-            var owner = new User { TenantId = tenant.Id, Email = req.Email, Name = req.OwnerName, Role = UserRole.Owner, PasswordHash = req.PasswordHash };
-            db.Users.Add(owner);
-            try { await db.SaveChangesAsync(); }
-            catch (DbUpdateException)
-            {
-                return Results.Conflict(new { error = "Bu e-posta adresiyle zaten bir hesap var. Giriş yapabilirsiniz.", code = "email_taken" });
-            }
-            Audit.Signup(db, http, owner);
-            await db.SaveChangesAsync();
-            await tx.CommitAsync();
-
-            return Results.Created($"/api/t/{tenant.Slug}", new { tenant.Slug, tenant.Name, email = owner.Email });
+                { Tenant: { } t, Owner: { } o } => Results.Created($"/api/t/{t.Slug}", new { t.Slug, t.Name, email = o.Email }),
+                { Conflict: { } c } => c,
+                _ => invalid
+            };
         }).RequireRateLimiting(RateLimits.Signup);
+    }
+
+    public sealed record Completion(Tenant? Tenant = null, User? Owner = null, IResult? Conflict = null);
+
+    /// <summary>
+    /// Kayıt isteğini işletmeye dönüştürür: işletme, şablon içeriği ve sahibi birlikte oluşur ya da hiçbiri oluşmaz;
+    /// istek aynı işlemde silinir. E-postadaki bağlantı (byAdmin: false) ve platform yöneticisinin onayı
+    /// (byAdmin: true) aynı yolu kullanır. Yönetici onayı oturumlu olduğundan denetim kaydına ara katman yazar.
+    /// Boş sonuç: istek bu arada kullanıldı (aynı anda iki kez açıldı).
+    /// </summary>
+    public static async Task<Completion> CompleteAsync(OpenSlotDbContext db, HttpContext http, SignupRequest req, bool byAdmin)
+    {
+        // Bekleme sırasında kısa ad (platform yöneticisi) ya da e-posta başka yoldan alınmış olabilir.
+        if (await db.Tenants.AnyAsync(t => t.Slug == req.Slug))
+        {
+            db.SignupRequests.Remove(req);
+            await db.SaveChangesAsync();
+            return new(Conflict: Results.Conflict(new
+            {
+                error = byAdmin
+                    ? $"\"{req.Slug}\" kısa adı bu arada başka bir işletmeye verildi; kayıt isteği silindi. Başvurana farklı bir kısa adla yeniden kaydolmasını söyleyin."
+                    : "Bu kısa ad siz doğrulamadan önce başka bir işletmeye verildi. Lütfen farklı bir kısa adla yeniden kayıt olun.",
+                code = "slug_taken"
+            }));
+        }
+        if (await db.Users.AnyAsync(u => u.Email == req.Email))
+        {
+            db.SignupRequests.Remove(req);
+            await db.SaveChangesAsync();
+            return new(Conflict: Results.Conflict(new
+            {
+                error = byAdmin
+                    ? $"{req.Email} adresiyle zaten bir hesap var; kayıt isteği silindi."
+                    : "Bu e-posta adresiyle zaten bir hesap var. Giriş yapabilirsiniz.",
+                code = "email_taken"
+            }));
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var tenant = new Tenant { Name = req.BusinessName, Slug = req.Slug };
+        SectorTemplates.Find(req.Template)?.ApplyTo(tenant);
+        db.Tenants.Add(tenant);
+        db.SignupRequests.Remove(req);
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateException)
+        {
+            // Aynı istek aynı anda iki kez işlendi ya da kısa ad tam o anda alındı.
+            return new();
+        }
+        var owner = new User { TenantId = tenant.Id, Email = req.Email, Name = req.OwnerName, Role = UserRole.Owner, PasswordHash = req.PasswordHash };
+        db.Users.Add(owner);
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateException)
+        {
+            return new(Conflict: Results.Conflict(new { error = "Bu e-posta adresiyle zaten bir hesap var.", code = "email_taken" }));
+        }
+        if (byAdmin) http.Items["TenantId"] = tenant.Id; // ara katmanın denetim kaydı yeni işletmeye bağlansın
+        else Audit.Signup(db, http, owner);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return new(tenant, owner);
     }
 
     public const string SlugTaken = "Bu kısa ad kullanılıyor; lütfen başka bir kısa ad seçin.";

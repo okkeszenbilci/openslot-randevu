@@ -225,7 +225,7 @@ async function renderOverview() {
       { ic: 'calendar', tone: 'pink', extra: spark(o.bookings.daily.map(d => d.count)) }),
     stat('Aktif kullanıcı', num.format(o.users.active30), `son 30 günde giriş · toplam ${num.format(o.users.total)}`, { ic: 'users', tone: 'teal' }),
     stat('Yeni işletme', num.format(o.tenants.new30), 'son 30 günde açılan', { ic: 'plus', tone: 'sky' }),
-    stat('Bekleyen kayıt', num.format(o.pendingSignups), 'e-posta doğrulaması bekliyor', { ic: 'inbox', tone: 'amber', warn: o.pendingSignups > 0 }),
+    stat('Bekleyen kayıt', num.format(o.pendingSignups), 'doğrulama ya da onay bekliyor', { ic: 'inbox', tone: 'amber', warn: o.pendingSignups > 0 }),
     stat('Kilitli hesap', num.format(o.users.locked), 'hatalı şifre denemesi', { ic: 'shield', tone: 'rose', warn: o.users.locked > 0 }));
 
   const first = getSession().user.name.split(/\s+/)[0];
@@ -236,7 +236,7 @@ async function renderOverview() {
       h('p', { class: 'console-kicker' }, today),
       h('h1', {}, `Tekrar hoş geldiniz${name}.`),
       h('p', {}, `${num.format(active)} aktif işletme son 30 günde ${num.format(o.bookings.last30)} rezervasyon aldı.`,
-        o.pendingSignups ? ` ${num.format(o.pendingSignups)} kayıt e-posta doğrulaması bekliyor.` : '')),
+        o.pendingSignups ? ` ${num.format(o.pendingSignups)} kayıt doğrulama ya da onayınızı bekliyor.` : '')),
     h('div', { class: 'console-hero-actions' },
       h('button', { class: 'btn btn-white', type: 'button', onClick: () => app.openCreateTenant() }, icon('plus', 'icon icon-sm'), 'Yeni işletme'),
       h('a', { class: 'btn btn-glass', href: '#/admin/isletmeler' }, icon('building', 'icon icon-sm'), 'İşletmeler')));
@@ -501,7 +501,8 @@ async function renderSignups() {
   const tpl = Object.fromEntries(templates.map(t => [t.key, t]));
   const reload = () => { refreshPendingBadge(); adminRoute(); };
   main.replaceChildren(
-    pageHead('Kayıt istekleri', 'Kendi kendine kaydolan ve e-postasını henüz doğrulamamış işletmeler. Bağlantı açılınca işletme kendiliğinden oluşur.'),
+    pageHead('Kayıt istekleri', 'Kendi kendine kaydolan ve e-postasını henüz doğrulamamış işletmeler. Bağlantı açılınca işletme kendiliğinden oluşur; '
+      + 'e-posta ulaşmadıysa ya da başvuranı tanıyorsanız buradan onaylayabilirsiniz.'),
     h('div', { class: 'table-wrap' }, h('table', { class: 'table admin-table' },
       h('thead', {}, h('tr', {}, ['İşletme', 'Sektör şablonu', 'Başvuran', 'İstendi', 'Geçerlilik', ''].map(c => h('th', {}, c)))),
       h('tbody', {}, list.length ? list.map(r => h('tr', {},
@@ -511,10 +512,42 @@ async function renderSignups() {
         h('td', {}, h('div', { class: 'stack' }, h('span', {}, r.ownerName), h('small', { class: 'muted' }, r.email))),
         h('td', {}, rel(r.createdAt)),
         h('td', {}, `${fmtUtc(r.expiresAt)}'e kadar`),
-        h('td', { class: 'actions' }, confirmButton('Sil', 'Emin misiniz?', b => busy(b, async () => {
-          try { await api(`/api/admin/signups/${r.id}`, { method: 'DELETE' }); toast('Kayıt isteği silindi; bağlantı artık çalışmaz.', 'success'); reload(); }
-          catch (ex) { toast(ex.message, 'error'); }
-        }), 'btn-ghost btn-sm')))) : [emptyRow(6, 'Doğrulama bekleyen kayıt yok.')]))));
+        h('td', { class: 'actions' },
+          h('button', { class: 'btn btn-primary btn-sm', type: 'button', 'aria-label': `${r.businessName} kaydını onayla`,
+            onClick: () => approveSignup(r, tpl[r.template]?.name ?? 'Boş işletme', reload) }, icon('check', 'icon icon-sm'), 'Onayla'),
+          confirmButton('Sil', 'Emin misiniz?', b => busy(b, async () => {
+            try { await api(`/api/admin/signups/${r.id}`, { method: 'DELETE' }); toast('Kayıt isteği silindi; bağlantı artık çalışmaz.', 'success'); reload(); }
+            catch (ex) { toast(ex.message, 'error'); }
+          }), 'btn-ghost btn-sm')))) : [emptyRow(6, 'Doğrulama ya da onay bekleyen kayıt yok.')]))));
+}
+
+/** E-posta doğrulaması olmadan onay: önce hangi işletmenin, kimin adına açılacağı gösterilir. */
+function approveSignup(r, templateName, reload) {
+  const err = errorBox();
+  const save = h('button', { class: 'btn btn-primary', type: 'button', onClick: () => busy(save, async () => {
+    err.hide();
+    try {
+      const res = await api(`/api/admin/signups/${r.id}/approve`, { method: 'POST' });
+      m.close();
+      toast(`"${res.name}" açıldı. ${res.notified
+        ? 'Başvurana "işletmeniz açıldı" e-postası gönderildi.'
+        : 'Bilgi e-postası gönderilemedi; başvurana kayıtta belirlediği şifreyle giriş yapabileceğini siz bildirin.'}`,
+        res.notified ? 'success' : 'warning');
+      reload();
+    } catch (ex) {
+      err.show(ex.message);
+      if ([400, 404, 409].includes(ex.status)) refreshPendingBadge();
+    }
+  }) }, 'Onayla ve işletmeyi aç');
+  const m = openModal({ title: `"${r.businessName}" onaylansın mı?`, body: [
+    h('p', {}, h('strong', {}, r.businessName), h('span', { class: 'mono' }, ` /${r.slug}`), ' işletmesi ',
+      h('strong', {}, templateName.toLocaleLowerCase('tr')), ' şablonuyla açılır; ', h('strong', {}, r.ownerName), ` (${r.email}) işletme sahibi olur.`),
+    h('p', {}, 'Başvuran, kayıt sırasında belirlediği şifreyle giriş yapar. E-posta gönderilebiliyorsa "işletmeniz açıldı" bildirimi gider.'),
+    h('p', { class: 'hint' }, 'E-posta adresi doğrulanmadan açılır. Yalnızca başvuranı tanıyorsanız ya da e-postanın ulaşmadığını '
+      + 'başka yoldan teyit ettiyseniz onaylayın.'),
+    err.el],
+    footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => m.close() }, 'Vazgeç'), save] });
+  save.focus();
 }
 
 // ------------------------------------------------------------------ Denetim kaydı

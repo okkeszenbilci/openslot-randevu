@@ -222,6 +222,40 @@ public static class AdminEndpoints
                 .Select(r => new { r.Id, r.BusinessName, r.Slug, r.Template, r.OwnerName, r.Email, r.CreatedAt, r.ExpiresAt }).ToListAsync());
         }).RequireRole(UserRole.PlatformAdmin);
 
+        // E-posta ulaşmadığında ya da işletmeyi yönetici açıyorsa: istek e-posta doğrulaması olmadan işletmeye dönüşür.
+        // Başvuranın kayıtta belirlediği şifre geçerlidir; e-posta gönderilebiliyorsa "işletmeniz açıldı" bildirimi gider.
+        g.MapPost("/signups/{id:int}/approve", async (int id, HttpContext http, OpenSlotDbContext db, SignupMailer mailer,
+            IOptions<SignupOptions> options, TimeProvider clock, ILogger<SignupMailerLog> log) =>
+        {
+            var now = clock.GetUtcNow().UtcDateTime;
+            var req = await db.SignupRequests.FirstOrDefaultAsync(r => r.Id == id);
+            if (req is null) return Results.NotFound(new { error = "Kayıt isteği bulunamadı; başvuran bağlantıyı açmış ya da istek silinmiş olabilir." });
+            if (req.ExpiresAt <= now)
+            {
+                db.SignupRequests.Remove(req);
+                await db.SaveChangesAsync();
+                return Results.BadRequest(new { error = "Kayıt isteğinin süresi dolmuş; başvuranın yeniden kaydolması gerekir.", code = "expired" });
+            }
+
+            var done = await SignupEndpoints.CompleteAsync(db, http, req, byAdmin: true);
+            if (done.Conflict is { } conflict) return conflict;
+            if (done is not { Tenant: { } tenant, Owner: { } owner })
+                return Results.NotFound(new { error = "Kayıt isteği bu arada işlendi." });
+
+            var notified = false;
+            if (mailer.CanSendLinks)
+            {
+                try
+                {
+                    await mailer.SendAsync(SignupMessages.Approved(owner.Email, owner.Name, tenant.Name,
+                        $"{options.Value.PublicBaseUrl!.TrimEnd('/')}/panel/"), http.RequestAborted);
+                    notified = true;
+                }
+                catch (Exception ex) { log.LogWarning(ex, "Onay bildirimi gönderilemedi."); }
+            }
+            return Results.Ok(new { tenantId = tenant.Id, tenant.Slug, tenant.Name, email = owner.Email, notified });
+        }).RequireRole(UserRole.PlatformAdmin);
+
         g.MapDelete("/signups/{id:int}", async (int id, OpenSlotDbContext db) =>
             await db.SignupRequests.Where(r => r.Id == id).ExecuteDeleteAsync() == 1
                 ? Results.NoContent() : Results.NotFound(new { error = "Kayıt isteği bulunamadı." }))

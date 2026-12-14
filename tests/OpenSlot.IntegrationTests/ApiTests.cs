@@ -731,6 +731,91 @@ public class ApiTests(ApiFixture fx)
             (await anon.PostAsJsonAsync("/api/auth/login", new { email, password = "Kayit2026ok" })).StatusCode);
     }
 
+    [Fact]
+    public async Task Platform_yoneticisi_bekleyen_kaydi_eposta_dogrulamasi_olmadan_onaylar()
+    {
+        var anon = fx.Anonymous();
+        var admin = await fx.AdminAsync();
+        var slug = $"onay-{Guid.NewGuid().ToString("N")[..8]}";
+        var email = $"sahip@{slug}.test";
+        const string password = "Onay2026sifre";
+        var res = await anon.PostAsJsonAsync("/api/signup", new
+        {
+            businessName = "Onay Kuaför", slug, template = "berber", ownerName = "Onay Sahibi", email, password, acceptTerms = true
+        });
+        Assert.Equal(HttpStatusCode.Accepted, res.StatusCode);
+        Assert.False((await Body(res)).GetProperty("mailFailed").GetBoolean());
+        var token = await SignupTokenAsync(email);
+
+        var pending = (await Body(await admin.GetAsync("/api/admin/signups"))).EnumerateArray()
+            .Single(x => x.GetProperty("slug").GetString() == slug);
+        var id = pending.GetProperty("id").GetInt32();
+
+        // İşletme sahibi (başka işletmenin) onaylayamaz.
+        var other = await fx.CreateTenantAsync("berber", "onaysiz");
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.Owner.PostAsync($"/api/admin/signups/{id}/approve", null)).StatusCode);
+
+        var approved = await admin.PostAsync($"/api/admin/signups/{id}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+        var body = await Body(approved);
+        Assert.Equal(slug, body.GetProperty("slug").GetString());
+        Assert.True(body.GetProperty("notified").GetBoolean()); // test ortamında bildirim loga yazılır
+        var tenantId = body.GetProperty("tenantId").GetInt32();
+
+        // Başvuran kendi şifresiyle girer, sahip rolündedir ve şablon içeriği hazırdır.
+        var owner = await fx.LoginAsync(email, password);
+        Assert.Equal("Owner", (await Body(await owner.GetAsync("/api/auth/me"))).GetProperty("user").GetProperty("role").GetString());
+        Assert.True((await Body(await owner.GetAsync($"/api/t/{slug}/services"))).GetArrayLength() > 0);
+
+        // İstek bitti: listeden düştü, e-postadaki bağlantı ve ikinci onay çalışmaz.
+        Assert.DoesNotContain((await Body(await admin.GetAsync("/api/admin/signups"))).EnumerateArray(),
+            x => x.GetProperty("slug").GetString() == slug);
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/signup/verify", new { token })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync($"/api/admin/signups/{id}/approve", null)).StatusCode);
+
+        // Onay yeni işletmenin denetim kaydındadır.
+        var audit = await Body(await admin.GetAsync($"/api/admin/audit?tenantId={tenantId}"));
+        Assert.Contains(audit.GetProperty("items").EnumerateArray(),
+            a => a.GetProperty("label").GetString() == "Platform yöneticisi kaydı e-posta doğrulaması olmadan onayladı");
+    }
+
+    [Fact]
+    public async Task Kisa_adi_bu_arada_alinan_kayit_onaylanamaz_ve_istek_silinir()
+    {
+        var anon = fx.Anonymous();
+        var admin = await fx.AdminAsync();
+        var slug = $"cakis-{Guid.NewGuid().ToString("N")[..8]}";
+        var email = $"sahip@{slug}.test";
+        Assert.Equal(HttpStatusCode.Accepted, (await anon.PostAsJsonAsync("/api/signup", new
+        {
+            businessName = "Çakışma", slug, ownerName = "Çakışma Sahibi", email, password = "Cakis2026ok", acceptTerms = true
+        })).StatusCode);
+        var id = (await Body(await admin.GetAsync("/api/admin/signups"))).EnumerateArray()
+            .Single(x => x.GetProperty("slug").GetString() == slug).GetProperty("id").GetInt32();
+
+        // Süresi dolmuş istek onaylanmaz.
+        await fx.ExecuteSqlAsync("UPDATE SignupRequests SET ExpiresAt = DATEADD(MINUTE, -1, SYSUTCDATETIME()) WHERE Id = @id", ("@id", id));
+        var expired = await admin.PostAsync($"/api/admin/signups/{id}/approve", null);
+        Assert.Equal(HttpStatusCode.BadRequest, expired.StatusCode);
+        Assert.Equal("expired", (await Body(expired)).GetProperty("code").GetString());
+
+        // Kısa ad, onaydan önce başka bir işletmeye verilmişse: çakışma ve istek silinir.
+        var slug2 = $"{slug}-b";
+        var email2 = $"sahip@{slug2}.test";
+        Assert.Equal(HttpStatusCode.Accepted, (await anon.PostAsJsonAsync("/api/signup", new
+        {
+            businessName = "Çakışma 2", slug = slug2, ownerName = "Çakışma Sahibi", email = email2, password = "Cakis2026ok", acceptTerms = true
+        })).StatusCode);
+        var id2 = (await Body(await admin.GetAsync("/api/admin/signups"))).EnumerateArray()
+            .Single(x => x.GetProperty("slug").GetString() == slug2).GetProperty("id").GetInt32();
+        var taken = await fx.CreateTenantAsync("berber", "cakisma");
+        await fx.ExecuteSqlAsync("UPDATE SignupRequests SET Slug = @s WHERE Id = @id", ("@s", taken.Slug), ("@id", id2));
+        var conflict = await admin.PostAsync($"/api/admin/signups/{id2}/approve", null);
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        Assert.Equal("slug_taken", (await Body(conflict)).GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync($"/api/admin/signups/{id2}/approve", null)).StatusCode);
+    }
+
     // ------------------------------------------------------------------ Şifremi unuttum
 
     private async Task<string> ResetTokenAsync(string email)
