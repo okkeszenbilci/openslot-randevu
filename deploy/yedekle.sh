@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# OpenSlot veritabanı yedeği: SQL Server'da tam yedek (BACKUP DATABASE) alır ve deploy/yedekler/ altına kopyalar.
+# OpenSlot yedeği, deploy/yedekler/ altına:
+#   openslot-<zaman>.bak     SQL Server tam yedeği (BACKUP DATABASE)
+#   siteler-<zaman>.tar.gz   işletme sitelerinin içerikleri (SQLite) ve galeri görselleri
 # Son 14 yedek tutulur. Günlük çalıştırmak için (crontab -e):
 #   30 3 * * * cd /opt/openslot && ./deploy/yedekle.sh >> deploy/yedekler/yedek.log 2>&1
 #
-# Geri yükleme: ./deploy/geri-yukle.sh deploy/yedekler/<dosya>.bak
+# Geri yükleme: ./deploy/geri-yukle.sh deploy/yedekler/<dosya>.bak  (ya da siteler-<zaman>.tar.gz)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -21,6 +23,14 @@ mkdir -p "$OUT"
 "${COMPOSE[@]}" cp "db:/var/opt/mssql/yedek/${FILE}" "${OUT}/${FILE}"
 "${COMPOSE[@]}" exec -T db rm -f "/var/opt/mssql/yedek/${FILE}"
 
-# Eski yedekleri sil (en yeni KEEP adet kalır).
+# İşletme siteleri: SQLite dosyası çalışırken tutarlı bir kopyaya alınır (VACUUM INTO), görsellerle birlikte arşivlenir.
+SITES="siteler-${STAMP}.tar.gz"
+"${COMPOSE[@]}" exec -T sites sh -c \
+  "rm -f /tmp/sites.sqlite && php -r '(new PDO(\"sqlite:/app/var/data/sites.sqlite\"))->exec(\"VACUUM INTO \x27/tmp/sites.sqlite\x27\");' \
+   && tar czf - -C /tmp sites.sqlite -C /app/var uploads && rm -f /tmp/sites.sqlite" > "${OUT}/${SITES}"
+tar tzf "${OUT}/${SITES}" sites.sqlite >/dev/null
+
+# Eski yedekleri sil (her türden en yeni KEEP adet kalır).
 ls -1t "${OUT}"/openslot-*.bak 2>/dev/null | tail -n +"$((KEEP + 1))" | xargs -r rm -f
-echo "$(date '+%F %T') yedek alındı: ${OUT}/${FILE} ($(du -h "${OUT}/${FILE}" | cut -f1))"
+ls -1t "${OUT}"/siteler-*.tar.gz 2>/dev/null | tail -n +"$((KEEP + 1))" | xargs -r rm -f
+echo "$(date '+%F %T') yedek alındı: ${OUT}/${FILE} ($(du -h "${OUT}/${FILE}" | cut -f1)), ${OUT}/${SITES} ($(du -h "${OUT}/${SITES}" | cut -f1))"

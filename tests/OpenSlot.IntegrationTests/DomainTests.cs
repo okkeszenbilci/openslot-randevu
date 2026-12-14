@@ -163,4 +163,31 @@ public class DomainTests(ApiFixture fx)
         var next = await fx.CreateTenantAsync("berber", "alan");
         Assert.Equal(HttpStatusCode.Created, (await AddAsync(admin, await TenantIdAsync(admin, next.Slug), "silinen-isletme.test")).StatusCode);
     }
+
+    [Fact]
+    public async Task Site_profili_hizmetleri_ekibi_ve_calisma_saatlerini_verir()
+    {
+        var t = await fx.CreateTenantAsync("berber", "profil");
+        var site = await Body(await fx.Anonymous().GetAsync(t.Path("/site")));
+
+        Assert.Equal(t.Slug, site.GetProperty("business").GetProperty("slug").GetString());
+        Assert.Equal(["Saç + sakal", "Saç kesimi", "Sakal tıraşı"],
+            site.GetProperty("services").EnumerateArray().Select(s => s.GetProperty("name").GetString()));
+        Assert.Equal(400m, site.GetProperty("services")[1].GetProperty("price").GetDecimal());
+
+        // Ekip: berber şablonundaki ustalar; çalışma saatleri ustaların birleşimi (Salı–Pazar, Pazartesi kapalı).
+        Assert.Equal("Usta", site.GetProperty("team").GetProperty("typeName").GetString());
+        Assert.Equal(3, site.GetProperty("team").GetProperty("members").GetArrayLength());
+        var hours = site.GetProperty("hours").EnumerateArray().ToList();
+        Assert.Equal([2, 3, 4, 5, 6, 7], hours.Select(h => h.GetProperty("day").GetInt32()));
+        Assert.All(hours, h => Assert.Equal("10:00", h.GetProperty("open").GetString()));
+        Assert.Equal("20:00", hours[0].GetProperty("close").GetString());
+
+        // 3'ten az değerlendirmede puan gösterilmez; müşteri verisi yok.
+        Assert.Equal(JsonValueKind.Null, site.GetProperty("rating").ValueKind);
+        Assert.False(site.GetProperty("suspended").GetBoolean());
+        Assert.DoesNotContain("customer", site.GetRawText(), StringComparison.OrdinalIgnoreCase);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await fx.Anonymous().GetAsync("/api/t/boyle-bir-isletme-yok/site")).StatusCode);
+    }
 }

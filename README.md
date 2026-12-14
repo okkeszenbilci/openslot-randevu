@@ -537,6 +537,27 @@ sertifika otoritesi verir). Örnek: panelde Usta Berber'e `berberali.test` ekley
 curl -k --resolve berberali.test:8443:127.0.0.1 https://berberali.test:8443/
 ```
 
+#### Site içeriği
+
+Site tek sayfadır ve bilgilerin çoğunu OpenSlot'tan alır (`GET /api/t/{kısa-ad}/site`, 60 sn önbellekli): işletme adı,
+logo ve ana renk, hizmetler ve fiyatlar, ekip, çalışma saatleri, iletişim bilgileri, en az 3 değerlendirme varsa ortalama
+puan (yorumlar gösterilmez). Bunlar OpenSlot panelinden değiştirilir, siteye kendiliğinden yansır. Sayfanın altında online
+randevu bileşeni vardır. Ayrıca `/kvkk` (işletmenin aydınlatma metni; yazılmamışsa bileşendeki varsayılan metin),
+`/sitemap.xml`, `/robots.txt` ve arama motorları için schema.org yapılandırılmış verisi üretilir.
+
+Tasarım işletmenin sektörüne (OpenSlot'taki tema) göre seçilir: şimdilik **berber**, diğerleri için **genel** tasarım
+(`sites/src/Sectors.php`, `sites/public/assets/tema-*.css`).
+
+**Site yönetimi (`/yonetim`):** İşletme sahibi kendi sitesinin adresine `/yonetim` ekleyip OpenSlot e-posta ve şifresiyle
+girer (ayrı şifre yok; yalnızca o işletmenin sahibi ya da platform yöneticisi girebilir). Burada slogan, "Hakkımızda"
+metni, arama motoru açıklaması, Instagram ve WhatsApp ile galeri (en fazla 24 görsel; JPEG/PNG/WebP, 5 MB) düzenlenir.
+Yüklenen fotoğraflardaki konum ve cihaz bilgileri (EXIF/XMP) kaydedilmeden silinir. Oturum çerezi yalnızca `/yonetim`
+yolunda geçerlidir; ziyaretçi sayfaları çerez kullanmaz. Formlar CSRF anahtarıyla korunur.
+
+Bu içerikler sitelerin kendi veritabanında (SQLite, PDO) ve görseller diskte tutulur: `sites-data` birimi (`/app/var`).
+`yedekle.sh` bu birimi de yedekler (`siteler-<tarih>.tar.gz`). Testler: `docker run --rm -v "$PWD/sites:/app:ro" -w /app
+php:8.3-cli-alpine php tests/run.php`.
+
 **Güncelleme:** `git pull && docker compose -f docker-compose.prod.yml up -d --build` (migration'lar açılışta uygulanır;
 öncesinde yedek alın).
 
@@ -578,8 +599,9 @@ Yanıt yalnızca `{"status": "healthy" | "unhealthy"}` içerir; hata ayrıntıs�
 ### Yedekleme ve geri yükleme
 
 ```bash
-./deploy/yedekle.sh                                  # deploy/yedekler/openslot-<tarih>.bak (son 14 tutulur)
+./deploy/yedekle.sh                                  # openslot-<tarih>.bak ve siteler-<tarih>.tar.gz (son 14 tutulur)
 ./deploy/geri-yukle.sh deploy/yedekler/openslot-20261210-031500.bak
+./deploy/geri-yukle.sh deploy/yedekler/siteler-20261210-031500.tar.gz   # site içerikleri ve galeri
 ```
 
 Yedek sıkıştırılmış ve sağlama toplamlıdır; alındıktan sonra `RESTORE VERIFYONLY` ile doğrulanır. Günlük yedek için

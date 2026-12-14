@@ -4,10 +4,10 @@ declare(strict_types=1);
 namespace OpenSlot\Sites;
 
 /**
- * OpenSlot API istemcisi. Tek veri kaynağı OpenSlot'tur: işletme adı, hizmetler, fiyatlar, saatler buradan okunur,
- * sitede kopyası tutulmaz.
+ * OpenSlot API istemcisi. Tek veri kaynağı OpenSlot'tur: işletme adı, hizmetler, fiyatlar, ekip ve saatler buradan
+ * okunur, sitede kopyası tutulmaz.
  *
- * Yanıtlar kısa süre dosyada önbelleğe alınır. API geçici olarak ulaşılamazsa son bilinen yanıt (en çok 1 gün)
+ * Okuma yanıtları kısa süre dosyada önbelleğe alınır. API geçici olarak ulaşılamazsa son bilinen yanıt (en çok 1 gün)
  * kullanılır; böylece OpenSlot güncellenirken ya da yeniden başlarken siteler açık kalır.
  */
 final class OpenSlotClient
@@ -41,6 +41,44 @@ final class OpenSlotClient
         return $this->cachedGet('/api/sites/resolve?host=' . rawurlencode($host));
     }
 
+    /**
+     * Sitenin içeriği: işletme bilgileri, hizmetler, ekip, çalışma saatleri, puan özeti.
+     *
+     * @return array<string,mixed>|null
+     * @throws ApiUnavailable
+     */
+    public function profile(string $slug): ?array
+    {
+        return $this->cachedGet('/api/t/' . rawurlencode($slug) . '/site');
+    }
+
+    /**
+     * OpenSlot hesabıyla giriş. Başarılıysa kullanıcı ve işletmesi döner; şifre yanlışsa ya da hesap kilitliyse
+     * API'nin Türkçe hata mesajı <see cref="LoginFailed"/> ile fırlatılır.
+     *
+     * @return array{user:array<string,mixed>,tenant:array<string,mixed>|null}
+     * @throws LoginFailed|ApiUnavailable
+     */
+    public function login(string $email, string $password): array
+    {
+        $res = $this->request('POST', '/api/auth/login', ['email' => $email, 'password' => $password]);
+        if ($res === null) {
+            throw new ApiUnavailable('Giriş sırasında OpenSlot API yanıt vermedi.');
+        }
+        [$status, $data] = $res;
+        if ($status !== 200 || !isset($data['token'])) {
+            $message = is_array($data) && isset($data['error']) && is_string($data['error'])
+                ? $data['error']
+                : ($status === 429 ? 'Çok fazla deneme yapıldı. Biraz sonra tekrar deneyin.' : 'E-posta veya şifre hatalı.');
+            throw new LoginFailed($message);
+        }
+        $me = $this->request('GET', '/api/auth/me', null, (string) $data['token']);
+        if ($me === null || $me[0] !== 200 || !isset($me[1]['user'])) {
+            throw new ApiUnavailable('Giriş doğrulanamadı.');
+        }
+        return ['user' => $me[1]['user'], 'tenant' => $me[1]['tenant'] ?? null];
+    }
+
     /** @return array<string,mixed>|null */
     private function cachedGet(string $path): ?array
     {
@@ -52,8 +90,8 @@ final class OpenSlotClient
             return $cached['data'];
         }
 
-        $response = $this->get($path);
-        if ($response === null) {
+        $response = $this->request('GET', $path);
+        if ($response === null || !in_array($response[0], [200, 404], true)) {
             // API'ye ulaşılamadı: son bilinen yanıt yeterince yeniyse onu kullan.
             if ($cached !== null && $age < self::STALE_SECONDS) {
                 return $cached['data'];
@@ -62,41 +100,42 @@ final class OpenSlotClient
         }
 
         [$status, $data] = $response;
+        $data = $status === 200 ? $data : null;
         $this->writeCache($file, ['at' => time(), 'status' => $status, 'data' => $data]);
         return $data;
     }
 
-    /** @return array{0:int,1:array<string,mixed>|null}|null 200 → veri, 404 → null, diğerleri/ağ hatası → null (ulaşılamadı) */
-    private function get(string $path): ?array
+    /**
+     * @param array<string,mixed>|null $body
+     * @return array{0:int,1:mixed}|null Durum kodu ve çözülmüş JSON gövdesi; ağ hatasında null
+     */
+    private function request(string $method, string $path, ?array $body = null, ?string $token = null): ?array
     {
         $headers = ['Accept: application/json'];
-        // Hız sınırı ziyaretçinin IP'sine göre işlesin (API bu kapsayıcının ağını ters vekil olarak tanır).
+        // Hız sınırı ve giriş kilidi ziyaretçinin IP'sine göre işlesin (API bu kapsayıcının ağını ters vekil olarak tanır).
         if ($this->clientIp !== null) {
             $headers[] = 'X-Forwarded-For: ' . $this->clientIp;
         }
-        $context = stream_context_create(['http' => [
-            'method' => 'GET',
-            'header' => implode("\r\n", $headers),
-            'timeout' => 5,
-            'ignore_errors' => true,
-        ]]);
-
-        $body = @file_get_contents($this->baseUrl . $path, false, $context);
-        if ($body === false || !isset($http_response_header[0])) {
-            return null;
+        if ($token !== null) {
+            $headers[] = 'Authorization: Bearer ' . $token;
         }
-        if (!preg_match('{^HTTP/\S+\s+(\d{3})}', $http_response_header[0], $m)) {
+        $options = ['method' => $method, 'timeout' => 8, 'ignore_errors' => true];
+        if ($body !== null) {
+            $headers[] = 'Content-Type: application/json';
+            $options['content'] = json_encode($body, JSON_UNESCAPED_UNICODE);
+        }
+        $options['header'] = implode("\r\n", $headers);
+
+        $raw = @file_get_contents($this->baseUrl . $path, false, stream_context_create(['http' => $options]));
+        if ($raw === false || !isset($http_response_header[0])
+            || !preg_match('{^HTTP/\S+\s+(\d{3})}', $http_response_header[0], $m)) {
             return null;
         }
         $status = (int) $m[1];
-        if ($status === 404) {
-            return [404, null];
-        }
-        if ($status !== 200) {
+        if ($status >= 500) {
             return null;
         }
-        $data = json_decode($body, true);
-        return is_array($data) ? [200, $data] : null;
+        return [$status, $raw === '' ? null : json_decode($raw, true)];
     }
 
     /** @return array{at:int,status:int,data:array<string,mixed>|null}|null */
@@ -125,5 +164,9 @@ final class OpenSlotClient
 }
 
 final class ApiUnavailable extends \RuntimeException
+{
+}
+
+final class LoginFailed extends \RuntimeException
 {
 }

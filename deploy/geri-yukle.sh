@@ -4,10 +4,24 @@
 # DİKKAT: mevcut veritabanının yerine geçer. API geri yükleme süresince durdurulur.
 set -euo pipefail
 
-FILE="${1:?Kullanım: $0 <yedek.bak>}"
+FILE="${1:?Kullanım: $0 <openslot-....bak | siteler-....tar.gz>}"
 [ -f "$FILE" ] || { echo "Dosya bulunamadı: $FILE" >&2; exit 1; }
 cd "$(dirname "$0")/.."
 COMPOSE=(docker compose -f docker-compose.prod.yml)
+
+# İşletme siteleri yedeği: içerik veritabanı ve galeri görselleri değiştirilir.
+if [[ "$FILE" == *.tar.gz ]]; then
+  if [ "${YES:-}" != "1" ]; then
+    read -r -p "Site içerikleri ve galeri '$FILE' ile DEĞİŞTİRİLECEK. Devam edilsin mi? (evet/hayır) " answer
+    [ "$answer" = "evet" ] || { echo "Vazgeçildi."; exit 1; }
+  fi
+  "${COMPOSE[@]}" exec -T sites sh -c \
+    "rm -rf /tmp/geri && mkdir -p /tmp/geri && tar xzf - -C /tmp/geri \
+     && rm -rf /app/var/uploads /app/var/data/sites.sqlite-wal /app/var/data/sites.sqlite-shm \
+     && mv /tmp/geri/uploads /app/var/uploads && mv /tmp/geri/sites.sqlite /app/var/data/sites.sqlite && rm -rf /tmp/geri" < "$FILE"
+  echo "Geri yüklendi: $FILE (site içerikleri ve galeri)."
+  exit 0
+fi
 SQL=(/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b)
 
 if [ "${YES:-}" != "1" ]; then

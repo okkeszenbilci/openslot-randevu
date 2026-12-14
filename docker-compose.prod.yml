@@ -87,6 +87,9 @@ services:
     environment:
       OPENSLOT_API_INTERNAL: "http://api:8080"
       OPENSLOT_PUBLIC_URL: "https://${OPENSLOT_DOMAIN}"
+    # Site içerikleri (SQLite) ve galeri görselleri: kalıcı birim, yedeklenmeli.
+    volumes:
+      - sites-data:/app/var
     depends_on:
       - api
     networks: [openslot]
@@ -121,5 +124,6 @@ networks:
 
 volumes:
   openslot-db:
+  sites-data:
   caddy-data:
   caddy-config:

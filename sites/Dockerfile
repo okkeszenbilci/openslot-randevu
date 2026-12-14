@@ -10,8 +10,10 @@ COPY docker/fpm.conf /usr/local/etc/php-fpm.d/zz-openslot.conf
 
 WORKDIR /app
 COPY src/ /app/src/
+COPY templates/ /app/templates/
 COPY public/ /app/public/
 
-# Önbellek dizini; süreç www-data kullanıcısıyla çalışır (kök değil).
-RUN mkdir -p /app/var/cache && chown -R www-data:www-data /app/var
+# Yazılabilir veri: önbellek, site içeriği (SQLite) ve galeri görselleri. Canlıda /app/var kalıcı birimdir (yedeklenir).
+# Süreç www-data kullanıcısıyla çalışır (kök değil).
+RUN mkdir -p /app/var/cache /app/var/data /app/var/uploads && chown -R www-data:www-data /app/var
 USER www-data

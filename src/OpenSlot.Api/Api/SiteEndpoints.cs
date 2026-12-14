@@ -110,6 +110,66 @@ public static class SiteEndpoints
             if (!IsInternal(http.Connection.RemoteIpAddress)) return Results.NotFound();
             return await ResolveAsync(domain, db, options.CurrentValue, ct) is null ? Results.NotFound() : Results.Ok();
         }).ExcludeFromDescription();
+
+        // İşletme sitesinin içeriği tek seferde: işletme bilgileri, hizmetler ve fiyatlar, ekip, çalışma saatleri, puan.
+        // Hepsi zaten widget'ta ya da işletmenin kendi yayınladığı bilgiler; müşteri verisi (ad, yorum metni) içermez.
+        app.MapGroup("/api/t/{slug}").AddEndpointFilter<TenantFilter>()
+            .MapGet("/site", async (HttpContext http, OpenSlotDbContext db, CancellationToken ct) =>
+                Results.Ok(await SiteProfileAsync(http.TenantId(), db, ct)))
+            .WithTags("Siteler").RequireRateLimiting(RateLimits.PublicRead);
+    }
+
+    /// <summary>Site şablonlarının kullandığı herkese açık işletme profili.</summary>
+    public static async Task<object> SiteProfileAsync(int tenantId, OpenSlotDbContext db, CancellationToken ct)
+    {
+        var t = await db.Tenants.AsNoTracking().FirstAsync(x => x.Id == tenantId, ct);
+        var services = await db.Services.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
+            .OrderBy(x => x.Name)
+            .Select(x => new { x.Id, x.Name, x.Description, x.DurationMinutes, x.Price, TypeIds = x.Requirements.Select(r => r.ResourceTypeId).ToList() })
+            .ToListAsync(ct);
+        var requiredTypes = services.SelectMany(s => s.TypeIds).ToHashSet();
+        var resources = await db.Resources.AsNoTracking()
+            .Where(r => r.TenantId == tenantId && r.IsActive && requiredTypes.Contains(r.ResourceTypeId))
+            .OrderBy(r => r.SortOrder).ThenBy(r => r.Id)
+            .Select(r => new { r.Id, r.Name, r.Description, r.PhotoUrl, r.ResourceTypeId, Type = r.ResourceType!.Name })
+            .ToListAsync(ct);
+
+        // Ekip: hizmetlerin gerektirdiği türlerden en kalabalığı (berberde "Usta", klinikte "Doktor").
+        // Tek kişilik işletmede de o kişi gösterilir. Oda, koltuk gibi türler ekipte yer almaz.
+        var teamType = resources.GroupBy(r => r.ResourceTypeId)
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => (int?)g.Key).FirstOrDefault();
+        var team = resources.Where(r => r.ResourceTypeId == teamType).ToList();
+
+        // Çalışma saatleri: ekibin (yoksa gerekli tüm kaynakların) günlük en erken açılış ve en geç kapanışı.
+        var hourIds = (team.Count > 0 ? team : resources).Select(r => r.Id).ToList();
+        var hours = await db.WorkingHours.AsNoTracking().Where(w => hourIds.Contains(w.ResourceId))
+            .Select(w => new { w.DayOfWeek, w.StartTime, w.EndTime }).ToListAsync(ct);
+        var opening = hours.GroupBy(h => h.DayOfWeek)
+            .Select(g => new { Day = g.Key == DayOfWeek.Sunday ? 7 : (int)g.Key, Open = g.Min(x => x.StartTime), Close = g.Max(x => x.EndTime) })
+            .OrderBy(x => x.Day)
+            .Select(x => new { x.Day, open = x.Open.ToString("HH:mm"), close = x.Close.ToString("HH:mm") })
+            .ToList();
+
+        // Puan: yalnızca özet (en az 3 değerlendirme). Yorum metinleri müşteriye ait olduğu için sitede yayınlanmaz.
+        var ratings = await db.Reviews.AsNoTracking().Where(r => r.TenantId == tenantId).Select(r => r.Rating).ToListAsync(ct);
+
+        return new
+        {
+            business = new
+            {
+                t.Name, t.Slug, t.Theme, t.LogoUrl, t.PrimaryColor, t.Currency, t.TimeZone,
+                t.ContactPhone, t.ContactEmail, t.Address, t.PrivacyNotice
+            },
+            services = services.Select(s => new { s.Id, s.Name, s.Description, s.DurationMinutes, s.Price }),
+            team = new
+            {
+                typeName = team.FirstOrDefault()?.Type,
+                members = team.Select(r => new { r.Id, r.Name, r.Description, r.PhotoUrl })
+            },
+            hours = opening,
+            rating = ratings.Count >= 3 ? new { average = Math.Round(ratings.Average(), 1), count = ratings.Count } : null,
+            suspended = t.SuspendedAt is not null
+        };
     }
 
     /// <summary>Herkese açık site bilgisi. Site şablonu kanonik adres farklıysa ziyaretçiyi oraya yönlendirir.</summary>

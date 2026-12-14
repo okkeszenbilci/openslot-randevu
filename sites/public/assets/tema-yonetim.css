@@ -1,0 +1,30 @@
+/* Site yönetimi ekranı (/yonetim). */
+.tema-yonetim { --bg: #f6f5f9; --brand: #5b3fd1; }
+.admin-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .8rem 1.25rem; background: #1c1b22; color: #fff; }
+.admin-bar a { color: #fff; }
+.admin-bar-right { margin-left: auto; display: flex; gap: 1rem; align-items: center; }
+.admin-bar .muted { color: #c9c6d6; }
+.admin-bar form { margin: 0; }
+.admin { max-width: 860px; margin: 2rem auto 4rem; padding: 0 1.25rem; display: grid; gap: 1.25rem; }
+.admin-login { max-width: 420px; margin-top: 12vh; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 1.5rem; }
+.card h2 { font-size: 1.2rem; }
+.card label, .admin-login label { display: grid; gap: .35rem; font-weight: 600; font-size: .92rem; margin-bottom: 1rem; }
+.card input[type=text], .card input[type=email], .card input[type=password], .card textarea {
+  font: inherit; font-weight: 400; padding: .65rem .8rem; border: 1px solid #cfccd9; border-radius: 10px; width: 100%; background: #fff; }
+.card input[type=file] { font: inherit; font-weight: 400; }
+.hint { font-weight: 400; font-size: .82rem; color: var(--muted); }
+.field-error { font-weight: 500; font-size: .85rem; color: #b42318; }
+.flash { padding: .75rem 1rem; border-radius: 10px; margin: 0; }
+.flash-success { background: #e9f8ef; color: #14532d; }
+.flash-error { background: #fdeeee; color: #8a1c22; }
+.callout { margin: 0; padding: .85rem 1rem; border-radius: 10px; background: #efeafd; font-size: .92rem; }
+.link { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.link-danger { color: #b42318; }
+.upload { display: grid; gap: 0 1rem; grid-template-columns: 1fr 1fr auto; align-items: end; }
+.upload .btn { margin-bottom: 1rem; }
+.admin-gallery { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.admin-gallery li { display: grid; gap: .3rem; }
+.admin-gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
+.admin-gallery form { margin: 0; }
+@media (max-width: 640px) { .upload { grid-template-columns: 1fr; } }

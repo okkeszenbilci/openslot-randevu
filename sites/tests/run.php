@@ -1,0 +1,122 @@
+<?php
+declare(strict_types=1);
+
+/*
+ * İşletme siteleri için küçük test koşucusu (bağımlılık yok):  php tests/run.php
+ * Kapsam: içerik doğrulama/sadeleştirme, galeri sınırı ve işletme ayrımı, görsel meta veri temizliği, görsel doğrulama.
+ */
+
+foreach (['ContentStore', 'Media', 'Sectors', 'View'] as $c) {
+    require dirname(__DIR__) . "/src/{$c}.php";
+}
+
+use OpenSlot\Sites\ContentStore;
+use OpenSlot\Sites\Media;
+use OpenSlot\Sites\Sectors;
+use OpenSlot\Sites\View;
+
+$failed = 0;
+$count = 0;
+function check(bool $ok, string $name): void
+{
+    global $failed, $count;
+    $count++;
+    if (!$ok) {
+        $failed++;
+    }
+    echo ($ok ? 'GEÇTİ ' : 'KALDI ') . $name . "\n";
+}
+
+$tmp = sys_get_temp_dir() . '/osite-test-' . bin2hex(random_bytes(4));
+mkdir($tmp);
+
+// İçerik deposu
+$store = ContentStore::open($tmp . '/sites.sqlite');
+check($store->content('a')['tagline'] === '', 'kaydı olmayan site boş içerik döner');
+$errors = $store->saveContent('a', ['tagline' => 'Merhaba', 'instagram' => 'https://www.instagram.com/usta.berber/', 'whatsapp' => '0555 123 45 67'], 'x@y.test');
+$c = $store->content('a');
+check($errors === [] && $c['instagram'] === 'usta.berber', 'Instagram adresi kullanıcı adına indirgenir');
+check($c['whatsapp'] === '905551234567', 'Türkiye cep numarası uluslararası biçime çevrilir');
+$store->saveContent('a', ['instagram' => '@usta'], 'x@y.test');
+check($store->content('a')['instagram'] === 'usta', 'baştaki @ atılır');
+check(isset($store->saveContent('a', ['instagram' => 'boşluklu ad'], 'x')['instagram']), 'geçersiz Instagram adı reddedilir');
+check(isset($store->saveContent('a', ['whatsapp' => '12'], 'x')['whatsapp']), 'geçersiz telefon reddedilir');
+check(isset($store->saveContent('a', ['tagline' => str_repeat('ş', 121)], 'x')['tagline']), 'uzunluk sınırı karakterle ölçülür');
+check($store->saveContent('a', ['tagline' => str_repeat('ş', 120)], 'x') === [], 'sınırdaki Türkçe metin kabul edilir');
+check($store->content('b')['tagline'] === '', 'işletmelerin içerikleri birbirinden ayrı');
+
+$id = $store->addImage('a', str_repeat('a', 24) . '.jpg', 'image/jpeg', 'Kapı');
+check($store->findImage('a', str_repeat('a', 24) . '.jpg') === 'image/jpeg', 'görsel kendi işletmesinde bulunur');
+check($store->findImage('b', str_repeat('a', 24) . '.jpg') === null, 'görsel başka işletmenin adresinden sunulmaz');
+check($store->removeImage('b', $id) === null && $store->galleryCount('a') === 1, 'başka işletme görseli silemez');
+check($store->removeImage('a', $id) === str_repeat('a', 24) . '.jpg' && $store->galleryCount('a') === 0, 'sahibi görseli siler');
+
+// Meta veri temizliği
+$jpeg = "\xFF\xD8" . "\xFF\xE1\x00\x11Exif\x00\x00GPS-GIZLI" . "\xFF\xDB\x00\x04\x01\x02" . "\xFF\xDA\x00\x02VERI\xFF\xD9";
+$clean = Media::stripJpeg($jpeg);
+check($clean !== null && !str_contains($clean, 'GPS-GIZLI') && str_contains($clean, "\xFF\xDB\x00\x04\x01\x02") && str_ends_with($clean, "VERI\xFF\xD9"), 'JPEG: EXIF silinir, görüntü verisi korunur');
+check(Media::stripJpeg("\xFF\xD8\xFF\xE1\x7F\xFF") === null, 'JPEG: bozuk bölüm boyu reddedilir');
+
+$chunk = fn(string $t, string $d) => pack('N', strlen($d)) . $t . $d . pack('N', crc32($t . $d));
+$png = "\x89PNG\r\n\x1A\n" . $chunk('IHDR', str_repeat("\0", 13)) . $chunk('tEXt', "Yer\0GPS-GIZLI") . $chunk('eXIf', 'GPS-GIZLI') . $chunk('IDAT', 'xx') . $chunk('IEND', '');
+$clean = Media::stripPng($png);
+check($clean !== null && !str_contains($clean, 'GPS-GIZLI') && str_contains($clean, 'IDAT') && str_ends_with($clean, $chunk('IEND', '')), 'PNG: metin ve EXIF parçaları silinir');
+
+$wchunk = fn(string $t, string $d) => $t . pack('V', strlen($d)) . $d . (strlen($d) % 2 ? "\0" : '');
+$body = $wchunk('VP8X', "\x0C" . str_repeat("\0", 9)) . $wchunk('VP8 ', 'abc') . $wchunk('EXIF', 'GPS-GIZLI') . $wchunk('XMP ', 'GPS-GIZLI');
+$webp = 'RIFF' . pack('V', 4 + strlen($body)) . 'WEBP' . $body;
+$clean = Media::stripWebp($webp);
+check($clean !== null && !str_contains($clean, 'GPS-GIZLI') && ord($clean[20]) === 0, 'WebP: EXIF/XMP silinir, bayraklar temizlenir');
+check($clean !== null && unpack('V', substr($clean, 4, 4))[1] === strlen($clean) - 8, 'WebP: RIFF boyu düzeltilir');
+
+// Görsel doğrulama ve saklama
+$media = new Media($tmp . '/uploads');
+$fake = $tmp . '/sahte.jpg';
+file_put_contents($fake, '<?php echo 1;');
+try {
+    $media->store('a', $fake, filesize($fake));
+    check(false, 'görsel olmayan dosya reddedilir');
+} catch (InvalidArgumentException) {
+    check(true, 'görsel olmayan dosya reddedilir');
+}
+$gif = $tmp . '/a.gif';
+file_put_contents($gif, base64_decode('R0lGODlhAQABAAAAACw='));
+try {
+    $media->store('a', $gif, filesize($gif));
+    check(false, 'GIF kabul edilmez');
+} catch (InvalidArgumentException) {
+    check(true, 'GIF kabul edilmez');
+}
+try {
+    $media->store('a', $fake, Media::MAX_BYTES + 1);
+    check(false, '5 MB üstü reddedilir');
+} catch (InvalidArgumentException $e) {
+    check(str_contains($e->getMessage(), '5 MB'), '5 MB üstü reddedilir');
+}
+$png1 = $tmp . '/bir.png';
+$raw = "\x00\xFF\x00\x00";
+file_put_contents($png1, "\x89PNG\r\n\x1A\n" . $chunk('IHDR', pack('NN', 1, 1) . "\x08\x02\x00\x00\x00") . $chunk('tEXt', "Yer\0GPS-GIZLI") . $chunk('IDAT', gzcompress($raw)) . $chunk('IEND', ''));
+$saved = $media->store('a', $png1, filesize($png1));
+$path = $media->path('a', $saved['file']);
+check($saved['content_type'] === 'image/png' && $path !== null && !str_contains((string) file_get_contents($path), 'GPS-GIZLI'), 'gerçek PNG temizlenip rastgele adla saklanır');
+check($media->path('b', $saved['file']) === null, 'dosya yalnızca kendi işletmesinin klasöründe aranır');
+check($media->path('a', '../../etc/passwd') === null && $media->path('a', 'x.php') === null, 'dosya adı dizin dışına çıkamaz');
+
+// Görünüm yardımcıları
+check(View::price(400.0, 'TRY') === '₺400' && View::price(1250.5, 'TRY') === '₺1.250,50', 'fiyat Türkçe biçimde yazılır');
+check(View::duration(45) === '45 dk' && View::duration(90) === '1 sa 30 dk' && View::duration(120) === '2 sa', 'süre okunur biçimde yazılır');
+check(View::initials('çağrı öztürk') === 'ÇÖ', 'baş harfler Türkçe büyük harfe çevrilir');
+check(count(View::week([['day' => 2, 'open' => '10:00', 'close' => '20:00']])) === 7, 'haftanın yedi günü listelenir');
+$ld = View::jsonLd(['business' => ['name' => '</script><b>', 'contactPhone' => null, 'address' => null], 'hours' => []],
+    ['seo_description' => '', 'tagline' => '', 'instagram' => ''], Sectors::for('berber'), 'https://a.test/', null);
+check(!str_contains(substr($ld, 35, -9), '</script>') && str_contains($ld, '"HairSalon"'), 'yapılandırılmış veride betik kaçışı güvenli');
+check(Sectors::for('bilinmeyen')['schema'] === 'LocalBusiness', 'tanımsız sektör genel ayarları alır');
+
+array_map('unlink', glob($tmp . '/uploads/a/*') ?: []);
+@rmdir($tmp . '/uploads/a');
+@rmdir($tmp . '/uploads');
+array_map('unlink', glob($tmp . '/*') ?: []);
+rmdir($tmp);
+
+echo "\n{$count} testten " . ($count - $failed) . " geçti.\n";
+exit($failed === 0 ? 0 : 1);

@@ -111,8 +111,8 @@ jobs:
             caddy:2.8-alpine caddy validate --config /etc/caddy/Caddyfile
       - name: Betikler
         run: bash -n deploy/yedekle.sh && bash -n deploy/geri-yukle.sh
-      - name: İşletme siteleri (PHP sözdizimi ve imaj)
+      - name: İşletme siteleri (PHP sözdizimi, testler ve imaj)
         run: |
           docker run --rm -v "$PWD/sites:/app:ro" -w /app php:8.3-cli-alpine \
-            sh -c 'for f in public/*.php src/*.php; do php -l "$f" || exit 1; done'
+            sh -c 'for f in public/*.php src/*.php templates/*.php templates/admin/*.php tests/*.php; do php -l "$f" >/dev/null || exit 1; done && php tests/run.php'
           docker build -t openslot-sites:ci sites

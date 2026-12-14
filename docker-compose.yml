@@ -85,11 +85,14 @@ services:
     build: ./sites
     environment:
       OPENSLOT_API_INTERNAL: "http://api:8080"
-      OPENSLOT_PUBLIC_URL: "http://localhost:5080"
+      # Tarayıcı widget betiğini https üzerinden yüklesin (karışık içerik engeli); openslot.test yerel Caddy'yi göstermeli.
+      OPENSLOT_PUBLIC_URL: "https://openslot.test:8443"
       PHP_OPCACHE_VALIDATE: "1"
     volumes:
       - ./sites/src:/app/src:ro
       - ./sites/public:/app/public:ro
+      - ./sites/templates:/app/templates:ro
+      - sites-dev-data:/app/var
     depends_on:
       - api
 
@@ -113,3 +116,4 @@ services:
 volumes:
   openslot-db:
   caddy-dev-data:
+  sites-dev-data:
