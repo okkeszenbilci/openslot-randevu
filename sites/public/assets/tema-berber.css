@@ -16,3 +16,6 @@
 .tema-berber .member img, .tema-berber .member-avatar { border-radius: var(--radius); border: 3px solid var(--ink); }
 .tema-berber .price { font-family: var(--font-head); }
 .tema-berber .site-header { border-bottom: 3px solid var(--ink); }
+/* Dövme stüdyosu aynı koyu, sert tasarımı kullanır; berber direği yerine düz renk. */
+.sektor-dovme h2::after, .sektor-dovme .hero::before { background: var(--brand); }
+.sektor-dovme h2::after { height: 4px; width: 48px; }

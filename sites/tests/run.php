@@ -111,6 +111,18 @@ $ld = View::jsonLd(['business' => ['name' => '</script><b>', 'contactPhone' => n
     ['seo_description' => '', 'tagline' => '', 'instagram' => ''], Sectors::for('berber'), 'https://a.test/', null);
 check(!str_contains(substr($ld, 35, -9), '</script>') && str_contains($ld, '"HairSalon"'), 'yapılandırılmış veride betik kaçışı güvenli');
 check(Sectors::for('bilinmeyen')['schema'] === 'LocalBusiness', 'tanımsız sektör genel ayarları alır');
+$missing = array_filter(Sectors::keys(), static fn(string $k) => !is_file(dirname(__DIR__) . '/public/assets/tema-' . Sectors::for($k)['css'] . '.css'));
+check($missing === [], 'her sektörün tasarım dosyası var' . ($missing ? ': ' . implode(', ', $missing) : ''));
+check(!Sectors::for('klinik')['rating'] && !Sectors::for('dis')['rating'] && Sectors::for('berber')['rating'], 'sağlık sektörlerinde puan gösterilmez');
+check(Sectors::for('halisaha')['places'] && !Sectors::for('spor')['places'], 'saha ve kort mekân olarak gösterilir');
+check(View::initials('Dr. Ayşe Yılmaz') === 'AY' && View::initials('Dt. Hekim 1') === 'H1' && View::initials('Dr.') === 'D', 'unvan baş harfe katılmaz');
+$lime = View::brandStyle('#84CC16');
+check(str_contains((string) $lime, '--on-brand: #111111'), 'açık renkte düğme yazısı koyu');
+preg_match('{--brand-ink: (#[0-9a-f]{6})}', (string) $lime, $m);
+$ink = array_map('hexdec', str_split(substr($m[1] ?? '#ffffff', 1), 2));
+check(View::contrast($ink, [255, 255, 255]) >= 4.5, 'açık renkten türetilen metin rengi beyaz zeminde okunur');
+check(str_contains((string) View::brandStyle('#9F1239'), '--on-brand: #ffffff'), 'koyu renkte düğme yazısı beyaz');
+check(View::brandStyle('red; } body { x') === null && View::brandStyle(null) === null, 'geçersiz renk stile yazılmaz');
 
 array_map('unlink', glob($tmp . '/uploads/a/*') ?: []);
 @rmdir($tmp . '/uploads/a');

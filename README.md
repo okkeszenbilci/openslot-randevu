@@ -545,8 +545,20 @@ puan (yorumlar gösterilmez). Bunlar OpenSlot panelinden değiştirilir, siteye 
 randevu bileşeni vardır. Ayrıca `/kvkk` (işletmenin aydınlatma metni; yazılmamışsa bileşendeki varsayılan metin),
 `/sitemap.xml`, `/robots.txt` ve arama motorları için schema.org yapılandırılmış verisi üretilir.
 
-Tasarım işletmenin sektörüne (OpenSlot'taki tema) göre seçilir: şimdilik **berber**, diğerleri için **genel** tasarım
-(`sites/src/Sectors.php`, `sites/public/assets/tema-*.css`).
+Tasarım işletmenin sektörüne (panelde "Tasarım ve widget") göre seçilir; renk, işletmenin ana rengidir:
+
+| Tasarım | Sektörler |
+|---|---|
+| Berber (koyu, klasik) | berber, dövme |
+| Sağlık (açık, sakin) | klinik, diş, diyetisyen, fizyoterapi, psikolog, veteriner |
+| Güzellik (zarif, serif) | güzellik, spa ve masaj |
+| Spor (koyu, kalın) | spor salonu, halı saha, tenis ve padel |
+| Genel | eğitim, fotoğraf stüdyosu, ofis, oto yıkama ve tanımsız sektörler |
+
+Her sektörün kendi slogan önerisi, ekip başlığı ("Doktorlarımız", "Sahalarımız") ve schema.org türü vardır
+(`sites/src/Sectors.php`). Saha, kort, stüdyo ve oda gibi kaynaklar kişi yerine mekân kartı olarak gösterilir. Sağlık
+mesleklerinde (veteriner hariç) müşteri puanı sitede gösterilmez. Açık ana renklerde düğme yazısı otomatik olarak
+koyulaşır.
 
 **Site yönetimi (`/yonetim`):** İşletme sahibi panelde **Ayarlar → Web sitem** sekmesinden sitesinin adreslerini görür ve
 "Siteyi düzenle" ile (sitenin adresi + `/yonetim`) OpenSlot e-posta ve şifresiyle

@@ -121,7 +121,7 @@ if ($path === '/sitemap.xml') {
 
 $store = ContentStore::fromEnvironment();
 $content = $store->content($slug);
-$common = ['theme' => $sector['css'], 'brand' => $b['primaryColor'] ?? null, 'siteName' => $b['name']];
+$common = ['theme' => $sector['css'], 'sectorKey' => preg_replace('{[^a-z0-9-]}', '', (string) $b['theme']), 'brand' => $b['primaryColor'] ?? null, 'siteName' => $b['name']];
 
 if ($path === '/kvkk') {
     View::send(200, 'layout', $common + [

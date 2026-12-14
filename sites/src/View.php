@@ -104,8 +104,44 @@ final class View
     public static function initials(string $name): string
     {
         $parts = preg_split('{\s+}u', trim($name)) ?: [];
+        // Unvanlar ("Dr.", "Dt.", "Psk.", "Uzm.") baş harfe katılmaz; ad yalnızca unvansa olduğu gibi kalır.
+        $named = array_values(array_filter($parts, static fn(string $p) => !str_ends_with($p, '.')));
+        $parts = $named !== [] ? $named : $parts;
         $letters = array_map(static fn(string $p) => mb_strtoupper(mb_substr($p, 0, 1)), array_slice($parts, 0, 2));
         return implode('', $letters);
+    }
+
+    /**
+     * İşletmenin ana rengi için CSS değişkenleri: --brand, üstündeki yazı rengi (--on-brand) ve açık zeminde okunur
+     * metin/bağlantı rengi (--brand-ink). Açık renklerde (ör. limon yeşili) beyaz yazı okunmaz; en az 4,5:1 kontrast aranır.
+     */
+    public static function brandStyle(?string $hex): ?string
+    {
+        if ($hex === null || !preg_match('{^#[0-9a-fA-F]{6}$}', $hex)) {
+            return null;
+        }
+        $rgb = array_map(static fn(string $c) => hexdec($c), str_split(substr($hex, 1), 2));
+        $onBrand = self::contrast($rgb, [255, 255, 255]) >= self::contrast($rgb, [17, 17, 17]) ? '#ffffff' : '#111111';
+        $ink = $rgb;
+        for ($i = 0; $i < 20 && self::contrast($ink, [255, 255, 255]) < 4.5; $i++) {
+            $ink = array_map(static fn(float|int $c) => $c * 0.9, $ink);
+        }
+        $inkHex = sprintf('#%02x%02x%02x', ...array_map(static fn(float|int $c) => (int) round($c), $ink));
+        return ':root { --brand: ' . strtolower($hex) . '; --on-brand: ' . $onBrand . '; --brand-ink: ' . $inkHex . '; }';
+    }
+
+    /** @param array<int,float|int> $a @param array<int,float|int> $b WCAG kontrast oranı. */
+    public static function contrast(array $a, array $b): float
+    {
+        $lum = static function (array $c): float {
+            $l = array_map(static function (float|int $v): float {
+                $v /= 255;
+                return $v <= 0.03928 ? $v / 12.92 : (($v + 0.055) / 1.055) ** 2.4;
+            }, $c);
+            return 0.2126 * $l[0] + 0.7152 * $l[1] + 0.0722 * $l[2];
+        };
+        [$x, $y] = [$lum($a), $lum($b)];
+        return (max($x, $y) + 0.05) / (min($x, $y) + 0.05);
     }
 
     public static function phoneLink(string $phone): string

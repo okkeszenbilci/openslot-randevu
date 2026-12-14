@@ -1,7 +1,7 @@
 <?php
 /** @var string $title @var string $description @var string $body */
 use OpenSlot\Sites\View;
-$robots ??= null; $canonical ??= null; $head ??= ''; $theme ??= 'genel'; $brand ??= null; $image ??= null; $siteName ??= null;
+$robots ??= null; $canonical ??= null; $head ??= ''; $theme ??= 'genel'; $sectorKey ??= null; $brand ??= null; $image ??= null; $siteName ??= null;
 ?>
 <!DOCTYPE html>
 <html lang="tr">
@@ -36,12 +36,12 @@ $robots ??= null; $canonical ??= null; $head ??= ''; $theme ??= 'genel'; $brand 
 <?php endif ?>
   <link rel="stylesheet" href="/assets/site.css">
   <link rel="stylesheet" href="/assets/tema-<?= View::e($theme) ?>.css">
-<?php if ($brand !== null): ?>
-  <style>:root { --brand: <?= View::e($brand) ?>; }</style>
+<?php if ($brand !== null && ($brandStyle = View::brandStyle($brand)) !== null): ?>
+  <style><?= $brandStyle ?></style>
 <?php endif ?>
   <?= $head ?>
 </head>
-<body class="tema-<?= View::e($theme) ?>">
+<body class="tema-<?= View::e($theme) ?><?= $sectorKey !== null ? ' sektor-' . View::e($sectorKey) : '' ?>">
 <?= $body ?>
 </body>
 </html>

@@ -9,7 +9,7 @@ $b = $profile['business'];
 $services = $profile['services'];
 $members = $profile['team']['members'];
 $week = View::week($profile['hours']);
-$rating = $profile['rating'];
+$rating = $sector['rating'] ? $profile['rating'] : null;
 $logo = View::imageUrl($b['logoUrl'] ?? null);
 $tagline = $content['tagline'] !== '' ? $content['tagline'] : $sector['tagline'];
 $mapUrl = !empty($b['address']) ? 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($b['name'] . ' ' . $b['address']) : null;
@@ -26,7 +26,7 @@ $mapUrl = !empty($b['address']) ? 'https://www.google.com/maps/search/?api=1&que
     </a>
     <nav class="nav" aria-label="Sayfa bölümleri">
 <?php if ($services !== []): ?><a href="#hizmetler">Hizmetler</a><?php endif ?>
-<?php if ($members !== []): ?><a href="#ekip"><?= View::e($sector['team']) ?></a><?php endif ?>
+<?php if ($members !== []): ?><a href="#ekip"><?= View::e($sector['nav']) ?></a><?php endif ?>
 <?php if ($gallery !== []): ?><a href="#galeri">Galeri</a><?php endif ?>
       <a href="#iletisim">İletişim</a>
     </nav>
@@ -80,10 +80,12 @@ $mapUrl = !empty($b['address']) ? 'https://www.google.com/maps/search/?api=1&que
   <section class="section section-alt" id="ekip">
     <div class="wrap">
       <h2><?= View::e($sector['team']) ?></h2>
-      <ul class="team">
+      <ul class="team<?= $sector['places'] ? ' team-places' : '' ?>">
 <?php foreach ($members as $m): $photo = View::imageUrl($m['photoUrl'] ?? null); ?>
         <li class="member">
-<?php if ($photo !== null): ?>
+<?php if ($sector['places'] && $photo === null): ?>
+          <span class="place-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/></svg></span>
+<?php elseif ($photo !== null): ?>
           <img src="<?= View::e($photo) ?>" alt="<?= View::e($m['name']) ?>" loading="lazy" width="160" height="160">
 <?php else: ?>
           <span class="member-avatar" aria-hidden="true"><?= View::e(View::initials($m['name'])) ?></span>

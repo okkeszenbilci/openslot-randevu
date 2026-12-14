@@ -1,0 +1,19 @@
+/* Sağlık (klinik, diş, diyetisyen, fizyoterapi, psikolog, veteriner): açık, ferah, sakin. Abartı ve süs yok;
+   bilgi (hizmetler, hekimler, saatler, iletişim) öne çıkar. */
+.tema-saglik {
+  --ink: #13242b; --muted: #566a72; --bg: #fff; --line: #e1e9ec; --radius: 16px;
+  --bg-alt: color-mix(in srgb, var(--brand) 5%, #f6f9fa);
+  --hero-bg: linear-gradient(160deg, color-mix(in srgb, var(--brand) 8%, #fff) 0%, color-mix(in srgb, var(--brand) 20%, #fff) 100%);
+  --hero-ink: var(--ink);
+}
+.tema-saglik h1, .tema-saglik h2 { letter-spacing: -.02em; }
+.tema-saglik .hero { border-bottom: 1px solid var(--line); }
+.tema-saglik .hero-kicker { color: var(--brand-ink); opacity: 1; font-weight: 600; }
+.tema-saglik .hero-lead { color: var(--muted); opacity: 1; }
+.tema-saglik .btn-ghost { border-color: var(--line); background: #fff; }
+.tema-saglik .price-list li { border-bottom-style: dashed; }
+.tema-saglik .member-avatar { background: color-mix(in srgb, var(--brand) 14%, #fff); color: var(--brand-ink); font-size: 1.8rem; font-weight: 600; }
+.tema-saglik .member img { border: 4px solid #fff; box-shadow: 0 6px 24px rgb(19 36 43 / .1); }
+.tema-saglik .section-alt .member-avatar { background: #fff; }
+.tema-saglik .hours .closed td { color: var(--muted); }
+.tema-saglik .widget-box { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
