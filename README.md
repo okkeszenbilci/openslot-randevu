@@ -489,9 +489,9 @@ Tek sunucuda (ör. 2 vCPU / 4 GB RAM bir VPS) Docker ile. Dışarıya yalnızca 
 Let's Encrypt sertifikasını kendisi alır ve yeniler, http'yi https'ye yönlendirir. API ve SQL Server yalnızca iç ağdadır.
 
 ```
-İnternet ──443──▶ Caddy ──http──▶ api:8080 ──▶ db:1433
-                 (TLS, sıkıştırma,    (kök olmayan kullanıcı)
-                  /health/ready)
+İnternet ──443──▶ Caddy ──┬─ OPENSLOT_DOMAIN ──http──▶ api:8080 ──▶ db:1433
+                 (TLS,    │                          ▲
+                 sıkıştır.)└─ diğer alan adları ─────▶ sites:9000 (PHP, işletme siteleri)
 ```
 
 1. Alan adının DNS **A** kaydını sunucunun IP'sine yönlendirin; 80 ve 443 portları açık olsun.
@@ -512,6 +512,30 @@ Let's Encrypt sertifikasını kendisi alır ve yeniler, http'yi https'ye yönlen
 
 4. `https://<alan-adı>/health/ready` → `{"status":"healthy"}` dönünce `https://<alan-adı>/panel/` adresinden
    `ADMIN_EMAIL` ile giriş yapın.
+
+### İşletme siteleri ve müşterinin kendi alan adı
+
+İşletmelerin web siteleri (`sites/`, PHP) aynı sunucuda çalışır. Her işletmenin sitesi iki adreste açılabilir:
+
+- **Alt alan adı:** `{kısa-ad}.SITES_BASE_DOMAIN`, kendiliğinden. DNS'te bir kez `*.SITES_BASE_DOMAIN` için `SERVER_IP`'yi
+  gösteren wildcard A kaydı eklenir.
+- **Kendi alan adı:** Platform konsolunda işletme sayfasındaki "Web sitesi ve alan adları" bölümünden eklenir. Müşteri
+  alan adının A kaydını `SERVER_IP`'ye, `www` kaydını (CNAME) `SITES_CNAME_TARGET`'a yönlendirir; "Denetle" ile doğrulanır.
+
+Caddy bu adreslerin sertifikasını ilk ziyarette alır, ama önce API'ye sorar (`/internal/domains/check`, yalnızca iç ağ):
+onaylanmamış bir alan adı sunucuya yönlendirilse bile sertifika alınmaz, bağlantı reddedilir. `www`'li adres ve alt alan
+adı, işletmenin kendi alan adına kalıcı olarak yönlendirilir. Site, OpenSlot API'sine kısa süreli ulaşılamazsa son bilinen
+bilgiyle açık kalır.
+
+Let's Encrypt aynı ana alan adı için haftada 50 sertifika verir; alt alan adı kullanan işletme sayısı hızla artarsa
+wildcard sertifikaya (DNS doğrulamalı) geçilmelidir.
+
+Yerelde denemek için `docker compose up -d` yeterlidir (`proxy` ve `sites` servisleri; sertifikaları Caddy'nin yerel
+sertifika otoritesi verir). Örnek: panelde Usta Berber'e `berberali.test` ekleyin, sonra
+
+```bash
+curl -k --resolve berberali.test:8443:127.0.0.1 https://berberali.test:8443/
+```
 
 **Güncelleme:** `git pull && docker compose -f docker-compose.prod.yml up -d --build` (migration'lar açılışta uygulanır;
 öncesinde yedek alın).
@@ -912,6 +936,7 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Bekleme listesinde sıradaki kişiye süreli yer ayırma ve tek tıkla onay
 - [x] Birden fazla sunucuda çalışma (arka plan işleri ve açılış için dağıtık kilit)
 - [x] Panel ekranları için otomatik arayüz testleri (masaüstü + mobil)
+- [x] İşletme siteleri için müşterinin kendi alan adı: DNS doğrulaması, onaylı alan adlarına otomatik sertifika, PHP site çekirdeği
 
 ## Bilinen sınırlamalar (MVP)
 

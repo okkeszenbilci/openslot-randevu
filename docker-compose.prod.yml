@@ -80,6 +80,18 @@ services:
     networks: [openslot]
     logging: *logging
 
+  # İşletme siteleri (PHP-FPM). Yalnızca iç ağda; Caddy .php isteklerini buraya iletir.
+  sites:
+    build: ./sites
+    restart: unless-stopped
+    environment:
+      OPENSLOT_API_INTERNAL: "http://api:8080"
+      OPENSLOT_PUBLIC_URL: "https://${OPENSLOT_DOMAIN}"
+    depends_on:
+      - api
+    networks: [openslot]
+    logging: *logging
+
   caddy:
     image: caddy:2.8-alpine
     restart: unless-stopped
@@ -92,10 +104,12 @@ services:
       - "443:443/udp"
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites/public:/srv/sites/public:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
       - api
+      - sites
     networks: [openslot]
     logging: *logging
 

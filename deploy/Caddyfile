@@ -1,18 +1,26 @@
-# OpenSlot önündeki ters vekil. Alan adı için Let's Encrypt sertifikasını otomatik alır/yeniler,
-# http → https yönlendirir ve isteği iç ağdaki API'ye iletir (X-Forwarded-For / -Proto ekleyerek).
+# OpenSlot önündeki ters vekil.
+#
+#  1) {$OPENSLOT_DOMAIN}: panel, API ve widget. Let's Encrypt sertifikası açılışta alınır.
+#  2) Diğer her alan adı: işletme siteleri (PHP). Müşterinin kendi alan adı (berberali.com) ya da
+#     {kısa-ad}.{$SITES_BASE_DOMAIN}. Sertifika, ilk ziyarette ("on-demand") alınır; ama önce API'ye sorulur:
+#     yalnızca yönetici panelinde eklenip DNS'i doğrulanmış alan adlarına ve var olan işletmelerin alt alan adlarına
+#     sertifika verilir. Böylece başkası kendi alan adını sunucumuza yönlendirip sertifika aldıramaz.
+#
+# Geliştirmede CADDY_GLOBAL_EXTRA="local_certs" verilir: sertifikaları Let's Encrypt yerine Caddy'nin yerel
+# sertifika otoritesi üretir (internetten erişim gerekmez).
 {
 	email {$ACME_EMAIL}
+	{$CADDY_GLOBAL_EXTRA}
+
+	on_demand_tls {
+		ask http://api:8080/internal/domains/check
+	}
 }
 
-{$OPENSLOT_DOMAIN} {
-	encode zstd gzip
-
-	# Kendi sağlık kontrolü: veritabanına ulaşamayan API'ye trafik gönderilmez.
-	reverse_proxy api:8080 {
-		health_uri /health/ready
-		health_interval 15s
-		health_timeout 5s
-	}
+(guvenlik) {
+	# İç uçlar yalnızca Docker ağından çağrılır; dışarıya hiçbir alan adında açılmaz.
+	@internal path /internal /internal/*
+	respond @internal 404
 
 	header {
 		-Server
@@ -23,4 +31,37 @@
 		output stdout
 		format console
 	}
+}
+
+{$OPENSLOT_DOMAIN} {
+	import guvenlik
+	encode zstd gzip
+
+	# Kendi sağlık kontrolü: veritabanına ulaşamayan API'ye trafik gönderilmez.
+	reverse_proxy api:8080 {
+		health_uri /health/ready
+		health_interval 15s
+		health_timeout 5s
+	}
+}
+
+# İşletme siteleri: tanınmayan her alan adı. TLS el sıkışması, alan adı onaylı değilse burada reddedilir.
+https:// {
+	tls {
+		on_demand
+	}
+	import guvenlik
+	encode zstd gzip
+
+	header {
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+	}
+
+	root * /srv/sites/public
+	# Tüm istekler tek giriş noktasından (index.php) geçer; statik dosyalar (assets) doğrudan sunulur.
+	php_fastcgi sites:9000 {
+		root /app/public
+	}
+	file_server
 }

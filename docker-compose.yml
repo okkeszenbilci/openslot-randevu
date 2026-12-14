@@ -78,5 +78,38 @@ services:
     depends_on:
       - api
 
+  # İşletme siteleri (PHP) ve önündeki Caddy: canlıdaki deploy/Caddyfile'ın aynısı, yalnızca sertifikaları Caddy'nin
+  # yerel sertifika otoritesi verir. Deneme:  curl -k --resolve berberali.test:8443:127.0.0.1 https://berberali.test:8443/
+  # (alan adı önce panelde, Usta Berber gibi bir işletmeye eklenip doğrulanmalı).
+  sites:
+    build: ./sites
+    environment:
+      OPENSLOT_API_INTERNAL: "http://api:8080"
+      OPENSLOT_PUBLIC_URL: "http://localhost:5080"
+      PHP_OPCACHE_VALIDATE: "1"
+    volumes:
+      - ./sites/src:/app/src:ro
+      - ./sites/public:/app/public:ro
+    depends_on:
+      - api
+
+  proxy:
+    image: caddy:2.8-alpine
+    environment:
+      OPENSLOT_DOMAIN: "openslot.test"
+      ACME_EMAIL: "yerel@openslot.test"
+      CADDY_GLOBAL_EXTRA: "local_certs"
+    ports:
+      - "8088:80"
+      - "8443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites/public:/srv/sites/public:ro
+      - caddy-dev-data:/data
+    depends_on:
+      - api
+      - sites
+
 volumes:
   openslot-db:
+  caddy-dev-data:
