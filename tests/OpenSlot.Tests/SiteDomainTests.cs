@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using OpenSlot.Api.Api;
 using OpenSlot.Api.Sites;
@@ -128,5 +129,25 @@ public class SiteDomainTests
         var r = await Verifier([], "198.51.100.7").CheckAsync("a.com", default);
         Assert.False(r.Ok);
         Assert.Contains("ServerAddresses", r.Error);
+    }
+}
+
+public class PricingOptionsTests
+{
+    [Fact]
+    public void Bos_fiyat_ayari_hata_vermez_fiyatsiz_okunur()
+    {
+        // docker-compose.prod.yml, .env'de boş bırakılan fiyatı boş metin olarak geçirir.
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Pricing:SiteBasicMonthly"] = "",
+                ["Pricing:SiteProfessionalMonthly"] = "499.90",
+                ["Pricing:ContactEmail"] = ""
+            }).Build();
+        var o = new OpenSlot.Api.Sites.PricingOptions();
+        ConfigurationBinder.Bind(config.GetSection("Pricing"), o);
+        Assert.Null(o.SiteBasicMonthly);
+        Assert.Equal(499.90m, o.SiteProfessionalMonthly);
     }
 }

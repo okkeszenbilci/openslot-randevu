@@ -14,6 +14,8 @@ public class Tenant
     public string Currency { get; set; } = "TRY";
     public string? LogoUrl { get; set; }
     public string PrimaryColor { get; set; } = "#2563EB";
+    /// <summary>İşletme sitesinin paketi. Kendi alan adı yalnızca Profesyonel pakette eklenebilir.</summary>
+    public SitePlan SitePlan { get; set; } = SitePlan.Basic;
     /// <summary>Widget tasarımı (Templates/WidgetThemes): yazı tipi, köşeler, başlık süslemesi. Renk ayrıca seçilir.</summary>
     public string Theme { get; set; } = "modern";
     public string? ContactPhone { get; set; }
@@ -648,6 +650,15 @@ public class StoredImage
     public string ContentType { get; set; } = "";
     public byte[] Data { get; set; } = [];
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>İşletme sitesi paketi. Ödeme sistemde alınmaz; paketi platform yöneticisi konsoldan değiştirir.</summary>
+public enum SitePlan
+{
+    /// <summary>Hazır site, alt alan adında ({kısa-ad}.SITES_BASE_DOMAIN).</summary>
+    Basic = 0,
+    /// <summary>Hazır site ve işletmenin kendi alan adı (en fazla Sites:MaxDomainsPerTenant).</summary>
+    Professional = 1
 }
 
 /// <summary>Alan adının durumu. Yalnızca etkin alan adlarına sertifika verilir ve site açılır.</summary>

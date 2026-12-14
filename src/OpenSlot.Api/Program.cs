@@ -44,6 +44,7 @@ builder.Services.Configure<OpenSlot.Api.Signup.SignupOptions>(builder.Configurat
 builder.Services.AddSingleton<OpenSlot.Api.Signup.SignupMailer>();
 // İşletme siteleri: müşterinin kendi alan adı, DNS doğrulaması (Sites bölümü).
 builder.Services.Configure<OpenSlot.Api.Sites.SiteOptions>(builder.Configuration.GetSection("Sites"));
+builder.Services.Configure<OpenSlot.Api.Sites.PricingOptions>(builder.Configuration.GetSection("Pricing"));
 builder.Services.AddSingleton<OpenSlot.Api.Sites.IDomainResolver, OpenSlot.Api.Sites.DnsDomainResolver>();
 builder.Services.AddSingleton<OpenSlot.Api.Sites.DomainVerifier>();
 builder.Services.Configure<OpenSlot.Api.Integrations.WebhookOptions>(builder.Configuration.GetSection("Webhooks"));

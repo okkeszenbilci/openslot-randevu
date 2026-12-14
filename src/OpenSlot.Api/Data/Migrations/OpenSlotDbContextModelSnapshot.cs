@@ -989,6 +989,9 @@ namespace OpenSlot.Api.Data.Migrations
                     b.Property<bool>("ReviewRequestsEnabled")
                         .HasColumnType("bit");
 
+                    b.Property<int>("SitePlan")
+                        .HasColumnType("int");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(100)

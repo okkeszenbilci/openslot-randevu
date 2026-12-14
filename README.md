@@ -560,6 +560,12 @@ Her sektörün kendi slogan önerisi, ekip başlığı ("Doktorlarımız", "Saha
 mesleklerinde (veteriner hariç) müşteri puanı sitede gösterilmez. Açık ana renklerde düğme yazısı otomatik olarak
 koyulaşır.
 
+**Paketler:** Temel pakette site alt alan adında açılır. Profesyonel pakette işletme sahibi kendi alan adını panelden
+(**Ayarlar → Web sitem → Alan adı ekle**) kendisi ekler, DNS talimatını orada görür ve "Denetle" ile doğrular. Paketi
+platform yöneticisi konsolda işletmenin "Web sitesi ve alan adları" kartından değiştirir; ödeme sistemde alınmaz. Temel
+pakete dönmeden önce kendi alan adları silinmelidir. Tanıtım sayfasındaki fiyatlar `.env`'den gelir
+(`PRICE_SITE_BASIC`, `PRICE_SITE_PROFESSIONAL`, aylık TL; boşsa "Bilgi alın") ve "Bilgi alın" düğmesi `SALES_EMAIL`'e gider.
+
 **Site yönetimi (`/yonetim`):** İşletme sahibi panelde **Ayarlar → Web sitem** sekmesinden sitesinin adreslerini görür ve
 "Siteyi düzenle" ile (sitenin adresi + `/yonetim`) OpenSlot e-posta ve şifresiyle
 girer (ayrı şifre yok; yalnızca o işletmenin sahibi ya da platform yöneticisi girebilir). Burada slogan, "Hakkımızda"

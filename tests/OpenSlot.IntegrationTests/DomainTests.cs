@@ -17,8 +17,12 @@ public class DomainTests(ApiFixture fx)
         (await Body(await admin.GetAsync("/api/admin/tenants"))).EnumerateArray()
             .First(x => x.GetProperty("slug").GetString() == slug).GetProperty("id").GetInt32();
 
-    private static Task<HttpResponseMessage> AddAsync(HttpClient c, int tenantId, string host) =>
-        c.PostAsJsonAsync($"/api/admin/tenants/{tenantId}/domains", new { host });
+    /// <summary>Alan adı ekler; kendi alan adı Profesyonel pakette olduğu için önce paket yükseltilir (yönetici değilse reddedilir).</summary>
+    private static async Task<HttpResponseMessage> AddAsync(HttpClient c, int tenantId, string host)
+    {
+        await c.PutAsJsonAsync($"/api/admin/tenants/{tenantId}/site-plan", new { plan = "Professional" });
+        return await c.PostAsJsonAsync($"/api/admin/tenants/{tenantId}/domains", new { host });
+    }
 
     [Fact]
     public async Task Dogru_sunucuyu_gosteren_alan_adi_dogrulanir_ve_site_bulunur()
@@ -228,5 +232,68 @@ public class DomainTests(ApiFixture fx)
 
         foreach (var host in new[] { "websitem-bekleyen.test", "websitem.test" })
             await fx.ExecuteSqlAsync($"DELETE FROM TenantDomains WHERE Host = '{host}'");
+    }
+
+    [Fact]
+    public async Task Profesyonel_paketteki_isletme_sahibi_kendi_alan_adini_ekler_denetler_siler()
+    {
+        var t = await fx.CreateTenantAsync("berber", "paket");
+        var admin = await fx.AdminAsync();
+        var id = await TenantIdAsync(admin, t.Slug);
+
+        // Temel paket: ne sahip ne yönetici kendi alan adı ekleyebilir.
+        var site = await Body(await t.Owner.GetAsync(t.Path("/site/addresses")));
+        Assert.Equal("basic", site.GetProperty("plan").GetString());
+        var denied = await t.Owner.PostAsJsonAsync(t.Path("/site/domains"), new { host = "sahip-alan.test" });
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal("plan", (await Body(denied)).GetProperty("code").GetString());
+        var adminDenied = await admin.PostAsJsonAsync($"/api/admin/tenants/{id}/domains", new { host = "sahip-alan.test" });
+        Assert.Equal("plan", (await Body(adminDenied)).GetProperty("code").GetString());
+
+        // Paketi yalnızca platform yöneticisi değiştirir.
+        Assert.Equal(HttpStatusCode.Forbidden, (await t.Owner.PutAsJsonAsync($"/api/admin/tenants/{id}/site-plan", new { plan = "Professional" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/admin/tenants/{id}/site-plan", new { plan = "Altin" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/tenants/{id}/site-plan", new { plan = "Professional" })).StatusCode);
+        Assert.Equal("professional", (await Body(await admin.GetAsync($"/api/admin/tenants/{id}/domains"))).GetProperty("plan").GetString());
+
+        // Sahip ekler: doğru sunucuyu gösteren hemen yayında, göstermeyen beklemede.
+        var ok = await t.Owner.PostAsJsonAsync(t.Path("/site/domains"), new { host = "https://Sahip-Alan.test/" });
+        Assert.Equal(HttpStatusCode.Created, ok.StatusCode);
+        var okRow = await Body(ok);
+        Assert.Equal("active", okRow.GetProperty("status").GetString());
+        var pending = await Body(await t.Owner.PostAsJsonAsync(t.Path("/site/domains"), new { host = "sahip-bekleyen.test" }));
+        Assert.Equal("pending", pending.GetProperty("status").GetString());
+        var pendingId = pending.GetProperty("id").GetInt32();
+        var check = await Body(await t.Owner.PostAsync(t.Path($"/site/domains/{pendingId}/verify"), null));
+        Assert.Equal("pending", check.GetProperty("status").GetString());
+        Assert.False(string.IsNullOrEmpty(check.GetProperty("lastError").GetString()));
+        site = await Body(await t.Owner.GetAsync(t.Path("/site/addresses")));
+        Assert.Equal("https://sahip-alan.test", site.GetProperty("url").GetString());
+        Assert.Equal("198.51.100.7", site.GetProperty("setup").GetProperty("addresses")[0].GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await t.Owner.PostAsJsonAsync(t.Path("/site/domains"), new { host = "sahip-alan.test" })).StatusCode);
+
+        // Başka işletmenin sahibi ve personel bu alan adlarına dokunamaz.
+        var other = await fx.CreateTenantAsync("berber", "paket");
+        Assert.Equal(HttpStatusCode.NotFound, (await other.Owner.PostAsync(other.Path($"/site/domains/{pendingId}/verify"), null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.Owner.DeleteAsync(other.Path($"/site/domains/{pendingId}"))).StatusCode);
+        await t.Owner.PostAsJsonAsync(t.Path("/users"), new { email = $"personel@{t.Slug}.test", name = "Personel", password = ApiFixture.OwnerPassword, role = "Staff" });
+        var staff = await fx.LoginAsync($"personel@{t.Slug}.test", ApiFixture.OwnerPassword);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync(t.Path("/site/domains"), new { host = "baska.test" })).StatusCode);
+
+        // Alan adı varken Temel pakete inilemez; sahip silince inilebilir.
+        var downgrade = await admin.PutAsJsonAsync($"/api/admin/tenants/{id}/site-plan", new { plan = "Basic" });
+        Assert.Equal(HttpStatusCode.Conflict, downgrade.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await t.Owner.DeleteAsync(t.Path($"/site/domains/{pendingId}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await t.Owner.DeleteAsync(t.Path($"/site/domains/{okRow.GetProperty("id").GetInt32()}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/tenants/{id}/site-plan", new { plan = "Basic" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await fx.Anonymous().GetAsync("/internal/domains/check?domain=sahip-alan.test")).StatusCode);
+
+        // Denetim kaydı: sahibin işlemleri işletmenin kaydında, paket değişikliği platform kaydında.
+        var audit = await Body(await t.Owner.GetAsync(t.Path("/audit")));
+        var labels = audit.GetProperty("items").EnumerateArray().Select(a => a.GetProperty("label").GetString()).ToList();
+        Assert.Contains("Web sitesine alan adı eklendi", labels);
+        Assert.Contains("Web sitesinden alan adı kaldırıldı", labels);
+        var adminAudit = await Body(await admin.GetAsync($"/api/admin/audit?tenantId={id}"));
+        Assert.Contains(adminAudit.GetProperty("items").EnumerateArray(), a => a.GetProperty("label").GetString() == "Platform yöneticisi site paketini değiştirdi");
     }
 }

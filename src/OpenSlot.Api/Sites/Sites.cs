@@ -36,6 +36,18 @@ public sealed class SiteOptions
     internal static IPAddress Canonical(IPAddress ip) => ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip;
 }
 
+/// <summary>
+/// Tanıtım sayfasındaki site paketleri fiyatı (aylık, işletmenin para birimi değil TL). Boşsa sayfada fiyat yerine
+/// "Bilgi alın" görünür. Ödeme sistemde alınmaz.
+/// </summary>
+public sealed class PricingOptions
+{
+    public decimal? SiteBasicMonthly { get; set; }
+    public decimal? SiteProfessionalMonthly { get; set; }
+    /// <summary>"Bilgi alın" bağlantısının gideceği satış e-postası; boşsa kayıt sayfasına gider.</summary>
+    public string? ContactEmail { get; set; }
+}
+
 /// <summary>Alan adı biçimi: küçük harfe çevirme, IDN (ör. "çiçek.com") → punycode, doğrulama.</summary>
 public static class DomainNames
 {

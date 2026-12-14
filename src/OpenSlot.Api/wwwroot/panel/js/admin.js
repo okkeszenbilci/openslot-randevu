@@ -5,6 +5,7 @@ import { api, getSession } from './api.js';
 import { h, css, toast, busy, openModal, field, errorBox, confirmButton } from './dom.js';
 import { icon, SECTOR_LABELS } from './icons.js';
 import { fmtUtc } from './time.js';
+import { dnsHelp, openAddDomain } from './domains-ui.js';
 
 const ROUTES = [
   ['', 'Genel bakış', 'chart', renderOverview],
@@ -425,7 +426,7 @@ async function renderTenantDetail(id) {
 // ------------------------------------------------------------------ Alan adları (işletme sitesi)
 
 /** İşletme sitesinin alan adları: ekle, DNS'i denetle, sil. Müşteriye verilecek DNS talimatı da burada. */
-function domainCard(t, { domains, setup }, reload) {
+function domainCard(t, { plan, domains, setup }, reload) {
   const siteUrl = host => `https://${host}${setup.port ? `:${setup.port}` : ''}`;
   const rows = domains.length ? domains.map(d => h('tr', {},
     h('td', {}, h('div', { class: 'stack' },
@@ -455,9 +456,10 @@ function domainCard(t, { domains, setup }, reload) {
       }), 'btn-ghost btn-sm'))))
     : [emptyRow(4, 'Henüz alan adı eklenmedi. İşletme kendi alan adını (ör. berberali.com) kullanmak istiyorsa ekleyin.')];
 
-  const add = h('button', { class: 'btn btn-primary btn-sm', type: 'button', disabled: domains.length >= setup.maxDomains,
-    title: domains.length >= setup.maxDomains ? `En fazla ${setup.maxDomains} alan adı eklenebilir` : '',
-    onClick: () => openAddDomain(t, setup, reload) }, icon('plus', 'icon icon-sm'), 'Alan adı ekle');
+  const basic = plan !== 'professional';
+  const add = h('button', { class: 'btn btn-primary btn-sm', type: 'button', disabled: basic || domains.length >= setup.maxDomains,
+    title: basic ? 'Kendi alan adı Profesyonel pakette kullanılabilir' : domains.length >= setup.maxDomains ? `En fazla ${setup.maxDomains} alan adı eklenebilir` : '',
+    onClick: () => openAddDomain({ title: `"${t.name}" için alan adı ekle`, postUrl: `/api/admin/tenants/${t.id}/domains`, setup, reload }) }, icon('plus', 'icon icon-sm'), 'Alan adı ekle');
 
   return h('section', { class: 'card admin-span-3' },
     h('div', { class: 'card-title-row' }, h('h2', { class: 'card-title' }, 'Web sitesi ve alan adları'),
@@ -465,6 +467,7 @@ function domainCard(t, { domains, setup }, reload) {
         setup.siteUrl ? h('a', { href: setup.siteUrl, target: '_blank', rel: 'noopener', class: 'btn btn-ghost btn-sm' }, 'Siteyi aç ↗') : null,
         setup.adminUrl ? h('a', { href: setup.adminUrl, target: '_blank', rel: 'noopener', class: 'btn btn-ghost btn-sm' }, 'Site yönetimi ↗') : null,
         add)),
+    planRow(t, plan, domains.length, reload),
     setup.subdomain ? h('p', { class: 'hint' }, 'Kendiliğinden verilen adres: ',
       h('a', { href: siteUrl(setup.subdomain), target: '_blank', rel: 'noopener', class: 'mono label-link' }, setup.subdomain),
       '. Kendi alan adı eklenip doğrulanınca site o adreste yayınlanır.') : null,
@@ -475,81 +478,26 @@ function domainCard(t, { domains, setup }, reload) {
     dnsHelp(setup));
 }
 
-/** Müşteriye iletilecek DNS talimatı. */
-function dnsHelp(setup, host = null) {
-  if (!setup.addresses.length) return null;
-  const v4 = setup.addresses.filter(a => !a.includes(':'));
-  const v6 = setup.addresses.filter(a => a.includes(':'));
-  const isWww = host?.startsWith('www.');
-  const rec = (type, name, value) => h('tr', {}, h('td', { class: 'mono' }, type), h('td', { class: 'mono' }, name), h('td', { class: 'mono' }, value));
-  const records = [
-    ...(!isWww ? v4.map(a => rec('A', '@', a)) : []),
-    ...(!isWww ? v6.map(a => rec('AAAA', '@', a)) : []),
-    setup.cnameTarget ? rec('CNAME', 'www', setup.cnameTarget) : null,
-    !setup.cnameTarget ? v4.map(a => rec('A', 'www', a)) : null
-  ].flat().filter(Boolean);
-  return h('details', { class: 'more dns-help', open: host !== null ? true : undefined },
-    h('summary', {}, 'Müşterinin yapacağı DNS ayarı'),
-    h('p', { class: 'hint' }, 'Müşteri, alan adını aldığı firmanın panelinde (DNS yönetimi) şu kayıtları ekler. '
-      + 'Aynı ad için başka A/AAAA kaydı varsa silinmeli; e-posta (MX) kayıtlarına dokunulmamalı.'),
-    h('div', { class: 'table-wrap table-flat' }, h('table', { class: 'table' },
-      h('thead', {}, h('tr', {}, ['Tür', 'Ad', 'Değer'].map(c => h('th', {}, c)))), h('tbody', {}, records))),
-    h('p', { class: 'hint' }, 'Kayıtların yayılması birkaç dakika ile birkaç saat sürebilir. Sonra "Denetle" ile doğrulayın.'));
-}
-
-function openAddDomain(t, setup, reload) {
-  const input = h('input', { type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: 'berberali.com', inputmode: 'url' });
-  const err = errorBox();
-  const save = h('button', { class: 'btn btn-primary', type: 'button', onClick: () => busy(save, async () => {
-    err.hide();
+/** Site paketi: Temel (alt alan adı) / Profesyonel (kendi alan adı). Ödeme sistem dışında alınır. */
+function planRow(t, plan, domainCount, reload) {
+  const select = h('select', { 'aria-label': 'Site paketi' },
+    h('option', { value: 'Basic' }, 'Temel · alt alan adı'),
+    h('option', { value: 'Professional' }, 'Profesyonel · kendi alan adı'));
+  select.value = plan === 'professional' ? 'Professional' : 'Basic';
+  select.addEventListener('change', async () => {
+    select.disabled = true;
     try {
-      const d = await api(`/api/admin/tenants/${t.id}/domains`, { method: 'POST', body: { host: input.value } });
-      m.close();
-      if (d.status === 'active') toast(`${d.display} eklendi ve doğrulandı; site bu adreste yayında.`, 'success');
-      else toast(`${d.display} eklendi. DNS ayarı bekleniyor: ${d.lastError ?? 'kayıt henüz doğru değil.'}`, 'warning');
+      await api(`/api/admin/tenants/${t.id}/site-plan`, { method: 'PUT', body: { plan: select.value } });
+      toast(select.value === 'Professional' ? `${t.name} Profesyonel pakete geçti; işletme sahibi kendi alan adını ekleyebilir.` : `${t.name} Temel pakete geçti.`, 'success');
       reload();
-    } catch (ex) { err.show(ex.message); }
-  }) }, 'Ekle');
-  input.addEventListener('keydown', e => { if (e.key === 'Enter') save.click(); });
-  const m = openModal({ title: `"${t.name}" için alan adı ekle`, body: [
-    field('Alan adı', input),
-    h('p', { class: 'hint' }, 'www\'li ve www\'siz adresi ayrı ayrı ekleyin (ör. berberali.com ve www.berberali.com). '
-      + 'Eklenince DNS bir kez denetlenir; kayıt doğruysa site hemen yayına girer.'),
-    dnsHelp(setup, ''),
-    err.el],
-    footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => m.close() }, 'Vazgeç'), save] });
-  input.focus();
-}
-
-function openSuspend(t, done) {
-  const reason = h('textarea', { rows: 3, maxlength: 500, placeholder: 'Örn. ödeme alınamadı, kullanım koşulları ihlali…' });
-  const err = errorBox();
-  const save = h('button', { class: 'btn btn-danger', type: 'button', onClick: () => busy(save, async () => {
-    try { await api(`/api/tenants/${t.id}/suspend`, { method: 'POST', body: { reason: reason.value.trim() || null } }); m.close(); toast(`"${t.name}" askıya alındı.`, 'success'); done(); }
-    catch (ex) { err.show(ex.message); }
-  }) }, 'Askıya al');
-  const m = openModal({ title: `"${t.name}" askıya alınsın mı?`, body: [
-    h('p', {}, 'Askıdaki işletme widget ve panelden yeni rezervasyon alamaz. Mevcut rezervasyonlar, girişler ve kayıtlar etkilenmez; istediğiniz zaman yeniden etkinleştirebilirsiniz.'),
-    field('Gerekçe (isteğe bağlı, işletme panelinde görünür)', reason), err.el],
-    footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => m.close() }, 'Vazgeç'), save] });
-  reason.focus();
-}
-
-function openDelete(t) {
-  const confirm = h('input', { type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: t.slug });
-  const err = errorBox();
-  const save = h('button', { class: 'btn btn-danger', type: 'button', disabled: true, onClick: () => busy(save, async () => {
-    try {
-      await api(`/api/tenants/${t.id}?confirm=${encodeURIComponent(confirm.value.trim())}`, { method: 'DELETE' });
-      m.close(); toast(`"${t.name}" ve tüm verisi silindi.`, 'success');  go('#/admin/isletmeler');
-    } catch (ex) { err.show(ex.message); }
-  }) }, 'Kalıcı olarak sil');
-  confirm.addEventListener('input', () => { save.disabled = confirm.value.trim() !== t.slug; });
-  const m = openModal({ title: `"${t.name}" kalıcı olarak silinsin mi?`, body: [
-    h('p', {}, 'İşletmenin kaynakları, hizmetleri, rezervasyonları, müşterileri ve kullanıcıları ', h('strong', {}, 'geri alınamaz biçimde'), ' silinir.'),
-    field(`Onaylamak için kısa adı yazın: ${t.slug}`, confirm), err.el],
-    footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => m.close() }, 'Vazgeç'), save] });
-  confirm.focus();
+    } catch (ex) {
+      toast(ex.message, 'error');
+      select.value = plan === 'professional' ? 'Professional' : 'Basic';
+      select.disabled = false;
+    }
+  });
+  return h('div', { class: 'inline-form plan-row' }, field('Site paketi', select),
+    plan === 'professional' && domainCount ? h('small', { class: 'hint' }, 'Temel pakete geçmek için önce kendi alan adlarını silin.') : null);
 }
 
 // ------------------------------------------------------------------ Kullanıcılar

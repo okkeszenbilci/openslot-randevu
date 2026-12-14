@@ -185,11 +185,28 @@ if (video) {
   video.addEventListener('seeked', mark);
 }
 
+// ── Web sitesi paketleri: fiyat ve iletişim ayardan (/api/pricing). Fiyat girilmemişse "Bilgi alın" kalır.
+const plans = document.querySelector('[data-plans]');
+if (plans) {
+  fetch('/api/pricing').then(r => r.ok ? r.json() : null).then(p => {
+    if (!p) return;
+    const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: p.currency, maximumFractionDigits: 0 });
+    for (const [key, value] of [['basic', p.basicMonthly], ['professional', p.professionalMonthly]]) {
+      const el = plans.querySelector(`[data-price="${key}"]`);
+      if (el && value != null) el.replaceChildren(money.format(value), ' ', Object.assign(document.createElement('small'), { textContent: '/ ay' }));
+    }
+    for (const a of plans.querySelectorAll('[data-plan-cta]')) {
+      if (p.contactEmail) a.href = `mailto:${p.contactEmail}?subject=${encodeURIComponent(`OpenSlot ${a.dataset.planCta} paket`)}`;
+      else a.textContent = 'Ücretsiz başlayın';
+    }
+  }).catch(() => {});
+}
+
 // ── Bölümler kaydırınca belirir.
 const io = new IntersectionObserver(entries => {
   for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
 }, { rootMargin: '0px 0px -8% 0px' });
-for (const e of document.querySelectorAll('.section-head, .tile, .split-card, .step, .player, .chapters, .code-card, .faq details, .cta-inner')) {
+for (const e of document.querySelectorAll('.section-head, .tile, .split-card, .step, .site-preview, .plan, .player, .chapters, .code-card, .faq details, .cta-inner')) {
   e.classList.add('reveal');
   io.observe(e);
 }

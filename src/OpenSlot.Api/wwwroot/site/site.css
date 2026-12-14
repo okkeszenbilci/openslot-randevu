@@ -485,3 +485,27 @@ p { margin: 0; }
   .chapter time { padding-top: 0; }
   .btn-lg { width: 100%; }
 }
+
+/* Hazır web sitesi: tasarım önizlemeleri ve paketler */
+.site-previews { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.4rem; }
+.site-preview { background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
+.site-preview-bar { display: flex; gap: 6px; padding: .6rem .8rem; background: #f1eff7; border-bottom: 1px solid var(--line); }
+.site-preview-bar i { width: 10px; height: 10px; border-radius: 50%; background: #d6d2e2; }
+.site-preview img { width: 100%; height: auto; }
+.site-preview p { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem; padding: .85rem 1.1rem; border-top: 1px solid var(--line); }
+.site-preview p span { color: var(--muted); font-size: .9rem; }
+.site-previews-note { text-align: center; color: var(--muted); font-size: .9rem; margin-top: 1.2rem; }
+.plans { display: grid; grid-template-columns: repeat(2, minmax(0, 420px)); justify-content: center; gap: 1.4rem; margin-top: 4rem; }
+.plan { position: relative; display: flex; flex-direction: column; gap: 1.1rem; background: #fff; border: 1px solid var(--line); border-radius: 24px; padding: 2rem 1.8rem; }
+.plan h3 { font-size: 1.3rem; }
+.plan .ticks { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; font-size: .96rem; flex: 1; }
+.plan-price { font-size: 2rem; font-weight: 800; letter-spacing: -.02em; }
+.plan-price small { font-size: .95rem; font-weight: 500; color: var(--muted); }
+.plan-cta { align-self: stretch; }
+.plan-featured { border: 2px solid transparent; background: linear-gradient(#fff, #fff) padding-box, linear-gradient(135deg, #7c3aed, #ec4899) border-box; box-shadow: var(--shadow-lg); }
+.plan-badge { position: absolute; top: -.85rem; left: 1.6rem; padding: .2rem .75rem; border-radius: 999px; font-size: .78rem; font-weight: 700; color: #fff;
+  background: linear-gradient(135deg, #7c3aed, #ec4899); }
+.btn-plain { background: #fff; color: var(--ink); border-color: var(--line); }
+@media (max-width: 860px) {
+  .site-previews, .plans { grid-template-columns: 1fr; }
+}

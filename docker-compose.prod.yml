@@ -54,6 +54,9 @@ services:
       Sites__BaseDomain: "${SITES_BASE_DOMAIN:-}"
       Sites__ServerAddresses__0: "${SERVER_IP:-}"
       Sites__CnameTarget: "${SITES_CNAME_TARGET:-}"
+      Pricing__SiteBasicMonthly: "${PRICE_SITE_BASIC:-}"
+      Pricing__SiteProfessionalMonthly: "${PRICE_SITE_PROFESSIONAL:-}"
+      Pricing__ContactEmail: "${SALES_EMAIL:-}"
       Webhooks__AllowHttp: "false"
       Webhooks__AllowPrivateNetworks: "false"
       # Caddy bu ağdan bağlanır; X-Forwarded-For yalnızca buradan kabul edilir (hız sınırı gerçek IP'yi görür).
