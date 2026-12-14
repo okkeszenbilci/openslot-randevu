@@ -84,6 +84,17 @@ public sealed class ApiFixture : IAsyncLifetime
         // Kendi kendine kayıt: SMTP olmadığı için doğrulama bağlantısı loga yazılır, test oradan okur.
         env["Signup__PublicBaseUrl"] = _baseUri.ToString();
         env["Signup__LogLinks"] = "true";
+        // İşletme siteleri: gerçek DNS yerine sabit kayıtlar (sunucu 198.51.100.7 kabul edilir).
+        env["Sites__BaseDomain"] = "siteler.test";
+        env["Sites__ServerAddresses__0"] = "198.51.100.7";
+        env["Sites__CnameTarget"] = "hedef.siteler.test";
+        env["Sites__StaticDns__dogru-sunucu.test"] = "198.51.100.7";
+        env["Sites__StaticDns__www.dogru-sunucu.test"] = "198.51.100.7";
+        env["Sites__StaticDns__baska-sunucu.test"] = "203.0.113.10";
+        env["Sites__StaticDns__karisik-sunucu.test"] = "198.51.100.7,203.0.113.10";
+        env["Sites__StaticDns__silinen-isletme.test"] = "198.51.100.7";
+        env["Sites__StaticDns__sonradan-duzelen.test"] = "203.0.113.10";
+        env["Sites__StaticDns__duzelmis.test"] = "198.51.100.7";
         env["Logging__LogLevel__Default"] = "Warning";
         // ENT-02: testteki webhook alıcısı yerel bir HttpListener (http, 127.0.0.1).
         env["Webhooks__AllowHttp"] = "true";

@@ -129,6 +129,8 @@ public static class Deployment
         var adminPassword = config["Bootstrap:AdminPassword"];
         if (!string.IsNullOrEmpty(adminPassword) && (adminPassword.Length < 12 || adminPassword == "Admin2026dev"))
             problems.Add("Bootstrap__AdminPassword en az 12 karakter olmalı ve örnek şifre kullanılamaz.");
+        if (config.GetSection("Sites:StaticDns").GetChildren().Any())
+            problems.Add("Sites__StaticDns boş olmalı (yalnızca geliştirme/test içindir; gerçek DNS denetimini atlatır).");
         return problems;
     }
 

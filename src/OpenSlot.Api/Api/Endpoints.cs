@@ -68,6 +68,7 @@ public static class Endpoints
             await db.Consents.Where(x => x.TenantId == id).ExecuteDeleteAsync();
             await db.Reviews.Where(x => x.TenantId == id).ExecuteDeleteAsync();
             await db.StoredImages.Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await db.TenantDomains.Where(x => x.TenantId == id).ExecuteDeleteAsync();
             await db.Bookings.Where(x => x.TenantId == id && x.PackageId != null).ExecuteUpdateAsync(s => s.SetProperty(b => b.PackageId, (int?)null));
             await db.CustomerPackages.Where(x => x.TenantId == id).ExecuteDeleteAsync();
             await db.BookingResources.Where(x => db.Bookings.Any(b => b.Id == x.BookingId && b.TenantId == id)).ExecuteDeleteAsync();

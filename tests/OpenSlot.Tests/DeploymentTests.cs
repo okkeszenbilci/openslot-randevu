@@ -53,6 +53,7 @@ public class DeploymentTests
     [InlineData("Signup:PublicBaseUrl", null, "Signup__PublicBaseUrl")]
     [InlineData("Bootstrap:AdminPassword", "Admin2026dev", "Bootstrap__AdminPassword")]
     [InlineData("Bootstrap:AdminPassword", "kisa", "Bootstrap__AdminPassword")]
+    [InlineData("Sites:StaticDns:berberali.com", "198.51.100.7", "Sites__StaticDns")]
     public void Demo_veya_zayıf_değer_açılışı_engeller(string key, string? value, string expectedSetting)
     {
         var problems = Deployment.ProductionProblems(GoodWith(key, value));

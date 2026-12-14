@@ -1032,6 +1032,49 @@ namespace OpenSlot.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("OpenSlot.Api.Domain.TenantDomain", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Host")
+                        .IsRequired()
+                        .HasMaxLength(253)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(253)");
+
+                    b.Property<DateTime?>("LastCheckedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("VerifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Host")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("TenantDomains");
+                });
+
             modelBuilder.Entity("OpenSlot.Api.Domain.TimeOff", b =>
                 {
                     b.Property<int>("Id")
@@ -1596,6 +1639,15 @@ namespace OpenSlot.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("OpenSlot.Api.Domain.StoredImage", b =>
+                {
+                    b.HasOne("OpenSlot.Api.Domain.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Domain.TenantDomain", b =>
                 {
                     b.HasOne("OpenSlot.Api.Domain.Tenant", null)
                         .WithMany()

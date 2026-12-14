@@ -30,6 +30,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<CustomerPackage> CustomerPackages => Set<CustomerPackage>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<StoredImage> StoredImages => Set<StoredImage>();
+    public DbSet<TenantDomain> TenantDomains => Set<TenantDomain>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -245,6 +246,16 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.HasIndex(x => x.TokenHash).IsUnique();
             e.HasIndex(x => x.UserId).IsUnique();
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<TenantDomain>(e =>
+        {
+            e.Property(x => x.Host).HasMaxLength(253).IsUnicode(false).IsRequired();
+            e.Property(x => x.LastError).HasMaxLength(500);
+            // Bir alan adı yalnızca bir işletmeye ait olabilir.
+            e.HasIndex(x => x.Host).IsUnique();
+            e.HasIndex(x => x.TenantId);
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<SignupRequest>(e =>

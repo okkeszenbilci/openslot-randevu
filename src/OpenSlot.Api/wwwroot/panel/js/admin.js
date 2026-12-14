@@ -365,7 +365,7 @@ async function renderTenants() {
 // ------------------------------------------------------------------ İşletme ayrıntısı
 
 async function renderTenantDetail(id) {
-  const t = await api(`/api/admin/tenants/${id}`);
+  const [t, domains] = await Promise.all([api(`/api/admin/tenants/${id}`), api(`/api/admin/tenants/${id}/domains`)]);
   document.title = `${t.name} · Platform konsolu · OpenSlot`;
   const reload = () => adminRoute();
 
@@ -415,10 +415,104 @@ async function renderTenantDetail(id) {
       h('section', { class: 'card admin-span-2' }, h('h2', { class: 'card-title' }, 'Kullanıcılar'),
         h('div', { class: 'table-wrap table-flat' }, h('table', { class: 'table admin-table' },
           h('thead', {}, h('tr', {}, ['Kullanıcı', 'Rol', 'Son giriş', 'Durum', ''].map(c => h('th', {}, c)))), users))),
+      domainCard(t, domains, reload),
       h('section', { class: 'card admin-span-3' },
         h('div', { class: 'card-title-row' }, h('h2', { class: 'card-title' }, 'Son olaylar'),
           h('a', { href: `#/admin/denetim?tenant=${t.id}`, class: 'label-link' }, 'Tümünü gör')),
         activityList(t.activity, { showTenant: false }))));
+}
+
+// ------------------------------------------------------------------ Alan adları (işletme sitesi)
+
+/** İşletme sitesinin alan adları: ekle, DNS'i denetle, sil. Müşteriye verilecek DNS talimatı da burada. */
+function domainCard(t, { domains, setup }, reload) {
+  const rows = domains.length ? domains.map(d => h('tr', {},
+    h('td', {}, h('div', { class: 'stack' },
+      d.status === 'active'
+        ? h('a', { href: `https://${d.host}`, target: '_blank', rel: 'noopener', class: 'label-link' }, d.display)
+        : h('strong', {}, d.display),
+      d.display !== d.host ? h('small', { class: 'muted mono' }, d.host) : null)),
+    h('td', {}, d.status === 'active'
+      ? h('span', { class: 'chip chip-active', title: d.verifiedAt ? `${fmtUtc(d.verifiedAt)} tarihinde doğrulandı` : '' }, 'Yayında')
+      : h('span', { class: 'chip chip-pending' }, 'DNS bekleniyor')),
+    h('td', {}, h('div', { class: 'stack' },
+      h('span', { title: d.lastCheckedAt ? fmtUtc(d.lastCheckedAt) : '' }, d.lastCheckedAt ? rel(d.lastCheckedAt) : '—'),
+      d.lastError ? h('small', { class: d.status === 'active' ? 'muted' : 'text-danger' }, d.lastError) : null)),
+    h('td', { class: 'actions' },
+      h('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'aria-label': `${d.display} DNS kaydını denetle`,
+        onClick: e => busy(e.currentTarget, async () => {
+          try {
+            const r = await api(`/api/admin/domains/${d.id}/verify`, { method: 'POST' });
+            if (r.status === 'active' && !r.lastError) toast(d.status === 'active' ? `${r.display} doğru sunucuyu gösteriyor.` : `${r.display} doğrulandı; site bu adreste yayında.`, 'success');
+            else toast(r.lastError ?? 'DNS kaydı henüz doğru değil.', 'warning');
+            reload();
+          } catch (ex) { toast(ex.message, 'error'); }
+        }) }, 'Denetle'),
+      confirmButton('Sil', 'Emin misiniz?', b => busy(b, async () => {
+        try { await api(`/api/admin/domains/${d.id}`, { method: 'DELETE' }); toast(`${d.display} kaldırıldı; site bu adreste artık açılmaz.`, 'success'); reload(); }
+        catch (ex) { toast(ex.message, 'error'); }
+      }), 'btn-ghost btn-sm'))))
+    : [emptyRow(4, 'Henüz alan adı eklenmedi. İşletme kendi alan adını (ör. berberali.com) kullanmak istiyorsa ekleyin.')];
+
+  const add = h('button', { class: 'btn btn-primary btn-sm', type: 'button', disabled: domains.length >= setup.maxDomains,
+    title: domains.length >= setup.maxDomains ? `En fazla ${setup.maxDomains} alan adı eklenebilir` : '',
+    onClick: () => openAddDomain(t, setup, reload) }, icon('plus', 'icon icon-sm'), 'Alan adı ekle');
+
+  return h('section', { class: 'card admin-span-3' },
+    h('div', { class: 'card-title-row' }, h('h2', { class: 'card-title' }, 'Web sitesi ve alan adları'), add),
+    setup.subdomain ? h('p', { class: 'hint' }, 'Kendiliğinden verilen adres: ', h('span', { class: 'mono' }, setup.subdomain),
+      '. Kendi alan adı eklenip doğrulanınca site o adreste yayınlanır.') : null,
+    setup.addresses.length ? null : h('div', { class: 'callout', role: 'status' }, h('strong', {}, 'Sunucu adresi ayarlanmamış. '),
+      'Alan adları eklenebilir ama doğrulanamaz. Sunucunun genel IP adresini Sites__ServerAddresses (canlıda SERVER_IP) ayarına yazın.'),
+    h('div', { class: 'table-wrap table-flat' }, h('table', { class: 'table admin-table' },
+      h('thead', {}, h('tr', {}, ['Alan adı', 'Durum', 'Son denetim', ''].map(c => h('th', {}, c)))), h('tbody', {}, rows))),
+    dnsHelp(setup));
+}
+
+/** Müşteriye iletilecek DNS talimatı. */
+function dnsHelp(setup, host = null) {
+  if (!setup.addresses.length) return null;
+  const v4 = setup.addresses.filter(a => !a.includes(':'));
+  const v6 = setup.addresses.filter(a => a.includes(':'));
+  const isWww = host?.startsWith('www.');
+  const rec = (type, name, value) => h('tr', {}, h('td', { class: 'mono' }, type), h('td', { class: 'mono' }, name), h('td', { class: 'mono' }, value));
+  const records = [
+    ...(!isWww ? v4.map(a => rec('A', '@', a)) : []),
+    ...(!isWww ? v6.map(a => rec('AAAA', '@', a)) : []),
+    setup.cnameTarget ? rec('CNAME', 'www', setup.cnameTarget) : null,
+    !setup.cnameTarget ? v4.map(a => rec('A', 'www', a)) : null
+  ].flat().filter(Boolean);
+  return h('details', { class: 'more dns-help', open: host !== null ? true : undefined },
+    h('summary', {}, 'Müşterinin yapacağı DNS ayarı'),
+    h('p', { class: 'hint' }, 'Müşteri, alan adını aldığı firmanın panelinde (DNS yönetimi) şu kayıtları ekler. '
+      + 'Aynı ad için başka A/AAAA kaydı varsa silinmeli; e-posta (MX) kayıtlarına dokunulmamalı.'),
+    h('div', { class: 'table-wrap table-flat' }, h('table', { class: 'table' },
+      h('thead', {}, h('tr', {}, ['Tür', 'Ad', 'Değer'].map(c => h('th', {}, c)))), h('tbody', {}, records))),
+    h('p', { class: 'hint' }, 'Kayıtların yayılması birkaç dakika ile birkaç saat sürebilir. Sonra "Denetle" ile doğrulayın.'));
+}
+
+function openAddDomain(t, setup, reload) {
+  const input = h('input', { type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: 'berberali.com', inputmode: 'url' });
+  const err = errorBox();
+  const save = h('button', { class: 'btn btn-primary', type: 'button', onClick: () => busy(save, async () => {
+    err.hide();
+    try {
+      const d = await api(`/api/admin/tenants/${t.id}/domains`, { method: 'POST', body: { host: input.value } });
+      m.close();
+      if (d.status === 'active') toast(`${d.display} eklendi ve doğrulandı; site bu adreste yayında.`, 'success');
+      else toast(`${d.display} eklendi. DNS ayarı bekleniyor: ${d.lastError ?? 'kayıt henüz doğru değil.'}`, 'warning');
+      reload();
+    } catch (ex) { err.show(ex.message); }
+  }) }, 'Ekle');
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') save.click(); });
+  const m = openModal({ title: `"${t.name}" için alan adı ekle`, body: [
+    field('Alan adı', input),
+    h('p', { class: 'hint' }, 'www\'li ve www\'siz adresi ayrı ayrı ekleyin (ör. berberali.com ve www.berberali.com). '
+      + 'Eklenince DNS bir kez denetlenir; kayıt doğruysa site hemen yayına girer.'),
+    dnsHelp(setup, ''),
+    err.el],
+    footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => m.close() }, 'Vazgeç'), save] });
+  input.focus();
 }
 
 function openSuspend(t, done) {

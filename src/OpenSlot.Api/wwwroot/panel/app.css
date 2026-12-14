@@ -1396,6 +1396,10 @@ tr.is-warning td { background: #fff7e0; }
 .admin-table td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .admin-table td.actions { text-align: right; white-space: nowrap; }
 .admin-table td.actions .btn + .btn { margin-left: .4rem; }
+.chip-pending { background: #fff7e6; color: #8a5300; border-color: #f5d48f; }
+.text-danger { color: var(--danger); }
+.dns-help .table { font-size: .85rem; }
+.dns-help .table td.mono { word-break: break-all; }
 .admin-table tr.is-muted td { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 .admin-table tr.is-warn td { background: #fff7ed; }
 .admin-table tbody tr.clickable:hover td { background: var(--surface-2); }

@@ -42,6 +42,10 @@ builder.Services.AddHostedService<OpenSlot.Api.Notifications.NotificationWorker>
 // ENT-02: webhook giden kutusu ve gönderim görevi.
 builder.Services.Configure<OpenSlot.Api.Signup.SignupOptions>(builder.Configuration.GetSection("Signup"));
 builder.Services.AddSingleton<OpenSlot.Api.Signup.SignupMailer>();
+// İşletme siteleri: müşterinin kendi alan adı, DNS doğrulaması (Sites bölümü).
+builder.Services.Configure<OpenSlot.Api.Sites.SiteOptions>(builder.Configuration.GetSection("Sites"));
+builder.Services.AddSingleton<OpenSlot.Api.Sites.IDomainResolver, OpenSlot.Api.Sites.DnsDomainResolver>();
+builder.Services.AddSingleton<OpenSlot.Api.Sites.DomainVerifier>();
 builder.Services.Configure<OpenSlot.Api.Integrations.WebhookOptions>(builder.Configuration.GetSection("Webhooks"));
 builder.Services.AddScoped<OpenSlot.Api.Integrations.WebhookOutbox>();
 builder.Services.AddSingleton<OpenSlot.Api.Integrations.WebhookSender>();
@@ -262,6 +266,7 @@ app.MapPasswordReset();
 app.MapCarePublic();
 app.MapWaitlistHolds();
 app.MapAdmin();
+app.MapSites();
 app.MapOpenSlot();
 app.MapImages();
 if (app.Configuration.GetValue<bool>("Demo:EnableNaiveEndpoint")) app.MapDemoWebhookInbox();

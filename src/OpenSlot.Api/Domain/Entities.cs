@@ -649,3 +649,30 @@ public class StoredImage
     public byte[] Data { get; set; } = [];
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
+
+/// <summary>Alan adının durumu. Yalnızca etkin alan adlarına sertifika verilir ve site açılır.</summary>
+public enum DomainStatus
+{
+    /// <summary>Eklendi; DNS kaydı henüz sunucuyu göstermiyor ya da doğrulanmadı.</summary>
+    Pending = 0,
+    /// <summary>DNS doğrulandı; site bu alan adında yayında.</summary>
+    Active = 1
+}
+
+/// <summary>
+/// İşletme sitesinin yayınlandığı, müşteriye ait alan adı (ör. berberali.com, www.berberali.com).
+/// Müşteri DNS'te alan adını sunucuya yönlendirir; doğrulama başarılı olunca alan adı etkinleşir.
+/// </summary>
+public class TenantDomain
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    /// <summary>Küçük harf, ASCII (IDN punycode), sonda nokta yok.</summary>
+    public string Host { get; set; } = "";
+    public DomainStatus Status { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? VerifiedAt { get; set; }
+    public DateTime? LastCheckedAt { get; set; }
+    /// <summary>Son doğrulama başarısızsa nedeni (yöneticiye gösterilir).</summary>
+    public string? LastError { get; set; }
+}

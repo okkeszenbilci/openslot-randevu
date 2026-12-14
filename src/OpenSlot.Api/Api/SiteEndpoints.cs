@@ -1,0 +1,190 @@
+using System.Net;
+using System.Net.Sockets;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using OpenSlot.Api.Auth;
+using OpenSlot.Api.Data;
+using OpenSlot.Api.Domain;
+using OpenSlot.Api.Sites;
+
+namespace OpenSlot.Api.Api;
+
+public record AddDomainDto(string? Host);
+
+/// <summary>
+/// İşletme sitelerinin alan adları.
+/// <list type="bullet">
+/// <item>Platform yöneticisi işletmeye alan adı ekler, DNS'i doğrular, siler (<c>/api/admin/...</c>, denetim kaydına düşer).</item>
+/// <item>Site şablonu gelen alan adından işletmeyi bulur (<c>GET /api/sites/resolve?host=</c>, herkese açık).</item>
+/// <item>Ters vekil (Caddy) sertifika almadan önce alan adının bize ait olup olmadığını sorar
+/// (<c>GET /internal/domains/check?domain=</c>, yalnızca iç ağdan). Böylece başkası kendi alan adını sunucumuza
+/// yönlendirip sertifika aldıramaz.</item>
+/// </list>
+/// </summary>
+public static class SiteEndpoints
+{
+    public static void MapSites(this IEndpointRouteBuilder app)
+    {
+        var admin = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization();
+
+        admin.MapGet("/tenants/{id:int}/domains", async (int id, OpenSlotDbContext db, IOptionsMonitor<SiteOptions> options) =>
+        {
+            var t = await db.Tenants.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Id, x.Slug }).FirstOrDefaultAsync();
+            if (t is null) return Results.NotFound(new { error = "İşletme bulunamadı." });
+            var domains = await db.TenantDomains.AsNoTracking().Where(d => d.TenantId == id).OrderBy(d => d.Host).ToListAsync();
+            var o = options.CurrentValue;
+            var baseDomain = o.NormalizedBaseDomain;
+            return Results.Ok(new
+            {
+                domains = domains.Select(Row),
+                setup = new
+                {
+                    addresses = o.Addresses.Select(a => a.ToString()),
+                    cnameTarget = o.CnameTarget,
+                    subdomain = baseDomain is null ? null : $"{t.Slug}.{baseDomain}",
+                    maxDomains = o.MaxDomainsPerTenant
+                }
+            });
+        }).RequireRole(UserRole.PlatformAdmin);
+
+        admin.MapPost("/tenants/{id:int}/domains", async (int id, AddDomainDto dto, HttpContext http, OpenSlotDbContext db,
+            DomainVerifier verifier, IOptionsMonitor<SiteOptions> options, TimeProvider clock, CancellationToken ct) =>
+        {
+            if (!await db.Tenants.AnyAsync(x => x.Id == id, ct)) return Results.NotFound(new { error = "İşletme bulunamadı." });
+            if (!DomainNames.TryNormalize(dto.Host, out var host, out var error))
+                return Results.BadRequest(new { error, code = "invalid" });
+            var o = options.CurrentValue;
+            if (DomainNames.IsUnder(host, o.NormalizedBaseDomain))
+                return Results.BadRequest(new { error = $"{o.NormalizedBaseDomain} altındaki adresler her işletmeye kendiliğinden verilir; eklenmesi gerekmez.", code = "reserved" });
+
+            var owner = await db.TenantDomains.AsNoTracking().Where(d => d.Host == host).Select(d => (int?)d.TenantId).FirstOrDefaultAsync(ct);
+            if (owner == id) return Results.Conflict(new { error = "Bu alan adı bu işletmede zaten kayıtlı.", code = "duplicate" });
+            if (owner is not null) return Results.Conflict(new { error = "Bu alan adı başka bir işletmeye kayıtlı.", code = "taken" });
+            if (await db.TenantDomains.CountAsync(d => d.TenantId == id, ct) >= o.MaxDomainsPerTenant)
+                return Results.BadRequest(new { error = $"Bir işletmeye en fazla {o.MaxDomainsPerTenant} alan adı eklenebilir.", code = "limit" });
+
+            var domain = new TenantDomain { TenantId = id, Host = host, CreatedAt = clock.GetUtcNow().UtcDateTime };
+            // Müşteri DNS'i önceden ayarlamış olabilir: hemen bir kez denenir; olmazsa "bekliyor" olarak kalır.
+            await ApplyCheckAsync(domain, verifier, clock, ct);
+            db.TenantDomains.Add(domain);
+            http.Items["TenantId"] = id;
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateException)
+            {
+                return Results.Conflict(new { error = "Bu alan adı bu arada başka bir kayda eklendi.", code = "taken" });
+            }
+            return Results.Created($"/api/admin/domains/{domain.Id}", Row(domain));
+        }).RequireRole(UserRole.PlatformAdmin);
+
+        admin.MapPost("/domains/{id:int}/verify", async (int id, HttpContext http, OpenSlotDbContext db, DomainVerifier verifier,
+            TimeProvider clock, CancellationToken ct) =>
+        {
+            var domain = await db.TenantDomains.FirstOrDefaultAsync(d => d.Id == id, ct);
+            if (domain is null) return Results.NotFound(new { error = "Alan adı bulunamadı." });
+            await ApplyCheckAsync(domain, verifier, clock, ct);
+            http.Items["TenantId"] = domain.TenantId;
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(Row(domain));
+        }).RequireRole(UserRole.PlatformAdmin);
+
+        admin.MapDelete("/domains/{id:int}", async (int id, HttpContext http, OpenSlotDbContext db, CancellationToken ct) =>
+        {
+            var domain = await db.TenantDomains.FirstOrDefaultAsync(d => d.Id == id, ct);
+            if (domain is null) return Results.NotFound(new { error = "Alan adı bulunamadı." });
+            db.TenantDomains.Remove(domain);
+            http.Items["TenantId"] = domain.TenantId;
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        }).RequireRole(UserRole.PlatformAdmin);
+
+        app.MapGet("/api/sites/resolve", async (string? host, OpenSlotDbContext db, IOptionsMonitor<SiteOptions> options, CancellationToken ct) =>
+        {
+            var site = await ResolveAsync(host, db, options.CurrentValue, ct);
+            if (site is null) return Results.NotFound(new { error = "Bu alan adına bağlı bir işletme yok." });
+            return Results.Ok(site);
+        }).WithTags("Siteler").RequireRateLimiting(RateLimits.PublicRead);
+
+        app.MapGet("/internal/domains/check", async (string? domain, HttpContext http, OpenSlotDbContext db,
+            IOptionsMonitor<SiteOptions> options, CancellationToken ct) =>
+        {
+            if (!IsInternal(http.Connection.RemoteIpAddress)) return Results.NotFound();
+            return await ResolveAsync(domain, db, options.CurrentValue, ct) is null ? Results.NotFound() : Results.Ok();
+        }).ExcludeFromDescription();
+    }
+
+    /// <summary>Herkese açık site bilgisi. Site şablonu kanonik adres farklıysa ziyaretçiyi oraya yönlendirir.</summary>
+    public sealed record SiteInfo(string Slug, string Name, bool Suspended, string Host, string Kind, string CanonicalHost);
+
+    public static async Task<SiteInfo?> ResolveAsync(string? input, OpenSlotDbContext db, SiteOptions o, CancellationToken ct)
+    {
+        if (!DomainNames.TryNormalize(input, out var host, out _)) return null;
+        var baseDomain = o.NormalizedBaseDomain;
+
+        int tenantId;
+        string kind;
+        if (DomainNames.IsUnder(host, baseDomain))
+        {
+            // Yalnızca tek seviyeli alt alan adı: {slug}.base. Kök alan adı OpenSlot'un kendisidir.
+            var label = host == baseDomain ? "" : host[..^(baseDomain!.Length + 1)];
+            if (label.Length == 0 || label.Contains('.')) return null;
+            var id = await db.Tenants.AsNoTracking().Where(t => t.Slug == label).Select(t => (int?)t.Id).FirstOrDefaultAsync(ct);
+            if (id is null) return null;
+            tenantId = id.Value;
+            kind = "subdomain";
+        }
+        else
+        {
+            var id = await db.TenantDomains.AsNoTracking().Where(d => d.Host == host && d.Status == DomainStatus.Active)
+                .Select(d => (int?)d.TenantId).FirstOrDefaultAsync(ct);
+            if (id is null) return null;
+            tenantId = id.Value;
+            kind = "custom";
+        }
+
+        var tenant = await db.Tenants.AsNoTracking().Where(t => t.Id == tenantId)
+            .Select(t => new { t.Slug, t.Name, Suspended = t.SuspendedAt != null }).FirstAsync(ct);
+        var active = await db.TenantDomains.AsNoTracking().Where(d => d.TenantId == tenantId && d.Status == DomainStatus.Active)
+            .OrderBy(d => d.CreatedAt).ThenBy(d => d.Id).Select(d => d.Host).ToListAsync(ct);
+        // Kendi alan adı varsa o esas alınır; www'siz olan tercih edilir.
+        var canonical = active.FirstOrDefault(h => !h.StartsWith("www.", StringComparison.Ordinal)) ?? active.FirstOrDefault()
+            ?? (baseDomain is null ? host : $"{tenant.Slug}.{baseDomain}");
+        return new SiteInfo(tenant.Slug, tenant.Name, tenant.Suspended, host, kind, canonical);
+    }
+
+    private static async Task ApplyCheckAsync(TenantDomain domain, DomainVerifier verifier, TimeProvider clock, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var check = await verifier.CheckAsync(domain.Host, ct);
+        domain.LastCheckedAt = now;
+        domain.LastError = check.Error;
+        // Etkin bir alan adı, tek bir başarısız denetimde kapatılmaz (geçici DNS sorunu siteyi düşürmesin);
+        // yönetici hatayı görür, gerekirse alan adını siler.
+        if (check.Ok && domain.Status != DomainStatus.Active)
+        {
+            domain.Status = DomainStatus.Active;
+            domain.VerifiedAt = now;
+        }
+    }
+
+    private static object Row(TenantDomain d) => new
+    {
+        d.Id, d.Host, display = DomainNames.Display(d.Host),
+        status = d.Status == DomainStatus.Active ? "active" : "pending",
+        d.CreatedAt, d.VerifiedAt, d.LastCheckedAt, d.LastError
+    };
+
+    /// <summary>Yalnızca yerel makine ve özel ağlar (Docker iç ağı, Caddy). İnternetten gelen istek ters vekilden
+    /// geçtiğinde gerçek istemci IP'si görülür (ForwardedHeaders), dolayısıyla reddedilir.</summary>
+    public static bool IsInternal(IPAddress? ip)
+    {
+        if (ip is null) return false;
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        if (IPAddress.IsLoopback(ip)) return true;
+        if (ip.AddressFamily == AddressFamily.InterNetwork)
+        {
+            var b = ip.GetAddressBytes();
+            return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
+        }
+        return ip.AddressFamily == AddressFamily.InterNetworkV6 && (ip.GetAddressBytes()[0] & 0xFE) == 0xFC;
+    }
+}

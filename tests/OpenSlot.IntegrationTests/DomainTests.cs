@@ -1,0 +1,166 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace OpenSlot.IntegrationTests;
+
+/// <summary>
+/// İşletme sitelerinin alan adları: yönetici ekler ve doğrular, site şablonu alan adından işletmeyi bulur,
+/// ters vekil yalnızca onaylı alan adlarına sertifika alır. DNS, fixture'daki sabit kayıtlarla taklit edilir.
+/// </summary>
+[Collection(ApiCollection.Name)]
+public class DomainTests(ApiFixture fx)
+{
+    private static async Task<JsonElement> Body(HttpResponseMessage res) => await res.Content.ReadFromJsonAsync<JsonElement>();
+
+    private async Task<int> TenantIdAsync(HttpClient admin, string slug) =>
+        (await Body(await admin.GetAsync("/api/admin/tenants"))).EnumerateArray()
+            .First(x => x.GetProperty("slug").GetString() == slug).GetProperty("id").GetInt32();
+
+    private static Task<HttpResponseMessage> AddAsync(HttpClient c, int tenantId, string host) =>
+        c.PostAsJsonAsync($"/api/admin/tenants/{tenantId}/domains", new { host });
+
+    [Fact]
+    public async Task Dogru_sunucuyu_gosteren_alan_adi_dogrulanir_ve_site_bulunur()
+    {
+        var t = await fx.CreateTenantAsync("berber", "alan");
+        var admin = await fx.AdminAsync();
+        var anon = fx.Anonymous();
+        var id = await TenantIdAsync(admin, t.Slug);
+
+        // Yalnızca platform yöneticisi.
+        Assert.Equal(HttpStatusCode.Forbidden, (await AddAsync(t.Owner, id, "dogru-sunucu.test")).StatusCode);
+
+        var www = await AddAsync(admin, id, "https://WWW.Dogru-Sunucu.test/");
+        Assert.Equal(HttpStatusCode.Created, www.StatusCode);
+        var row = await Body(www);
+        Assert.Equal("www.dogru-sunucu.test", row.GetProperty("host").GetString());
+        Assert.Equal("active", row.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("lastError").ValueKind);
+        Assert.Equal(HttpStatusCode.Created, (await AddAsync(admin, id, "dogru-sunucu.test")).StatusCode);
+
+        // Aynı alan adı ikinci kez ya da başka işletmeye eklenemez.
+        var dup = await AddAsync(admin, id, "dogru-sunucu.test");
+        Assert.Equal(HttpStatusCode.Conflict, dup.StatusCode);
+        Assert.Equal("duplicate", (await Body(dup)).GetProperty("code").GetString());
+        var other = await fx.CreateTenantAsync("berber", "alan");
+        var taken = await AddAsync(admin, await TenantIdAsync(admin, other.Slug), "www.dogru-sunucu.test");
+        Assert.Equal(HttpStatusCode.Conflict, taken.StatusCode);
+        Assert.Equal("taken", (await Body(taken)).GetProperty("code").GetString());
+
+        // Site şablonu alan adından işletmeyi bulur; kanonik adres www'siz kendi alan adıdır.
+        var site = await Body(await anon.GetAsync("/api/sites/resolve?host=www.dogru-sunucu.test:443"));
+        Assert.Equal(t.Slug, site.GetProperty("slug").GetString());
+        Assert.Equal("custom", site.GetProperty("kind").GetString());
+        Assert.Equal("dogru-sunucu.test", site.GetProperty("canonicalHost").GetString());
+        Assert.False(site.GetProperty("suspended").GetBoolean());
+
+        var sub = await Body(await anon.GetAsync($"/api/sites/resolve?host={t.Slug}.siteler.test"));
+        Assert.Equal("subdomain", sub.GetProperty("kind").GetString());
+        Assert.Equal("dogru-sunucu.test", sub.GetProperty("canonicalHost").GetString());
+
+        // Alt alan adı yalnızca tek seviyeli; kök alan adı ve bilinmeyen adresler bir işletmeye ait değil.
+        foreach (var h in new[] { "siteler.test", $"x.{t.Slug}.siteler.test", "yok-boyle-isletme.siteler.test", "kayitsiz.test" })
+            Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync($"/api/sites/resolve?host={h}")).StatusCode);
+
+        // Ters vekilin sertifika öncesi sorusu (testte istek 127.0.0.1'den gelir: iç ağ).
+        Assert.Equal(HttpStatusCode.OK, (await anon.GetAsync("/internal/domains/check?domain=www.dogru-sunucu.test")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await anon.GetAsync($"/internal/domains/check?domain={t.Slug}.siteler.test")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync("/internal/domains/check?domain=kayitsiz.test")).StatusCode);
+
+        // Liste ve DNS talimatı.
+        var list = await Body(await admin.GetAsync($"/api/admin/tenants/{id}/domains"));
+        Assert.Equal(2, list.GetProperty("domains").GetArrayLength());
+        Assert.Equal("198.51.100.7", list.GetProperty("setup").GetProperty("addresses")[0].GetString());
+        Assert.Equal($"{t.Slug}.siteler.test", list.GetProperty("setup").GetProperty("subdomain").GetString());
+
+        var audit = await Body(await admin.GetAsync($"/api/admin/audit?tenantId={id}"));
+        Assert.Contains(audit.GetProperty("items").EnumerateArray(),
+            a => a.GetProperty("label").GetString() == "Platform yöneticisi alan adı ekledi");
+    }
+
+    [Fact]
+    public async Task Baska_sunucuyu_gosteren_alan_adi_beklemede_kalir_ve_site_acilmaz()
+    {
+        var t = await fx.CreateTenantAsync("berber", "alan");
+        var admin = await fx.AdminAsync();
+        var anon = fx.Anonymous();
+        var id = await TenantIdAsync(admin, t.Slug);
+
+        var res = await AddAsync(admin, id, "baska-sunucu.test");
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        var row = await Body(res);
+        Assert.Equal("pending", row.GetProperty("status").GetString());
+        Assert.Contains("203.0.113.10", row.GetProperty("lastError").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync("/api/sites/resolve?host=baska-sunucu.test")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync("/internal/domains/check?domain=baska-sunucu.test")).StatusCode);
+
+        // Kayıtlardan biri hâlâ eski sunucuyu gösteriyorsa da doğrulanmaz.
+        var mixed = await Body(await AddAsync(admin, id, "karisik-sunucu.test"));
+        Assert.Equal("pending", mixed.GetProperty("status").GetString());
+        Assert.Contains("silinmeli", mixed.GetProperty("lastError").GetString());
+        var again = await Body(await admin.PostAsync($"/api/admin/domains/{mixed.GetProperty("id").GetInt32()}/verify", null));
+        Assert.Equal("pending", again.GetProperty("status").GetString());
+
+        // Geçersiz ve ayrılmış adresler.
+        var invalid = await AddAsync(admin, id, "berberali");
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Equal("invalid", (await Body(invalid)).GetProperty("code").GetString());
+        var reserved = await AddAsync(admin, id, $"{t.Slug}.siteler.test");
+        Assert.Equal(HttpStatusCode.BadRequest, reserved.StatusCode);
+        Assert.Equal("reserved", (await Body(reserved)).GetProperty("code").GetString());
+
+        // Silinen alan adı listeden düşer.
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/domains/{row.GetProperty("id").GetInt32()}")).StatusCode);
+        var list = await Body(await admin.GetAsync($"/api/admin/tenants/{id}/domains"));
+        Assert.Equal(["karisik-sunucu.test"], list.GetProperty("domains").EnumerateArray().Select(d => d.GetProperty("host").GetString()));
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.DeleteAsync($"/api/admin/domains/{row.GetProperty("id").GetInt32()}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task DNS_duzeltilince_denetle_alan_adini_yayina_alir()
+    {
+        var t = await fx.CreateTenantAsync("berber", "alan");
+        var admin = await fx.AdminAsync();
+        var id = await TenantIdAsync(admin, t.Slug);
+
+        var row = await Body(await AddAsync(admin, id, "sonradan-duzelen.test"));
+        Assert.Equal("pending", row.GetProperty("status").GetString());
+
+        Assert.Equal(HttpStatusCode.NotFound, (await fx.Anonymous().GetAsync("/internal/domains/check?domain=sonradan-duzelen.test")).StatusCode);
+
+        // Müşterinin DNS'i düzeltmesi taklit edilir: kayıt, sabit DNS'te sunucuyu gösteren bir ada taşınır.
+        await fx.ExecuteSqlAsync("UPDATE TenantDomains SET Host = 'duzelmis.test' WHERE Id = @id", ("@id", row.GetProperty("id").GetInt32()));
+        var res = await admin.PostAsync($"/api/admin/domains/{row.GetProperty("id").GetInt32()}/verify", null);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var ok = await Body(res);
+        Assert.Equal("active", ok.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, ok.GetProperty("lastError").ValueKind);
+        Assert.NotEqual(JsonValueKind.Null, ok.GetProperty("verifiedAt").ValueKind);
+        Assert.Equal(HttpStatusCode.OK, (await fx.Anonymous().GetAsync("/internal/domains/check?domain=duzelmis.test")).StatusCode);
+
+        var audit = await Body(await admin.GetAsync($"/api/admin/audit?tenantId={id}"));
+        Assert.Contains(audit.GetProperty("items").EnumerateArray(),
+            a => a.GetProperty("label").GetString() == "Platform yöneticisi alan adının DNS kaydını denetledi");
+    }
+
+    [Fact]
+    public async Task Askidaki_isletme_bildirilir_silinen_isletmenin_alan_adi_serbest_kalir()
+    {
+        var t = await fx.CreateTenantAsync("berber", "alan");
+        var admin = await fx.AdminAsync();
+        var anon = fx.Anonymous();
+        var id = await TenantIdAsync(admin, t.Slug);
+        Assert.Equal("active", (await Body(await AddAsync(admin, id, "silinen-isletme.test"))).GetProperty("status").GetString());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/api/tenants/{id}/suspend", new { reason = "test" })).StatusCode);
+        var site = await Body(await anon.GetAsync("/api/sites/resolve?host=silinen-isletme.test"));
+        Assert.True(site.GetProperty("suspended").GetBoolean());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/tenants/{id}?confirm={t.Slug}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync("/api/sites/resolve?host=silinen-isletme.test")).StatusCode);
+
+        var next = await fx.CreateTenantAsync("berber", "alan");
+        Assert.Equal(HttpStatusCode.Created, (await AddAsync(admin, await TenantIdAsync(admin, next.Slug), "silinen-isletme.test")).StatusCode);
+    }
+}
