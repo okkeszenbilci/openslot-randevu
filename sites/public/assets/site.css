@@ -520,3 +520,50 @@ img { max-width: 100%; display: block; }
   .hero-pro .hero-media::after { display: none; }
 }
 .hero-pro .hero-address { display: none; }
+
+/* Hizmet kartları: öne çıkan ilk kart; boyu hizmet sayısına göre (3 sütunda son satır boş kalmasın) */
+.card-badge { align-self: flex-start; margin: -.4rem 0 1rem; padding: .3rem .7rem; border-radius: 999px; font-size: .78rem; font-weight: 650;
+  background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--accent); }
+@media (min-width: 981px) {
+  .cards-feat { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row dense; }
+  .feat-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .feat-tall .card-feature { grid-row: span 2; }
+  .feat-big .card-feature { grid-row: span 2; grid-column: span 2; }
+  .feat-wide .card-feature { grid-column: 1 / -1; }
+  .feat-big .card-feature h3 { font-size: clamp(1.6rem, 2.4vw, 2.1rem); }
+}
+.card-feature { overflow: hidden; background: var(--brand); border-color: transparent; color: var(--on-brand); min-height: 260px; }
+.card-feature::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background: radial-gradient(circle at 1.5px 1.5px, color-mix(in srgb, var(--on-brand) 30%, transparent) 1.5px, transparent 0) 0 0 / 18px 18px;
+  -webkit-mask: linear-gradient(135deg, transparent 35%, #000); mask: linear-gradient(135deg, transparent 35%, #000); }
+.card-feature > * { position: relative; }
+.card-feature h3 { font-size: 1.5rem; }
+.card-feature p, .card-feature .card-foot { color: color-mix(in srgb, var(--on-brand) 80%, transparent); }
+.card-feature .card-foot { border-top-color: color-mix(in srgb, var(--on-brand) 22%, transparent); }
+.card-feature .card-foot strong, .card-feature .card-go { color: var(--on-brand); }
+.card-feature .card-icon, .card-feature .card-badge { background: color-mix(in srgb, var(--on-brand) 16%, transparent); color: var(--on-brand); }
+.card-feature.has-photo { background: #0b1418; color: #fff; justify-content: flex-end; min-height: 340px; }
+.card-feature.has-photo::before { opacity: 1; mask: none; -webkit-mask: none; z-index: 1;
+  background: linear-gradient(180deg, rgb(0 0 0 / .05) 20%, rgb(0 0 0 / .78)); }
+.card-feature.has-photo > :not(.card-photo) { z-index: 2; }
+.card-photo { position: absolute !important; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .6s ease; }
+.card-feature.has-photo:hover .card-photo { transform: scale(1.04); }
+.card-feature.has-photo .card-icon { display: none; }
+.card-feature.has-photo .card-badge { position: absolute; top: 1.2rem; left: 1.2rem; margin: 0; background: rgb(255 255 255 / .9); color: #111; }
+.card-feature.has-photo p, .card-feature.has-photo .card-foot { color: rgb(255 255 255 / .82); }
+.card-feature.has-photo .card-foot { border-top-color: rgb(255 255 255 / .25); }
+.card-feature.has-photo .card-foot strong, .card-feature.has-photo .card-go { color: #fff; }
+.card-feature:hover { border-color: transparent; }
+/* İki sütunda (tablet) son kart tek kalırsa tam genişlik */
+@media (min-width: 561px) and (max-width: 980px) {
+  .cards-feat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cards-feat .card-feature { grid-column: 1 / -1; }
+  .cards-feat .card-service:last-child:nth-child(even) { grid-column: 1 / -1; }
+}
+.card-feature > .card-mark { position: absolute; right: -2.5rem; bottom: -2.5rem; width: min(70%, 260px); aspect-ratio: 1; opacity: .13; pointer-events: none; }
+.card-mark .icon { width: 100%; height: 100%; stroke-width: 1.1; }
+.card-feature p { font-size: 1.02rem; max-width: 36ch; }
+.card-feature.has-photo { border: 0; }
+.card-feature.has-photo h3 { margin-top: auto; padding-top: 4rem; }
+.card-feature.has-photo .card-foot { margin-top: 0; }
+.card-feature.has-photo::before { background: linear-gradient(180deg, rgb(0 0 0 / 0) 30%, rgb(0 0 0 / .55) 55%, rgb(0 0 0 / .85)); }

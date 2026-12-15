@@ -33,6 +33,8 @@ $mapUrl = !empty($b['address']) ? 'https://www.google.com/maps/search/?api=1&que
 $own = static fn(int $i) => isset($gallery[$i]) ? '/medya/' . $gallery[$i]['file'] : null;
 $heroImg = $own(0) ?? $photos['cover'];
 $aboutImg = $own(1) ?? $photos['inside'] ?? $photos['cover'];
+// Öne çıkan hizmet kartının fotoğrafı: işletmenin 3. galeri fotoğrafı, ya da "Hakkımızda"da kullanılmıyorsa sektörün iç mekân fotoğrafı.
+$featImg = $own(2) ?? (($photos['inside'] ?? null) !== null && $aboutImg !== $photos['inside'] ? $photos['inside'] : null);
 $icon = $sector['key'];
 $cta = $sector['cta'];
 $hero = $sector['hero'];
@@ -194,10 +196,22 @@ if (!empty($b['address'])) {
 <?php endforeach ?>
     </ol>
 <?php else: ?>
-    <ul class="cards">
-<?php foreach ($services as $s): ?>
-      <li class="card-service">
-        <span class="card-icon"><?= Icons::svg($icon) ?></span>
+<?php
+    // İlk hizmet öne çıkar; boyu hizmet sayısına göre seçilir ki 3 sütunda son satırda tek kart kalmasın.
+    $feat = count($services) === 2 ? 'two' : ['big', 'wide', 'tall'][count($services) % 3];
+?>
+    <ul class="cards cards-feat feat-<?= $feat ?>">
+<?php foreach ($services as $i => $s): ?>
+      <li class="card-service<?= $i === 0 ? ' card-feature' . ($featImg !== null ? ' has-photo' : '') : '' ?>">
+<?php if ($i === 0 && $featImg !== null): ?>
+        <img class="card-photo" src="<?= View::e($featImg) ?>" alt="" loading="lazy">
+<?php elseif ($i === 0): ?>
+        <span class="card-mark" aria-hidden="true"><?= Icons::svg(View::serviceIcon($s['name'], $icon)) ?></span>
+<?php endif ?>
+        <span class="card-icon"><?= Icons::svg(View::serviceIcon($s['name'], $icon)) ?></span>
+<?php if ($i === 0): ?>
+        <span class="card-badge"><?= !empty($s['team']) && $members !== [] ? count($members) . ' ' . View::e(mb_strtolower($typeName !== '' ? $typeName : 'uzman')) . ' · ' : '' ?>Online randevu</span>
+<?php endif ?>
         <h3><a class="card-link" href="<?= View::e($svcUrl($s)) ?>"><?= View::e($s['name']) ?></a></h3>
 <?php if (!empty($s['description'])): ?>
         <p><?= View::e($s['description']) ?></p>

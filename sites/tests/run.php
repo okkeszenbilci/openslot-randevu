@@ -184,6 +184,20 @@ check(Request::origin(['HTTPS' => 'on', 'HTTP_HOST' => 'kotu.example:8443'], 'be
 // Stil dosyaları sürümlü adresle verilir (eski önbellek yeni sayfayla karışmaz).
 check((bool) preg_match('{^/assets/site\.css\?v=[0-9a-z]+$}', View::asset('/assets/site.css')) && View::asset('/assets/yok.css') === '/assets/yok.css', 'stil dosyası sürümlü adresle');
 
+// Hizmet kartları: ilk kart öne çıkar; boyu hizmet sayısına göre seçilir (3 sütunda son satırda tek kart kalmaz).
+$feat = static function (int $n, array $gallery = []): string {
+    $p = Samples::profile('klinik');
+    $p['services'] = array_slice(array_merge($p['services'], $p['services'], $p['services']), 0, $n);
+    foreach ($p['services'] as $k => &$sv) { $sv['id'] = 100 + $k; $sv['name'] .= " $k"; } unset($sv);
+    return View::render('home', ['profile' => $p, 'content' => Samples::content('klinik'), 'gallery' => $gallery, 'sector' => Sectors::for('klinik'),
+        'photos' => Sectors::photos('klinik', ''), 'preview' => false]);
+};
+check(str_contains($feat(5), 'feat-tall') && str_contains($feat(6), 'feat-big') && str_contains($feat(4), 'feat-wide') && str_contains($feat(2), 'feat-two'), 'öne çıkan kartın boyu hizmet sayısına göre');
+$g3 = array_map(static fn($c) => ['file' => str_repeat($c, 24) . '.jpg', 'caption' => ''], ['a', 'b', 'c']);
+check(!str_contains($feat(5), 'card-photo') && str_contains($feat(5), 'card-mark'), 'işletme fotoğrafı yoksa öne çıkan kart düz renk (Hakkımızda fotoğrafı tekrar edilmez)');
+check(str_contains($feat(5, $g3), 'class="card-photo" src="/medya/' . str_repeat('c', 24) . '.jpg"'), 'galerinin 3. fotoğrafı öne çıkan kartta');
+check(View::serviceIcon('Göz muayenesi', 'klinik') === 'eye' && View::serviceIcon('Kardiyoloji', 'klinik') === 'heart' && View::serviceIcon('Masaj', 'spa') === 'spa', 'hizmet adına göre simge');
+
 // Hizmet ve ekip sayfaları.
 check(View::slugify('Göz Muayenesi') === 'goz-muayenesi' && View::slugify('Saç & Sakal') === 'sac-ve-sakal' && View::slugify('??') === 'sayfa', 'Türkçe ad adrese çevrilir');
 check(View::slugs([['id' => 3, 'name' => 'Kesim'], ['id' => 9, 'name' => 'kesim']]) === [3 => 'kesim', 9 => 'kesim-9'], 'aynı adlı kayıtlar ayrı adres alır');

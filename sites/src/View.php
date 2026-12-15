@@ -172,6 +172,29 @@ final class View
 
     /** "En yakın boş saat" için hizmet: en kısa süreli olan (boş saati en sık olan, çoğu zaman en çok alınanı). */
     /** Sayfa adresi için ad: "Göz muayenesi" → "goz-muayenesi" (Türkçe harfler sadeleşir). */
+    /** Hizmetin adından simge: bilinen sözcük yoksa sektörün simgesi. */
+    public static function serviceIcon(string $name, string $fallback): string
+    {
+        $n = mb_strtolower($name);
+        foreach ([
+            'eye' => ['göz', 'görme'],
+            'heart' => ['kardiyo', 'kalp', 'tansiyon', 'ekg'],
+            'pulse' => ['check-up', 'checkup', 'tahlil', 'kontrol', 'takip'],
+            'dis' => ['diş', 'implant', 'dolgu', 'kanal', 'ortodonti', 'protez'],
+            'sparkle' => ['beyazlatma', 'estetik', 'temizlik', 'bakım'],
+            'veteriner' => ['aşı', 'kedi', 'köpek', 'kısırlaştırma'],
+            'diyetisyen' => ['diyet', 'beslenme', 'kilo'],
+            'users' => ['aile', 'çift', 'grup', 'çocuk'],
+        ] as $icon => $words) {
+            foreach ($words as $w) {
+                if (str_contains($n, $w)) {
+                    return $icon;
+                }
+            }
+        }
+        return $fallback;
+    }
+
     public static function slugify(string $text): string
     {
         $map = ['ç' => 'c', 'Ç' => 'c', 'ğ' => 'g', 'Ğ' => 'g', 'ı' => 'i', 'I' => 'i', 'İ' => 'i', 'ö' => 'o', 'Ö' => 'o',
