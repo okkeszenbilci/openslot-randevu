@@ -411,7 +411,7 @@ p { margin: 0; }
 .foot { border-top: 1px solid var(--line); padding: 3.5rem 0 2rem; background: #fff; }
 .foot-inner { display: grid; grid-template-columns: 1.2fr 2fr; gap: 3rem; }
 .foot-inner > div p { color: var(--muted); margin-top: .8rem; max-width: 22rem; font-size: .92rem; }
-.foot-nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+.foot-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; }
 .foot-nav div { display: flex; flex-direction: column; gap: .5rem; }
 .foot-nav b { font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; color: var(--ink); margin-bottom: .2rem; }
 .foot-nav a { color: var(--muted); text-decoration: none; font-size: .92rem; }

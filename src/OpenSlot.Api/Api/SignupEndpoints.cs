@@ -102,6 +102,7 @@ public static class SignupEndpoints
                 Slug = slug,
                 Template = template?.Key,
                 RequestedSitePlan = SitePlanRequests.TryParse(dto.SitePlan, out var sitePlan) ? sitePlan : null,
+                TermsVersion = OpenSlot.Api.Legal.LegalPages.Version,
                 OwnerName = dto.OwnerName!.Trim(),
                 Email = email,
                 PasswordHash = passwords.Hash(new User { Email = email }, dto.Password!),
@@ -205,7 +206,8 @@ public static class SignupEndpoints
         {
             Name = req.BusinessName, Slug = req.Slug, SitePlan = SitePlan.None,
             RequestedSitePlan = req.RequestedSitePlan,
-            SitePlanRequestedAt = req.RequestedSitePlan is null ? null : DateTime.UtcNow
+            SitePlanRequestedAt = req.RequestedSitePlan is null ? null : DateTime.UtcNow,
+            TermsVersion = req.TermsVersion, TermsAcceptedAt = req.TermsVersion is null ? null : req.CreatedAt
         };
         SectorTemplates.Find(req.Template)?.ApplyTo(tenant);
         db.Tenants.Add(tenant);
@@ -246,7 +248,7 @@ public static class SignupEndpoints
         return Validation.ValidateTenantUser(dto.OwnerName, UserRole.Owner)
                ?? Validation.ValidateEmail(dto.Email)
                ?? Validation.ValidatePassword(dto.Password)
-               ?? (dto.AcceptTerms ? null : "Devam etmek için bilgilerinizin hesap oluşturmak amacıyla işlenmesini onaylayın.");
+               ?? (dto.AcceptTerms ? null : "Devam etmek için kullanım koşullarını ve gizlilik politikasını onaylayın.");
     }
 }
 

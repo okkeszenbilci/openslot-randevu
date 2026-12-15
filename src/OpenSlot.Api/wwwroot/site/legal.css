@@ -1,0 +1,26 @@
+/* Yasal metinler (/yasal/...): okunaklı tek sütun. */
+:root { --ink: #17151f; --muted: #5f5a6e; --line: #e7e4ef; --accent: #6d28d9; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 400 1.02rem/1.7 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #faf9fc; }
+a { color: var(--accent); text-underline-offset: 3px; }
+.lg-head { display: flex; flex-wrap: wrap; gap: .8rem 2rem; align-items: center; justify-content: space-between; max-width: 880px; margin: 0 auto;
+  padding: 1.4rem 1.25rem; border-bottom: 1px solid var(--line); }
+.lg-brand { font-weight: 800; font-size: 1.15rem; color: var(--ink); text-decoration: none; letter-spacing: -.02em; }
+.lg-head nav { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; font-size: .9rem; }
+.lg-head nav a { color: var(--muted); text-decoration: none; }
+.lg-head nav a[aria-current="page"] { color: var(--ink); font-weight: 650; }
+.lg { max-width: 880px; margin: 0 auto; padding: 2.5rem 1.25rem 3rem; }
+.lg h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.15; letter-spacing: -.03em; margin: 0 0 .4rem; }
+.lg h2 { font-size: 1.2rem; margin: 2.2rem 0 .6rem; letter-spacing: -.01em; }
+.lg-meta { color: var(--muted); font-size: .9rem; margin: 0 0 2rem; }
+.lg ul { padding-left: 1.2rem; }
+.lg li { margin: .35rem 0; }
+.lg-missing { background: #fff4d6; color: #8a5300; padding: 0 .3rem; border-radius: 4px; font-weight: 600; }
+.lg-seller { margin-top: 3rem; padding: 1.4rem 1.6rem; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
+.lg-seller h2 { margin-top: 0; }
+.lg-seller dl { margin: 0; display: grid; gap: .4rem; }
+.lg-seller div { display: grid; grid-template-columns: 11rem 1fr; gap: 1rem; }
+.lg-seller dt { color: var(--muted); }
+.lg-seller dd { margin: 0; }
+.lg-foot { max-width: 880px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; border-top: 1px solid var(--line); display: flex; gap: 1.5rem; font-size: .9rem; }
+@media (max-width: 600px) { .lg-seller div { grid-template-columns: 1fr; gap: 0; } }

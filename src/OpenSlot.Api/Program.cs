@@ -1,3 +1,4 @@
+using OpenSlot.Api.Legal;
 using OpenSlot.Api.Sites;
 using Microsoft.Extensions.Options;
 using System.Text.Json.Serialization;
@@ -47,6 +48,7 @@ builder.Services.AddSingleton<OpenSlot.Api.Signup.SignupMailer>();
 // İşletme siteleri: müşterinin kendi alan adı, DNS doğrulaması (Sites bölümü).
 builder.Services.Configure<OpenSlot.Api.Sites.SiteOptions>(builder.Configuration.GetSection("Sites"));
 builder.Services.Configure<OpenSlot.Api.Sites.PricingOptions>(builder.Configuration.GetSection("Pricing"));
+builder.Services.Configure<OpenSlot.Api.Legal.LegalOptions>(builder.Configuration.GetSection("Legal"));
 builder.Services.AddSingleton<OpenSlot.Api.Sites.IDomainResolver, OpenSlot.Api.Sites.DnsDomainResolver>();
 builder.Services.AddSingleton<OpenSlot.Api.Sites.DomainVerifier>();
 builder.Services.Configure<OpenSlot.Api.Integrations.WebhookOptions>(builder.Configuration.GetSection("Webhooks"));
@@ -200,7 +202,7 @@ app.Use(async (ctx, next) =>
         ctx.Response.Headers.CacheControl = "no-cache";
     }
     else if (ctx.Request.Path == "/" || ctx.Request.Path == "/index.html" || ctx.Request.Path == "/degerlendir.html" || ctx.Request.Path == "/bekleme.html"
-             || ctx.Request.Path.StartsWithSegments("/site"))
+             || ctx.Request.Path.StartsWithSegments("/site") || ctx.Request.Path.StartsWithSegments("/yasal"))
     {
         // Tanıtım sayfası (wwwroot/index.html + wwwroot/site): panelle aynı katı CSP, yalnızca kendi kaynakları.
         // Tek istisna: site tasarımlarının canlı önizlemesi (onizleme.{site alan adı}) çerçeve içinde açılabilir.
@@ -269,11 +271,13 @@ using (var scope = app.Services.CreateScope())
 app.MapOpenSlotHealthChecks();
 app.MapAuth();
 app.MapSignup();
+app.MapLegal();
 app.MapPasswordReset();
 app.MapCarePublic();
 app.MapWaitlistHolds();
 app.MapAdmin();
 app.MapSites();
+app.MapSitePayments();
 app.MapOpenSlot();
 app.MapImages();
 if (app.Configuration.GetValue<bool>("Demo:EnableNaiveEndpoint")) app.MapDemoWebhookInbox();

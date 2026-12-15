@@ -154,7 +154,7 @@ public static class SiteEndpoints
         {
             var tid = http.TenantId();
             var info = await db.Tenants.AsNoTracking().Where(t => t.Id == tid)
-                .Select(t => new { t.Slug, t.SitePlan, t.RequestedSitePlan, t.SitePlanRequestedAt }).FirstAsync(ct);
+                .Select(t => new { t.Slug, t.SitePlan, t.RequestedSitePlan, t.SitePlanRequestedAt, t.SitePaidUntil }).FirstAsync(ct);
             var slug = info.Slug;
             var domains = await db.TenantDomains.AsNoTracking().Where(d => d.TenantId == tid)
                 .OrderBy(d => d.CreatedAt).ThenBy(d => d.Id).ToListAsync(ct);
@@ -172,6 +172,8 @@ public static class SiteEndpoints
                 plan = PlanName(info.SitePlan),
                 requested = info.RequestedSitePlan is { } r ? PlanName(r) : null,
                 requestedAt = info.SitePlanRequestedAt,
+                // Paketin ödendiği son gün (yönetici ödemeyi kaydettiyse).
+                paidUntil = open ? info.SitePaidUntil : null,
                 previewUrl = o.PreviewOrigin,
                 // Site kapalıyken sahibe paketler ve iletişim gösterilir (fiyat girilmemişse null).
                 prices = new

@@ -19,9 +19,10 @@ public static class AdminEndpoints
     {
         var g = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization();
 
-        g.MapGet("/overview", async (OpenSlotDbContext db, TimeProvider clock) =>
+        g.MapGet("/overview", async (OpenSlotDbContext db, TimeProvider clock, IOptionsMonitor<OpenSlot.Api.Legal.LegalOptions> legal) =>
         {
             var now = clock.GetUtcNow().UtcDateTime;
+            var today = SitePaymentEndpoints.Today(clock);
             var d30 = now.Date.AddDays(-29);
             var tenants = await db.Tenants.AsNoTracking()
                 .Select(t => new { t.Id, t.Name, t.Slug, t.Theme, t.CreatedAt, Suspended = t.SuspendedAt != null }).ToListAsync();
@@ -61,6 +62,15 @@ public static class AdminEndpoints
                 pendingSignups = await db.SignupRequests.CountAsync(r => r.ExpiresAt > now),
                 // Web sitesi paketi isteyen, yöneticinin henüz paketini belirlemediği işletmeler.
                 pendingSiteRequests = await db.Tenants.CountAsync(t => t.RequestedSitePlan != null),
+                // Site paketi ödemesi: süresi geçmiş ya da 7 gün içinde bitecek açık siteler.
+                sitePayments = new
+                {
+                    overdue = await db.Tenants.CountAsync(t => t.SitePlan != SitePlan.None && t.SitePaidUntil != null && t.SitePaidUntil < today),
+                    expiring = await db.Tenants.CountAsync(t => t.SitePlan != SitePlan.None && t.SitePaidUntil >= today
+                        && t.SitePaidUntil <= today.AddDays(SitePaymentEndpoints.SoonDays))
+                },
+                // Yasal metinlerdeki satıcı bilgilerinden eksik olanlar (satıştan önce doldurulmalı).
+                legalMissing = legal.CurrentValue.Missing(),
                 sectors = tenants.GroupBy(t => t.Theme).Select(x => new { theme = x.Key, count = x.Count() }).OrderByDescending(x => x.count),
                 topTenants = top.Select(x => new { id = x.TenantId, name = names.GetValueOrDefault(x.TenantId), theme = themes.GetValueOrDefault(x.TenantId), count = x.Count }),
                 newestTenants = tenants.OrderByDescending(t => t.CreatedAt).Take(5).Select(t => new { t.Id, t.Name, t.Slug, t.Theme, t.CreatedAt }),
@@ -74,7 +84,8 @@ public static class AdminEndpoints
             var d30 = now.Date.AddDays(-29);
             var tenants = await db.Tenants.AsNoTracking().OrderBy(t => t.Name)
                 .Select(t => new { t.Id, t.Name, t.Slug, t.Theme, t.PrimaryColor, t.CreatedAt, t.SuspendedAt, t.SuspensionReason,
-                    t.SitePlan, t.RequestedSitePlan, t.SitePlanRequestedAt }).ToListAsync();
+                    t.SitePlan, t.RequestedSitePlan, t.SitePlanRequestedAt, t.SitePaidUntil }).ToListAsync();
+            var today = SitePaymentEndpoints.Today(clock);
             var users = await db.Users.AsNoTracking().Where(u => u.TenantId != null).GroupBy(u => u.TenantId!.Value)
                 .Select(x => new { TenantId = x.Key, Count = x.Count(), LastLogin = x.Max(u => u.LastLoginAt) }).ToDictionaryAsync(x => x.TenantId);
             var owners = await db.Users.AsNoTracking().Where(u => u.TenantId != null && u.Role == UserRole.Owner)
@@ -103,6 +114,8 @@ public static class AdminEndpoints
                     sitePlan = SiteEndpoints.PlanName(t.SitePlan),
                     siteRequest = t.RequestedSitePlan is { } r ? SiteEndpoints.PlanName(r) : null,
                     siteRequestedAt = t.SitePlanRequestedAt,
+                    sitePaidUntil = t.SitePaidUntil,
+                    sitePayment = SitePaymentEndpoints.Status(t.SitePlan, t.SitePaidUntil, today),
                     owner = o is null ? null : new { o.Name, o.Email },
                     userCount = u?.Count ?? 0,
                     lastLoginAt = u?.LastLogin,
@@ -128,7 +141,7 @@ public static class AdminEndpoints
             return Results.Ok(new
             {
                 t.Id, t.Name, t.Slug, t.Theme, t.PrimaryColor, t.TimeZone, t.Currency, t.ContactPhone, t.ContactEmail, t.Address,
-                t.CreatedAt, t.SuspendedAt, t.SuspensionReason, t.NotificationsEnabled, t.DataRetentionMonths,
+                t.CreatedAt, t.SuspendedAt, t.SuspensionReason, t.NotificationsEnabled, t.DataRetentionMonths, t.TermsVersion, t.TermsAcceptedAt,
                 stats = new
                 {
                     bookings = await db.Bookings.CountAsync(b => b.TenantId == id),

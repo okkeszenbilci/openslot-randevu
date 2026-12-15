@@ -708,6 +708,9 @@ public class ApiTests(ApiFixture fx)
         var row = adminList.EnumerateArray().First(x => x.GetProperty("slug").GetString() == slug);
         Assert.Equal("none", row.GetProperty("sitePlan").GetString());
         Assert.Equal("basic", row.GetProperty("siteRequest").GetString());
+        // Kayıtta onaylanan yasal metin sürümü işletmeyle saklanır.
+        var detail = await Body(await (await fx.AdminAsync()).GetAsync($"/api/admin/tenants/{row.GetProperty("id").GetInt32()}"));
+        Assert.Equal(OpenSlot.Api.Legal.LegalPages.Version, detail.GetProperty("termsVersion").GetString());
         var me = await Body(await owner.GetAsync("/api/auth/me"));
         Assert.Equal("Owner", me.GetProperty("user").GetProperty("role").GetString());
         var audit = await Body(await owner.GetAsync($"/api/t/{slug}/audit"));

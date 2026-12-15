@@ -375,6 +375,7 @@ async function renderSignup() {
   const wanted = new URLSearchParams(location.hash.split('?')[1] ?? '').get('paket');
   let plan = plans.find(p => p.alias === wanted || p.key === wanted) ?? plans[0];
   const planNote = h('p', { class: 'hint plan-note', 'aria-live': 'polite' });
+  const saleLink = h('a', { href: '/yasal/mesafeli-satis', target: '_blank', rel: 'noopener' }, 'Ön bilgilendirme ve mesafeli satış sözleşmesi');
   const planGrid = h('div', { class: 'plan-grid', role: 'radiogroup', 'aria-label': 'Paket' }, plans.map(p =>
     h('label', { class: 'plan-tile' },
       h('input', { type: 'radio', name: 'su-plan', value: p.key, checked: p === plan, onChange: () => selectPlan(p) }),
@@ -383,9 +384,10 @@ async function renderSignup() {
       h('span', { class: 'plan-tile-text' }, p.text))));
   function selectPlan(p) {
     plan = p;
-    planNote.textContent = p.key === 'none'
-      ? 'Web sitesini istediğiniz zaman panelinizdeki Ayarlar → Web sitem bölümünden isteyebilirsiniz.'
-      : 'Ödeme kayıtta alınmaz. Seçiminiz bize iletilir; sizinle iletişime geçeriz, ödemeden sonra siteniz açılır. Bu arada randevu sistemini hemen kullanabilirsiniz.';
+    planNote.replaceChildren(...(p.key === 'none'
+      ? ['Web sitesini istediğiniz zaman panelinizdeki Ayarlar → Web sitem bölümünden isteyebilirsiniz.']
+      : ['Ödeme kayıtta alınmaz. Seçiminiz bize iletilir; sizinle iletişime geçeriz, ödemeden sonra siteniz açılır. Bu arada randevu sistemini hemen kullanabilirsiniz. ',
+        saleLink, '.']));
   }
   selectPlan(plan);
 
@@ -447,7 +449,9 @@ async function renderSignup() {
       field('E-posta', email, 'Doğrulama bağlantısı bu adrese gönderilir.'),
       pw.el,
       h('label', { class: 'check' }, accept,
-        h('span', {}, 'Ad, e-posta ve işletme bilgilerimin hesap oluşturmak ve hizmeti sunmak amacıyla işlenmesini kabul ediyorum.'))] }
+        h('span', {}, h('a', { href: '/yasal/kullanim-kosullari', target: '_blank', rel: 'noopener' }, 'Kullanım koşullarını'), ' okudum, kabul ediyorum. ',
+          'Bilgilerimin ', h('a', { href: '/yasal/gizlilik', target: '_blank', rel: 'noopener' }, 'gizlilik politikasında'),
+          ' yazan amaçlarla işleneceği konusunda bilgilendirildim.'))] }
   ];
 
   const err = errorBox();

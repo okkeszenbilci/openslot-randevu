@@ -20,6 +20,12 @@ public class Tenant
     /// Platform yöneticisi paketi değiştirdiğinde talep kapanır.</summary>
     public SitePlan? RequestedSitePlan { get; set; }
     public DateTime? SitePlanRequestedAt { get; set; }
+    /// <summary>Site paketinin ödendiği son gün (ödeme kayıtlarından, <see cref="SitePayment"/>); null = kayıt yok.
+    /// Süre geçince site kendiliğinden kapanmaz: yönetici konsolda gecikeni görür ve karar verir.</summary>
+    public DateOnly? SitePaidUntil { get; set; }
+    /// <summary>Kayıtta kabul edilen kullanım koşulları ve gizlilik politikasının sürümü ve zamanı (Legal/LegalPages).</summary>
+    public string? TermsVersion { get; set; }
+    public DateTime? TermsAcceptedAt { get; set; }
     /// <summary>Widget tasarımı (Templates/WidgetThemes): yazı tipi, köşeler, başlık süslemesi. Renk ayrıca seçilir.</summary>
     public string Theme { get; set; } = "modern";
     public string? ContactPhone { get; set; }
@@ -612,6 +618,24 @@ public class AuditLog
 /// doğrulama bağlantısına tıklanınca oluşur. Bağlantıdaki kod yalnızca SHA-256 özetiyle saklanır; şifre hash'lidir.
 /// Süresi dolan istekler (varsayılan 24 saat) silinir ve kısa adı serbest bırakır.
 /// </summary>
+/// <summary>
+/// Web sitesi paketinin elle kaydedilen ödemesi (havale, nakit...; online ödeme yok). Her kayıt bir dönemi kapsar;
+/// işletmenin <see cref="Tenant.SitePaidUntil"/> değeri kayıtların en geç bitişidir.
+/// </summary>
+public class SitePayment
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public SitePlan Plan { get; set; }
+    public decimal Amount { get; set; }
+    public DateOnly PaidOn { get; set; }
+    public DateOnly ValidFrom { get; set; }
+    public DateOnly ValidUntil { get; set; }
+    public string? Note { get; set; }
+    public int? RecordedByUserId { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
 public class SignupRequest
 {
     public int Id { get; set; }
@@ -620,6 +644,8 @@ public class SignupRequest
     public string? Template { get; set; }
     /// <summary>Kayıtta seçilen web sitesi paketi; null = Ücretsiz (yalnızca randevu sistemi).</summary>
     public SitePlan? RequestedSitePlan { get; set; }
+    /// <summary>Başvuruda onaylanan yasal metinlerin sürümü.</summary>
+    public string? TermsVersion { get; set; }
     public string OwnerName { get; set; } = "";
     public string Email { get; set; } = "";
     public string PasswordHash { get; set; } = "";

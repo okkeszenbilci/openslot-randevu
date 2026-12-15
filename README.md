@@ -611,6 +611,16 @@ alabilir. Talepler konsolda görünür: genel bakışta sayısı, İşletmeler l
 sütunu, işletme sayfasında sahibin iletişim bilgisiyle birlikte; Kayıt istekleri listesinde de seçilen paket yazar.
 `SALES_EMAIL` verilmişse her talep oraya e-postayla da bildirilir. Yönetici ödemeyi alıp paketi açınca talep kapanır.
 
+**Ödeme takibi:** Online ödeme yoktur. Yönetici aldığı ödemeyi işletme sayfasındaki **Site ödemeleri** kartından kaydeder
+(süre 1/3/6/12 ay, tutar paket fiyatından önerilir); yeni dönem önceki dönemin bitişinden başlar. Süresi geçen site
+kendiliğinden kapanmaz: genel bakışta gecikenlerin ve bu hafta bitenlerin sayısı, İşletmeler listesinde "Ödeme" süzgeci
+ve her satırda durum görünür. İşletme sahibi ödenen dönemin bitişini "Web sitem" sekmesinde görür.
+
+**Yasal metinler:** `/yasal/kullanim-kosullari`, `/yasal/gizlilik`, `/yasal/mesafeli-satis` sunucuda çizilir; hizmet
+sağlayıcı bilgileri `.env`'deki `LEGAL_*` değerlerinden gelir (boşken konsolda uyarı çıkar). Kayıtta kullanım koşulları ve
+gizlilik politikası onaylanır; onaylanan sürüm işletmeyle saklanır (`Tenant.TermsVersion`). Metinler taslaktır, yayından
+önce bir hukukçuya okutulmalıdır.
+
 **Site yönetimi (`/yonetim`):** İşletme sahibi panelde **Ayarlar → Web sitem** sekmesinden sitesinin adreslerini görür ve
 "Siteyi düzenle" ile (sitenin adresi + `/yonetim`) OpenSlot e-posta ve şifresiyle
 girer (ayrı şifre yok; yalnızca o işletmenin sahibi ya da platform yöneticisi girebilir). Burada slogan, "Hakkımızda"

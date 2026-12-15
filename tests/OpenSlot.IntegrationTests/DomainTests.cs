@@ -25,6 +25,63 @@ public class DomainTests(ApiFixture fx)
     }
 
     [Fact]
+    public async Task Yonetici_site_odemesini_kaydeder_donem_uzar_silinince_geri_hesaplanir()
+    {
+        var t = await fx.CreateTenantAsync("berber", "odeme", openSite: false);
+        var admin = await fx.AdminAsync();
+        var id = await TenantIdAsync(admin, t.Slug);
+        var path = $"/api/admin/tenants/{id}/site-payments";
+
+        // Site kapalıyken ödeme kaydedilmez; owner bu uçlara erişemez.
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(path, new { amount = 149, months = 1 })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await t.Owner.GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/tenants/{id}/site-plan", new { plan = "Basic" })).StatusCode);
+
+        var empty = await Body(await admin.GetAsync(path));
+        Assert.Equal("unrecorded", empty.GetProperty("status").GetString());
+        Assert.Equal(149, empty.GetProperty("monthlyPrice").GetDecimal());
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(path, new { amount = 149, months = 0 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(path, new { amount = -1, months = 1 })).StatusCode);
+
+        // İlk ödeme bugünden başlar; ikincisi önceki dönemin bitişinden devam eder.
+        var first = await Body(await admin.PostAsJsonAsync(path, new { amount = 447, months = 3, note = "havale" }));
+        var from1 = DateOnly.Parse(first.GetProperty("payment").GetProperty("validFrom").GetString()!);
+        var until1 = DateOnly.Parse(first.GetProperty("paidUntil").GetString()!);
+        Assert.Equal(from1.AddMonths(3).AddDays(-1), until1);
+        Assert.Equal("paid", first.GetProperty("status").GetString());
+        var second = await Body(await admin.PostAsJsonAsync(path, new { amount = 149, months = 1 }));
+        Assert.Equal(until1.AddDays(1), DateOnly.Parse(second.GetProperty("payment").GetProperty("validFrom").GetString()!));
+
+        // Liste ve sahibin "Web sitem" sekmesi bitişi görür.
+        var row = (await Body(await admin.GetAsync("/api/admin/tenants"))).EnumerateArray().First(x => x.GetProperty("id").GetInt32() == id);
+        Assert.Equal("paid", row.GetProperty("sitePayment").GetString());
+        Assert.Equal(second.GetProperty("paidUntil").GetString(), (await Body(await t.Owner.GetAsync(t.Path("/site/addresses")))).GetProperty("paidUntil").GetString());
+
+        // Yanlış kayıt silinir; bitiş kalan kayıtlardan yeniden hesaplanır.
+        var secondId = second.GetProperty("payment").GetProperty("id").GetInt32();
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/site-payments/{secondId}")).StatusCode);
+        Assert.Equal(until1.ToString("yyyy-MM-dd"), (await Body(await admin.GetAsync(path))).GetProperty("paidUntil").GetString());
+        Assert.True((await Body(await admin.GetAsync("/api/admin/overview"))).TryGetProperty("sitePayments", out _));
+    }
+
+    [Fact]
+    public async Task Yasal_sayfalar_acilir_eksik_satici_bilgisi_isaretlenir()
+    {
+        var anon = fx.Anonymous();
+        foreach (var page in new[] { "kullanim-kosullari", "gizlilik", "mesafeli-satis" })
+        {
+            var res = await anon.GetAsync($"/yasal/{page}");
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+            var html = await res.Content.ReadAsStringAsync();
+            Assert.Contains("Hizmet sağlayıcı", html);
+            Assert.Contains("girilmedi]", html);
+            Assert.Contains("default-src 'self'", res.Headers.GetValues("Content-Security-Policy").First());
+        }
+        var overview = await Body(await (await fx.AdminAsync()).GetAsync("/api/admin/overview"));
+        Assert.Contains("unvan", overview.GetProperty("legalMissing").EnumerateArray().Select(x => x.GetString()));
+    }
+
+    [Fact]
     public async Task Isletme_sahibi_site_paketi_ister_yonetici_acinca_talep_kapanir()
     {
         var t = await fx.CreateTenantAsync("berber", "talep", openSite: false);

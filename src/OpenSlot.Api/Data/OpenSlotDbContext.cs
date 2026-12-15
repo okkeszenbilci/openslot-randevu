@@ -31,6 +31,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<StoredImage> StoredImages => Set<StoredImage>();
     public DbSet<TenantDomain> TenantDomains => Set<TenantDomain>();
+    public DbSet<SitePayment> SitePayments => Set<SitePayment>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -258,8 +259,18 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        b.Entity<SitePayment>(e =>
+        {
+            e.Property(x => x.Amount).HasPrecision(12, 2);
+            e.Property(x => x.Note).HasMaxLength(300);
+            e.HasIndex(x => x.TenantId);
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<Tenant>().Property(x => x.TermsVersion).HasMaxLength(20).IsUnicode(false);
+
         b.Entity<SignupRequest>(e =>
         {
+            e.Property(x => x.TermsVersion).HasMaxLength(20).IsUnicode(false);
             e.Property(x => x.BusinessName).HasMaxLength(200).IsRequired();
             e.Property(x => x.Slug).HasMaxLength(100).IsRequired();
             e.Property(x => x.Template).HasMaxLength(50);

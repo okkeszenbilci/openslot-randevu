@@ -821,6 +821,11 @@ namespace OpenSlot.Api.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("TermsVersion")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -842,6 +847,50 @@ namespace OpenSlot.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("SignupRequests");
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Domain.SitePayment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateOnly>("PaidOn")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Plan")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RecordedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("ValidUntil")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("SitePayments");
                 });
 
             modelBuilder.Entity("OpenSlot.Api.Domain.SpecialHour", b =>
@@ -995,6 +1044,9 @@ namespace OpenSlot.Api.Data.Migrations
                     b.Property<bool>("ReviewRequestsEnabled")
                         .HasColumnType("bit");
 
+                    b.Property<DateOnly?>("SitePaidUntil")
+                        .HasColumnType("date");
+
                     b.Property<int>("SitePlan")
                         .HasColumnType("int");
 
@@ -1012,6 +1064,14 @@ namespace OpenSlot.Api.Data.Migrations
                     b.Property<string>("SuspensionReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("TermsAcceptedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TermsVersion")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
 
                     b.Property<string>("Theme")
                         .IsRequired()
@@ -1632,6 +1692,15 @@ namespace OpenSlot.Api.Data.Migrations
                     b.Navigation("ResourceType");
 
                     b.Navigation("Service");
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Domain.SitePayment", b =>
+                {
+                    b.HasOne("OpenSlot.Api.Domain.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OpenSlot.Api.Domain.SpecialHour", b =>

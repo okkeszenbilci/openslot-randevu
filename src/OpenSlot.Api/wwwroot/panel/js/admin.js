@@ -162,7 +162,24 @@ function siteChip(t) {
   return h('div', { class: 'stack' },
     h('span', {}, PLAN_LABEL[t.sitePlan] ?? '—'),
     t.siteRequest ? h('span', { class: 'chip chip-pending', title: t.siteRequestedAt ? `${fmtUtc(t.siteRequestedAt)} tarihinde istendi` : '' },
-      `${PLAN_LABEL[t.siteRequest]} istiyor`) : null);
+      `${PLAN_LABEL[t.siteRequest]} istiyor`) : null,
+    t.sitePlan !== 'none' ? paymentChip(t.sitePayment, t.sitePaidUntil) : null);
+}
+
+const payDayFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+/** "2027-01-14" → "14 Ocak 2027" (yalnızca tarih; saat dilimi kaydırmaz). */
+const fmtDay = d => d ? payDayFmt.format(new Date(`${d}T00:00:00Z`)) : '';
+const tl = v => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 2 }).format(v);
+
+/** Site paketinin ödeme durumu (listede ve işletme sayfasında). */
+function paymentChip(status, until) {
+  const map = {
+    overdue: ['chip-locked', `Ödeme gecikti · ${fmtDay(until)}`],
+    expiring: ['chip-pending', `${fmtDay(until)} bitiyor`],
+    paid: ['chip-active', `Ödendi · bitiş ${fmtDay(until)}`],
+    unrecorded: ['chip-inactive', 'Ödeme kaydı yok']
+  }[status];
+  return map ? h('span', { class: `chip ${map[0]}` }, map[1]) : null;
 }
 
 function statusChip(t) {
@@ -250,7 +267,11 @@ async function renderOverview() {
       h('p', {}, `${num.format(active)} aktif işletme son 30 günde ${num.format(o.bookings.last30)} rezervasyon aldı.`,
         o.pendingSignups ? ` ${num.format(o.pendingSignups)} kayıt doğrulama ya da onayınızı bekliyor.` : '',
         o.pendingSiteRequests ? [' ', h('a', { href: '#/admin/isletmeler', class: 'console-hero-link',
-          onClick: () => { tenantView.status = 'request'; } }, `${num.format(o.pendingSiteRequests)} işletme web sitesi paketi istiyor.`)] : null)),
+          onClick: () => { tenantView.status = 'request'; } }, `${num.format(o.pendingSiteRequests)} işletme web sitesi paketi istiyor.`)] : null,
+        o.sitePayments && (o.sitePayments.overdue + o.sitePayments.expiring) ? [' ', h('a', { href: '#/admin/isletmeler', class: 'console-hero-link',
+          onClick: () => { tenantView.status = 'payment'; } },
+          [o.sitePayments.overdue ? `${num.format(o.sitePayments.overdue)} sitenin ödemesi gecikti` : null,
+           o.sitePayments.expiring ? `${num.format(o.sitePayments.expiring)} sitenin süresi bu hafta bitiyor` : null].filter(Boolean).join(', ') + '.')] : null)),
     h('div', { class: 'console-hero-actions' },
       h('button', { class: 'btn btn-white', type: 'button', onClick: () => app.openCreateTenant() }, icon('plus', 'icon icon-sm'), 'Yeni işletme'),
       h('a', { class: 'btn btn-glass', href: '#/admin/isletmeler' }, icon('building', 'icon icon-sm'), 'İşletmeler')));
@@ -268,7 +289,12 @@ async function renderOverview() {
   const tenantRow = (t, right) => h('li', {}, h('button', { class: 'rank-row', type: 'button', onClick: () => go(`#/admin/isletme/${t.id}`) },
     emblem(t.theme, 'is-sm'), h('span', { class: 'rank-name' }, t.name), right));
 
+  const legal = o.legalMissing?.length ? h('div', { class: 'callout', role: 'status' },
+    h('strong', {}, 'Yasal metinlerde satıcı bilgisi eksik: '), o.legalMissing.join(', '), '. ',
+    'Ücretli paket satmadan önce .env dosyasındaki LEGAL_* değerlerini doldurun. ',
+    h('a', { href: '/yasal/kullanim-kosullari', target: '_blank', rel: 'noopener', class: 'label-link' }, 'Metinleri görün')) : null;
   main.replaceChildren(
+    legal,
     hero,
     stats,
     h('div', { class: 'admin-grid' },
@@ -324,12 +350,15 @@ function barChart(days) {
 
 // ------------------------------------------------------------------ İşletmeler
 
+/** Ödemesi gecikmiş ya da bir hafta içinde bitecek açık site. */
+const dueSoon = t => t.sitePayment === 'overdue' || t.sitePayment === 'expiring';
+
 const tenantView = { q: '', status: 'all', sort: 'name' };
 
 async function renderTenants() {
   const all = await api('/api/admin/tenants');
   const search = h('input', { type: 'search', placeholder: 'İşletme, kısa ad ya da sahip ara', value: tenantView.q, 'aria-label': 'İşletme ara' });
-  const segs = [['all', 'Tümü'], ['active', 'Aktif'], ['suspended', 'Askıda'], ['request', 'Site talebi']].map(([k, label]) =>
+  const segs = [['all', 'Tümü'], ['active', 'Aktif'], ['suspended', 'Askıda'], ['request', 'Site talebi'], ['payment', 'Ödeme']].map(([k, label]) =>
     h('button', { class: 'seg', type: 'button', 'aria-pressed': String(tenantView.status === k), onClick: () => { tenantView.status = k; segs.forEach(b => b.setAttribute('aria-pressed', String(b === segs.find(x => x.dataset.k === k)))); draw(); }, dataset: { k } }, label));
   const sort = h('select', { 'aria-label': 'Sırala', onChange: () => { tenantView.sort = sort.value; draw(); } },
     [['name', 'Ada göre'], ['newest', 'En yeni'], ['busy', 'En hareketli'], ['login', 'Son giriş']].map(([v, l]) => h('option', { value: v, selected: tenantView.sort === v }, l)));
@@ -338,12 +367,12 @@ async function renderTenants() {
   const tbody = h('tbody');
   const count = h('p', { class: 'muted admin-count', 'aria-live': 'polite' });
   const counts = { all: all.length, active: all.filter(t => !t.suspendedAt).length, suspended: all.filter(t => t.suspendedAt).length,
-    request: all.filter(t => t.siteRequest).length };
+    request: all.filter(t => t.siteRequest).length, payment: all.filter(dueSoon).length };
   segs.forEach(b => b.append(h('span', { class: 'seg-count' }, String(counts[b.dataset.k]))));
 
   function draw() {
     const q = tenantView.q.toLocaleLowerCase('tr');
-    const match = { all: () => true, active: t => !t.suspendedAt, suspended: t => !!t.suspendedAt, request: t => !!t.siteRequest };
+    const match = { all: () => true, active: t => !t.suspendedAt, suspended: t => !!t.suspendedAt, request: t => !!t.siteRequest, payment: dueSoon };
     let rows = all.filter(match[tenantView.status] ?? match.all)
       .filter(t => !q || [t.name, t.slug, t.owner?.name, t.owner?.email, sectorOf(t.theme)].some(v => v?.toLocaleLowerCase('tr').includes(q)));
     const by = { name: (a, b) => a.name.localeCompare(b.name, 'tr'), newest: (a, b) => b.createdAt.localeCompare(a.createdAt),
@@ -382,7 +411,8 @@ async function renderTenants() {
 // ------------------------------------------------------------------ İşletme ayrıntısı
 
 async function renderTenantDetail(id) {
-  const [t, domains] = await Promise.all([api(`/api/admin/tenants/${id}`), api(`/api/admin/tenants/${id}/domains`)]);
+  const [t, domains, payments] = await Promise.all([api(`/api/admin/tenants/${id}`), api(`/api/admin/tenants/${id}/domains`),
+    api(`/api/admin/tenants/${id}/site-payments`)]);
   document.title = `${t.name} · Platform konsolu · OpenSlot`;
   const reload = () => adminRoute();
 
@@ -433,6 +463,7 @@ async function renderTenantDetail(id) {
         h('div', { class: 'table-wrap table-flat' }, h('table', { class: 'table admin-table' },
           h('thead', {}, h('tr', {}, ['Kullanıcı', 'Rol', 'Son giriş', 'Durum', ''].map(c => h('th', {}, c)))), users))),
       domainCard(t, domains, reload),
+      paymentCard(t, payments, reload),
       h('section', { class: 'card admin-span-3' },
         h('div', { class: 'card-title-row' }, h('h2', { class: 'card-title' }, 'Son olaylar'),
           h('a', { href: `#/admin/denetim?tenant=${t.id}`, class: 'label-link' }, 'Tümünü gör')),
@@ -500,6 +531,64 @@ function domainCard(t, { plan, requested, requestedAt, domains, setup }, reload)
 
 /** Site paketi: Kapalı (yeni işletmeler) / Temel (alt alan adı) / Profesyonel (kendi alan adı). Ödeme sistem dışında alınır. */
 const PLAN_VALUE = { none: 'None', basic: 'Basic', professional: 'Professional' };
+/** Site paketinin elle kaydedilen ödemeleri: durum, yeni ödeme, geçmiş. Süre geçince site kendiliğinden kapanmaz. */
+function paymentCard(t, pay, reload) {
+  const head = h('div', { class: 'card-title-row' }, h('h2', { class: 'card-title' }, 'Site ödemeleri'),
+    pay.plan !== 'none' ? paymentChip(pay.status, pay.paidUntil) : null);
+  if (pay.plan === 'none' && !pay.payments.length) {
+    return h('section', { class: 'card admin-span-3' }, head,
+      h('p', { class: 'muted' }, 'Site kapalı. Paketi yukarıdan açtıktan sonra aldığınız ödemeyi buraya kaydedin; geçerlilik tarihi buradan izlenir.'));
+  }
+  const months = h('select', { 'aria-label': 'Süre' }, [1, 3, 6, 12].map(m => h('option', { value: m }, `${m} ay`)));
+  const amount = h('input', { type: 'number', min: '0', step: '0.01', inputmode: 'decimal', required: true, 'aria-label': 'Tutar' });
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const paidOn = h('input', { type: 'date', value: today, max: today, 'aria-label': 'Ödeme tarihi' });
+  const note = h('input', { type: 'text', maxlength: '300', placeholder: 'ör. havale, dekont no', 'aria-label': 'Not' });
+  const period = h('p', { class: 'hint', 'aria-live': 'polite' });
+  const sync = (fromMonths = true) => {
+    const m = Number(months.value);
+    if (fromMonths && pay.monthlyPrice != null) amount.value = String(pay.monthlyPrice * m);
+    const from = new Date(`${pay.nextFrom}T00:00:00Z`);
+    const until = new Date(from); until.setUTCMonth(until.getUTCMonth() + m); until.setUTCDate(until.getUTCDate() - 1);
+    period.textContent = `Bu ödeme ${fmtDay(pay.nextFrom)} – ${fmtDay(until.toISOString().slice(0, 10))} dönemini kapsar.`;
+  };
+  months.addEventListener('change', () => sync());
+  sync();
+  const err = errorBox();
+  const form = h('form', { class: 'payment-form', onSubmit: e => {
+    e.preventDefault();
+    busy(e.submitter, async () => {
+      err.hide();
+      try {
+        const res = await api(`/api/admin/tenants/${t.id}/site-payments`, { method: 'POST',
+          body: { amount: Number(amount.value), months: Number(months.value), paidOn: paidOn.value || null, note: note.value.trim() || null } });
+        toast(`Ödeme kaydedildi; site ${fmtDay(res.paidUntil)} tarihine kadar ödenmiş.`, 'success');
+        reload();
+      } catch (ex) { err.show(ex.message); }
+    });
+  } },
+    h('div', { class: 'payment-fields' }, field('Süre', months), field('Tutar (₺)', amount), field('Ödeme tarihi', paidOn), field('Not', note)),
+    period, err.el,
+    h('button', { class: 'btn btn-primary', type: 'submit', disabled: pay.plan === 'none' }, icon('check', 'icon icon-sm'), 'Ödemeyi kaydet'));
+  const rows = pay.payments.length ? pay.payments.map(p => h('tr', {},
+    h('td', {}, fmtDay(p.paidOn)),
+    h('td', {}, PLAN_LABEL[p.plan]),
+    h('td', { class: 'num' }, tl(p.amount)),
+    h('td', {}, `${fmtDay(p.validFrom)} – ${fmtDay(p.validUntil)}`),
+    h('td', { class: 'muted' }, p.note ?? ''),
+    h('td', { class: 'actions' }, confirmButton('Sil', 'Silinsin mi?', b => busy(b, async () => {
+      try { await api(`/api/admin/site-payments/${p.id}`, { method: 'DELETE' }); toast('Ödeme kaydı silindi.', 'success'); reload(); }
+      catch (ex) { toast(ex.message, 'error'); }
+    }), 'btn-ghost btn-sm')))) : [emptyRow(6, 'Henüz ödeme kaydı yok.')];
+  return h('section', { class: 'card admin-span-3' }, head,
+    h('p', { class: 'muted' }, 'Online ödeme yok: aldığınız ödemeyi buraya kaydedin. Yeni dönem, önceki dönemin bitişinden başlar. ',
+      'Süresi geçen site kendiliğinden kapanmaz; İşletmeler listesindeki "Ödeme" süzgecinden takip edin.'),
+    pay.plan === 'none' ? h('div', { class: 'callout' }, 'Site şu an kapalı; yeni ödeme kaydetmek için önce paketi açın.') : form,
+    h('div', { class: 'table-wrap table-flat' }, h('table', { class: 'table admin-table' },
+      h('thead', {}, h('tr', {}, ['Ödeme tarihi', 'Paket', 'Tutar', 'Dönem', 'Not', ''].map(c => h('th', {}, c)))),
+      h('tbody', {}, rows))));
+}
+
 function planRow(t, plan, domainCount, reload) {
   const select = h('select', { 'aria-label': 'Site paketi' },
     h('option', { value: 'None' }, 'Kapalı · site yayında değil'),

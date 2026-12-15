@@ -1976,3 +1976,10 @@ tr.is-warning td { background: #fff7e0; }
 .website-url { font-weight: 600; text-decoration: none; word-break: break-all; }
 .website-facts { margin: 1.25rem 0 0; padding-left: 1.1rem; display: grid; gap: .45rem; color: var(--muted, #5f5c6b); font-size: .92rem; }
 .website-facts strong { color: var(--text, inherit); }
+
+/* Konsol: site ödemeleri */
+.payment-form { margin: 1rem 0 1.4rem; padding: 1.1rem 1.2rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fbfafd; }
+.payment-fields { display: grid; grid-template-columns: 120px 160px 180px 1fr; gap: .75rem; align-items: end; }
+.payment-fields .field { margin-bottom: 0; }
+.payment-form .hint { margin: .7rem 0; }
+@media (max-width: 760px) { .payment-fields { grid-template-columns: 1fr 1fr; } }
