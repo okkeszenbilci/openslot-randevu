@@ -34,13 +34,13 @@ $robots ??= null; $canonical ??= null; $head ??= ''; $theme ??= null; $sector ??
 <?php if ($brand !== null): ?>
   <meta name="theme-color" content="<?= View::e($brand) ?>">
 <?php endif ?>
-  <link rel="stylesheet" href="/assets/fonts/fonts.css">
-  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="<?= View::e(View::asset('/assets/fonts/fonts.css')) ?>">
+  <link rel="stylesheet" href="<?= View::e(View::asset('/assets/site.css')) ?>">
 <?php if ($sector !== null): ?>
-  <link rel="stylesheet" href="/assets/sektorler.css">
+  <link rel="stylesheet" href="<?= View::e(View::asset('/assets/sektorler.css')) ?>">
 <?php endif ?>
 <?php if ($theme !== null): ?>
-  <link rel="stylesheet" href="/assets/tema-<?= View::e($theme) ?>.css">
+  <link rel="stylesheet" href="<?= View::e(View::asset('/assets/tema-' . $theme . '.css')) ?>">
 <?php endif ?>
 <?php if ($brand !== null && ($brandStyle = View::brandStyle($brand)) !== null): ?>
   <style><?= $brandStyle ?></style>

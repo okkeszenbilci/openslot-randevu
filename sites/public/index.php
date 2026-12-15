@@ -56,7 +56,8 @@ if (($site['kind'] ?? '') === 'preview') {
     $key = trim($path, '/');
     if ($path === '/') {
         View::send(200, 'layout', ['title' => 'Site tasarımları · Önizleme', 'description' => '', 'robots' => 'noindex',
-            'head' => '<link rel="stylesheet" href="/assets/sektorler.css"><link rel="stylesheet" href="/assets/onizleme.css">',
+            'head' => '<link rel="stylesheet" href="' . View::e(View::asset('/assets/sektorler.css')) . '">'
+                . '<link rel="stylesheet" href="' . View::e(View::asset('/assets/onizleme.css')) . '">',
             'body' => View::render('preview-index', ['names' => Samples::names()])]);
         return;
     }

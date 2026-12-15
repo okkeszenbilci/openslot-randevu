@@ -180,6 +180,9 @@ check(Request::origin(['HTTPS' => 'on', 'HTTP_HOST' => 'berberali.com'], 'berber
 check(Request::origin(['HTTP_HOST' => 'usta.openslot.localhost:8088'], 'usta.openslot.localhost') === 'http://usta.openslot.localhost:8088', 'yerelde http ve port korunur');
 check(Request::origin(['HTTPS' => 'on', 'HTTP_HOST' => 'kotu.example:8443'], 'berberali.com') === 'https://berberali.com:8443', 'Host başlığından alan adı alınmaz');
 
+// Stil dosyaları sürümlü adresle verilir (eski önbellek yeni sayfayla karışmaz).
+check((bool) preg_match('{^/assets/site\.css\?v=[0-9a-z]+$}', View::asset('/assets/site.css')) && View::asset('/assets/yok.css') === '/assets/yok.css', 'stil dosyası sürümlü adresle');
+
 // Önizleme vitrini: her sektörün örnek işletme kartı ve küçük kapak fotoğrafı.
 $card = Samples::card('berber');
 check($card['name'] === 'Usta Berber' && $card['place'] === 'Kadıköy / İstanbul' && $card['color'] === '#B08D57', 'önizleme kartı örnek işletmeden');

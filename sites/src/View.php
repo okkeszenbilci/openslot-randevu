@@ -52,6 +52,17 @@ final class View
         return rtrim(getenv('OPENSLOT_PUBLIC_URL') ?: 'http://localhost:5080', '/') . $path;
     }
 
+    /**
+     * public/ altındaki dosyanın sürümlü adresi (/assets/site.css?v=<değişme zamanı>). Dosya değişince adres de değişir;
+     * böylece tarayıcı önbellekteki eski stil dosyasını yeni sayfayla birlikte kullanmaz.
+     */
+    public static function asset(string $path): string
+    {
+        $file = dirname(__DIR__) . '/public' . $path;
+        $mtime = is_file($file) ? filemtime($file) : false;
+        return $mtime === false ? $path : $path . '?v=' . base_convert((string) $mtime, 10, 36);
+    }
+
     /** OpenSlot'taki göreli görsel adresi (/api/images/...) tam adrese çevrilir. */
     public static function imageUrl(?string $url): ?string
     {
