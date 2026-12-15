@@ -110,7 +110,10 @@ jobs:
             -e OPENSLOT_DOMAIN=ci.example.com -e ACME_EMAIL=ci@example.com \
             caddy:2.8-alpine caddy validate --config /etc/caddy/Caddyfile
       - name: Betikler
-        run: bash -n deploy/yedekle.sh && bash -n deploy/geri-yukle.sh
+        run: |
+          bash -n deploy/yedekle.sh && bash -n deploy/geri-yukle.sh && bash -n deploy/kurulum.sh
+          docker run --rm -v "$PWD:/mnt:ro" koalaman/shellcheck:stable -S warning \
+            /mnt/deploy/kurulum.sh /mnt/deploy/yedekle.sh /mnt/deploy/geri-yukle.sh
       - name: İşletme siteleri (PHP sözdizimi, testler ve imaj)
         run: |
           docker run --rm -v "$PWD/sites:/app:ro" -w /app php:8.3-cli-alpine \

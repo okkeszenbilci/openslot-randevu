@@ -494,6 +494,20 @@ Let's Encrypt sertifikasını kendisi alır ve yeniler, http'yi https'ye yönlen
                  sıkıştır.)└─ diğer alan adları ─────▶ sites:9000 (PHP, işletme siteleri)
 ```
 
+**Hızlı kurulum (önerilen):** temiz bir Ubuntu 24.04 ya da Debian 12 sunucusunda, root olarak:
+
+```bash
+git clone <depo-adresi> /opt/openslot && cd /opt/openslot && ./deploy/kurulum.sh
+```
+
+Betik Docker'ı resmi depodan kurar, otomatik güvenlik güncellemelerini açar, bellek 8 GB'tan azsa 4 GB takas alanı
+ekler, güvenlik duvarında yalnızca SSH/80/443'ü açık bırakır, beş soru sorup `.env`'yi şifreleri ve JWT anahtarını
+rastgele üreterek yazar, uygulamayı başlatıp sağlık denetimini bekler, günlük yedeği (03:30) cron'a ekler ve gereken DNS
+kayıtlarını şu anki durumlarıyla listeler. Yönetici şifresi yalnızca sonda bir kez gösterilir. Tekrar çalıştırılabilir:
+yapılmış adımları atlar, var olan `.env`'ye dokunmaz.
+
+**Elle kurulum:**
+
 1. Alan adının DNS **A** kaydını sunucunun IP'sine yönlendirin; 80 ve 443 portları açık olsun.
 2. Ayarları hazırlayın:
 
@@ -645,8 +659,20 @@ Yanıt yalnızca `{"status": "healthy" | "unhealthy"}` içerir; hata ayrıntıs�
 ./deploy/geri-yukle.sh deploy/yedekler/siteler-20261210-031500.tar.gz   # site içerikleri ve galeri
 ```
 
-Yedek sıkıştırılmış ve sağlama toplamlıdır; alındıktan sonra `RESTORE VERIFYONLY` ile doğrulanır. Günlük yedek için
-crontab örneği betiğin başındadır. Yedekleri sunucu dışına da (ör. nesne deposu) kopyalayın.
+Yedek sağlama toplamlıdır (Express sürümü sıkıştırmalı yedeği desteklemez); alındıktan sonra `RESTORE VERIFYONLY` ile doğrulanır. Günlük yedek için
+crontab örneği betiğin başındadır (`kurulum.sh` bunu kendisi ekler).
+
+#### Yedekleri sunucu dışına kopyalama
+
+Sunucu kaybolursa yedekler de kaybolmasın diye `yedekle.sh` her yedeği [rclone](https://rclone.org) ile bir depolama
+hizmetine (Backblaze B2, Cloudflare R2, S3, Google Drive, başka bir sunucuya SFTP, …) de kopyalayabilir. Bir kez:
+
+```bash
+docker run --rm -it -v /root/.config/rclone:/config/rclone rclone/rclone config   # ör. "b2" adlı bir hedef tanımlayın
+```
+
+Sonra `.env`'de `YEDEK_UZAK=b2:openslot-yedek` yazın. Her yedekten sonra yeni dosyalar oraya kopyalanır, orada
+`YEDEK_UZAK_GUN` (varsayılan 30) günden eski yedekler silinir; hedefteki başka dosyalara dokunulmaz.
 
 ### Sürekli entegrasyon
 
