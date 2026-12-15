@@ -353,7 +353,7 @@ public class DomainTests(ApiFixture fx)
         var landing = await anon.GetAsync("/");
         Assert.Contains("frame-src https://onizleme.siteler.test;", landing.Headers.GetValues("Content-Security-Policy").Single());
 
-        foreach (var reserved in new[] { "onizleme", "www" })
+        foreach (var reserved in new[] { "onizleme", "www", "siteler" })
         {
             var check = await Body(await anon.GetAsync($"/api/signup/slug?value={reserved}"));
             Assert.False(check.GetProperty("available").GetBoolean());

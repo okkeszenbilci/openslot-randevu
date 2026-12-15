@@ -74,6 +74,11 @@ if (($site['kind'] ?? '') === 'preview') {
     return;
 }
 
+// İşletme sitesi başka sayfalarda çerçeve içine alınamaz (tıklama tuzağı). Caddy de X-Frame-Options gönderir; ama
+// "onizleme." ile başlayan adlarda göndermez (sistemin önizleme adresi için), müşterinin onizleme.isletmem.com gibi
+// kendi alan adı da korumasız kalmasın diye kural burada da konur.
+header("Content-Security-Policy: frame-ancestors 'self'");
+
 if ($site['canonicalHost'] !== $host) {
     header('Location: ' . Request::origin($_SERVER, $site['canonicalHost']) . Request::uri($_SERVER), true, 301);
     return;

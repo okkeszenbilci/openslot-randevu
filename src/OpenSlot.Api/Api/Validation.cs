@@ -171,9 +171,11 @@ public static class Validation
 
     /// <summary>
     /// İşletmelere verilemeyen kısa adlar: işletme siteleri {kısa-ad}.{site alan adı} adresinde açıldığından bu adlar
-    /// sistemin kendi adresleridir (ör. onizleme: tanıtım sayfasındaki canlı site önizlemesi).
+    /// sistemin kendi adresleridir ya da olabilir: onizleme (canlı site önizlemesi), siteler (deploy/kurulum.sh'ın
+    /// müşterilere verdiği CNAME hedefi), www, ve ileride sistemin kullanabileceği birkaç ad.
     /// </summary>
-    public static readonly IReadOnlySet<string> ReservedSlugs = new HashSet<string>(StringComparer.Ordinal) { SiteOptions.PreviewLabel, "www" };
+    public static readonly IReadOnlySet<string> ReservedSlugs = new HashSet<string>(StringComparer.Ordinal)
+        { SiteOptions.PreviewLabel, "www", "siteler", "api", "panel", "admin", "mail" };
 
     /// <summary>
     /// İŞL-03: işletme ayarları. Saat dilimi IANA adıdır (ör. Europe/Istanbul). Logo yalnızca https
