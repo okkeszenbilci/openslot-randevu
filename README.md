@@ -596,11 +596,14 @@ Google'a istek gitmez. `onizleme.SITES_BASE_DOMAIN` adresi örnek işletmelerle 
 verilmez (`onizleme` ve `www` kısa ad olarak alınamaz), arama motorlarına kapalıdır ve yalnızca OpenSlot'un kendi
 sayfasında çerçeveye alınabilir. Wildcard DNS kaydı bu adresi de kapsar; ek ayar gerekmez.
 
-**Paketler:** Temel pakette site alt alan adında açılır. Profesyonel pakette işletme sahibi kendi alan adını panelden
+**Paketler:** Yeni işletmelerin (kayıtla ya da konsoldan açılan) sitesi **kapalı** başlar: hiçbir adreste açılmaz,
+sertifika alınmaz, sahip "Web sitem" sekmesinde paketleri ve fiyatları görür. Bu durumdan önce açılmış işletmeler Temel
+pakette kalır. Temel pakette site alt alan adında açılır. Profesyonel pakette işletme sahibi kendi alan adını panelden
 (**Ayarlar → Web sitem → Alan adı ekle**) kendisi ekler, DNS talimatını orada görür ve "Denetle" ile doğrular. Paketi
 platform yöneticisi konsolda işletmenin "Web sitesi ve alan adları" kartından değiştirir; ödeme sistemde alınmaz. Temel
-pakete dönmeden önce kendi alan adları silinmelidir. Tanıtım sayfasındaki fiyatlar `.env`'den gelir
-(`PRICE_SITE_BASIC`, `PRICE_SITE_PROFESSIONAL`, aylık TL; boşsa "Bilgi alın") ve "Bilgi alın" düğmesi `SALES_EMAIL`'e gider.
+pakete dönmeden ya da siteyi kapatmadan önce kendi alan adları silinmelidir. Tanıtım sayfasındaki fiyatlar `.env`'den
+gelir (`PRICE_SITE_BASIC=149`, `PRICE_SITE_PROFESSIONAL=499`, aylık TL; boşsa "Bilgi alın"); paket düğmesi `SALES_EMAIL`
+verilmişse oraya e-posta, verilmemişse kayıt sayfasına gider ("Hesap açın").
 
 **Site yönetimi (`/yonetim`):** İşletme sahibi panelde **Ayarlar → Web sitem** sekmesinden sitesinin adreslerini görür ve
 "Siteyi düzenle" ile (sitenin adresi + `/yonetim`) OpenSlot e-posta ve şifresiyle

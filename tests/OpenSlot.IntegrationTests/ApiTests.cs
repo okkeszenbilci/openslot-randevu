@@ -692,6 +692,8 @@ public class ApiTests(ApiFixture fx)
         var services = await Body(await owner.GetAsync($"/api/t/{slug}/services"));
         Assert.True(services.GetArrayLength() > 0);
         Assert.Equal(HttpStatusCode.OK, (await anon.GetAsync($"/api/t/{slug}/widget")).StatusCode);
+        // Web sitesi ücretli pakettir: kayıtla açılmaz, yönetici açar.
+        Assert.Equal("none", (await Body(await owner.GetAsync($"/api/t/{slug}/site/addresses"))).GetProperty("plan").GetString());
         var me = await Body(await owner.GetAsync("/api/auth/me"));
         Assert.Equal("Owner", me.GetProperty("user").GetProperty("role").GetString());
         var audit = await Body(await owner.GetAsync($"/api/t/{slug}/audit"));

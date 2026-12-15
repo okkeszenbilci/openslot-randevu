@@ -427,7 +427,7 @@ async function renderTenantDetail(id) {
 
 /** İşletme sitesinin alan adları: ekle, DNS'i denetle, sil. Müşteriye verilecek DNS talimatı da burada. */
 function domainCard(t, { plan, domains, setup }, reload) {
-  const siteUrl = host => `https://${host}${setup.port ? `:${setup.port}` : ''}`;
+  const siteUrl = host => setup.urlTemplate.replace('{host}', host);
   const rows = domains.length ? domains.map(d => h('tr', {},
     h('td', {}, h('div', { class: 'stack' },
       d.status === 'active'
@@ -468,7 +468,7 @@ function domainCard(t, { plan, domains, setup }, reload) {
         setup.adminUrl ? h('a', { href: setup.adminUrl, target: '_blank', rel: 'noopener', class: 'btn btn-ghost btn-sm' }, 'Site yönetimi ↗') : null,
         add)),
     planRow(t, plan, domains.length, reload),
-    setup.subdomain ? h('p', { class: 'hint' }, 'Kendiliğinden verilen adres: ',
+    setup.subdomain && plan !== 'none' ? h('p', { class: 'hint' }, 'Kendiliğinden verilen adres: ',
       h('a', { href: siteUrl(setup.subdomain), target: '_blank', rel: 'noopener', class: 'mono label-link' }, setup.subdomain),
       '. Kendi alan adı eklenip doğrulanınca site o adreste yayınlanır.') : null,
     setup.addresses.length ? null : h('div', { class: 'callout', role: 'status' }, h('strong', {}, 'Sunucu adresi ayarlanmamış. '),
@@ -478,26 +478,33 @@ function domainCard(t, { plan, domains, setup }, reload) {
     dnsHelp(setup));
 }
 
-/** Site paketi: Temel (alt alan adı) / Profesyonel (kendi alan adı). Ödeme sistem dışında alınır. */
+/** Site paketi: Kapalı (yeni işletmeler) / Temel (alt alan adı) / Profesyonel (kendi alan adı). Ödeme sistem dışında alınır. */
+const PLAN_VALUE = { none: 'None', basic: 'Basic', professional: 'Professional' };
 function planRow(t, plan, domainCount, reload) {
   const select = h('select', { 'aria-label': 'Site paketi' },
+    h('option', { value: 'None' }, 'Kapalı · site yayında değil'),
     h('option', { value: 'Basic' }, 'Temel · alt alan adı'),
     h('option', { value: 'Professional' }, 'Profesyonel · kendi alan adı'));
-  select.value = plan === 'professional' ? 'Professional' : 'Basic';
+  select.value = PLAN_VALUE[plan] ?? 'Basic';
   select.addEventListener('change', async () => {
     select.disabled = true;
     try {
       await api(`/api/admin/tenants/${t.id}/site-plan`, { method: 'PUT', body: { plan: select.value } });
-      toast(select.value === 'Professional' ? `${t.name} Profesyonel pakete geçti; işletme sahibi kendi alan adını ekleyebilir.` : `${t.name} Temel pakete geçti.`, 'success');
+      toast({
+        Professional: `${t.name} Profesyonel pakete geçti; işletme sahibi kendi alan adını ekleyebilir.`,
+        Basic: `${t.name} Temel pakete geçti; site en geç bir dakika içinde alt alan adında açılır.`,
+        None: `${t.name} işletmesinin sitesi kapatıldı; en geç bir dakika içinde erişilemez olur.`
+      }[select.value], 'success');
       reload();
     } catch (ex) {
       toast(ex.message, 'error');
-      select.value = plan === 'professional' ? 'Professional' : 'Basic';
+      select.value = PLAN_VALUE[plan] ?? 'Basic';
       select.disabled = false;
     }
   });
   return h('div', { class: 'inline-form plan-row' }, field('Site paketi', select),
-    plan === 'professional' && domainCount ? h('small', { class: 'hint' }, 'Temel pakete geçmek için önce kendi alan adlarını silin.') : null);
+    plan === 'professional' && domainCount ? h('small', { class: 'hint' }, 'Temel pakete geçmek ya da siteyi kapatmak için önce kendi alan adlarını silin.') : null,
+    plan === 'none' ? h('small', { class: 'hint' }, 'Yeni işletmelerin sitesi kapalı başlar. Paket satıldığında buradan açın.') : null);
 }
 
 // ------------------------------------------------------------------ Kullanıcılar

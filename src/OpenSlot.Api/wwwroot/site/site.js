@@ -199,7 +199,7 @@ if (plans) {
     }
     for (const a of plans.querySelectorAll('[data-plan-cta]')) {
       if (p.contactEmail) a.href = `mailto:${p.contactEmail}?subject=${encodeURIComponent(`OpenSlot ${a.dataset.planCta} paket`)}`;
-      else a.textContent = 'Ücretsiz başlayın';
+      else a.textContent = 'Hesap açın';
     }
   }).catch(() => {});
 }

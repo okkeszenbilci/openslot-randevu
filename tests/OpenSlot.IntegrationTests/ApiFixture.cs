@@ -180,7 +180,7 @@ public sealed class ApiFixture : IAsyncLifetime
     public Task<HttpClient> AdminAsync() => LoginAsync(AdminEmail, AdminPassword);
 
     /// <summary>Şablonla yeni işletme + sahibi açar; sahibin oturumunu döner.</summary>
-    public async Task<TestTenant> CreateTenantAsync(string template, string prefix = "t")
+    public async Task<TestTenant> CreateTenantAsync(string template, string prefix = "t", bool openSite = true)
     {
         var slug = $"{prefix}-{Interlocked.Increment(ref _seq)}-{Guid.NewGuid().ToString("N")[..6]}";
         var ownerEmail = $"sahip@{slug}.test";
@@ -190,6 +190,12 @@ public sealed class ApiFixture : IAsyncLifetime
             name = $"Test {slug}", slug, ownerEmail, ownerName = "Test Sahibi", ownerPassword = OwnerPassword, template
         });
         Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        // Yeni işletmenin sitesi kapalı başlar; testler çoğunlukla açık siteyle çalışır (kapalı başlangıç ayrıca denetlenir).
+        if (openSite)
+        {
+            var id = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+            Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/tenants/{id}/site-plan", new { plan = "Basic" })).StatusCode);
+        }
         return new TestTenant(slug, await LoginAsync(ownerEmail, OwnerPassword), this);
     }
 

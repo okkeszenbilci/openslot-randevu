@@ -192,7 +192,8 @@ public static class SignupEndpoints
         }
 
         await using var tx = await db.Database.BeginTransactionAsync();
-        var tenant = new Tenant { Name = req.BusinessName, Slug = req.Slug };
+        // Web sitesi kapalı başlar; yönetici paket satılınca açar.
+        var tenant = new Tenant { Name = req.BusinessName, Slug = req.Slug, SitePlan = SitePlan.None };
         SectorTemplates.Find(req.Template)?.ApplyTo(tenant);
         db.Tenants.Add(tenant);
         db.SignupRequests.Remove(req);

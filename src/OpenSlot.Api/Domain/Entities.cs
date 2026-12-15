@@ -658,7 +658,12 @@ public enum SitePlan
     /// <summary>Hazır site, alt alan adında ({kısa-ad}.SITES_BASE_DOMAIN).</summary>
     Basic = 0,
     /// <summary>Hazır site ve işletmenin kendi alan adı (en fazla Sites:MaxDomainsPerTenant).</summary>
-    Professional = 1
+    Professional = 1,
+    /// <summary>
+    /// Site kapalı: hiçbir adreste açılmaz. Yeni işletmeler böyle başlar; platform yöneticisi ödeme alınca Temel ya da
+    /// Profesyonel'e geçirir (ödeme sistem dışında). Sayısal değeri 2: bu durumdan önce açılmış işletmeler (0) Temel kalır.
+    /// </summary>
+    None = 2
 }
 
 /// <summary>Alan adının durumu. Yalnızca etkin alan adlarına sertifika verilir ve site açılır.</summary>

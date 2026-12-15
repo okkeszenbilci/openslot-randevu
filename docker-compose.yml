@@ -51,6 +51,9 @@ services:
       Sites__StaticDns__berberali.test: "127.0.0.1"
       Sites__StaticDns__www.berberali.test: "127.0.0.1"
       Sites__StaticDns__eski-sunucu.test: "203.0.113.10"
+      # Tanıtım sayfasındaki site paketlerinin aylık fiyatı (canlıda .env: PRICE_SITE_BASIC, PRICE_SITE_PROFESSIONAL).
+      Pricing__SiteBasicMonthly: "149"
+      Pricing__SiteProfessionalMonthly: "499"
       # ENT-02: yerel demo için webhook'lar http ve yerel adreslere de gönderilebilir (örnek alıcı:
       # http://localhost:8080/demo/webhook-inbox). Üretimde ikisi de kapalı kalmalı (yalnızca https, SSRF koruması).
       Webhooks__AllowHttp: "true"

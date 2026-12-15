@@ -125,7 +125,8 @@ public static class Endpoints
 
             // İşletme ve sahibi birlikte oluşur ya da hiçbiri oluşmaz.
             await using var tx = await db.Database.BeginTransactionAsync();
-            var t = new Tenant { Name = dto.Name.Trim(), Slug = slug };
+            // Web sitesi kapalı başlar; yönetici paket satılınca açar (Platform konsolu → işletme → Site paketi).
+            var t = new Tenant { Name = dto.Name.Trim(), Slug = slug, SitePlan = SitePlan.None };
             template?.ApplyTo(t);
             db.Tenants.Add(t);
             await db.SaveChangesAsync();

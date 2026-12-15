@@ -25,6 +25,46 @@ public class DomainTests(ApiFixture fx)
     }
 
     [Fact]
+    public async Task Yeni_isletmenin_sitesi_kapali_baslar_ve_yonetici_acar()
+    {
+        var t = await fx.CreateTenantAsync("berber", "kapali", openSite: false);
+        var admin = await fx.AdminAsync();
+        var anon = fx.Anonymous();
+        var id = await TenantIdAsync(admin, t.Slug);
+        var host = $"{t.Slug}.siteler.test";
+
+        // Kapalı: site açılmaz, sertifika alınmaz; sahip adres yerine paketleri görür.
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync($"/api/sites/resolve?host={host}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync($"/internal/domains/check?domain={host}")).StatusCode);
+        var mine = await Body(await t.Owner.GetAsync(t.Path("/site/addresses")));
+        Assert.Equal("none", mine.GetProperty("plan").GetString());
+        Assert.Equal(JsonValueKind.Null, mine.GetProperty("url").ValueKind);
+        Assert.Equal(JsonValueKind.Null, mine.GetProperty("subdomain").ValueKind);
+        Assert.Equal(JsonValueKind.Object, mine.GetProperty("prices").ValueKind);
+        var adminView = await Body(await admin.GetAsync($"/api/admin/tenants/{id}/domains"));
+        Assert.Equal("none", adminView.GetProperty("plan").GetString());
+        Assert.Equal(JsonValueKind.Null, adminView.GetProperty("setup").GetProperty("siteUrl").ValueKind);
+        // Kendi alan adı da eklenemez.
+        Assert.Equal(HttpStatusCode.Forbidden, (await t.Owner.PostAsJsonAsync(t.Path("/site/domains"), new { host = "kapali-site.test" })).StatusCode);
+
+        // Yönetici Temel'e geçirince açılır; tekrar kapatınca kapanır. Sayısal değer kabul edilmez.
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/admin/tenants/{id}/site-plan", new { plan = "0" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/tenants/{id}/site-plan", new { plan = "Basic" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await anon.GetAsync($"/api/sites/resolve?host={host}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await anon.GetAsync($"/internal/domains/check?domain={host}")).StatusCode);
+        Assert.Equal("basic", (await Body(await t.Owner.GetAsync(t.Path("/site/addresses")))).GetProperty("plan").GetString());
+
+        // Kendi alan adı varken kapatılamaz (site ücretli adreste açık kalmasın diye önce silinir).
+        Assert.Equal(HttpStatusCode.Created, (await AddAsync(admin, id, "kapali-site.test")).StatusCode);
+        var conflict = await admin.PutAsJsonAsync($"/api/admin/tenants/{id}/site-plan", new { plan = "None" });
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        var domainId = (await Body(await admin.GetAsync($"/api/admin/tenants/{id}/domains"))).GetProperty("domains")[0].GetProperty("id").GetInt32();
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/domains/{domainId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/tenants/{id}/site-plan", new { plan = "None" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync($"/api/sites/resolve?host={host}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Dogru_sunucuyu_gosteren_alan_adi_dogrulanir_ve_site_bulunur()
     {
         var t = await fx.CreateTenantAsync("berber", "alan");

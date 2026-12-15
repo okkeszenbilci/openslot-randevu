@@ -25,6 +25,7 @@ export async function renderWebsite(body) {
 }
 
 function view(site, reload) {
+  if (site.plan === 'none') return [closed(site)];
   if (!site.url) {
     return [h('section', { class: 'card' },
       h('h2', {}, 'Web siteniz'),
@@ -51,6 +52,32 @@ function overview(site) {
       h('li', {}, h('strong', {}, 'Tasarım: '),
         '"Tasarım ve widget" sekmesinde seçtiğiniz sektöre ve renge göre belirlenir.',
         site.previewUrl ? [' ', external(site.previewUrl, 'Sektör tasarımlarını önizleyin')] : null)));
+}
+
+/** Site kapalı: paket satın alınınca platform yöneticisi açar (ödeme sistem dışında). */
+function closed(site) {
+  const money = v => v == null ? 'Bilgi alın'
+    : `${new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(v)} / ay`;
+  const { basic, professional, contactEmail } = site.prices ?? {};
+  const contact = contactEmail
+    ? h('a', { class: 'btn btn-primary', href: `mailto:${contactEmail}?subject=${encodeURIComponent('OpenSlot web sitesi paketi')}` }, 'Paket için yazın')
+    : external('/#paketler', 'Paketleri inceleyin', 'btn btn-primary');
+  return h('section', { class: 'card website-card' },
+    h('div', { class: 'website-head' },
+      h('span', { class: 'website-icon', 'aria-hidden': 'true' }, icon('globe')),
+      h('div', {},
+        h('h2', {}, 'Web siteniz henüz açık değil'),
+        h('p', { class: 'muted' }, 'Sektörünüze göre hazırlanmış bir web sitesi, paketlerden birini aldığınızda açılır.'))),
+    h('div', { class: 'toolbar' },
+      contact,
+      site.previewUrl ? external(site.previewUrl, 'Sektör tasarımlarını önizleyin', 'btn btn-ghost') : null),
+    h('ul', { class: 'website-facts' },
+      h('li', {}, h('strong', {}, `Temel · ${money(basic)}: `),
+        'size verilen alt alan adında hazır site; hizmetler, fiyatlar, ekip ve saatler bu panelden kendiliğinden gelir, sayfada online randevu vardır.'),
+      h('li', {}, h('strong', {}, `Profesyonel · ${money(professional)}: `),
+        'Temel paketteki her şey, ayrıca kendi alan adınız (ör. isletmeniz.com) ve sertifikası.'),
+      h('li', {}, h('strong', {}, 'Nasıl açılır: '),
+        'ödeme bu panelden alınmaz. Paketi aldığınızda platform yöneticisi sitenizi açar; bu sekmede adresiniz ve "Siteyi aç" görünür.')));
 }
 
 function addresses(site, reload) {

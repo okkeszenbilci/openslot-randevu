@@ -35,7 +35,7 @@ public static class SiteEndpoints
             var domains = await db.TenantDomains.AsNoTracking().Where(d => d.TenantId == id).OrderBy(d => d.Host).ToListAsync();
             var o = options.CurrentValue;
             var baseDomain = o.NormalizedBaseDomain;
-            var primary = PrimaryHost(t.Slug, domains, o);
+            var primary = t.SitePlan == SitePlan.None ? null : PrimaryHost(t.Slug, domains, o);
             return Results.Ok(new
             {
                 plan = PlanName(t.SitePlan),
@@ -46,7 +46,8 @@ public static class SiteEndpoints
                     cnameTarget = o.CnameTarget,
                     subdomain = baseDomain is null ? null : $"{t.Slug}.{baseDomain}",
                     maxDomains = o.MaxDomainsPerTenant,
-                    port = o.PublicPort is null or 443 ? null : o.PublicPort,
+                    // Bağlantılar için kök adres biçimi: {host} yerine alan adı yazılır (protokol ve port ayardan).
+                    urlTemplate = o.SiteUrl("{host}"),
                     siteUrl = primary is null ? null : o.SiteUrl(primary),
                     adminUrl = primary is null ? null : o.SiteUrl(primary) + "/yonetim"
                 }
@@ -68,13 +69,15 @@ public static class SiteEndpoints
         // Site paketi: Profesyonel pakette işletme sahibi kendi alan adını ekleyebilir. Ödeme sistem dışında alınır.
         admin.MapPut("/tenants/{id:int}/site-plan", async (int id, SitePlanDto dto, HttpContext http, OpenSlotDbContext db, CancellationToken ct) =>
         {
-            if (!Enum.TryParse<SitePlan>(dto.Plan, ignoreCase: true, out var plan) || !Enum.IsDefined(plan))
-                return Results.BadRequest(new { error = "Paket Basic ya da Professional olmalı." });
+            if (!Enum.TryParse<SitePlan>(dto.Plan, ignoreCase: true, out var plan) || !Enum.IsDefined(plan) || int.TryParse(dto.Plan, out _))
+                return Results.BadRequest(new { error = "Paket None, Basic ya da Professional olmalı." });
             var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.Id == id, ct);
             if (tenant is null) return Results.NotFound(new { error = "İşletme bulunamadı." });
-            // Temel pakete inerken kendi alan adları önce silinmeli: aksi halde site ücretli adreste açık kalırdı.
-            if (plan == SitePlan.Basic && await db.TenantDomains.AnyAsync(d => d.TenantId == id, ct))
-                return Results.Conflict(new { error = "Temel pakete geçmeden önce işletmenin kendi alan adlarını silin.", code = "domains" });
+            // Profesyonel'den inerken kendi alan adları önce silinmeli: aksi halde site ücretli adreste açık kalırdı.
+            if (plan != SitePlan.Professional && await db.TenantDomains.AnyAsync(d => d.TenantId == id, ct))
+                return Results.Conflict(new { error = plan == SitePlan.None
+                    ? "Siteyi kapatmadan önce işletmenin kendi alan adlarını silin."
+                    : "Temel pakete geçmeden önce işletmenin kendi alan adlarını silin.", code = "domains" });
             tenant.SitePlan = plan;
             http.Items["TenantId"] = id;
             await db.SaveChangesAsync(ct);
@@ -139,7 +142,8 @@ public static class SiteEndpoints
             .WithTags("Siteler").RequireRateLimiting(RateLimits.PublicRead);
 
         // İşletme sahibinin panelinde "Web sitem": sitenin açıldığı adresler ve site yönetimi bağlantısı.
-        tenant.MapGet("/site/addresses", async (HttpContext http, OpenSlotDbContext db, IOptionsMonitor<SiteOptions> options, CancellationToken ct) =>
+        tenant.MapGet("/site/addresses", async (HttpContext http, OpenSlotDbContext db, IOptionsMonitor<SiteOptions> options,
+            IOptionsMonitor<PricingOptions> pricingOptions, CancellationToken ct) =>
         {
             var tid = http.TenantId();
             var info = await db.Tenants.AsNoTracking().Where(t => t.Id == tid).Select(t => new { t.Slug, t.SitePlan }).FirstAsync(ct);
@@ -149,14 +153,23 @@ public static class SiteEndpoints
             var o = options.CurrentValue;
             var baseDomain = o.NormalizedBaseDomain;
             var subdomain = baseDomain is null ? null : $"{slug}.{baseDomain}";
-            var primary = PrimaryHost(slug, domains, o);
+            var open = info.SitePlan != SitePlan.None;
+            var primary = open ? PrimaryHost(slug, domains, o) : null;
+            var pricing = pricingOptions.CurrentValue;
             return Results.Ok(new
             {
                 url = primary is null ? null : o.SiteUrl(primary),
                 adminUrl = primary is null ? null : o.SiteUrl(primary) + "/yonetim",
-                subdomain = subdomain is null ? null : new { host = subdomain, url = o.SiteUrl(subdomain) },
+                subdomain = subdomain is null || !open ? null : new { host = subdomain, url = o.SiteUrl(subdomain) },
                 plan = PlanName(info.SitePlan),
                 previewUrl = o.PreviewOrigin,
+                // Site kapalıyken sahibe paketler ve iletişim gösterilir (fiyat girilmemişse null).
+                prices = new
+                {
+                    basic = pricing.SiteBasicMonthly is > 0 ? pricing.SiteBasicMonthly : null,
+                    professional = pricing.SiteProfessionalMonthly is > 0 ? pricing.SiteProfessionalMonthly : null,
+                    contactEmail = string.IsNullOrWhiteSpace(pricing.ContactEmail) ? null : pricing.ContactEmail.Trim()
+                },
                 domains = domains.Select(d => new
                 {
                     d.Id, d.Host, display = DomainNames.Display(d.Host),
@@ -292,7 +305,9 @@ public static class SiteEndpoints
         }
 
         var tenant = await db.Tenants.AsNoTracking().Where(t => t.Id == tenantId)
-            .Select(t => new { t.Slug, t.Name, Suspended = t.SuspendedAt != null }).FirstAsync(ct);
+            .Select(t => new { t.Slug, t.Name, Suspended = t.SuspendedAt != null, t.SitePlan }).FirstAsync(ct);
+        // Site paketi kapalıysa site hiçbir adreste açılmaz (sertifika da alınmaz).
+        if (tenant.SitePlan == SitePlan.None) return null;
         var active = await db.TenantDomains.AsNoTracking().Where(d => d.TenantId == tenantId && d.Status == DomainStatus.Active)
             .OrderBy(d => d.CreatedAt).ThenBy(d => d.Id).Select(d => d.Host).ToListAsync(ct);
         // Kendi alan adı varsa o esas alınır; www'siz olan tercih edilir.
@@ -301,7 +316,12 @@ public static class SiteEndpoints
         return new SiteInfo(tenant.Slug, tenant.Name, tenant.Suspended, host, kind, canonical);
     }
 
-    public static string PlanName(SitePlan plan) => plan == SitePlan.Professional ? "professional" : "basic";
+    public static string PlanName(SitePlan plan) => plan switch
+    {
+        SitePlan.Professional => "professional",
+        SitePlan.None => "none",
+        _ => "basic"
+    };
 
     /// <summary>Alan adı ekleme: biçim, ayrılmış adres, başka işletmede kayıt ve sayı sınırı denetlenir; DNS hemen bir kez denenir.</summary>
     private static async Task<IResult> AddDomainAsync(int tenantId, string? input, OpenSlotDbContext db, DomainVerifier verifier,
