@@ -77,6 +77,100 @@ final class View
         return $m === 0 ? $h . ' sa' : $h . ' sa ' . $m . ' dk';
     }
 
+    private const MONTHS = [1 => 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+
+    public static function zone(?string $timeZone): \DateTimeZone
+    {
+        try {
+            return new \DateTimeZone($timeZone ?: 'Europe/Istanbul');
+        } catch (\Exception) {
+            return new \DateTimeZone('Europe/Istanbul');
+        }
+    }
+
+    /**
+     * İşletme şu an açık mı; değilse ne zaman açılır. Saat girilmemişse null.
+     *
+     * @return array{open:bool,text:string,detail:string}|null
+     */
+    public static function status(array $hours, ?string $timeZone, ?\DateTimeImmutable $now = null): ?array
+    {
+        $week = self::week($hours);
+        $now = ($now ?? new \DateTimeImmutable('now'))->setTimezone(self::zone($timeZone));
+        $day = (int) $now->format('N');
+        $time = $now->format('H:i');
+        $t = $week[$day];
+        if ($t['open'] !== null && $time >= $t['open'] && $time < $t['close']) {
+            return ['open' => true, 'text' => 'Şu an açık', 'detail' => 'Kapanış ' . $t['close']];
+        }
+        if ($t['open'] !== null && $time < $t['open']) {
+            return ['open' => false, 'text' => 'Şu an kapalı', 'detail' => 'Bugün ' . $t['open'] . ' açılış'];
+        }
+        for ($i = 1; $i <= 7; $i++) {
+            $d = ($day + $i - 1) % 7 + 1;
+            if ($week[$d]['open'] !== null) {
+                return ['open' => false, 'text' => 'Şu an kapalı', 'detail' => ($i === 1 ? 'Yarın' : $week[$d]['name']) . ' ' . $week[$d]['open'] . ' açılış'];
+            }
+        }
+        return null;
+    }
+
+    /** Randevu saatinin okunur hâli: "Bugün 15:30", "Yarın 10:00", "Perşembe 18 Aralık, 10:00". */
+    public static function when(\DateTimeImmutable $at, \DateTimeImmutable $now): string
+    {
+        $now = $now->setTimezone($at->getTimezone());
+        $days = (int) $now->setTime(0, 0)->diff($at->setTime(0, 0))->format('%r%a');
+        $clock = $at->format('H:i');
+        return match ($days) {
+            0 => 'Bugün ' . $clock,
+            1 => 'Yarın ' . $clock,
+            default => self::DAYS[(int) $at->format('N')] . ' ' . $at->format('j') . ' ' . self::MONTHS[(int) $at->format('n')] . ', ' . $clock,
+        };
+    }
+
+    /**
+     * Önizleme için örnek "en yakın boş saat": çalışma saatleri içinde, şu andan en az bir saat sonraki ilk yarım saat.
+     * Gerçek sitede bu değer randevu takviminden gelir (OpenSlotClient::nextSlot).
+     */
+    public static function sampleSlot(array $hours, ?string $timeZone, ?\DateTimeImmutable $now = null): ?\DateTimeImmutable
+    {
+        $week = self::week($hours);
+        $now = ($now ?? new \DateTimeImmutable('now'))->setTimezone(self::zone($timeZone));
+        $soon = $now->modify('+60 minutes');
+        $soon = $soon->setTime((int) $soon->format('H'), (int) $soon->format('i') < 30 ? 30 : 0);
+        if ((int) $soon->format('i') === 0) {
+            $soon = $soon->modify('+1 hour');
+        }
+        for ($i = 0; $i <= 7; $i++) {
+            $date = $now->modify("+{$i} days");
+            $w = $week[(int) $date->format('N')];
+            if ($w['open'] === null) {
+                continue;
+            }
+            [$oh, $om] = array_map('intval', explode(':', $w['open']));
+            [$ch, $cm] = array_map('intval', explode(':', $w['close']));
+            $open = $date->setTime($oh, $om);
+            $last = $date->setTime($ch, $cm)->modify('-60 minutes');
+            $at = $i === 0 ? max($open, $soon) : $open;
+            if ($at <= $last) {
+                return $at;
+            }
+        }
+        return null;
+    }
+
+    /** "En yakın boş saat" için hizmet: en kısa süreli olan (boş saati en sık olan, çoğu zaman en çok alınanı). */
+    public static function slotService(array $services): ?array
+    {
+        $best = null;
+        foreach ($services as $s) {
+            if ($best === null || (int) $s['durationMinutes'] < (int) $best['durationMinutes']) {
+                $best = $s;
+            }
+        }
+        return $best;
+    }
+
     public static function dayName(int $day): string
     {
         return self::DAYS[$day] ?? '';
@@ -110,12 +204,7 @@ final class View
      */
     public static function today(array $hours, ?string $timeZone, ?\DateTimeImmutable $now = null): array
     {
-        try {
-            $tz = new \DateTimeZone($timeZone ?: 'Europe/Istanbul');
-        } catch (\Exception) {
-            $tz = new \DateTimeZone('Europe/Istanbul');
-        }
-        $day = (int) ($now ?? new \DateTimeImmutable('now'))->setTimezone($tz)->format('N');
+        $day = (int) ($now ?? new \DateTimeImmutable('now'))->setTimezone(self::zone($timeZone))->format('N');
         return ['day' => $day] + self::week($hours)[$day];
     }
 

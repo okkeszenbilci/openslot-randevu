@@ -289,7 +289,9 @@ public static class SiteEndpoints
             business = new
             {
                 t.Name, t.Slug, t.Theme, t.LogoUrl, t.PrimaryColor, t.Currency, t.TimeZone,
-                t.ContactPhone, t.ContactEmail, t.Address, t.PrivacyNotice
+                t.ContactPhone, t.ContactEmail, t.Address, t.PrivacyNotice,
+                // Sitede "hatırlatma mesajı gelir" yalnızca işletme hatırlatmayı kapatmadıysa yazılır.
+                reminders = t.ReminderHours > 0
             },
             services = services.Select(s => new { s.Id, s.Name, s.Description, s.DurationMinutes, s.Price }),
             team = new

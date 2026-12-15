@@ -53,6 +53,35 @@ final class OpenSlotClient
     }
 
     /**
+     * Bir hizmetin en yakın boş saati (önümüzdeki iki hafta). Randevu formuyla aynı müsaitlik hesabından gelir;
+     * yanıtlar diğer okumalar gibi kısa süre önbellekte tutulur. Boş saat yoksa null.
+     *
+     * @throws ApiUnavailable
+     */
+    public function nextSlot(string $slug, int $serviceId, \DateTimeZone $tz, ?\DateTimeImmutable $now = null): ?\DateTimeImmutable
+    {
+        $now = ($now ?? new \DateTimeImmutable('now'))->setTimezone($tz);
+        $base = '/api/t/' . rawurlencode($slug) . '/services/' . $serviceId;
+        $days = $this->cachedGet($base . '/available-days?from=' . $now->format('Y-m-d') . '&to=' . $now->modify('+13 days')->format('Y-m-d')) ?? [];
+        foreach (array_slice($days, 0, 3) as $day) {
+            if (!is_string($day) || !preg_match('{^\d{4}-\d{2}-\d{2}$}', $day)) {
+                continue;
+            }
+            foreach ($this->cachedGet($base . '/availability?date=' . $day) ?? [] as $slot) {
+                try {
+                    $start = new \DateTimeImmutable((string) ($slot['start'] ?? ''), $tz);
+                } catch (\Exception) {
+                    continue;
+                }
+                if ($start > $now) {
+                    return $start;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
      * OpenSlot hesabıyla giriş. Başarılıysa kullanıcı ve işletmesi döner; şifre yanlışsa ya da hesap kilitliyse
      * API'nin Türkçe hata mesajı <see cref="LoginFailed"/> ile fırlatılır.
      *

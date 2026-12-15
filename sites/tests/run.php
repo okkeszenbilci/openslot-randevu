@@ -139,6 +139,24 @@ $html = View::render('home', ['profile' => $sample, 'content' => Samples::conten
     'sector' => Sectors::for('klinik'), 'photos' => Sectors::photos('klinik', '')]);
 check(str_contains($html, 'data-tenant="gercek-klinik"') && !str_contains($html, 'Önizleme'), 'gerçek sitede randevu formu işletmeye bağlanır');
 check(str_contains($html, '/medya/' . str_repeat('a', 24) . '.jpg') && !str_contains($html, '4,6'), 'işletmenin kendi fotoğrafı öne geçer; sağlıkta puan yok');
+$hrs = [['day' => 2, 'open' => '10:00', 'close' => '20:00'], ['day' => 3, 'open' => '10:00', 'close' => '20:00']];
+$tue = new DateTimeImmutable('2026-12-15 12:00:00+03:00');
+check(View::status($hrs, 'Europe/Istanbul', $tue)['open'] === true && View::status($hrs, 'Europe/Istanbul', $tue)['detail'] === 'Kapanış 20:00', 'açıkken kapanış saati yazılır');
+check(View::status($hrs, 'Europe/Istanbul', new DateTimeImmutable('2026-12-15 21:00:00+03:00'))['detail'] === 'Yarın 10:00 açılış', 'kapalıyken bir sonraki açılış yazılır');
+check(View::status([], 'Europe/Istanbul', $tue) === null, 'saat girilmemişse durum gösterilmez');
+check(View::when(new DateTimeImmutable('2026-12-16 10:00:00+03:00'), $tue) === 'Yarın 10:00'
+    && View::when(new DateTimeImmutable('2026-12-18 09:30:00+03:00'), $tue) === 'Cuma 18 Aralık, 09:30', 'boş saat okunur biçimde yazılır');
+$ss = View::sampleSlot($hrs, 'Europe/Istanbul', new DateTimeImmutable('2026-12-15 19:30:00+03:00'));
+check($ss !== null && $ss->format('Y-m-d H:i') === '2026-12-16 10:00', 'örnek boş saat çalışma saatleri içinde kalır');
+check(View::slotService([['name' => 'Uzun', 'durationMinutes' => 60], ['name' => 'Kısa', 'durationMinutes' => 20]])['name'] === 'Kısa', 'boş saat en kısa hizmet için gösterilir');
+$sp = Samples::profile('berber');
+$html = View::render('home', ['profile' => $sp, 'content' => Samples::content('berber'), 'gallery' => [], 'sector' => Sectors::for('berber'),
+    'photos' => [], 'preview' => true, 'nextSlot' => new DateTimeImmutable('2026-12-16 10:00:00+03:00'), 'slotService' => $sp['services'][1], 'now' => $tue]);
+check(str_contains($html, 'En yakın boş saat · Sakal tıraşı') && str_contains($html, 'Yarın 10:00'), 'en yakın boş saat açılışta gösterilir');
+check(str_contains($html, 'Randevumu unutursam?') && !str_contains($html, 'member-avatar'), 'hatırlatma açıksa sık sorulanlarda yer alır; ekip boş kutu olmadan çizilir');
+$sp['business']['reminders'] = false;
+$html = View::render('home', ['profile' => $sp, 'content' => Samples::content('berber'), 'gallery' => [], 'sector' => Sectors::for('berber'), 'photos' => [], 'preview' => true]);
+check(!str_contains($html, 'hatırlatma') && !str_contains($html, 'next-slot'), 'hatırlatma kapalıysa vaat edilmez; boş saat yoksa kart çıkmaz');
 $today = View::today([['day' => 1, 'open' => '09:00', 'close' => '18:00']], 'Europe/Istanbul', new DateTimeImmutable('2026-12-13 22:30:00+00:00'));
 check($today['day'] === 1 && $today['open'] === '09:00', 'bugün, işletmenin saat dilimine göre bulunur');
 preg_match('{--brand-glow: (#[0-9a-f]{6})}', (string) View::brandStyle('#1F2937'), $gm);

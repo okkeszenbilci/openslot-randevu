@@ -120,7 +120,7 @@ final class Samples
             'business' => [
                 'name' => $name, 'slug' => 'onizleme-' . $sector, 'theme' => $sector, 'logoUrl' => null, 'primaryColor' => $color,
                 'currency' => 'TRY', 'timeZone' => 'Europe/Istanbul', 'contactPhone' => '0212 555 01 23',
-                'contactEmail' => 'merhaba@ornek-isletme.com', 'address' => $address, 'privacyNotice' => null,
+                'contactEmail' => 'merhaba@ornek-isletme.com', 'address' => $address, 'privacyNotice' => null, 'reminders' => true,
             ],
             'services' => array_map(static fn(array $s, int $i) => [
                 'id' => $i + 1, 'name' => $s[0], 'description' => $s[1] !== '' ? $s[1] : null, 'durationMinutes' => $s[2],

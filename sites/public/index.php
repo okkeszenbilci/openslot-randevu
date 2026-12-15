@@ -65,11 +65,13 @@ if (($site['kind'] ?? '') === 'preview') {
     }
     $profile = Samples::profile($key);
     $sector = Sectors::for($key);
+    $slotService = View::slotService($profile['services']);
     View::send(200, 'layout', [
         'title' => $profile['business']['name'] . ' · ' . $sector['label'] . ' tasarımı (önizleme)', 'description' => '', 'robots' => 'noindex',
         'sector' => $sector, 'brand' => $profile['business']['primaryColor'], 'siteName' => $profile['business']['name'],
         'body' => View::render('home', ['profile' => $profile, 'content' => Samples::content($key), 'gallery' => [], 'sector' => $sector,
-            'photos' => Sectors::photos($key, ''), 'preview' => true]),
+            'photos' => Sectors::photos($key, ''), 'preview' => true, 'slotService' => $slotService,
+            'nextSlot' => $slotService === null ? null : View::sampleSlot($profile['hours'], $profile['business']['timeZone'] ?? null)]),
     ]);
     return;
 }
@@ -175,6 +177,16 @@ if ($path !== '/') {
 }
 
 $gallery = $store->gallery($slug);
+// En yakın boş saat: randevu takviminden (kısa önbellekli). Alınamazsa sayfa onsuz çizilir.
+$slotService = View::slotService($profile['services']);
+$nextSlot = null;
+if ($slotService !== null) {
+    try {
+        $nextSlot = $api->nextSlot($slug, (int) $slotService['id'], View::zone($b['timeZone'] ?? null));
+    } catch (\Throwable $e) {
+        error_log('En yakın boş saat alınamadı: ' . $e->getMessage());
+    }
+}
 $photos = Sectors::photos($sector['key'], '');
 $image = View::imageUrl($b['logoUrl'] ?? null) ?? ($gallery !== [] ? $canonical . '/medya/' . $gallery[0]['file'] : null)
     ?? ($photos['cover'] !== null ? $canonical . $photos['cover'] : null);
@@ -189,5 +201,5 @@ View::send(200, 'layout', $common + [
     'image' => $image,
     'head' => View::jsonLd($profile, $content, $sector, $canonical . '/', $image),
     'body' => View::render('home', ['profile' => $profile, 'content' => $content, 'gallery' => $gallery, 'sector' => $sector,
-        'photos' => $photos]),
+        'photos' => $photos, 'slotService' => $slotService, 'nextSlot' => $nextSlot]),
 ]);
