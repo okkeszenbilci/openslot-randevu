@@ -10,6 +10,7 @@ $b = $profile['business'];
 $cta = $sector['cta'];
 $tagline = $content['tagline'] !== '' ? $content['tagline'] : $sector['tagline'];
 $kvkk ??= '/kvkk';
+$blog ??= null;
 ?>
 <footer class="site-footer">
   <div class="wrap footer-grid">
@@ -21,6 +22,8 @@ $kvkk ??= '/kvkk';
 <?php if ($profile['services'] !== []): ?>      <a href="<?= View::e($to('hizmetler')) ?>">Hizmetler</a>
 <?php endif ?>
 <?php if ($profile['team']['members'] !== []): ?>      <a href="<?= View::e($to('ekip')) ?>"><?= View::e($sector['nav']) ?></a>
+<?php endif ?>
+<?php if ($blog !== null): ?>      <a href="<?= View::e($blog) ?>"><?= View::e($sector['articles_title']) ?></a>
 <?php endif ?>
       <a href="#randevu"><?= View::e($cta) ?></a>
       <a href="<?= View::e($to('iletisim')) ?>">İletişim</a>

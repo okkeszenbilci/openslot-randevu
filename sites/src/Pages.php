@@ -13,13 +13,19 @@ final class Pages
     /**
      * Sayfa adresleri. $root önizlemede sektör önekidir ("/klinik"), gerçek sitede boştur.
      *
-     * @return array{root:string,service:array<int,string>,person:array<int,string>}
+     * Yazı varsa "blog" listenin adresi, "article" her yazının adresidir.
+     *
+     * @param list<array> $articles Yayımlanmış yazılar.
+     * @return array{root:string,service:array<int,string>,person:array<int,string>,blog:?string,article:array<int,string>}
      */
-    public static function links(array $profile, array $sector, string $root = ''): array
+    public static function links(array $profile, array $sector, string $root = '', array $articles = []): array
     {
         $person = $sector['person_path'];
+        $blog = "{$root}/{$sector['articles_path']}";
         return [
             'root' => $root,
+            'blog' => $articles !== [] ? $blog : null,
+            'article' => array_column(array_map(static fn(array $a) => ['id' => $a['id'], 'url' => "{$blog}/{$a['url']}"], $articles), 'url', 'id'),
             'service' => array_map(static fn(string $s) => "{$root}/hizmet/{$s}", View::slugs($profile['services'])),
             'person' => array_map(static fn(string $s) => "{$root}/{$person}/{$s}", View::slugs($profile['team']['members'])),
         ];
@@ -48,6 +54,84 @@ final class Pages
         return null;
     }
 
+    /**
+     * Yazı adresleri: "/rehber" (liste) ya da "/rehber/<adres>" (yazı). Değilse null.
+     *
+     * @return array{kind:'articles'}|array{kind:'article',url:string}|null
+     */
+    public static function articleRoute(array $sector, string $path): ?array
+    {
+        $base = preg_quote($sector['articles_path'], '{');
+        if (preg_match('{^/' . $base . '/?$}', $path)) {
+            return ['kind' => 'articles'];
+        }
+        return preg_match('{^/' . $base . '/([a-z0-9-]{1,80})/?$}', $path, $m) ? ['kind' => 'article', 'url' => $m[1]] : null;
+    }
+
+    /** Yazının görseli: işletmenin galerisinden (önizlemede örnek yazıların görseli yok). */
+    public static function articleImage(array $article): ?string
+    {
+        return $article['image'] !== null ? '/medya/' . $article['image'] : null;
+    }
+
+    /**
+     * Yazı listesi ya da tek yazı sayfası.
+     *
+     * @param list<array> $articles Yayımlanmış yazılar (yeniden eskiye).
+     * @return array{title:string,description:string,body:string,head:string,image:?string}
+     */
+    public static function renderArticles(?array $article, array $articles, array $profile, array $content, array $sector, bool $preview,
+        string $root, string $origin, ?\DateTimeImmutable $now = null): array
+    {
+        $b = $profile['business'];
+        $links = self::links($profile, $sector, $root, $articles);
+        $home = $root === '' ? '/' : $root;
+        $to = static fn(string $id): string => $home . '#' . $id;
+        $vars = ['profile' => $profile, 'content' => $content, 'sector' => $sector, 'preview' => $preview, 'links' => $links,
+            'home' => $home, 'to' => $to, 'now' => $now ?? new \DateTimeImmutable('now'), 'kvkk' => $root . '/kvkk', 'articles' => $articles];
+        $crumb = [[$sector['articles_title'], (string) $links['blog']]];
+        if ($article === null) {
+            $title = $sector['articles_title'] . ' · ' . $b['name'];
+            $description = $b['name'] . ' · ' . $sector['articles_title'] . ': ' . implode(', ', array_map(static fn($a) => $a['title'], array_slice($articles, 0, 3)));
+            $body = View::render('yazilar', $vars);
+            $ld = ['@type' => 'Blog', 'name' => $sector['articles_title'] . ' · ' . $b['name'], 'url' => $origin . $links['blog']];
+            $image = null;
+        } else {
+            $url = $links['article'][$article['id']];
+            $crumb[] = [$article['title'], $url];
+            $title = $article['title'] . ' · ' . $b['name'];
+            $description = $article['summary'] !== '' ? $article['summary']
+                : trim((string) preg_replace('{\s+}u', ' ', strip_tags(View::richText($article['body']))));
+            $body = View::render('yazi', $vars + ['article' => $article]);
+            $image = self::articleImage($article);
+            $ld = ['@type' => 'BlogPosting', 'headline' => mb_strimwidth($article['title'], 0, 110, '…'), 'url' => $origin . $url,
+                'datePublished' => $article['published_at'] ?? $article['updated_at'], 'dateModified' => $article['updated_at'],
+                'author' => ['@type' => 'Organization', 'name' => $b['name']], 'publisher' => ['@type' => 'Organization', 'name' => $b['name']]];
+            if ($image !== null) {
+                $ld['image'] = $origin . $image;
+            }
+        }
+        return [
+            'title' => mb_strimwidth($title, 0, 70, '…'),
+            'description' => mb_strimwidth($description, 0, 160, '…'),
+            'body' => $body,
+            'head' => self::ld($b['name'], $home, $crumb, $ld, $origin),
+            'image' => $image,
+        ];
+    }
+
+    /** BreadcrumbList + sayfanın kendi kaydı (JSON-LD). */
+    private static function ld(string $name, string $home, array $crumb, array $ld, string $origin): string
+    {
+        $list = [['@type' => 'ListItem', 'position' => 1, 'name' => $name, 'item' => $origin . $home]];
+        foreach ($crumb as $i => [$label, $url]) {
+            $list[] = ['@type' => 'ListItem', 'position' => $i + 2, 'name' => $label, 'item' => $origin . $url];
+        }
+        $graph = ['@context' => 'https://schema.org', '@graph' => [['@type' => 'BreadcrumbList', 'itemListElement' => $list], $ld]];
+        return '<script type="application/ld+json">'
+            . json_encode($graph, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>';
+    }
+
     /** Sayfanın küçük betiği: boş saate tıklayınca randevu formu o günle açılır. */
     public static function script(): string
     {
@@ -69,10 +153,10 @@ final class Pages
      * @return array{title:string,description:string,body:string,head:string}
      */
     public static function render(array $match, array $profile, array $content, array $sector, bool $preview, string $root,
-        callable $slotsFor, string $origin, ?\DateTimeImmutable $now = null): array
+        callable $slotsFor, string $origin, ?\DateTimeImmutable $now = null, array $articles = []): array
     {
         $b = $profile['business'];
-        $links = self::links($profile, $sector, $root);
+        $links = self::links($profile, $sector, $root, $articles);
         $home = $root === '' ? '/' : $root;
         $to = static fn(string $id): string => $home . '#' . $id;
         $now ??= new \DateTimeImmutable('now');
@@ -118,18 +202,11 @@ final class Pages
             }
         }
 
-        $list = [['@type' => 'ListItem', 'position' => 1, 'name' => $b['name'], 'item' => $origin . $home]];
-        foreach ($crumb as $i => [$name, $url]) {
-            $list[] = ['@type' => 'ListItem', 'position' => $i + 2, 'name' => $name, 'item' => $origin . $url];
-        }
-        $graph = ['@context' => 'https://schema.org', '@graph' => [['@type' => 'BreadcrumbList', 'itemListElement' => $list], $ld]];
-        $json = json_encode($graph, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP);
-
         return [
             'title' => mb_strimwidth($title, 0, 70, '…'),
             'description' => mb_strimwidth($description, 0, 160, '…'),
             'body' => $body,
-            'head' => '<script type="application/ld+json">' . $json . '</script>',
+            'head' => self::ld($b['name'], $home, $crumb, $ld, $origin),
         ];
     }
 }

@@ -54,6 +54,29 @@ check($store->findImage('b', str_repeat('a', 24) . '.jpg') === null, 'görsel ba
 check($store->removeImage('b', $id) === null && $store->galleryCount('a') === 1, 'başka işletme görseli silemez');
 check($store->removeImage('a', $id) === str_repeat('a', 24) . '.jpg' && $store->galleryCount('a') === 0, 'sahibi görseli siler');
 
+// Yazılar
+$r = $store->saveArticle('a', ['title' => '', 'body' => ''], 'x');
+check(isset($r['errors']['title'], $r['errors']['body']), 'başlıksız ve metinsiz yazı kaydedilmez');
+check(isset($store->saveArticle('a', ['title' => 'T', 'body' => 'b', 'image' => 'yok.jpg'], 'x')['errors']['image']), 'görsel yalnızca kendi galerisinden');
+$taslak = $store->saveArticle('a', ['title' => 'Diş Taşı Temizliği', 'body' => 'Metin'], 'x')['id'];
+check($store->articles('a') === [] && count($store->articles('a', true)) === 1, 'taslak sitede görünmez, yönetimde görünür');
+$store->saveArticle('a', ['title' => 'Diş taşı neden temizlenir?', 'body' => 'Metin', 'published' => '1'], 'x', $taslak);
+$y = $store->findArticle('a', $taslak);
+check($y['published'] && $y['url'] === 'dis-tasi-neden-temizlenir' && $y['published_at'] !== null, 'yayımlanınca tarih alır; taslakta adres başlığı izler');
+$store->saveArticle('a', ['title' => 'Yeni başlık', 'body' => 'Metin', 'published' => '1'], 'x', $taslak);
+check($store->findArticle('a', $taslak)['url'] === 'dis-tasi-neden-temizlenir', 'yayımlandıktan sonra başlık değişse de adres değişmez');
+$ikinci = $store->saveArticle('a', ['title' => 'Dis tasi neden temizlenir', 'body' => 'x', 'published' => '1'], 'x')['id'];
+check($store->findArticle('a', $ikinci)['url'] === 'dis-tasi-neden-temizlenir-2', 'aynı adres ikinci yazıda numaralanır');
+check($store->articleByUrl('b', 'dis-tasi-neden-temizlenir') === null && $store->articleByUrl('a', 'dis-tasi-neden-temizlenir')['id'] === $taslak, 'yazı yalnızca kendi sitesinde');
+check(isset($store->saveArticle('b', ['title' => 'T', 'body' => 'b'], 'x', $taslak)['errors']['title']), 'başka işletmenin yazısı düzenlenemez');
+check(!$store->removeArticle('b', $taslak) && $store->removeArticle('a', $ikinci) && $store->findArticle('a', $ikinci) === null, 'yazıyı yalnızca sahibi siler');
+
+$html = View::richText("Giriş <script>alert(1)</script> **önemli**\nikinci satır\n\n## Başlık\n\n- bir\n- iki\n\n1. ilk\n2. son\n\n<img src=x onerror=alert(1)>");
+check(!str_contains($html, '<script') && !str_contains($html, '<img') && str_contains($html, '&lt;script&gt;'), 'yazıda HTML çalışmaz, kaçırılır');
+check(str_contains($html, '<strong>önemli</strong>') && str_contains($html, 'önemli</strong><br>ikinci satır') && str_contains($html, '<h2>Başlık</h2>')
+    && str_contains($html, '<ul><li>bir</li><li>iki</li></ul>') && str_contains($html, '<ol><li>ilk</li><li>son</li></ol>'), 'sade biçim: kalın, ara başlık, madde');
+check(View::readMinutes(str_repeat('kelime ', 450)) === 3 && View::readMinutes('') === 1, 'okuma süresi');
+
 // Meta veri temizliği
 $jpeg = "\xFF\xD8" . "\xFF\xE1\x00\x11Exif\x00\x00GPS-GIZLI" . "\xFF\xDB\x00\x04\x01\x02" . "\xFF\xDA\x00\x02VERI\xFF\xD9";
 $clean = Media::stripJpeg($jpeg);
@@ -220,6 +243,29 @@ check(end($asked)[1] === 2 && str_contains($pp['body'], 'data-resource="2"'), 'k
 $kp2 = $kp; $kp2['business']['resourceChoice'] = false; $asked = [];
 $np = Pages::render(Pages::match($kp2, $ks, '/hekim/dr-mehmet-demir'), $kp2, Samples::content('klinik'), $ks, false, '', $spy, 'https://ornek.com');
 check($asked === [] && !str_contains($np['body'], 'data-resource') && !str_contains($np['body'], 'slot-card'), 'kişi seçimi kapalıysa kişiye özel saat yok');
+
+// Yazı sayfaları
+check(Pages::articleRoute(Sectors::for('klinik'), '/rehber') === ['kind' => 'articles'] && Pages::articleRoute(Sectors::for('klinik'), '/rehber/abc')['url'] === 'abc'
+    && Pages::articleRoute(Sectors::for('berber'), '/blog/abc')['url'] === 'abc' && Pages::articleRoute(Sectors::for('berber'), '/rehber') === null, 'sağlıkta /rehber, diğerlerinde /blog');
+$ka = Samples::articles('klinik', new DateTimeImmutable('2026-12-15'));
+$kl2 = Pages::links($kp, $ks, '', $ka);
+check($kl2['blog'] === '/rehber' && $kl2['article'][1] === '/rehber/' . $ka[0]['url'] && Pages::links($kp, $ks)['blog'] === null, 'yazı yoksa menüde bağlantı yok');
+$home = View::render('home', ['profile' => $kp, 'content' => Samples::content('klinik'), 'gallery' => [], 'sector' => $ks, 'photos' => [], 'links' => $kl2, 'articles' => $ka]);
+check(str_contains($home, 'id="yazilar"') && str_contains($home, 'href="/rehber">Hasta rehberi</a>') && substr_count($home, 'class="post-card"') === 3, 'ana sayfada son yazılar ve menüde rehber');
+$homeNo = View::render('home', ['profile' => $kp, 'content' => Samples::content('klinik'), 'gallery' => [], 'sector' => $ks, 'photos' => []]);
+check(!str_contains($homeNo, 'id="yazilar"') && !str_contains($homeNo, 'Hasta rehberi'), 'yazı yoksa bölüm ve bağlantı yok');
+$ya = Pages::renderArticles($ka[0], $ka, $kp, Samples::content('klinik'), $ks, false, '', 'https://ornek.com');
+check(str_contains($ya['body'], 'tanı ve tedavi için hekiminize danışın') && str_contains($ya['head'], '"BlogPosting"') && str_contains($ya['head'], 'https://ornek.com/rehber/'), 'yazı sayfası: bilgilendirme notu ve yapılandırılmış veri');
+$bp = Samples::profile('berber');
+$yb = Pages::renderArticles(null, [['id' => 7] + $ka[0]], $bp, Samples::content('berber'), Sectors::for('berber'), false, '', '');
+check(str_contains($yb['body'], '/blog/') && !str_contains($yb['body'], 'hekiminize'), 'sağlık dışında not yok, adres /blog');
+
+$panel = static fn(?array $editing, array $errors = []) => View::render('admin/panel', ['site' => ['slug' => 'a', 'name' => 'A'], 'csrf' => 'c', 'flash' => null,
+    'user' => ['name' => 'U'], 'content' => $store->content('a'), 'errors' => [], 'gallery' => [['id' => 1, 'file' => str_repeat('d', 24) . '.jpg', 'caption' => '']],
+    'max' => 24, 'panelUrl' => '/', 'articles' => $store->articles('a', true), 'editing' => $editing, 'articleErrors' => $errors, 'sector' => $ks]);
+check(str_contains($panel(null), 'Yeni yazı') && str_contains($panel(null), 'Sitede gör'), 'yönetimde yazı listesi');
+$pe = $panel(['id' => null, 'title' => '<b>', 'summary' => '', 'body' => '', 'image' => null, 'published' => true], ['title' => 'Başlık gerekli.']);
+check(str_contains($pe, 'action="/yonetim/yazi"') && str_contains($pe, '&lt;b&gt;') && str_contains($pe, 'Başlık gerekli.') && str_contains($pe, 'name="image"'), 'yazı formu: eski değer kaçırılır, hata ve galeri seçimi');
 
 // Önizleme vitrini: her sektörün örnek işletme kartı ve küçük kapak fotoğrafı.
 $card = Samples::card('berber');

@@ -11,6 +11,7 @@ use OpenSlot\Sites\View;
 $b = $profile['business'];
 $logo = View::imageUrl($b['logoUrl'] ?? null);
 $overHero ??= false;
+$blog ??= null;
 ?>
 <?php if ($preview): ?>
 <div class="preview-bar" role="note">
@@ -57,6 +58,8 @@ $overHero ??= false;
 <?php if ($profile['team']['members'] !== []): ?>      <a href="<?= View::e($to('ekip')) ?>"><?= View::e($sector['nav']) ?></a>
 <?php endif ?>
 <?php if ($content['about'] !== ''): ?>      <a href="<?= View::e($to('hakkimizda')) ?>">Hakkımızda</a>
+<?php endif ?>
+<?php if ($blog !== null): ?>      <a href="<?= View::e($blog) ?>"><?= View::e($sector['articles_title']) ?></a>
 <?php endif ?>
       <a href="<?= View::e($to('iletisim')) ?>">İletişim</a>
     </nav>

@@ -20,7 +20,7 @@ $todayN = (int) $now->setTimezone(View::zone($b['timeZone'] ?? null))->format('N
 $others = array_values(array_filter($profile['team']['members'], static fn(array $m) => (int) $m['id'] !== (int) $member['id']));
 $role = !empty($member['description']) ? $member['description'] : ($sector['places'] ? 'Online rezervasyona açık' : $typeName);
 $workDays = array_keys(array_filter($week, static fn(array $w) => $w['open'] !== null));
-$shared = ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home];
+$shared = ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'blog' => $links['blog'] ?? null];
 $preset = $main !== null ? ['service' => (int) $main['id']] + ($choice ? ['resource' => (int) $member['id']] : []) : [];
 ?>
 <?= View::render('parca/ust', $shared) ?>

@@ -14,7 +14,7 @@ $cta = $sector['cta'];
 $price = $service['price'] !== null ? View::price((float) $service['price'], $b['currency']) : null;
 $others = array_values(array_filter($profile['services'], static fn(array $s) => (int) $s['id'] !== (int) $service['id']));
 $typeName = $profile['team']['typeName'] ?? '';
-$shared = ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home];
+$shared = ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'blog' => $links['blog'] ?? null];
 ?>
 <?= View::render('parca/ust', $shared) ?>
 <main id="top" class="page">

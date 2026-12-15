@@ -1,7 +1,8 @@
 <?php
 use OpenSlot\Sites\ContentStore;
 use OpenSlot\Sites\View;
-/** @var array $site @var string $csrf @var ?array $flash @var array $user @var array $content @var array $errors @var array $gallery @var int $max @var string $panelUrl */
+/** @var array $site @var string $csrf @var ?array $flash @var array $user @var array $content @var array $errors @var array $gallery @var int $max @var string $panelUrl
+ * @var list<array> $articles @var ?array $editing @var array $articleErrors @var array $sector */
 $field = function (string $name, string $label, string $hint = '', bool $area = false) use ($content, $errors): string {
     $max = ContentStore::MAX_LENGTH[$name];
     $value = View::e((string) ($content[$name] ?? ''));
@@ -70,6 +71,67 @@ $field = function (string $name, string $label, string $hint = '', bool $area = 
       </li>
 <?php endforeach ?>
     </ul>
+<?php endif ?>
+  </section>
+
+  <section class="card" id="yazilar">
+    <h2><?= View::e($sector['articles_title']) ?> <span class="muted small"><?= count($articles) ?> yazı</span></h2>
+<?php if ($editing === null): ?>
+    <p class="hint">Yayımlanan yazılar sitede <strong>/<?= View::e($sector['articles_path']) ?></strong> adresinde ve ana sayfada (son üç yazı) görünür; menüye kendiliğinden eklenir.
+<?php if ($sector['articles_note'] !== null): ?> Her yazının altında "<?= View::e($sector['articles_note']) ?>" notu yer alır; sağlık alanındaki tanıtım ve bilgilendirme kurallarına uymak işletmenin sorumluluğundadır.<?php endif ?></p>
+    <p><a class="btn" href="/yonetim?yazi=yeni#yazilar">Yeni yazı</a></p>
+<?php if ($articles !== []): ?>
+    <ul class="admin-posts">
+<?php foreach ($articles as $a): ?>
+      <li>
+        <span class="admin-post-title"><strong><?= View::e($a['title']) ?></strong>
+          <span class="small muted"><?= $a['published'] ? 'Yayında · ' . View::e(View::longDate((string) ($a['published_at'] ?? $a['updated_at']))) : 'Taslak' ?></span></span>
+<?php if ($a['published']): ?>
+        <a class="small" href="/<?= View::e($sector['articles_path'] . '/' . $a['url']) ?>" target="_blank" rel="noopener">Sitede gör ↗</a>
+<?php endif ?>
+        <a class="small" href="/yonetim?yazi=<?= (int) $a['id'] ?>#yazilar">Düzenle</a>
+        <form method="post" action="/yonetim/yazi/sil" onsubmit="return confirm('Bu yazı silinsin mi? Geri alınamaz.')">
+          <input type="hidden" name="csrf" value="<?= View::e($csrf) ?>">
+          <input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
+          <button class="link link-danger" type="submit">Sil</button>
+        </form>
+      </li>
+<?php endforeach ?>
+    </ul>
+<?php else: ?>
+    <p class="muted">Henüz yazı yok. Örneğin sık sorulan bir soruyu ya da randevu öncesi hazırlığı anlatan kısa bir yazıyla başlayabilirsiniz.</p>
+<?php endif ?>
+<?php else:
+    $ae = static fn(string $f): string => isset($articleErrors[$f]) ? '<span class="field-error">' . View::e($articleErrors[$f]) . '</span>' : '';
+    $L = ContentStore::ARTICLE_LENGTH; ?>
+    <form method="post" action="/yonetim/yazi" class="form-grid">
+      <input type="hidden" name="csrf" value="<?= View::e($csrf) ?>">
+<?php if ($editing['id'] !== null): ?>
+      <input type="hidden" name="id" value="<?= (int) $editing['id'] ?>">
+<?php endif ?>
+      <label>Başlık<input type="text" name="title" value="<?= View::e($editing['title']) ?>" maxlength="<?= $L['title'] ?>" required><?= $ae('title') ?></label>
+      <label>Kısa özet<input type="text" name="summary" value="<?= View::e($editing['summary']) ?>" maxlength="<?= $L['summary'] ?>">
+        <span class="hint">Kartta ve Google sonuçlarında görünür. Boş bırakılırsa metnin başı kullanılır.</span><?= $ae('summary') ?></label>
+      <label>Metin<textarea name="body" rows="16" maxlength="<?= $L['body'] ?>" required><?= View::e($editing['body']) ?></textarea>
+        <span class="hint">Paragrafları boş satırla ayırın. Ara başlık için satıra "## " ile, madde için "- " ile, sıralı madde için "1. " ile başlayın; **kalın** yazmak için iki yıldız kullanın.</span><?= $ae('body') ?></label>
+<?php if ($gallery !== []): ?>
+      <fieldset class="pick-image">
+        <legend>Görsel (galeriden)</legend>
+        <label class="pick-none"><input type="radio" name="image" value=""<?= $editing['image'] === null ? ' checked' : '' ?>><span>Görsel yok</span></label>
+<?php foreach ($gallery as $g): ?>
+        <label><input type="radio" name="image" value="<?= View::e($g['file']) ?>"<?= $editing['image'] === $g['file'] ? ' checked' : '' ?>><img src="/medya/<?= View::e($g['file']) ?>" alt="<?= View::e($g['caption']) ?>"></label>
+<?php endforeach ?>
+        <?= $ae('image') ?>
+      </fieldset>
+<?php else: ?>
+      <p class="hint">Yazıya görsel eklemek için önce galeriye yükleyin.</p>
+<?php endif ?>
+      <label class="check"><input type="checkbox" name="published" value="1"<?= $editing['published'] ? ' checked' : '' ?>> Sitede yayımla <span class="hint">(işaretli değilse taslak olarak saklanır)</span></label>
+      <div class="form-actions">
+        <button class="btn" type="submit">Kaydet</button>
+        <a href="/yonetim#yazilar">Vazgeç</a>
+      </div>
+    </form>
 <?php endif ?>
   </section>
 </main>

@@ -46,6 +46,8 @@ final class Admin
                 '/yonetim/icerik' => $this->saveContent(),
                 '/yonetim/galeri' => $this->upload(),
                 '/yonetim/galeri/sil' => $this->removeImage(),
+                '/yonetim/yazi' => $this->saveArticle(),
+                '/yonetim/yazi/sil' => $this->removeArticle(),
                 default => $this->redirect(),
             };
         }
@@ -63,11 +65,25 @@ final class Admin
         }
         $errors = $_SESSION['errors'] ?? [];
         $old = $_SESSION['old'] ?? null;
-        unset($_SESSION['errors'], $_SESSION['old']);
+        $articleErrors = $_SESSION['article_errors'] ?? [];
+        $articleOld = $_SESSION['article_old'] ?? null;
+        unset($_SESSION['errors'], $_SESSION['old'], $_SESSION['article_errors'], $_SESSION['article_old']);
+        // Yazı düzenleme: /yonetim?yazi=yeni ya da /yonetim?yazi=<no>
+        $editing = null;
+        $want = (string) ($_GET['yazi'] ?? '');
+        if ($articleOld !== null) {
+            $editing = $articleOld;
+        } elseif ($want === 'yeni') {
+            $editing = ['id' => null, 'title' => '', 'summary' => '', 'body' => '', 'image' => null, 'published' => true];
+        } elseif (ctype_digit($want)) {
+            $editing = $this->store->findArticle($this->site['slug'], (int) $want);
+        }
         $this->page('Site yönetimi · ' . $this->site['name'], View::render('admin/panel', [
             'site' => $this->site, 'csrf' => $_SESSION['csrf'], 'flash' => $flash, 'user' => $_SESSION['user'],
             'content' => $old ?? $this->store->content($this->site['slug']), 'errors' => $errors,
             'gallery' => $this->store->gallery($this->site['slug']), 'max' => ContentStore::MAX_GALLERY,
+            'articles' => $this->store->articles($this->site['slug'], true), 'editing' => $editing, 'articleErrors' => $articleErrors,
+            'sector' => $this->sector(),
             'panelUrl' => View::publicUrl('/panel/'),
         ]));
     }
@@ -183,6 +199,39 @@ final class Admin
             $this->flash('success', 'Görsel silindi.');
         }
         $this->redirect('#galeri');
+    }
+
+    /** Sektör (yazı bölümünün adı ve adresi için); API'ye ulaşılamazsa genel ayarlar. */
+    private function sector(): array
+    {
+        try {
+            return Sectors::for((string) ($this->api->profile($this->site['slug'])['business']['theme'] ?? ''));
+        } catch (\Throwable) {
+            return Sectors::for('');
+        }
+    }
+
+    private function saveArticle(): never
+    {
+        $id = ctype_digit((string) ($_POST['id'] ?? '')) ? (int) $_POST['id'] : null;
+        $r = $this->store->saveArticle($this->site['slug'], $_POST, $_SESSION['user']['email'], $id);
+        if ($r['errors'] !== []) {
+            $_SESSION['article_errors'] = $r['errors'];
+            $_SESSION['article_old'] = ['id' => $id, 'title' => (string) ($_POST['title'] ?? ''), 'summary' => (string) ($_POST['summary'] ?? ''),
+                'body' => (string) ($_POST['body'] ?? ''), 'image' => (string) ($_POST['image'] ?? '') ?: null, 'published' => !empty($_POST['published'])];
+            $this->flash('error', 'Yazı kaydedilemedi; hatalı alanları düzeltin.');
+            $this->redirect('#yazilar');
+        }
+        $this->flash('success', !empty($_POST['published']) ? 'Yazı kaydedildi ve sitede yayında.' : 'Yazı taslak olarak kaydedildi; sitede görünmez.');
+        $this->redirect('#yazilar');
+    }
+
+    private function removeArticle(): never
+    {
+        if ($this->store->removeArticle($this->site['slug'], (int) ($_POST['id'] ?? 0))) {
+            $this->flash('success', 'Yazı silindi.');
+        }
+        $this->redirect('#yazilar');
     }
 
     private function flash(string $type, string $message): void

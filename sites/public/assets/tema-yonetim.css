@@ -28,3 +28,19 @@
 .admin-gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
 .admin-gallery form { margin: 0; }
 @media (max-width: 640px) { .upload { grid-template-columns: 1fr; } }
+
+/* Yazılar */
+.admin-posts { list-style: none; padding: 0; margin: 1rem 0 0; }
+.admin-posts li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.2rem; padding: .8rem 0; border-top: 1px solid #e5e7eb; }
+.admin-posts form { margin: 0; }
+.admin-post-title { display: flex; flex-direction: column; flex: 1 1 260px; min-width: 0; }
+.pick-image { border: 1px solid #e5e7eb; border-radius: 10px; padding: .8rem; display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+.pick-image legend { padding: 0 .3rem; font-weight: 600; }
+.pick-image label { position: relative; display: block; margin: 0; cursor: pointer; }
+.pick-image input { position: absolute; top: .4rem; left: .4rem; }
+.pick-image img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; border: 3px solid transparent; }
+.pick-image input:checked + img { border-color: var(--brand); }
+.pick-none span { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 8px; border: 1px dashed #cbd5e1; color: #64748b; font-size: .85rem; }
+.pick-image .field-error { grid-column: 1 / -1; }
+.check { display: flex !important; flex-direction: row !important; align-items: center; gap: .5rem; }
+.form-actions { display: flex; align-items: center; gap: 1rem; }

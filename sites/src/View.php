@@ -236,6 +236,49 @@ final class View
             : implode(', ', array_map(static fn(int $d) => self::SHORT_DAYS[$d], $days));
     }
 
+    /** "15 Aralık 2026" (yazı tarihleri). */
+    public static function longDate(string $iso, ?string $timeZone = null): string
+    {
+        $d = (new \DateTimeImmutable($iso))->setTimezone(self::zone($timeZone));
+        return $d->format('j') . ' ' . self::MONTHS[(int) $d->format('n')] . ' ' . $d->format('Y');
+    }
+
+    /** Okuma süresi (dakika, en az 1). */
+    public static function readMinutes(string $text): int
+    {
+        return max(1, (int) ceil(count(preg_split('{\s+}u', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: []) / 200));
+    }
+
+    /**
+     * Yazı metni → HTML. HTML yazılamaz (her şey kaçırılır); yalnızca sade biçim tanınır:
+     * boş satır paragraf ayırır, "## " ara başlık, "- " madde, "1. " sıralı madde, **kalın**.
+     */
+    public static function richText(string $text): string
+    {
+        $inline = static fn(string $t): string => (string) preg_replace('{\*\*(.+?)\*\*}u', '<strong>$1</strong>', self::e($t));
+        $out = '';
+        foreach (preg_split('{\n\s*\n}u', trim(str_replace("\r\n", "\n", $text))) ?: [] as $block) {
+            $lines = array_values(array_filter(array_map('trim', explode("\n", $block)), static fn($l) => $l !== ''));
+            if ($lines === []) {
+                continue;
+            }
+            if (count($lines) === 1 && preg_match('{^(#{2,3})\s+(.+)$}u', $lines[0], $m)) {
+                $h = strlen($m[1]);
+                $out .= "<h{$h}>" . $inline($m[2]) . "</h{$h}>\n";
+                continue;
+            }
+            foreach (['ul' => '{^[-*•]\s+(.+)$}u', 'ol' => '{^\d+[.)]\s+(.+)$}u'] as $tag => $re) {
+                $items = array_map(static fn($l) => preg_match($re, $l, $m) ? $m[1] : null, $lines);
+                if (!in_array(null, $items, true)) {
+                    $out .= "<{$tag}>" . implode('', array_map(static fn($i) => '<li>' . $inline($i) . '</li>', $items)) . "</{$tag}>\n";
+                    continue 2;
+                }
+            }
+            $out .= '<p>' . implode('<br>', array_map($inline, $lines)) . "</p>\n";
+        }
+        return $out;
+    }
+
     /** "2026-12-17" → "Bugün", "Yarın" ya da "Perşembe 17 Aralık". */
     public static function dayLabel(\DateTimeImmutable $day, \DateTimeImmutable $now): string
     {

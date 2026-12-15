@@ -16,6 +16,8 @@ final class ContentStore
     public const FIELDS = ['tagline', 'about', 'instagram', 'whatsapp', 'seo_description'];
     public const MAX_LENGTH = ['tagline' => 120, 'about' => 3000, 'instagram' => 100, 'whatsapp' => 25, 'seo_description' => 160];
     public const MAX_GALLERY = 24;
+    public const MAX_ARTICLES = 100;
+    public const ARTICLE_LENGTH = ['title' => 120, 'summary' => 240, 'body' => 20000];
 
     private function __construct(private readonly PDO $db)
     {
@@ -68,6 +70,21 @@ final class ContentStore
                 created_at TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS ix_gallery_slug ON gallery (slug, sort, id);
+            CREATE TABLE IF NOT EXISTS articles (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                slug TEXT NOT NULL,
+                url TEXT NOT NULL,
+                title TEXT NOT NULL,
+                summary TEXT NOT NULL,
+                body TEXT NOT NULL,
+                image TEXT,
+                published INTEGER NOT NULL DEFAULT 0,
+                published_at TEXT,
+                updated_at TEXT NOT NULL,
+                updated_by TEXT,
+                UNIQUE (slug, url)
+            );
+            CREATE INDEX IF NOT EXISTS ix_articles_slug ON articles (slug, published, published_at);
             SQL);
     }
 
@@ -170,6 +187,120 @@ final class ContentStore
         }
         $this->db->prepare('DELETE FROM gallery WHERE id = ? AND slug = ?')->execute([$id, $slug]);
         return (string) $file;
+    }
+
+    /**
+     * Yazılar, yeniden eskiye. Ziyaretçiye yalnızca yayımlananlar ($all = false).
+     *
+     * @return list<array{id:int,url:string,title:string,summary:string,body:string,image:?string,published:bool,published_at:?string,updated_at:string}>
+     */
+    public function articles(string $slug, bool $all = false): array
+    {
+        $st = $this->db->prepare('SELECT * FROM articles WHERE slug = ?' . ($all ? '' : ' AND published = 1')
+            . ' ORDER BY COALESCE(published_at, updated_at) DESC, id DESC');
+        $st->execute([$slug]);
+        return array_map(self::article(...), $st->fetchAll());
+    }
+
+    public function findArticle(string $slug, int $id): ?array
+    {
+        $st = $this->db->prepare('SELECT * FROM articles WHERE slug = ? AND id = ?');
+        $st->execute([$slug, $id]);
+        $row = $st->fetch();
+        return $row === false ? null : self::article($row);
+    }
+
+    /** Yayımlanmış yazı, adresinden (/rehber/<adres>). */
+    public function articleByUrl(string $slug, string $url): ?array
+    {
+        $st = $this->db->prepare('SELECT * FROM articles WHERE slug = ? AND url = ? AND published = 1');
+        $st->execute([$slug, $url]);
+        $row = $st->fetch();
+        return $row === false ? null : self::article($row);
+    }
+
+    private static function article(array $r): array
+    {
+        return ['id' => (int) $r['id'], 'url' => (string) $r['url'], 'title' => (string) $r['title'], 'summary' => (string) $r['summary'],
+            'body' => (string) $r['body'], 'image' => $r['image'] !== null && $r['image'] !== '' ? (string) $r['image'] : null,
+            'published' => (bool) $r['published'], 'published_at' => $r['published_at'], 'updated_at' => (string) $r['updated_at']];
+    }
+
+    /**
+     * Yazıyı doğrular ve kaydeder ($id null ise yeni yazı). Adres başlıktan üretilir ve ilk yayımdan sonra değişmez
+     * (paylaşılmış bağlantılar kırılmasın). Görsel yalnızca bu işletmenin galerisinden seçilebilir.
+     *
+     * @param array<string,mixed> $input
+     * @return array{errors:array<string,string>,id:?int}
+     */
+    public function saveArticle(string $slug, array $input, string $by, ?int $id = null): array
+    {
+        $v = [];
+        $errors = [];
+        foreach (self::ARTICLE_LENGTH as $f => $max) {
+            $v[$f] = trim(str_replace("\r\n", "\n", (string) ($input[$f] ?? '')));
+            if (mb_strlen($v[$f]) > $max) {
+                $errors[$f] = "En fazla {$max} karakter olabilir.";
+            }
+        }
+        if ($v['title'] === '') {
+            $errors['title'] = 'Başlık gerekli.';
+        }
+        if ($v['body'] === '') {
+            $errors['body'] = 'Yazının metni gerekli.';
+        }
+        $image = trim((string) ($input['image'] ?? ''));
+        if ($image !== '' && $this->findImage($slug, $image) === null) {
+            $errors['image'] = 'Görsel galeriden seçilmeli.';
+        }
+        $old = $id !== null ? $this->findArticle($slug, $id) : null;
+        if ($id !== null && $old === null) {
+            $errors['title'] = 'Yazı bulunamadı; silinmiş olabilir.';
+        }
+        if ($id === null && count($this->articles($slug, true)) >= self::MAX_ARTICLES) {
+            $errors['title'] = 'En fazla ' . self::MAX_ARTICLES . ' yazı olabilir. Önce eskilerden birini silin.';
+        }
+        if ($errors !== []) {
+            return ['errors' => $errors, 'id' => null];
+        }
+
+        $published = !empty($input['published']);
+        $now = gmdate('c');
+        $url = $old !== null && ($old['published'] || $old['published_at'] !== null) ? $old['url'] : $this->freeUrl($slug, View::slugify($v['title']), $id);
+        $publishedAt = $old['published_at'] ?? null;
+        if ($published && $publishedAt === null) {
+            $publishedAt = $now;
+        }
+        $row = [...$v, 'image' => $image === '' ? null : $image, 'published' => $published ? 1 : 0, 'published_at' => $publishedAt,
+            'url' => $url, 'now' => $now, 'by' => $by, 'slug' => $slug];
+        if ($old === null) {
+            $this->db->prepare('INSERT INTO articles (slug, url, title, summary, body, image, published, published_at, updated_at, updated_by)
+                VALUES (:slug, :url, :title, :summary, :body, :image, :published, :published_at, :now, :by)')->execute($row);
+            return ['errors' => [], 'id' => (int) $this->db->lastInsertId()];
+        }
+        $this->db->prepare('UPDATE articles SET url = :url, title = :title, summary = :summary, body = :body, image = :image,
+            published = :published, published_at = :published_at, updated_at = :now, updated_by = :by WHERE slug = :slug AND id = :id')
+            ->execute($row + ['id' => $id]);
+        return ['errors' => [], 'id' => $id];
+    }
+
+    private function freeUrl(string $slug, string $base, ?int $id): string
+    {
+        $st = $this->db->prepare('SELECT 1 FROM articles WHERE slug = ? AND url = ? AND id IS NOT ?');
+        for ($n = 1; ; $n++) {
+            $url = $n === 1 ? $base : mb_substr($base, 0, 56) . '-' . $n;
+            $st->execute([$slug, $url, $id]);
+            if ($st->fetchColumn() === false) {
+                return $url;
+            }
+        }
+    }
+
+    public function removeArticle(string $slug, int $id): bool
+    {
+        $st = $this->db->prepare('DELETE FROM articles WHERE slug = ? AND id = ?');
+        $st->execute([$slug, $id]);
+        return $st->rowCount() > 0;
     }
 
     /** Ziyaretçiye sunulacak görsel: dosya bu işletmeye aitse içerik türüyle döner. */

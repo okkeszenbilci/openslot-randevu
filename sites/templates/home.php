@@ -16,7 +16,8 @@ use OpenSlot\Sites\View;
 $slotService ??= null;
 $to ??= static fn(string $id): string => '#' . $id;
 $home ??= '#top';
-$links ??= ['service' => [], 'person' => [], 'root' => ''];
+$links ??= ['service' => [], 'person' => [], 'root' => '', 'blog' => null, 'article' => []];
+$articles ??= [];
 $preview ??= false;
 $nextSlot ??= null;
 $now ??= new DateTimeImmutable('now');
@@ -70,7 +71,7 @@ if (!empty($b['address'])) {
     $faq[] = ['Nerede bulunuyorsunuz?', $b['address'] . '. Sayfanın altındaki "Haritada göster" bağlantısıyla yol tarifi alabilirsiniz.'];
 }
 ?>
-<?= View::render('parca/ust', ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'overHero' => $hero === 'cover']) ?>
+<?= View::render('parca/ust', ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'overHero' => $hero === 'cover', 'blog' => $links['blog'] ?? null]) ?>
 <main id="top">
 <section class="hero hero-<?= View::e($hero) ?><?= $pro ? ' hero-pro' : '' ?>">
 <?php if ($hero === 'cover' && $heroImg !== null): ?>
@@ -324,6 +325,25 @@ if (!empty($b['address'])) {
 </section>
 <?php endif ?>
 
+<?php if ($articles !== [] && ($links['blog'] ?? null) !== null): ?>
+<section class="section" id="yazilar">
+  <div class="wrap">
+    <div class="section-head section-head-split">
+      <div>
+        <p class="eyebrow"><?= View::e($sector['articles_title']) ?></p>
+        <h2><?= View::e($sector['articles_note'] !== null ? 'Bilmeniz gerekenler' : 'Son yazılar') ?></h2>
+      </div>
+      <a class="section-more" href="<?= View::e($links['blog']) ?>">Tüm yazılar <?= Icons::svg('arrow', 'icon icon-arrow') ?></a>
+    </div>
+    <div class="posts">
+<?php foreach (array_slice($articles, 0, 3) as $a): ?>
+      <?= View::render('parca/yazi-kart', ['article' => $a, 'url' => $links['article'][$a['id']], 'sector' => $sector, 'profile' => $profile]) ?>
+<?php endforeach ?>
+    </div>
+  </div>
+</section>
+<?php endif ?>
+
 <?= View::render('parca/randevu', ['profile' => $profile, 'sector' => $sector, 'preview' => $preview]) ?>
 
 <section class="section" id="sss">
@@ -387,4 +407,4 @@ if (!empty($b['address'])) {
 </section>
 </main>
 
-<?= View::render('parca/alt', ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home]) ?>
+<?= View::render('parca/alt', ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'blog' => $links['blog'] ?? null]) ?>

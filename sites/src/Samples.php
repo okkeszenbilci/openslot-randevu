@@ -160,4 +160,39 @@ final class Samples
     {
         return array_map(static fn(array $d) => $d[0], self::DATA);
     }
+
+    /** Randevu değiştirme yazısı: ürünün gerçekten yaptığını anlatır (kod + telefonla değiştirme ve iptal). */
+    private const BOOKING_ARTICLE = ['Online randevunuzu nasıl değiştirir ya da iptal edersiniz?',
+        'Randevu aldıktan sonra planınız değişirse aramanıza gerek yok; birkaç adımda kendiniz yapabilirsiniz.',
+        "Online randevu aldığınızda size bir rezervasyon kodu verilir. Bu kod ve randevuda yazdığınız telefon numarasıyla saatinizi kendiniz değiştirebilir ya da iptal edebilirsiniz.\n\n## Saatinizi değiştirmek için\n\n1. Sitemizdeki randevu bölümünün altındaki \"Rezervasyon kodum var\" bağlantısını açın.\n2. Rezervasyon kodunuzu ve telefon numaranızı yazın.\n3. \"Saati değiştir\" ile yeni gün ve saati seçin; takvimde yalnızca boş saatler görünür. Kodunuz aynı kalır.\n\n## İptal etmek için\n\nAynı ekranda \"Rezervasyonu iptal et\" düğmesini kullanın. Saatiniz takvimde hemen boşa çıkar.\n\n**Not:** Randevu saatine çok az zaman kalmışsa değişiklik ya da iptal kapalı olabilir; bu durumda bizi arayın."];
+
+    private const ARTICLES = [
+        'klinik' => [
+            ['Muayeneye gelmeden önce hazırlamanız gerekenler', 'Kısa bir hazırlık, muayenenizin daha verimli geçmesini sağlar.',
+                "Muayene süresi sınırlıdır; hekiminizle konuşmak istediklerinizi önceden toparlamanız bu süreyi en iyi şekilde kullanmanızı sağlar.\n\n## Yanınıza alın\n\n- Kimlik belgenizi\n- Düzenli kullandığınız ilaçların adlarını ve dozlarını (kutularının fotoğrafı da olur)\n- Daha önceki tahlil sonuçlarınızı, raporlarınızı ve varsa görüntüleme sonuçlarınızı\n\n## Not edin\n\n- Şikâyetiniz ne zaman başladı, ne zaman artıyor ya da azalıyor?\n- Sormak istediğiniz soruları önem sırasına göre yazın.\n\n## Randevu günü\n\nKayıt işlemleri için randevu saatinizden on dakika kadar önce gelmeniz yeterlidir."],
+            ['Check-up öncesinde nelere dikkat etmelisiniz?', 'Tahlillerin doğru sonuç vermesi için birkaç basit kural.',
+                "Check-up kapsamındaki kan tahlillerinin bir kısmı aç karnına yapılır. Size söylenen açlık süresine uymanız sonuçların doğru yorumlanması için önemlidir.\n\n## Genel kurallar\n\n- Açlık süresince su içebilirsiniz; çay, kahve ve şekerli içecekler içmeyin.\n- Düzenli kullandığınız ilaçları bırakmadan önce mutlaka hekiminize sorun.\n- Tahlilden önceki gün ağır egzersiz ve alkolden kaçının.\n\nSize özel hazırlık gerekiyorsa randevunuz öncesinde sizi bilgilendiririz."],
+            self::BOOKING_ARTICLE,
+        ],
+        'dis' => [
+            ['Günlük ağız bakımında beş temel adım', 'Diş sağlığını korumanın en etkili yolu düzenli ve doğru bakım.',
+                "Diş hekimi kontrolleri ne kadar önemliyse evde yaptığınız günlük bakım da o kadar önemlidir.\n\n1. Günde iki kez, en az iki dakika fırçalayın.\n2. Florürlü diş macunu kullanın.\n3. Diş aralarını diş ipi ya da arayüz fırçasıyla temizleyin.\n4. Şekerli ve asitli içecekleri sınırlayın.\n5. Altı ayda bir kontrole gelin.\n\nFırçalarken diş etleriniz kanıyorsa bunu kontrolde mutlaka hekiminize söyleyin."],
+            ['Diş taşı temizliği neden yapılır?', 'Fırçalamayla çıkmayan diş taşı neden temizlenmeli, işlem nasıl geçer?',
+                "Dişlerin üzerinde biriken plak zamanla sertleşerek diş taşına dönüşür. Diş taşı fırçalamayla çıkmaz ve diş eti sağlığını olumsuz etkileyebilir.\n\n## İşlem nasıl geçer?\n\nDiş taşları özel aletlerle temizlenir, ardından dişler parlatılır. İşlemin süresi ağız içinin durumuna göre değişir; hekiminiz muayenede ne kadar süreceğini söyler.\n\n## Ne sıklıkla?\n\nÇoğu kişi için kontrollerde önerilen aralık yeterlidir; sizin için uygun sıklığı hekiminiz belirler."],
+            self::BOOKING_ARTICLE,
+        ],
+    ];
+
+    /** Önizleme yazıları (yalnızca bazı sektörlerde); tarihleri bugünden geriye. */
+    public static function articles(string $sector, ?\DateTimeImmutable $now = null): array
+    {
+        $now ??= new \DateTimeImmutable('now');
+        $out = [];
+        foreach (self::ARTICLES[$sector] ?? [] as $i => [$title, $summary, $body]) {
+            $at = $now->modify('-' . (4 + $i * 9) . ' days')->setTime(9, 0)->format('c');
+            $out[] = ['id' => $i + 1, 'url' => View::slugify($title), 'title' => $title, 'summary' => $summary, 'body' => $body,
+                'image' => null, 'published' => true, 'published_at' => $at, 'updated_at' => $at];
+        }
+        return $out;
+    }
 }

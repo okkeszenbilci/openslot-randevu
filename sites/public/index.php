@@ -70,6 +70,21 @@ if (($site['kind'] ?? '') === 'preview') {
     $sector = Sectors::for($key);
     $root = '/' . $key;
     $page = ['sector' => $sector, 'brand' => $profile['business']['primaryColor'], 'siteName' => $profile['business']['name'], 'robots' => 'noindex'];
+    $articles = Samples::articles($key);
+    if ($rest !== '' && ($route = Pages::articleRoute($sector, '/' . $rest)) !== null && $articles !== []) {
+        $article = null;
+        if ($route['kind'] === 'article') {
+            $found = array_values(array_filter($articles, static fn(array $a) => $a['url'] === $route['url']));
+            if ($found === []) {
+                View::error(404, 'Böyle bir yazı yok', 'Önizlemek istediğiniz yazıyı listeden seçin.', true);
+                return;
+            }
+            $article = $found[0];
+        }
+        $r = Pages::renderArticles($article, $articles, $profile, Samples::content($key), $sector, true, $root, '');
+        View::send(200, 'layout', $page + ['title' => $r['title'] . ' (önizleme)', 'description' => '', 'body' => $r['body']]);
+        return;
+    }
     if ($rest !== '') {
         // Hizmet ve ekip sayfalarının önizlemesi: boş saatler örnektir.
         $match = Pages::match($profile, $sector, '/' . $rest);
@@ -78,7 +93,7 @@ if (($site['kind'] ?? '') === 'preview') {
             return;
         }
         $slotsFor = static fn(int $service, ?int $resource): array => View::sampleDays($profile['hours'], $profile['business']['timeZone'] ?? null);
-        $r = Pages::render($match, $profile, Samples::content($key), $sector, true, $root, $slotsFor, '');
+        $r = Pages::render($match, $profile, Samples::content($key), $sector, true, $root, $slotsFor, '', null, $articles);
         View::send(200, 'layout', $page + ['title' => $r['title'] . ' (önizleme)', 'description' => '',
             'head' => Pages::script(), 'body' => $r['body']]);
         return;
@@ -89,7 +104,7 @@ if (($site['kind'] ?? '') === 'preview') {
         'sector' => $sector, 'brand' => $profile['business']['primaryColor'], 'siteName' => $profile['business']['name'],
         'body' => View::render('home', ['profile' => $profile, 'content' => Samples::content($key), 'gallery' => [], 'sector' => $sector,
             'photos' => Sectors::photos($key, ''), 'preview' => true, 'slotService' => $slotService,
-            'links' => Pages::links($profile, $sector, $root),
+            'links' => Pages::links($profile, $sector, $root, $articles), 'articles' => $articles,
             'nextSlot' => $slotService === null ? null : View::sampleSlot($profile['hours'], $profile['business']['timeZone'] ?? null)]),
     ]);
     return;
@@ -165,21 +180,30 @@ if ($profile === null) {
 $b = $profile['business'];
 $sector = Sectors::for((string) $b['theme']);
 
+$store = ContentStore::fromEnvironment();
+$articles = $store->articles($slug);
+
 if ($path === '/sitemap.xml') {
     header('Content-Type: application/xml; charset=utf-8');
     echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
         . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n"
         . '  <url><loc>' . View::e($canonical . '/') . "</loc></url>\n"
         . '  <url><loc>' . View::e($canonical . '/kvkk') . "</loc></url>\n";
-    $pages = Pages::links($profile, $sector);
+    $pages = Pages::links($profile, $sector, '', $articles);
     foreach ([...array_values($pages['service']), ...array_values($pages['person'])] as $url) {
         echo '  <url><loc>' . View::e($canonical . $url) . "</loc></url>\n";
+    }
+    if ($pages['blog'] !== null) {
+        echo '  <url><loc>' . View::e($canonical . $pages['blog']) . "</loc></url>\n";
+    }
+    foreach ($articles as $a) {
+        echo '  <url><loc>' . View::e($canonical . $pages['article'][$a['id']]) . '</loc><lastmod>'
+            . View::e(substr($a['updated_at'], 0, 10)) . "</lastmod></url>\n";
     }
     echo "</urlset>\n";
     return;
 }
 
-$store = ContentStore::fromEnvironment();
 $content = $store->content($slug);
 $common = ['sector' => $sector, 'brand' => $b['primaryColor'] ?? null, 'siteName' => $b['name']];
 
@@ -187,6 +211,28 @@ if ($path === '/kvkk') {
     View::send(200, 'layout', $common + [
         'title' => 'Kişisel verilerin korunması · ' . $b['name'], 'description' => '', 'canonical' => $canonical . '/kvkk',
         'body' => View::render('kvkk', ['profile' => $profile]),
+    ]);
+    return;
+}
+
+// Yazılar (/rehber, /rehber/<adres>): yalnızca yayımlanmış olanlar.
+$route = Pages::articleRoute($sector, $path);
+if ($route !== null && $articles !== []) {
+    $article = $route['kind'] === 'article' ? $store->articleByUrl($slug, $route['url']) : null;
+    if ($route['kind'] === 'article' && $article === null) {
+        View::send(404, 'layout', $common + [
+            'title' => 'Yazı bulunamadı · ' . $b['name'], 'description' => '', 'robots' => 'noindex',
+            'body' => View::render('error', ['title' => 'Yazı bulunamadı', 'message' => 'Bu yazı kaldırılmış ya da adresi değişmiş olabilir.', 'home' => true]),
+        ]);
+        return;
+    }
+    $r = Pages::renderArticles($article, $articles, $profile, $content, $sector, false, '', $canonical);
+    $links = Pages::links($profile, $sector, '', $articles);
+    View::send(200, 'layout', $common + [
+        'title' => $r['title'], 'description' => $r['description'],
+        'canonical' => $canonical . ($article !== null ? $links['article'][$article['id']] : $links['blog']),
+        'image' => $r['image'] !== null ? $canonical . $r['image'] : View::imageUrl($b['logoUrl'] ?? null),
+        'head' => $r['head'], 'body' => $r['body'],
     ]);
     return;
 }
@@ -203,7 +249,7 @@ if ($match !== null) {
             return [];
         }
     };
-    $r = Pages::render($match, $profile, $content, $sector, false, '', $slotsFor, $canonical);
+    $r = Pages::render($match, $profile, $content, $sector, false, '', $slotsFor, $canonical, null, $articles);
     $links = Pages::links($profile, $sector);
     $own = $links[$match['kind']][(int) $match['item']['id']];
     $cover = Sectors::photos($sector['key'], '')['cover'];
@@ -248,5 +294,6 @@ View::send(200, 'layout', $common + [
     'image' => $image,
     'head' => View::jsonLd($profile, $content, $sector, $canonical . '/', $image),
     'body' => View::render('home', ['profile' => $profile, 'content' => $content, 'gallery' => $gallery, 'sector' => $sector,
-        'photos' => $photos, 'slotService' => $slotService, 'nextSlot' => $nextSlot, 'links' => Pages::links($profile, $sector)]),
+        'photos' => $photos, 'slotService' => $slotService, 'nextSlot' => $nextSlot,
+        'links' => Pages::links($profile, $sector, '', $articles), 'articles' => $articles]),
 ]);

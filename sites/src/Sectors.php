@@ -80,6 +80,15 @@ final class Sectors
             'tagline' => 'Aracınızın yıkama ve bakım randevusunu online alın, sırada beklemeyin.'],
     ];
 
+    private const GUIDES = [
+        'klinik' => ['Hasta rehberi', 'Bu yazı genel bilgilendirme amaçlıdır; tanı ve tedavi için hekiminize danışın.'],
+        'dis' => ['Hasta rehberi', 'Bu yazı genel bilgilendirme amaçlıdır; tanı ve tedavi için diş hekiminize danışın.'],
+        'diyetisyen' => ['Beslenme rehberi', 'Bu yazı genel bilgilendirme amaçlıdır; size özel beslenme planı için diyetisyeninize danışın.'],
+        'fizyoterapi' => ['Egzersiz rehberi', 'Bu yazı genel bilgilendirme amaçlıdır; size uygun tedavi ve egzersiz için fizyoterapistinize danışın.'],
+        'danisman' => ['Rehber', 'Bu yazı genel bilgilendirme amaçlıdır; kişisel destek için bir uzmana danışın.'],
+        'veteriner' => ['Bakım rehberi', 'Bu yazı genel bilgilendirme amaçlıdır; dostunuzun tanı ve tedavisi için veteriner hekiminize danışın.'],
+    ];
+
     private const GENERAL = [
         'label' => 'Online randevu',
         'hero' => 'split',
@@ -110,6 +119,9 @@ final class Sectors
         $s['person_path'] ??= $s['places'] ? 'alan' : 'ekip';
         // pro: kurumsal açılış (üstte bilgi şeridi, fotoğraf üstünde canlı kartlar, ekip satırı).
         $s['pro'] ??= false;
+        // Yazılar: sağlıkta "rehber" (her yazının altında bilgilendirme notuyla), diğerlerinde "blog".
+        [$s['articles_title'], $s['articles_note']] = self::GUIDES[$s['key']] ?? ['Blog', null];
+        $s['articles_path'] = isset(self::GUIDES[$s['key']]) ? 'rehber' : 'blog';
         return $s;
     }
 
