@@ -1,0 +1,141 @@
+/* Sektör tasarımları. Her sektörün zemini, yazı tipi eşleşmesi, köşe biçimi ve açılış düzeni (Sectors.php'de hero) farklıdır.
+   İşletmenin ana rengi (--brand) her tasarımda vurgu olarak kullanılır; koyu zeminli tasarımlarda okunur tonu --brand-glow'dur. */
+
+/* Koyu zeminli tasarımlar için ortak ayar */
+.koyu { --surface: color-mix(in srgb, var(--bg) 92%, #fff); --accent: var(--brand-glow); color-scheme: dark; }
+.koyu .site-header { border-bottom-color: rgb(255 255 255 / .08); }
+.koyu .member-avatar { background: radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--brand) 40%, var(--bg-alt)), var(--bg-alt)); color: #fff; }
+.koyu .widget-box { box-shadow: 0 0 0 1px rgb(255 255 255 / .06), 0 30px 60px -30px rgb(0 0 0 / .8); }
+
+/* ——— Berber: koyu kömür, pirinç vurgu, klasik serif ——— */
+.d-berber { --bg: #14110e; --bg-alt: #1c1814; --ink: #f1e9dc; --muted: #b0a597; --line: #352e26;
+  --head: "Playfair Display", Georgia, serif; --head-weight: 700; --head-track: -.01em; --body: "Manrope", system-ui, sans-serif;
+  --radius: 4px; --radius-lg: 6px; --radius-btn: 3px; --book-bg: #0d0b09; --eyebrow-track: .28em; }
+.d-berber .hero-editorial h1 { font-style: italic; font-weight: 600; }
+.d-berber .hero { background: radial-gradient(80% 60% at 85% 0%, color-mix(in srgb, var(--brand) 16%, transparent), transparent 70%); }
+.d-berber .btn { text-transform: uppercase; letter-spacing: .12em; font-size: .82rem; }
+.d-berber .menu-name { font-style: italic; }
+.d-berber .member-avatar { border-radius: 50%; aspect-ratio: 1; }
+
+/* ——— Dövme: siyah, sert grotesk, kırmızı vurgu ——— */
+.d-dovme { --bg: #0b0b0b; --bg-alt: #141414; --ink: #f2f2f2; --muted: #9c9c9c; --line: #262626;
+  --head: "Bricolage Grotesque", system-ui, sans-serif; --head-weight: 800; --head-case: uppercase; --head-track: -.035em;
+  --body: "Space Grotesk", system-ui, sans-serif; --radius: 0px; --radius-lg: 0px; --radius-btn: 0px; --book-bg: #000;
+  --hero-shade: linear-gradient(90deg, rgb(0 0 0 / .85), rgb(0 0 0 / .25) 70%), linear-gradient(0deg, rgb(0 0 0 / .7), transparent 50%); }
+.d-dovme .hero-cover img.hero-bg { filter: grayscale(1) contrast(1.1); }
+.d-dovme .row-no { font-size: 1.4rem; }
+.d-dovme .about-media img, .d-dovme .member-avatar { filter: grayscale(1); }
+
+/* ——— Poliklinik: ferah beyaz, teal, düzenli ——— */
+.d-klinik { --bg: #ffffff; --bg-alt: #f2f7f8; --ink: #0f2a33; --muted: #557079; --line: #dce8eb;
+  --head: "Plus Jakarta Sans", system-ui, sans-serif; --head-weight: 750; --head-track: -.03em; --body: "Inter", system-ui, sans-serif;
+  --radius: 16px; --radius-lg: 28px; --radius-btn: 12px; --book-bg: #0c2b35; }
+.d-klinik .hero { background: linear-gradient(180deg, #eef6f7, #fff); }
+
+/* ——— Diş: buz mavisi, yumuşak yuvarlak ——— */
+.d-dis { --bg: #fbfdff; --bg-alt: #eef4fb; --ink: #0d1b2e; --muted: #56657a; --line: #dbe5f1;
+  --head: "Outfit", system-ui, sans-serif; --head-weight: 650; --head-track: -.03em; --body: "Inter", system-ui, sans-serif;
+  --radius: 22px; --radius-lg: 36px; --book-bg: #0b1a33; }
+.d-dis .hero { background: radial-gradient(70% 70% at 100% 0%, color-mix(in srgb, var(--brand) 14%, transparent), transparent 70%), #fbfdff; }
+.d-dis .hero-media img { border-radius: 200px 200px var(--radius-lg) var(--radius-lg); }
+
+/* ——— Diyetisyen: krem, zeytin yeşili, sıcak serif ——— */
+.d-diyetisyen { --bg: #f8f5ee; --bg-alt: #efeadf; --ink: #22281c; --muted: #646a59; --line: #e0d9c9; --surface: #fffdf8;
+  --head: "Fraunces", Georgia, serif; --head-weight: 600; --head-track: -.02em; --body: "Manrope", system-ui, sans-serif;
+  --radius: 20px; --radius-lg: 32px; --book-bg: #2b3322; }
+.d-diyetisyen .hero h1 { font-weight: 500; }
+.d-diyetisyen .card-icon { border-radius: 50%; }
+
+/* ——— Fizyoterapi: kararlı mavi, teknik grotesk ——— */
+.d-fizyoterapi { --bg: #ffffff; --bg-alt: #f1f4fb; --ink: #0e1630; --muted: #59627b; --line: #dfe4f0;
+  --head: "Space Grotesk", system-ui, sans-serif; --head-weight: 700; --head-track: -.035em; --body: "Inter", system-ui, sans-serif;
+  --radius: 10px; --radius-lg: 18px; --radius-btn: 10px; --book-bg: #0e1630; }
+.d-fizyoterapi .hero { background: linear-gradient(115deg, #fff 55%, color-mix(in srgb, var(--brand) 10%, #fff)); }
+
+/* ——— Psikolojik danışmanlık: sakin bej-lila, kitap serifi ——— */
+.d-danisman { --bg: #f7f3ef; --bg-alt: #efe8e2; --ink: #2a2230; --muted: #6c6270; --line: #e2d8d0; --surface: #fffcf9;
+  --head: "Lora", Georgia, serif; --head-weight: 500; --head-track: -.01em; --body: "Manrope", system-ui, sans-serif;
+  --radius: 18px; --radius-lg: 30px; --book-bg: #2f2636; }
+.d-danisman .hero h1 { font-style: italic; }
+.d-danisman .hero-media img { filter: saturate(.85); }
+
+/* ——— Veteriner: sıcak, yuvarlak, dost canlısı ——— */
+.d-veteriner { --bg: #fffaf4; --bg-alt: #fdf0e2; --ink: #2b1d10; --muted: #73604d; --line: #f0dfca; --surface: #fff;
+  --head: "Nunito", system-ui, sans-serif; --head-weight: 800; --head-track: -.02em; --body: "Nunito", system-ui, sans-serif;
+  --radius: 24px; --radius-lg: 40px; --book-bg: #2b1d10; }
+.d-veteriner .hero-media img { border-radius: 48% 52% 40% 60% / 45% 40% 60% 55%; }
+.d-veteriner .member-avatar { border-radius: 50%; aspect-ratio: 1; }
+
+/* ——— Güzellik: pudra, zarif serif, ince çizgiler ——— */
+.d-guzellik { --bg: #fbf6f3; --bg-alt: #f5ebe6; --ink: #2d1f24; --muted: #7a666c; --line: #ead9d2; --surface: #fffaf8;
+  --head: "Cormorant Garamond", Georgia, serif; --head-weight: 500; --head-track: -.01em; --body: "Manrope", system-ui, sans-serif;
+  --radius: 2px; --radius-lg: 300px; --radius-btn: 999px; --book-bg: #2d1f24; --eyebrow-track: .3em; }
+.d-guzellik .hero h1 { font-size: clamp(3.2rem, 8.5vw, 6.6rem); font-style: italic; }
+.d-guzellik .hero-center .hero-media img { border-radius: 400px 400px 0 0; }
+.d-guzellik .about-media img, .d-guzellik .member-avatar { border-radius: 300px 300px 6px 6px; }
+.d-guzellik h2 { font-size: clamp(2.4rem, 5vw, 3.6rem); }
+.d-guzellik .menu-name { font-size: 1.45rem; }
+
+/* ——— Spa: koyu zeytin, mum ışığı, italik serif ——— */
+.d-spa { --bg: #1d1f19; --bg-alt: #24271f; --ink: #ece6d8; --muted: #aaa595; --line: #373a30;
+  --head: "Cormorant Garamond", Georgia, serif; --head-weight: 500; --head-track: 0; --head-style: italic; --body: "Manrope", system-ui, sans-serif;
+  --radius: 6px; --radius-lg: 10px; --book-bg: #141611; --eyebrow-track: .3em;
+  --hero-shade: linear-gradient(90deg, rgb(20 22 17 / .78), rgb(20 22 17 / .25) 70%), linear-gradient(180deg, rgb(20 22 17 / .35), transparent 40%, rgb(20 22 17 / .9)); }
+.d-spa .hero h1 { font-size: clamp(3.4rem, 9vw, 7rem); font-weight: 400; }
+.d-spa h2 { font-size: clamp(2.4rem, 5vw, 3.8rem); font-weight: 400; }
+.d-spa .menu-name { font-size: 1.5rem; }
+
+/* ——— Spor salonu: siyah, dar ve kalın başlık, neon vurgu ——— */
+.d-spor { --bg: #0a0a0a; --bg-alt: #121212; --ink: #f5f5f5; --muted: #9a9a9a; --line: #242424;
+  --head: "Barlow Condensed", "Arial Narrow", sans-serif; --head-weight: 800; --head-case: uppercase; --head-track: -.01em;
+  --body: "Inter", system-ui, sans-serif; --radius: 4px; --radius-lg: 6px; --radius-btn: 4px; --book-bg: #000; }
+.d-spor .hero h1 { font-size: clamp(3.6rem, 11vw, 8.6rem); line-height: .86; }
+.d-spor .btn { text-transform: uppercase; letter-spacing: .08em; font-weight: 800; }
+.d-spor h2 { font-size: clamp(2.6rem, 6vw, 4.4rem); }
+.d-spor .row-main h3 { font-size: clamp(1.4rem, 2.6vw, 2rem); }
+
+/* ——— Halı saha: koyu çim yeşili, saha çizgileri ——— */
+.d-halisaha { --bg: #0b1a12; --bg-alt: #102318; --ink: #eef6ef; --muted: #9db4a3; --line: #1f3a2a;
+  --head: "Barlow Condensed", "Arial Narrow", sans-serif; --head-weight: 800; --head-case: uppercase; --head-track: 0;
+  --body: "Inter", system-ui, sans-serif; --radius: 8px; --radius-lg: 12px; --radius-btn: 8px; --book-bg: #07120c; }
+.d-halisaha .hero { background:
+  linear-gradient(90deg, transparent calc(50% - 1px), rgb(255 255 255 / .07) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+  radial-gradient(circle at 50% 42%, transparent 118px, rgb(255 255 255 / .07) 119px 121px, transparent 122px),
+  repeating-linear-gradient(90deg, #0b1a12 0 90px, #0d1f15 90px 180px); }
+.d-halisaha .hero-editorial h1 { font-size: clamp(3.8rem, 12vw, 9rem); }
+
+/* ——— Tenis ve padel: kil turuncusu, beyaz çizgi ——— */
+.d-kort { --bg: #fbf8f4; --bg-alt: #f4ece3; --ink: #2a1a10; --muted: #74604f; --line: #eadccc;
+  --head: "Outfit", system-ui, sans-serif; --head-weight: 700; --head-track: -.03em; --body: "Inter", system-ui, sans-serif;
+  --radius: 14px; --radius-lg: 22px; --book-bg: #2a1a10; }
+.d-kort .hero-media { border: 6px solid #fff; border-radius: calc(var(--radius-lg) + 6px); box-shadow: var(--shadow); }
+.d-kort .member-place { border-radius: 50%; }
+
+/* ——— Eğitim: kâğıt beyazı, lacivert, sarı vurgu ——— */
+.d-egitim { --bg: #fffdf7; --bg-alt: #f6f1e4; --ink: #15203b; --muted: #5d6478; --line: #e9e2cf;
+  --head: "Bricolage Grotesque", system-ui, sans-serif; --head-weight: 750; --head-track: -.035em; --body: "Inter", system-ui, sans-serif;
+  --radius: 14px; --radius-lg: 22px; --book-bg: #15203b; }
+.d-egitim .card-service { box-shadow: 4px 4px 0 var(--ink); border-color: var(--ink); }
+.d-egitim .hero-media img { box-shadow: 10px 10px 0 var(--brand); }
+
+/* ——— Fotoğraf stüdyosu: galeri beyazı, siyah tipografi, sıfır süs ——— */
+.d-foto { --bg: #ffffff; --bg-alt: #f3f3f3; --ink: #0a0a0a; --muted: #6a6a6a; --line: #e2e2e2;
+  --head: "Inter", system-ui, sans-serif; --head-weight: 600; --head-track: -.055em; --body: "Inter", system-ui, sans-serif;
+  --radius: 0px; --radius-lg: 0px; --radius-btn: 0px; --book-bg: #0a0a0a; --eyebrow-track: .22em; }
+.d-foto .hero-editorial h1 { font-size: clamp(3.6rem, 12vw, 9.5rem); }
+.d-foto .about-media img { filter: grayscale(.2); }
+
+/* ——— Toplantı ve çalışma alanı: sade gri, indigo, kurumsal ——— */
+.d-ofis { --bg: #ffffff; --bg-alt: #f4f5f8; --ink: #111827; --muted: #5b6272; --line: #e3e6ed;
+  --head: "Manrope", system-ui, sans-serif; --head-weight: 800; --head-track: -.04em; --body: "Inter", system-ui, sans-serif;
+  --radius: 12px; --radius-lg: 20px; --radius-btn: 10px; --book-bg: #111827; }
+.d-ofis .hero { background: linear-gradient(180deg, #f4f5f8, #fff 70%); }
+
+/* ——— Oto yıkama: karbon siyahı, sarı vurgu, dar başlık ——— */
+.d-oto { --bg: #0e0f11; --bg-alt: #16181b; --ink: #f3f4f6; --muted: #9ca0a8; --line: #272a2f;
+  --head: "Barlow Condensed", "Arial Narrow", sans-serif; --head-weight: 700; --head-case: uppercase; --head-track: .01em;
+  --body: "Inter", system-ui, sans-serif; --radius: 6px; --radius-lg: 10px; --radius-btn: 6px; --book-bg: #08090a; }
+.d-oto .hero h1 { font-size: clamp(3.4rem, 10vw, 7.6rem); }
+
+/* ——— Genel (sektörü seçilmemiş işletme) ——— */
+.d-genel { --bg: #ffffff; --bg-alt: #f5f5f8; --head: "Plus Jakarta Sans", system-ui, sans-serif; --head-weight: 750; --head-track: -.03em; }

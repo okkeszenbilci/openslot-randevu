@@ -1,0 +1,22 @@
+Bu klasördeki fotoğraflar Pexels'ten alınmıştır ve Pexels Lisansı ile kullanılır (https://www.pexels.com/license/):
+ücretsiz, ticari kullanım serbest, kaynak gösterme zorunlu değil. Fotoğraflar yeniden boyutlandırılıp sıkıştırılmıştır.
+İşletme kendi galerisine fotoğraf yükleyince sitede bunların yerine onlar kullanılır.
+
+sektör: kapak.jpg / ic.jpg (Pexels fotoğraf numarası, https://www.pexels.com/photo/<numara>/)
+berber: 37764947 / 12505400
+dovme: 41312200 / 7005673
+klinik: 7016405 / 35645517
+dis: 287237 / 6812507
+diyetisyen: 6978186 / 4519057
+fizyoterapi: 7789603 / 30483052
+danisman: 5336896 / 7176319
+veteriner: 6235231 / 6234618
+guzellik: 12115016 / 13899843
+spa: 35884499 / 6186752
+spor: 16080056 / 36833354
+halisaha: 16826138 / 16826135
+kort: 11213183 / 30009834
+egitim: 5427651 / 8423013
+foto: 1932666 / 39232446
+ofis: 20390771 / 22718136
+oto: 29922284 / 20051467

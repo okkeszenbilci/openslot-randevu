@@ -1,0 +1,4 @@
+Bu klasördeki yazı tipleri Google Fonts'tan alınmıştır ve SIL Open Font License 1.1 ile lisanslıdır
+(https://openfontlicense.org): Inter, Manrope, Plus Jakarta Sans, Outfit, Space Grotesk, Nunito,
+Bricolage Grotesque, Barlow Condensed, Fraunces, Playfair Display, Cormorant Garamond, DM Serif Display, Lora.
+Yalnızca Latin ve Latin Extended (Türkçe) alt kümeleri bulunur. Telif hakları ilgili tasarımcılarına aittir.

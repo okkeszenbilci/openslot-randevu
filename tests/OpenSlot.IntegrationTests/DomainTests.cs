@@ -206,6 +206,7 @@ public class DomainTests(ApiFixture fx)
         Assert.Equal($"https://{t.Slug}.siteler.test/yonetim", site.GetProperty("adminUrl").GetString());
         Assert.Equal($"{t.Slug}.siteler.test", site.GetProperty("subdomain").GetProperty("host").GetString());
         Assert.Equal(0, site.GetProperty("domains").GetArrayLength());
+        Assert.Equal("https://onizleme.siteler.test", site.GetProperty("previewUrl").GetString());
 
         // Kendi alan adı doğrulanınca esas adres o olur; bekleyen alan adı listede görünür ama esas adres olmaz.
         var id = await TenantIdAsync(admin, t.Slug);
@@ -295,5 +296,27 @@ public class DomainTests(ApiFixture fx)
         Assert.Contains("Web sitesinden alan adı kaldırıldı", labels);
         var adminAudit = await Body(await admin.GetAsync($"/api/admin/audit?tenantId={id}"));
         Assert.Contains(adminAudit.GetProperty("items").EnumerateArray(), a => a.GetProperty("label").GetString() == "Platform yöneticisi site paketini değiştirdi");
+    }
+
+    [Fact]
+    public async Task Onizleme_adresi_isletmeye_bagli_degildir_ve_kisa_ad_olarak_alinamaz()
+    {
+        var anon = fx.Anonymous();
+        var site = await Body(await anon.GetAsync("/api/sites/resolve?host=onizleme.siteler.test"));
+        Assert.Equal("preview", site.GetProperty("kind").GetString());
+        Assert.Equal("", site.GetProperty("slug").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await anon.GetAsync("/internal/domains/check?domain=onizleme.siteler.test")).StatusCode);
+
+        // Tanıtım sayfası önizlemeyi bu adresten çerçeveye alır; CSP yalnızca bu kökü izin verir.
+        var pricing = await Body(await anon.GetAsync("/api/pricing"));
+        Assert.Equal("https://onizleme.siteler.test", pricing.GetProperty("previewUrl").GetString());
+        var landing = await anon.GetAsync("/");
+        Assert.Contains("frame-src https://onizleme.siteler.test;", landing.Headers.GetValues("Content-Security-Policy").Single());
+
+        foreach (var reserved in new[] { "onizleme", "www" })
+        {
+            var check = await Body(await anon.GetAsync($"/api/signup/slug?value={reserved}"));
+            Assert.False(check.GetProperty("available").GetBoolean());
+        }
     }
 }

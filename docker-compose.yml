@@ -42,10 +42,12 @@ services:
       Signup__PublicBaseUrl: "http://localhost:5080"
       # İşletme siteleri (müşterinin kendi alan adı). Yerelde gerçek DNS yerine StaticDns kullanılır:
       # berberali.test bu "sunucuyu" (127.0.0.1) gösterir ve doğrulanır, eski-sunucu.test başka bir IP'yi gösterir.
-      Sites__BaseDomain: "openslot.test"
+      # Siteler yerelde http://{kısa-ad}.openslot.localhost:8088 adresinde (hosts dosyası ve sertifika gerekmez).
+      Sites__BaseDomain: "openslot.localhost"
       Sites__ServerAddresses__0: "127.0.0.1"
-      Sites__CnameTarget: "siteler.openslot.test"
-      Sites__PublicPort: "8443"
+      Sites__CnameTarget: "siteler.openslot.localhost"
+      Sites__PublicPort: "8088"
+      Sites__PublicScheme: "http"
       Sites__StaticDns__berberali.test: "127.0.0.1"
       Sites__StaticDns__www.berberali.test: "127.0.0.1"
       Sites__StaticDns__eski-sunucu.test: "203.0.113.10"
@@ -86,8 +88,9 @@ services:
     build: ./sites
     environment:
       OPENSLOT_API_INTERNAL: "http://api:8080"
-      # Tarayıcı widget betiğini https üzerinden yüklesin (karışık içerik engeli); openslot.test yerel Caddy'yi göstermeli.
-      OPENSLOT_PUBLIC_URL: "https://openslot.test:8443"
+      # Ziyaretçinin tarayıcısının OpenSlot'a ulaştığı adres: widget betiği, logo, panel bağlantıları ve önizlemeyi
+      # çerçeveye alabilecek tanıtım sayfası. Yerelde panel ve tanıtım sayfası http://localhost:5080'de açılır.
+      OPENSLOT_PUBLIC_URL: "http://localhost:5080"
       PHP_OPCACHE_VALIDATE: "1"
     volumes:
       - ./sites/src:/app/src:ro
@@ -108,6 +111,7 @@ services:
       - "8443:443"
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/Caddyfile.gelistirme:/etc/caddy/gelistirme.caddy:ro
       - ./sites/public:/srv/sites/public:ro
       - caddy-dev-data:/data
     depends_on:

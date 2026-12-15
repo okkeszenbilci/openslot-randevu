@@ -1,3 +1,4 @@
+using OpenSlot.Api.Sites;
 using System.Text.RegularExpressions;
 using OpenSlot.Api.Domain;
 
@@ -163,8 +164,16 @@ public static class Validation
         var s = (slug ?? "").Trim().ToLowerInvariant();
         if (s.Length is < 2 or > 100 || !SlugPattern.IsMatch(s))
             return "Kısa ad 2-100 karakter olmalı; yalnızca küçük harf, rakam ve tire içerebilir (ör. sehir-poliklinigi).";
+        if (ReservedSlugs.Contains(s))
+            return "Bu kısa ad sistem tarafından kullanılıyor; başka bir ad seçin.";
         return null;
     }
+
+    /// <summary>
+    /// İşletmelere verilemeyen kısa adlar: işletme siteleri {kısa-ad}.{site alan adı} adresinde açıldığından bu adlar
+    /// sistemin kendi adresleridir (ör. onizleme: tanıtım sayfasındaki canlı site önizlemesi).
+    /// </summary>
+    public static readonly IReadOnlySet<string> ReservedSlugs = new HashSet<string>(StringComparer.Ordinal) { SiteOptions.PreviewLabel, "www" };
 
     /// <summary>
     /// İŞL-03: işletme ayarları. Saat dilimi IANA adıdır (ör. Europe/Istanbul). Logo yalnızca https

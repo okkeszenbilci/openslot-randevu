@@ -49,7 +49,8 @@ function overview(site) {
       h('li', {}, h('strong', {}, '"Siteyi düzenle" ile: '),
         'slogan, "Hakkımızda" metni, galeri fotoğrafları, Instagram, WhatsApp ve Google açıklaması. Bu panelin e-posta ve şifresiyle girersiniz.'),
       h('li', {}, h('strong', {}, 'Tasarım: '),
-        '"Tasarım ve widget" sekmesinde seçtiğiniz sektöre ve renge göre belirlenir.')));
+        '"Tasarım ve widget" sekmesinde seçtiğiniz sektöre ve renge göre belirlenir.',
+        site.previewUrl ? [' ', external(site.previewUrl, 'Sektör tasarımlarını önizleyin')] : null)));
 }
 
 function addresses(site, reload) {

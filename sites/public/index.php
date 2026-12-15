@@ -6,6 +6,7 @@ declare(strict_types=1);
  *  1) Alan adından işletme bulunur (OpenSlot API, önbellekli).
  *  2) Esas adres farklıysa (www'li adres, alt alan adı) kalıcı yönlendirme yapılır.
  *  3) İstenen sayfa çizilir: ana sayfa, KVKK, galeri görseli, sitemap, robots ya da site yönetimi.
+ *  Ayrıca onizleme.{site alan adı}: sektör tasarımlarının örnek işletmelerle canlı önizlemesi (tanıtım sayfasında çerçeve içinde).
  */
 
 use OpenSlot\Sites\Admin;
@@ -14,10 +15,11 @@ use OpenSlot\Sites\ContentStore;
 use OpenSlot\Sites\Media;
 use OpenSlot\Sites\OpenSlotClient;
 use OpenSlot\Sites\Request;
+use OpenSlot\Sites\Samples;
 use OpenSlot\Sites\Sectors;
 use OpenSlot\Sites\View;
 
-foreach (['OpenSlotClient', 'Request', 'View', 'Sectors', 'ContentStore', 'Media', 'Admin'] as $class) {
+foreach (['OpenSlotClient', 'Request', 'View', 'Icons', 'Sectors', 'Samples', 'ContentStore', 'Media', 'Admin'] as $class) {
     require dirname(__DIR__) . "/src/{$class}.php";
 }
 
@@ -44,15 +46,43 @@ if ($site === null) {
     return;
 }
 
+// Canlı önizleme: işletmeye bağlı değildir; örnek verilerle çizilir, arama motorlarına kapalıdır ve yalnızca
+// OpenSlot tanıtım sayfasında çerçeve içinde açılabilir.
+if (($site['kind'] ?? '') === 'preview') {
+    $path = Request::path($_SERVER);
+    $origin = (string) preg_replace('{^(https?://[^/]+).*$}', '$1', View::publicUrl());
+    header('X-Robots-Tag: noindex, nofollow');
+    header("Content-Security-Policy: frame-ancestors 'self' " . $origin);
+    $key = trim($path, '/');
+    if ($path === '/') {
+        View::send(200, 'layout', ['title' => 'Site tasarımları · Önizleme', 'description' => '', 'robots' => 'noindex',
+            'body' => View::render('preview-index', ['names' => Samples::names()])]);
+        return;
+    }
+    if (!Samples::has($key)) {
+        View::error(404, 'Böyle bir tasarım yok', 'Önizlemek istediğiniz sektörü listeden seçin.', true);
+        return;
+    }
+    $profile = Samples::profile($key);
+    $sector = Sectors::for($key);
+    View::send(200, 'layout', [
+        'title' => $profile['business']['name'] . ' · ' . $sector['label'] . ' tasarımı (önizleme)', 'description' => '', 'robots' => 'noindex',
+        'sector' => $sector, 'brand' => $profile['business']['primaryColor'], 'siteName' => $profile['business']['name'],
+        'body' => View::render('home', ['profile' => $profile, 'content' => Samples::content($key), 'gallery' => [], 'sector' => $sector,
+            'photos' => Sectors::photos($key, ''), 'preview' => true]),
+    ]);
+    return;
+}
+
 if ($site['canonicalHost'] !== $host) {
-    header('Location: https://' . $site['canonicalHost'] . Request::uri($_SERVER), true, 301);
+    header('Location: ' . Request::origin($_SERVER, $site['canonicalHost']) . Request::uri($_SERVER), true, 301);
     return;
 }
 
 $path = Request::path($_SERVER);
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $slug = $site['slug'];
-$canonical = 'https://' . $site['canonicalHost'];
+$canonical = Request::origin($_SERVER, $site['canonicalHost']);
 
 // Site yönetimi askıdaki işletmede de açıktır (içerik hazırlığı sürebilir).
 if ($path === '/yonetim' || str_starts_with($path, '/yonetim/')) {
@@ -121,7 +151,7 @@ if ($path === '/sitemap.xml') {
 
 $store = ContentStore::fromEnvironment();
 $content = $store->content($slug);
-$common = ['theme' => $sector['css'], 'sectorKey' => preg_replace('{[^a-z0-9-]}', '', (string) $b['theme']), 'brand' => $b['primaryColor'] ?? null, 'siteName' => $b['name']];
+$common = ['sector' => $sector, 'brand' => $b['primaryColor'] ?? null, 'siteName' => $b['name']];
 
 if ($path === '/kvkk') {
     View::send(200, 'layout', $common + [
@@ -140,7 +170,9 @@ if ($path !== '/') {
 }
 
 $gallery = $store->gallery($slug);
-$image = View::imageUrl($b['logoUrl'] ?? null) ?? ($gallery !== [] ? $canonical . '/medya/' . $gallery[0]['file'] : null);
+$photos = Sectors::photos($sector['key'], '');
+$image = View::imageUrl($b['logoUrl'] ?? null) ?? ($gallery !== [] ? $canonical . '/medya/' . $gallery[0]['file'] : null)
+    ?? ($photos['cover'] !== null ? $canonical . $photos['cover'] : null);
 $description = $content['seo_description'] !== '' ? $content['seo_description']
     : ($content['tagline'] !== '' ? $content['tagline'] : $b['name'] . ' · ' . $sector['tagline']);
 $title = $b['name'] . ($content['tagline'] !== '' ? ' · ' . $content['tagline'] : ' · Online randevu');
@@ -151,5 +183,6 @@ View::send(200, 'layout', $common + [
     'canonical' => $canonical . '/',
     'image' => $image,
     'head' => View::jsonLd($profile, $content, $sector, $canonical . '/', $image),
-    'body' => View::render('home', ['profile' => $profile, 'content' => $content, 'gallery' => $gallery, 'sector' => $sector]),
+    'body' => View::render('home', ['profile' => $profile, 'content' => $content, 'gallery' => $gallery, 'sector' => $sector,
+        'photos' => $photos]),
 ]);

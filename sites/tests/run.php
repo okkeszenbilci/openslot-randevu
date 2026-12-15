@@ -6,12 +6,14 @@ declare(strict_types=1);
  * Kapsam: içerik doğrulama/sadeleştirme, galeri sınırı ve işletme ayrımı, görsel meta veri temizliği, görsel doğrulama.
  */
 
-foreach (['ContentStore', 'Media', 'Sectors', 'View'] as $c) {
+foreach (['ContentStore', 'Media', 'Icons', 'Request', 'Sectors', 'Samples', 'View'] as $c) {
     require dirname(__DIR__) . "/src/{$c}.php";
 }
 
 use OpenSlot\Sites\ContentStore;
 use OpenSlot\Sites\Media;
+use OpenSlot\Sites\Request;
+use OpenSlot\Sites\Samples;
 use OpenSlot\Sites\Sectors;
 use OpenSlot\Sites\View;
 
@@ -111,8 +113,36 @@ $ld = View::jsonLd(['business' => ['name' => '</script><b>', 'contactPhone' => n
     ['seo_description' => '', 'tagline' => '', 'instagram' => ''], Sectors::for('berber'), 'https://a.test/', null);
 check(!str_contains(substr($ld, 35, -9), '</script>') && str_contains($ld, '"HairSalon"'), 'yapılandırılmış veride betik kaçışı güvenli');
 check(Sectors::for('bilinmeyen')['schema'] === 'LocalBusiness', 'tanımsız sektör genel ayarları alır');
-$missing = array_filter(Sectors::keys(), static fn(string $k) => !is_file(dirname(__DIR__) . '/public/assets/tema-' . Sectors::for($k)['css'] . '.css'));
-check($missing === [], 'her sektörün tasarım dosyası var' . ($missing ? ': ' . implode(', ', $missing) : ''));
+$css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/sektorler.css');
+$missing = array_filter(Sectors::keys(), static fn(string $k) => !str_contains($css, '.d-' . $k . ' {'));
+check($missing === [], 'her sektörün kendi stili var' . ($missing ? ': ' . implode(', ', $missing) : ''));
+$noPhoto = array_filter(Sectors::keys(), static fn(string $k) => in_array(null, Sectors::photos($k, ''), true));
+check($noPhoto === [], 'her sektörün kapak ve iç fotoğrafı var' . ($noPhoto ? ': ' . implode(', ', $noPhoto) : ''));
+check(Sectors::photos('bilinmeyen', '') === ['cover' => null, 'inside' => null], 'tanımsız sektörde hazır fotoğraf yok');
+$noSample = array_filter(Sectors::keys(), static fn(string $k) => !Samples::has($k));
+check($noSample === [] && !Samples::has('../x'), 'her sektörün önizleme örneği var, başka ad kabul edilmez');
+$fonts = (string) file_get_contents(dirname(__DIR__) . '/public/assets/fonts/fonts.css');
+preg_match_all('{url\(\./([^)]+)\)}', $fonts, $fm);
+$lost = array_filter($fm[1], static fn(string $f) => !is_file(dirname(__DIR__) . '/public/assets/fonts/' . $f));
+check($fm[1] !== [] && $lost === [] && !str_contains($fonts, 'googleapis'), 'yazı tipleri sunucudan gelir, dosyaları eksiksiz');
+$used = [];
+preg_match_all('{--(?:head|body): "([^"]+)"}', $css . file_get_contents(dirname(__DIR__) . '/public/assets/site.css'), $um);
+$notEmbedded = array_filter(array_unique($um[1]), static fn(string $f) => !str_contains($fonts, "font-family: '{$f}'"));
+check($notEmbedded === [], 'stilde adı geçen her yazı tipi gömülü' . ($notEmbedded ? ': ' . implode(', ', $notEmbedded) : ''));
+$html = View::render('home', ['profile' => Samples::profile('berber'), 'content' => Samples::content('berber'), 'gallery' => [],
+    'sector' => Sectors::for('berber'), 'photos' => Sectors::photos('berber', ''), 'preview' => true]);
+check(str_contains($html, 'Usta Berber') && str_contains($html, 'demo-widget') && !str_contains($html, 'widget/openslot.js'), 'önizlemede gerçek randevu formu yüklenmez');
+check(str_contains($html, '/assets/stok/berber/kapak.jpg'), 'galeri yoksa sektörün kapak fotoğrafı kullanılır');
+$sample = Samples::profile('klinik');
+$sample['business']['slug'] = 'gercek-klinik';
+$html = View::render('home', ['profile' => $sample, 'content' => Samples::content('klinik'), 'gallery' => [['file' => str_repeat('a', 24) . '.jpg', 'caption' => '']],
+    'sector' => Sectors::for('klinik'), 'photos' => Sectors::photos('klinik', '')]);
+check(str_contains($html, 'data-tenant="gercek-klinik"') && !str_contains($html, 'Önizleme'), 'gerçek sitede randevu formu işletmeye bağlanır');
+check(str_contains($html, '/medya/' . str_repeat('a', 24) . '.jpg') && !str_contains($html, '4,6'), 'işletmenin kendi fotoğrafı öne geçer; sağlıkta puan yok');
+$today = View::today([['day' => 1, 'open' => '09:00', 'close' => '18:00']], 'Europe/Istanbul', new DateTimeImmutable('2026-12-13 22:30:00+00:00'));
+check($today['day'] === 1 && $today['open'] === '09:00', 'bugün, işletmenin saat dilimine göre bulunur');
+preg_match('{--brand-glow: (#[0-9a-f]{6})}', (string) View::brandStyle('#1F2937'), $gm);
+check(View::contrast(array_map('hexdec', str_split(substr($gm[1] ?? '#000000', 1), 2)), [17, 17, 17]) >= 4.5, 'koyu renkten türetilen vurgu koyu zeminde okunur');
 check(!Sectors::for('klinik')['rating'] && !Sectors::for('dis')['rating'] && Sectors::for('berber')['rating'], 'sağlık sektörlerinde puan gösterilmez');
 check(Sectors::for('halisaha')['places'] && !Sectors::for('spor')['places'], 'saha ve kort mekân olarak gösterilir');
 check(View::initials('Dr. Ayşe Yılmaz') === 'AY' && View::initials('Dt. Hekim 1') === 'H1' && View::initials('Dr.') === 'D', 'unvan baş harfe katılmaz');
@@ -127,6 +157,11 @@ check(View::brandStyle('red; } body { x') === null && View::brandStyle(null) ===
 array_map('unlink', glob($tmp . '/uploads/a/*') ?: []);
 @rmdir($tmp . '/uploads/a');
 @rmdir($tmp . '/uploads');
+// Sitenin kökü: protokol ve port ziyaretçinin isteğinden, alan adı her zaman API'nin verdiğinden.
+check(Request::origin(['HTTPS' => 'on', 'HTTP_HOST' => 'berberali.com'], 'berberali.com') === 'https://berberali.com', 'canlı adreste port eklenmez');
+check(Request::origin(['HTTP_HOST' => 'usta.openslot.localhost:8088'], 'usta.openslot.localhost') === 'http://usta.openslot.localhost:8088', 'yerelde http ve port korunur');
+check(Request::origin(['HTTPS' => 'on', 'HTTP_HOST' => 'kotu.example:8443'], 'berberali.com') === 'https://berberali.com:8443', 'Host başlığından alan adı alınmaz');
+
 array_map('unlink', glob($tmp . '/*') ?: []);
 rmdir($tmp);
 

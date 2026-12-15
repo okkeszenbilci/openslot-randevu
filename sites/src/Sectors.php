@@ -4,85 +4,127 @@ declare(strict_types=1);
 namespace OpenSlot\Sites;
 
 /**
- * Sektöre göre değişen kısımlar. Anahtar, OpenSlot'taki işletme temasıdır (panelde "Tasarım ve widget").
+ * Her sektörün kendi tasarımı. Anahtar, OpenSlot'taki işletme temasıdır (panelde "Tasarım ve widget").
+ * Renk ve yazı tipi stil dosyasında (public/assets/sektorler.css, .d-<anahtar>); burada sayfanın kuruluşu ve metinler:
  *
- *  css      Tasarım ailesi (public/assets/tema-<css>.css): berber, saglik, guzellik, spor, genel.
- *  schema   schema.org işletme türü (arama motorları).
- *  tagline  İşletme kendi sloganını yazmadıysa gösterilen cümle. Abartılı vaat içermez.
- *  team     Ekip bölümünün başlığı; nav menüdeki kısa adı.
- *  places   Ekip kişi değil mekân/ekipmansa (saha, kort, stüdyo): fotoğraf yerine kart olarak gösterilir.
- *  rating   Müşteri puanı gösterilsin mi. Sağlık meslekleri için kapalı: sağlık hizmetlerinin tanıtımına
- *           dair kurallar hasta yorumlarına ve puanlarına dayalı tanıtımı kısıtlar; varsayılan temkinlidir.
- *  gallery  Galeri başlığı.
- *  cta      Ana çağrı düğmesi.
+ *  label     Sektörün adı (açılıştaki küçük başlık, ör. "Erkek kuaförü").
+ *  hero      Açılış düzeni: split (metin + görsel), cover (tam ekran görsel), editorial (büyük yazı), center (ortalı).
+ *  services  Hizmet listesi: menu (noktalı fiyat listesi), cards (kartlar), rows (geniş satırlar).
+ *  team      Ekip: portraits (yuvarlak/dikdörtgen portre) ya da places (saha, kort, stüdyo, oda: mekân kartı).
+ *  schema    schema.org işletme türü (arama motorları).
+ *  tagline   İşletme kendi sloganını yazmadıysa gösterilen cümle. Abartılı vaat ve doğrulanamayan iddia içermez.
+ *  dark      Koyu zeminli tasarım (stilde .koyu).
+ *  rating    Müşteri puanı gösterilsin mi. Sağlık meslekleri için kapalı: sağlık hizmetlerinin tanıtımına
+ *            dair kurallar hasta yorumlarına ve puanlarına dayalı tanıtımı kısıtlar; varsayılan temkinlidir.
+ *  team/nav/gallery/cta/services_title  Bölüm başlıkları ve düğme metni.
  *
- * Tanımsız sektör "genel" ayarları alır. Yeni sektör: buraya bir kayıt (gerekirse yeni bir tema-*.css).
+ * Tanımsız sektör "genel" ayarları alır.
  */
 final class Sectors
 {
     private const ALL = [
-        'berber' => ['css' => 'berber', 'schema' => 'HairSalon', 'team' => 'Ustalarımız', 'nav' => 'Ustalar', 'gallery' => 'Dükkândan kareler',
+        'berber' => ['dark' => true, 'label' => 'Erkek kuaförü', 'hero' => 'editorial', 'services' => 'menu', 'schema' => 'HairSalon',
+            'team' => 'Ustalarımız', 'nav' => 'Ustalar', 'gallery' => 'Dükkândan', 'services_title' => 'Fiyat listesi',
             'tagline' => 'Usta işi kesim, sıcak havlu ve sohbet. Sıra beklemeden randevunuzu alın.'],
+        'dovme' => ['dark' => true, 'label' => 'Dövme ve piercing', 'hero' => 'cover', 'services' => 'rows', 'schema' => 'TattooParlor',
+            'team' => 'Sanatçılar', 'nav' => 'Sanatçılar', 'gallery' => 'Çalışmalar',
+            'tagline' => 'Ön görüşme ve seans randevunuzu online alın; fikrinizi birlikte çizelim.'],
 
-        'klinik' => ['css' => 'saglik', 'schema' => 'MedicalClinic', 'team' => 'Doktorlarımız', 'nav' => 'Doktorlar', 'rating' => false,
-            'gallery' => 'Kliniğimiz', 'cta' => 'Randevu al', 'tagline' => 'Muayene randevunuzu online alın; size uygun gün ve saati seçin.'],
-        'dis' => ['css' => 'saglik', 'schema' => 'Dentist', 'team' => 'Hekimlerimiz', 'nav' => 'Hekimler', 'rating' => false,
-            'gallery' => 'Kliniğimiz', 'tagline' => 'Diş hekimi randevunuzu online alın; size uygun gün ve saati seçin.'],
-        'diyetisyen' => ['css' => 'saglik', 'schema' => 'MedicalBusiness', 'team' => 'Diyetisyenlerimiz', 'nav' => 'Diyetisyenler', 'rating' => false,
-            'tagline' => 'Beslenme danışmanlığı görüşmenizi online planlayın.'],
-        'fizyoterapi' => ['css' => 'saglik', 'schema' => 'Physiotherapy', 'team' => 'Fizyoterapistlerimiz', 'nav' => 'Ekibimiz', 'rating' => false,
+        'klinik' => ['label' => 'Poliklinik', 'hero' => 'split', 'services' => 'cards', 'schema' => 'MedicalClinic', 'rating' => false,
+            'team' => 'Hekimlerimiz', 'nav' => 'Hekimler', 'gallery' => 'Kliniğimiz', 'services_title' => 'Muayene ve hizmetler',
+            'tagline' => 'Muayene randevunuzu online alın; size uygun gün ve saati seçin.'],
+        'dis' => ['label' => 'Diş kliniği', 'hero' => 'split', 'services' => 'cards', 'schema' => 'Dentist', 'rating' => false,
+            'team' => 'Diş hekimlerimiz', 'nav' => 'Hekimler', 'gallery' => 'Kliniğimiz', 'services_title' => 'Tedaviler',
+            'tagline' => 'Diş hekimi randevunuzu online alın; size uygun gün ve saati seçin.'],
+        'diyetisyen' => ['label' => 'Beslenme ve diyet', 'hero' => 'center', 'services' => 'cards', 'schema' => 'MedicalBusiness', 'rating' => false,
+            'team' => 'Diyetisyenlerimiz', 'nav' => 'Diyetisyenler', 'services_title' => 'Görüşmeler',
+            'tagline' => 'Beslenme danışmanlığı görüşmenizi yüz yüze ya da online planlayın.'],
+        'fizyoterapi' => ['label' => 'Fizik tedavi', 'hero' => 'split', 'services' => 'rows', 'schema' => 'Physiotherapy', 'rating' => false,
+            'team' => 'Fizyoterapistlerimiz', 'nav' => 'Ekibimiz', 'services_title' => 'Seanslar',
             'tagline' => 'Değerlendirme ve tedavi seanslarınızı online planlayın.'],
-        'danisman' => ['css' => 'saglik', 'schema' => 'MedicalBusiness', 'team' => 'Danışmanlarımız', 'nav' => 'Danışmanlar', 'rating' => false,
+        'danisman' => ['label' => 'Psikolojik danışmanlık', 'hero' => 'center', 'services' => 'cards', 'schema' => 'MedicalBusiness', 'rating' => false,
+            'team' => 'Danışmanlarımız', 'nav' => 'Danışmanlar', 'services_title' => 'Görüşmeler',
             'tagline' => 'Görüşmenizi birkaç adımda, size uygun saatte planlayın.'],
-        'veteriner' => ['css' => 'saglik', 'schema' => 'VeterinaryCare', 'team' => 'Veteriner hekimlerimiz', 'nav' => 'Hekimler',
-            'gallery' => 'Kliniğimiz', 'tagline' => 'Dostunuzun muayene, aşı ve bakım randevusunu online alın.'],
+        'veteriner' => ['label' => 'Veteriner kliniği', 'hero' => 'split', 'services' => 'cards', 'schema' => 'VeterinaryCare',
+            'team' => 'Veteriner hekimlerimiz', 'nav' => 'Hekimler', 'gallery' => 'Kliniğimiz', 'services_title' => 'Muayene ve bakım',
+            'tagline' => 'Dostunuzun muayene, aşı ve bakım randevusunu online alın.'],
 
-        'guzellik' => ['css' => 'guzellik', 'schema' => 'BeautySalon', 'team' => 'Uzmanlarımız', 'nav' => 'Uzmanlar', 'gallery' => 'Salonumuzdan',
+        'guzellik' => ['label' => 'Güzellik merkezi', 'hero' => 'center', 'services' => 'menu', 'schema' => 'BeautySalon',
+            'team' => 'Uzmanlarımız', 'nav' => 'Uzmanlar', 'gallery' => 'Salonumuzdan', 'services_title' => 'Bakım menüsü',
             'tagline' => 'Bakım randevunuzu online alın; size ayrılan saatte, beklemeden.'],
-        'spa' => ['css' => 'guzellik', 'schema' => 'DaySpa', 'team' => 'Terapistlerimiz', 'nav' => 'Terapistler', 'gallery' => 'Mekânımız',
+        'spa' => ['dark' => true, 'label' => 'Spa ve masaj', 'hero' => 'cover', 'services' => 'menu', 'schema' => 'DaySpa',
+            'team' => 'Terapistlerimiz', 'nav' => 'Terapistler', 'gallery' => 'Mekânımız', 'services_title' => 'Ritüeller',
             'tagline' => 'Masaj ve bakım seansınızı online ayırın, kendinize zaman tanıyın.'],
 
-        'spor' => ['css' => 'spor', 'schema' => 'ExerciseGym', 'team' => 'Eğitmenlerimiz', 'nav' => 'Eğitmenler', 'gallery' => 'Salonumuz',
+        'spor' => ['dark' => true, 'label' => 'Spor salonu', 'hero' => 'cover', 'services' => 'rows', 'schema' => 'ExerciseGym',
+            'team' => 'Eğitmenler', 'nav' => 'Eğitmenler', 'gallery' => 'Salonumuz', 'services_title' => 'Dersler ve seanslar',
             'cta' => 'Yerini ayır', 'tagline' => 'Ders ve seans yerinizi online ayırın.'],
-        'halisaha' => ['css' => 'spor', 'schema' => 'SportsActivityLocation', 'team' => 'Sahalarımız', 'nav' => 'Sahalar', 'places' => true,
-            'gallery' => 'Tesisimiz', 'cta' => 'Saha kirala', 'tagline' => 'Sahayı online kiralayın; boş saatleri anında görün.'],
-        'kort' => ['css' => 'spor', 'schema' => 'TennisComplex', 'team' => 'Kortlarımız', 'nav' => 'Kortlar', 'places' => true,
-            'gallery' => 'Tesisimiz', 'cta' => 'Kort ayır', 'tagline' => 'Kortunuzu ve dersinizi online ayırın.'],
+        'halisaha' => ['dark' => true, 'label' => 'Halı saha', 'hero' => 'editorial', 'services' => 'rows', 'team_kind' => 'places', 'schema' => 'SportsActivityLocation',
+            'team' => 'Sahalar', 'nav' => 'Sahalar', 'gallery' => 'Tesisimiz', 'services_title' => 'Kiralama',
+            'cta' => 'Saha kirala', 'tagline' => 'Sahayı online kiralayın; boş saatleri anında görün.'],
+        'kort' => ['label' => 'Tenis ve padel', 'hero' => 'split', 'services' => 'rows', 'team_kind' => 'places', 'schema' => 'TennisComplex',
+            'team' => 'Kortlar', 'nav' => 'Kortlar', 'gallery' => 'Tesisimiz', 'services_title' => 'Kort ve dersler',
+            'cta' => 'Kort ayır', 'tagline' => 'Kortunuzu ve dersinizi online ayırın.'],
 
-        'dovme' => ['css' => 'berber', 'schema' => 'TattooParlor', 'team' => 'Sanatçılarımız', 'nav' => 'Sanatçılar', 'gallery' => 'Çalışmalarımız',
-            'tagline' => 'Ön görüşme ve seans randevunuzu online alın.'],
-        'egitim' => ['schema' => 'EducationalOrganization', 'team' => 'Öğretmenlerimiz', 'nav' => 'Öğretmenler',
+        'egitim' => ['label' => 'Eğitim ve etüt', 'hero' => 'split', 'services' => 'cards', 'schema' => 'EducationalOrganization',
+            'team' => 'Öğretmenlerimiz', 'nav' => 'Öğretmenler', 'services_title' => 'Dersler',
             'tagline' => 'Ders ve etüt randevunuzu online alın.'],
-        'foto' => ['schema' => 'LocalBusiness', 'team' => 'Stüdyolarımız', 'nav' => 'Stüdyolar', 'places' => true, 'gallery' => 'Çalışmalarımız',
+        'foto' => ['label' => 'Fotoğraf stüdyosu', 'hero' => 'editorial', 'services' => 'rows', 'team_kind' => 'places', 'schema' => 'LocalBusiness',
+            'team' => 'Stüdyolar', 'nav' => 'Stüdyolar', 'gallery' => 'Çalışmalar', 'services_title' => 'Çekimler',
             'tagline' => 'Stüdyo ve çekim randevunuzu online ayırın.'],
-        'ofis' => ['schema' => 'LocalBusiness', 'team' => 'Toplantı odalarımız', 'nav' => 'Odalar', 'places' => true, 'cta' => 'Oda ayır',
-            'tagline' => 'Toplantı odanızı online ayırın; boş saatleri anında görün.'],
-        'oto' => ['schema' => 'AutoWash', 'team' => 'Yıkama hatlarımız', 'nav' => 'Hatlar', 'places' => true,
+        'ofis' => ['label' => 'Toplantı ve çalışma alanı', 'hero' => 'split', 'services' => 'rows', 'team_kind' => 'places', 'schema' => 'LocalBusiness',
+            'team' => 'Toplantı odaları', 'nav' => 'Odalar', 'services_title' => 'Rezervasyon seçenekleri',
+            'cta' => 'Oda ayır', 'tagline' => 'Toplantı odanızı online ayırın; boş saatleri anında görün.'],
+        'oto' => ['dark' => true, 'label' => 'Oto yıkama ve bakım', 'hero' => 'cover', 'services' => 'rows', 'team_kind' => 'places', 'schema' => 'AutoWash',
+            'team' => 'Yıkama hatları', 'nav' => 'Hatlar', 'services_title' => 'Paketler',
             'tagline' => 'Aracınızın yıkama ve bakım randevusunu online alın, sırada beklemeyin.'],
     ];
 
     private const GENERAL = [
-        'css' => 'genel',
+        'label' => 'Online randevu',
+        'hero' => 'split',
+        'services' => 'cards',
+        'team_kind' => 'people',
         'schema' => 'LocalBusiness',
         'tagline' => 'Online randevunuzu birkaç adımda alın.',
-        'services' => 'Hizmetler ve fiyatlar',
+        'services_title' => 'Hizmetler ve fiyatlar',
         'team' => 'Ekibimiz',
         'nav' => 'Ekibimiz',
-        'places' => false,
         'rating' => true,
+        'dark' => false,
         'gallery' => 'Galeri',
         'cta' => 'Randevu al',
     ];
 
-    /** @return array{css:string,schema:string,tagline:string,services:string,team:string,nav:string,places:bool,rating:bool,gallery:string,cta:string} */
+    /**
+     * @return array{key:string,label:string,hero:string,services:string,team_kind:string,schema:string,tagline:string,
+     *   services_title:string,team:string,nav:string,rating:bool,dark:bool,gallery:string,cta:string,places:bool}
+     */
     public static function for(string $theme): array
     {
-        return (self::ALL[$theme] ?? []) + self::GENERAL;
+        $known = isset(self::ALL[$theme]);
+        $s = (self::ALL[$theme] ?? []) + self::GENERAL;
+        $s['key'] = $known ? $theme : 'genel';
+        $s['places'] = $s['team_kind'] === 'places';
+        return $s;
     }
 
-    /** @return list<string> Tanımlı sektörler (testler ve önizleme için). */
+    /** @return list<string> Tanımlı sektörler. */
     public static function keys(): array
     {
         return array_keys(self::ALL);
+    }
+
+    /**
+     * Sektörün atmosfer görselleri (açılış ve "Hakkımızda"): public/assets/stok/<sektör>/{kapak,ic}.jpg varsa.
+     * İşletmenin kendi galerisi yoksa kullanılır; galeri bölümünde asla gösterilmez.
+     *
+     * @return array{cover:?string,inside:?string}
+     */
+    public static function photos(string $key, string $assetBase): array
+    {
+        $dir = dirname(__DIR__) . '/public/assets/stok/' . $key;
+        $url = static fn(string $f) => is_file("{$dir}/{$f}") ? "{$assetBase}/assets/stok/{$key}/{$f}" : null;
+        return ['cover' => $url('kapak.jpg'), 'inside' => $url('ic.jpg')];
     }
 }

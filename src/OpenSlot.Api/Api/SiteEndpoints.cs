@@ -118,7 +118,7 @@ public static class SiteEndpoints
 
         // İşletme sitesinin içeriği tek seferde: işletme bilgileri, hizmetler ve fiyatlar, ekip, çalışma saatleri, puan.
         // Hepsi zaten widget'ta ya da işletmenin kendi yayınladığı bilgiler; müşteri verisi (ad, yorum metni) içermez.
-        // Tanıtım sayfası: site paketlerinin fiyatı (ayardan; boşsa null).
+        // Tanıtım sayfası: site paketlerinin fiyatı (ayardan; boşsa null) ve canlı önizlemenin adresi.
         app.MapGet("/api/pricing", (IOptionsMonitor<PricingOptions> pricing, IOptionsMonitor<SiteOptions> sites) =>
         {
             var p = pricing.CurrentValue;
@@ -128,7 +128,8 @@ public static class SiteEndpoints
                 basicMonthly = p.SiteBasicMonthly is > 0 ? p.SiteBasicMonthly : null,
                 professionalMonthly = p.SiteProfessionalMonthly is > 0 ? p.SiteProfessionalMonthly : null,
                 contactEmail = string.IsNullOrWhiteSpace(p.ContactEmail) ? null : p.ContactEmail.Trim(),
-                maxDomains = sites.CurrentValue.MaxDomainsPerTenant
+                maxDomains = sites.CurrentValue.MaxDomainsPerTenant,
+                previewUrl = sites.CurrentValue.PreviewOrigin
             });
         }).WithTags("Siteler").RequireRateLimiting(RateLimits.PublicRead);
 
@@ -155,6 +156,7 @@ public static class SiteEndpoints
                 adminUrl = primary is null ? null : o.SiteUrl(primary) + "/yonetim",
                 subdomain = subdomain is null ? null : new { host = subdomain, url = o.SiteUrl(subdomain) },
                 plan = PlanName(info.SitePlan),
+                previewUrl = o.PreviewOrigin,
                 domains = domains.Select(d => new
                 {
                     d.Id, d.Host, display = DomainNames.Display(d.Host),
@@ -261,7 +263,9 @@ public static class SiteEndpoints
 
     public static async Task<SiteInfo?> ResolveAsync(string? input, OpenSlotDbContext db, SiteOptions o, CancellationToken ct)
     {
-        if (!DomainNames.TryNormalize(input, out var host, out _)) return null;
+        // Yerel adlar da çözülür (geliştirmede *.openslot.localhost); kendi alan adı kaydında .localhost zaten reddedildiği için
+        // veritabanında böyle bir alan adı bulunmaz, yalnızca site alan adının altındaki adresler eşleşir.
+        if (!DomainNames.TryNormalize(input, allowLocal: true, out var host, out _)) return null;
         var baseDomain = o.NormalizedBaseDomain;
 
         int tenantId;
@@ -271,6 +275,8 @@ public static class SiteEndpoints
             // Yalnızca tek seviyeli alt alan adı: {slug}.base. Kök alan adı OpenSlot'un kendisidir.
             var label = host == baseDomain ? "" : host[..^(baseDomain!.Length + 1)];
             if (label.Length == 0 || label.Contains('.')) return null;
+            // Canlı önizleme: örnek işletmelerle çizilen sektör tasarımları (sites/src/Samples.php). İşletmeye bağlı değildir.
+            if (label == SiteOptions.PreviewLabel) return new SiteInfo("", "Önizleme", false, host, "preview", host);
             var id = await db.Tenants.AsNoTracking().Where(t => t.Slug == label).Select(t => (int?)t.Id).FirstOrDefaultAsync(ct);
             if (id is null) return null;
             tenantId = id.Value;

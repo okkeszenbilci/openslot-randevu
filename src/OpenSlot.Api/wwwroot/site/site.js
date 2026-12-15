@@ -186,10 +186,12 @@ if (video) {
 }
 
 // ── Web sitesi paketleri: fiyat ve iletişim ayardan (/api/pricing). Fiyat girilmemişse "Bilgi alın" kalır.
+// Aynı cevapta canlı önizlemenin adresi gelir; yoksa (site alan adı ayarlanmamış) sabit görseller kalır.
 const plans = document.querySelector('[data-plans]');
 if (plans) {
   fetch('/api/pricing').then(r => r.ok ? r.json() : null).then(p => {
     if (!p) return;
+    if (p.previewUrl) livePreview(p.previewUrl);
     const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: p.currency, maximumFractionDigits: 0 });
     for (const [key, value] of [['basic', p.basicMonthly], ['professional', p.professionalMonthly]]) {
       const el = plans.querySelector(`[data-price="${key}"]`);
@@ -200,6 +202,52 @@ if (plans) {
       else a.textContent = 'Ücretsiz başlayın';
     }
   }).catch(() => {});
+}
+
+// ── Site tasarımlarının canlı önizlemesi: sektör seçilir, örnek işletmenin sitesi çerçevede açılır.
+// Bilgisayar görünümünde 1280 piksellik sayfa kutuya sığacak kadar küçültülür; telefon görünümü 390 piksel genişliktedir.
+function livePreview(origin) {
+  const root = document.querySelector('[data-live]');
+  if (!root) return;
+  const frame = root.querySelector('[data-live-frame]');
+  const stage = root.querySelector('[data-live-stage]');
+  const address = root.querySelector('[data-live-address]');
+  const open = root.querySelector('[data-live-open]');
+  let device = 'desktop';
+  const fit = () => {
+    const w = stage.clientWidth;
+    const [fw, fh] = device === 'desktop' ? [1280, 800] : [390, 760];
+    const scale = Math.min(1, w / fw);
+    frame.style.width = fw + 'px';
+    frame.style.height = fh + 'px';
+    frame.style.transform = `scale(${scale})`;
+    frame.style.left = device === 'desktop' ? '0' : Math.max(0, (w - fw * scale) / 2) + 'px';
+    stage.style.height = fh * scale + 'px';
+    stage.dataset.device = device;
+  };
+  const show = key => {
+    const url = `${origin}/${key}`;
+    frame.src = url;
+    open.href = url;
+    address.textContent = url.replace(/^https?:\/\//, '');
+    for (const b of root.querySelectorAll('[data-sector]')) b.setAttribute('aria-pressed', String(b.dataset.sector === key));
+  };
+  root.addEventListener('click', e => {
+    const chip = e.target.closest('[data-sector]');
+    if (chip) show(chip.dataset.sector);
+    const dev = e.target.closest('[data-device]');
+    if (dev) {
+      device = dev.dataset.device;
+      for (const b of root.querySelectorAll('[data-device]')) b.setAttribute('aria-pressed', String(b === dev));
+      fit();
+    }
+  });
+  new ResizeObserver(fit).observe(stage);
+  root.hidden = false;
+  document.querySelector('[data-live-fallback]')?.remove();
+  if (window.innerWidth < 720) device = 'phone', root.querySelector('[data-device="phone"]').click();
+  show('berber');
+  fit();
 }
 
 // ── Bölümler kaydırınca belirir.

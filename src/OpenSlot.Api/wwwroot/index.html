@@ -327,29 +327,67 @@
         <p>Sektörünüze uygun site hazır gelir. Hizmetler, fiyatlar, ekip ve çalışma saatleri panelden kendiliğinden
           siteye yansır; online randevu sayfanın içindedir. Slogan, galeri, Instagram ve WhatsApp'ı siz eklersiniz.</p>
       </header>
+      <div class="live" data-live hidden>
+        <div class="live-chips" role="group" aria-label="Sektör seçin">
+          <button type="button" class="live-chip" data-sector="berber" aria-pressed="true">Berber</button>
+          <button type="button" class="live-chip" data-sector="dovme" aria-pressed="false">Dövme</button>
+          <button type="button" class="live-chip" data-sector="klinik" aria-pressed="false">Poliklinik</button>
+          <button type="button" class="live-chip" data-sector="dis" aria-pressed="false">Diş kliniği</button>
+          <button type="button" class="live-chip" data-sector="diyetisyen" aria-pressed="false">Diyetisyen</button>
+          <button type="button" class="live-chip" data-sector="fizyoterapi" aria-pressed="false">Fizyoterapi</button>
+          <button type="button" class="live-chip" data-sector="danisman" aria-pressed="false">Psikolojik danışmanlık</button>
+          <button type="button" class="live-chip" data-sector="veteriner" aria-pressed="false">Veteriner</button>
+          <button type="button" class="live-chip" data-sector="guzellik" aria-pressed="false">Güzellik merkezi</button>
+          <button type="button" class="live-chip" data-sector="spa" aria-pressed="false">Spa ve masaj</button>
+          <button type="button" class="live-chip" data-sector="spor" aria-pressed="false">Spor salonu</button>
+          <button type="button" class="live-chip" data-sector="halisaha" aria-pressed="false">Halı saha</button>
+          <button type="button" class="live-chip" data-sector="kort" aria-pressed="false">Tenis ve padel</button>
+          <button type="button" class="live-chip" data-sector="egitim" aria-pressed="false">Eğitim ve etüt</button>
+          <button type="button" class="live-chip" data-sector="foto" aria-pressed="false">Fotoğraf stüdyosu</button>
+          <button type="button" class="live-chip" data-sector="ofis" aria-pressed="false">Toplantı odası</button>
+          <button type="button" class="live-chip" data-sector="oto" aria-pressed="false">Oto yıkama</button>
+        </div>
+        <div class="live-window">
+          <div class="live-bar">
+            <span class="site-preview-bar" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="live-address" data-live-address></span>
+            <div class="live-devices" role="group" aria-label="Görünüm">
+              <button type="button" data-device="desktop" aria-pressed="true">Bilgisayar</button>
+              <button type="button" data-device="phone" aria-pressed="false">Telefon</button>
+            </div>
+            <a class="live-open" data-live-open href="#" target="_blank" rel="noopener">Yeni sekmede aç ↗</a>
+          </div>
+          <div class="live-stage" data-live-stage>
+            <iframe data-live-frame title="Seçilen sektörün site tasarımı, örnek işletmeyle" loading="lazy"></iframe>
+          </div>
+        </div>
+        <p class="site-previews-note">Önizlemedeki işletmeler ve kişiler örnektir; randevu alınmaz. Kendi sitenizde adınız, renginiz, logonuz, hizmetleriniz ve fiyatlarınız panelden gelir.</p>
+      </div>
+      <div data-live-fallback>
       <ul class="site-previews">
         <li class="site-preview">
           <span class="site-preview-bar" aria-hidden="true"><i></i><i></i><i></i></span>
-          <img src="/site/media/site-onizleme-berber.jpg" width="960" height="600" loading="lazy" alt="Berber tasarımında örnek işletme sitesi: koyu zemin, büyük harfli başlık, randevu düğmesi">
-          <p><b>Berber ve dövme</b><span>Koyu, klasik</span></p>
+          <img src="/site/media/site-onizleme-berber.jpg" width="960" height="600" loading="lazy" alt="Berber tasarımında örnek işletme sitesi: koyu zemin, italik serif başlık, dükkân fotoğrafı">
+          <p><b>Berber</b><span>Koyu, klasik</span></p>
         </li>
         <li class="site-preview">
           <span class="site-preview-bar" aria-hidden="true"><i></i><i></i><i></i></span>
-          <img src="/site/media/site-onizleme-saglik.jpg" width="960" height="600" loading="lazy" alt="Sağlık tasarımında örnek poliklinik sitesi: açık zemin, sade başlık, hizmetler ve fiyatlar">
-          <p><b>Sağlık</b><span>Klinik, diş, diyetisyen, fizyoterapi, psikolog, veteriner</span></p>
+          <img src="/site/media/site-onizleme-saglik.jpg" width="960" height="600" loading="lazy" alt="Poliklinik tasarımında örnek site: açık zemin, sade başlık, muayene odası fotoğrafı">
+          <p><b>Poliklinik</b><span>Ferah, düzenli</span></p>
         </li>
         <li class="site-preview">
           <span class="site-preview-bar" aria-hidden="true"><i></i><i></i><i></i></span>
-          <img src="/site/media/site-onizleme-guzellik.jpg" width="960" height="600" loading="lazy" alt="Güzellik tasarımında örnek salon sitesi: pudra tonları, serif başlık">
-          <p><b>Güzellik ve spa</b><span>Zarif, sakin</span></p>
+          <img src="/site/media/site-onizleme-guzellik.jpg" width="960" height="600" loading="lazy" alt="Güzellik merkezi tasarımında örnek site: pudra tonları, zarif serif başlık, kemerli fotoğraf">
+          <p><b>Güzellik merkezi</b><span>Zarif, sakin</span></p>
         </li>
         <li class="site-preview">
           <span class="site-preview-bar" aria-hidden="true"><i></i><i></i><i></i></span>
-          <img src="/site/media/site-onizleme-spor.jpg" width="960" height="600" loading="lazy" alt="Spor tasarımında örnek halı saha sitesi: koyu zemin, kalın başlık, eğik yeşil bant">
-          <p><b>Spor</b><span>Salon, halı saha, tenis ve padel</span></p>
+          <img src="/site/media/site-onizleme-spor.jpg" width="960" height="600" loading="lazy" alt="Spor salonu tasarımında örnek site: tam ekran fotoğraf, dar ve kalın başlık, neon vurgu">
+          <p><b>Spor salonu</b><span>Güçlü, enerjik</span></p>
         </li>
       </ul>
-      <p class="site-previews-note">Görsellerdeki işletmeler örnektir. Diğer sektörler sade, genel tasarımı kullanır; renk ve logo sizindir.</p>
+      <p class="site-previews-note">Görsellerdeki işletmeler örnektir. 17 sektörün her birinin kendi tasarımı vardır; renk ve logo sizindir.</p>
+      </div>
 
       <div class="plans" id="paketler" data-plans>
         <article class="plan">

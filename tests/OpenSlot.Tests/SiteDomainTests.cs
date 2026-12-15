@@ -41,6 +41,19 @@ public class SiteDomainTests
     }
 
     [Fact]
+    public void Yerel_ad_yalnizca_sistemin_kendi_ayarinda_kabul_edilir()
+    {
+        Assert.False(DomainNames.TryNormalize("usta.openslot.localhost", out _, out _));
+        Assert.True(DomainNames.TryNormalize("usta.openslot.localhost:8088", allowLocal: true, out var host, out _));
+        Assert.Equal("usta.openslot.localhost", host);
+        var dev = new SiteOptions { BaseDomain = "openslot.localhost", PublicScheme = "http", PublicPort = 8088 };
+        Assert.Equal("http://onizleme.openslot.localhost:8088", dev.PreviewOrigin);
+        var prod = new SiteOptions { BaseDomain = "openslot.app" };
+        Assert.Equal("https://onizleme.openslot.app", prod.PreviewOrigin);
+        Assert.Equal("http://a.openslot.localhost", new SiteOptions { PublicScheme = "http", PublicPort = 80 }.SiteUrl("a.openslot.localhost"));
+    }
+
+    [Fact]
     public void Punycode_okunur_gosterilir() => Assert.Equal("çiçekçi.com.tr", DomainNames.Display("xn--ieki-zoabc.com.tr"));
 
     [Theory]

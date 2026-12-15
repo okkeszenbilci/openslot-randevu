@@ -101,6 +101,24 @@ final class View
         return $week;
     }
 
+    /**
+     * Bugünün çalışma saati, işletmenin saat diliminde: ['name' => 'Salı', 'open' => '10:00', 'close' => '20:00', 'day' => 2]
+     * ya da kapalıysa open/close null. Gece yarısını geçen saatler (09:00–01:00) olduğu gibi gösterilir.
+     *
+     * @param list<array{day:int,open:string,close:string}> $hours
+     * @return array{day:int,name:string,open:?string,close:?string}
+     */
+    public static function today(array $hours, ?string $timeZone, ?\DateTimeImmutable $now = null): array
+    {
+        try {
+            $tz = new \DateTimeZone($timeZone ?: 'Europe/Istanbul');
+        } catch (\Exception) {
+            $tz = new \DateTimeZone('Europe/Istanbul');
+        }
+        $day = (int) ($now ?? new \DateTimeImmutable('now'))->setTimezone($tz)->format('N');
+        return ['day' => $day] + self::week($hours)[$day];
+    }
+
     public static function initials(string $name): string
     {
         $parts = preg_split('{\s+}u', trim($name)) ?: [];
@@ -126,8 +144,14 @@ final class View
         for ($i = 0; $i < 20 && self::contrast($ink, [255, 255, 255]) < 4.5; $i++) {
             $ink = array_map(static fn(float|int $c) => $c * 0.9, $ink);
         }
-        $inkHex = sprintf('#%02x%02x%02x', ...array_map(static fn(float|int $c) => (int) round($c), $ink));
-        return ':root { --brand: ' . strtolower($hex) . '; --on-brand: ' . $onBrand . '; --brand-ink: ' . $inkHex . '; }';
+        // Koyu zeminli tasarımlar için: koyu renkler açılarak #111 üzerinde okunur hale getirilir.
+        $glow = $rgb;
+        for ($i = 0; $i < 20 && self::contrast($glow, [17, 17, 17]) < 4.5; $i++) {
+            $glow = array_map(static fn(float|int $c) => $c + (255 - $c) * 0.15, $glow);
+        }
+        $toHex = static fn(array $c) => sprintf('#%02x%02x%02x', ...array_map(static fn(float|int $v) => (int) round($v), $c));
+        return ':root { --brand: ' . strtolower($hex) . '; --on-brand: ' . $onBrand . '; --brand-ink: ' . $toHex($ink)
+            . '; --brand-glow: ' . $toHex($glow) . '; }';
     }
 
     /** @param array<int,float|int> $a @param array<int,float|int> $b WCAG kontrast oranı. */

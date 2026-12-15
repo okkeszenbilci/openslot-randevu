@@ -1,3 +1,5 @@
+using OpenSlot.Api.Sites;
+using Microsoft.Extensions.Options;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -201,8 +203,12 @@ app.Use(async (ctx, next) =>
              || ctx.Request.Path.StartsWithSegments("/site"))
     {
         // Tanıtım sayfası (wwwroot/index.html + wwwroot/site): panelle aynı katı CSP, yalnızca kendi kaynakları.
+        // Tek istisna: site tasarımlarının canlı önizlemesi (onizleme.{site alan adı}) çerçeve içinde açılabilir.
+        var preview = ctx.RequestServices.GetRequiredService<IOptionsMonitor<SiteOptions>>().CurrentValue.PreviewOrigin;
         ctx.Response.Headers.ContentSecurityPolicy =
-            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
+            + (preview is null ? "" : $"frame-src {preview}; ")
+            + "frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
         ctx.Response.Headers.XContentTypeOptions = "nosniff";
         ctx.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
         ctx.Response.Headers.CacheControl = "no-cache";

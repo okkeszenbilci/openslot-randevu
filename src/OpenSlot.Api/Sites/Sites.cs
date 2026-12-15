@@ -18,20 +18,35 @@ public sealed class SiteOptions
     public string[] ServerAddresses { get; set; } = [];
     public string? CnameTarget { get; set; }
     public int MaxDomainsPerTenant { get; set; } = 10;
-    /// <summary>Sitelerin https portu; yalnızca 443 değilse (yerelde 8443) bağlantılara eklenir.</summary>
+    /// <summary>Sitelerin portu; protokolün varsayılanı değilse (yerelde 8088) bağlantılara eklenir.</summary>
     public int? PublicPort { get; set; }
+    /// <summary>
+    /// Sitelerin protokolü: canlıda https. Yerel geliştirmede http (sertifika kurmadan açılsın diye; siteler
+    /// *.openslot.localhost adreslerinde, tarayıcılar .localhost'u kendiliğinden bu bilgisayara yönlendirir).
+    /// </summary>
+    public string PublicScheme { get; set; } = "https";
     public Dictionary<string, string> StaticDns { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public string? NormalizedBaseDomain => DomainNames.TryNormalize(BaseDomain, out var host, out _) ? host : null;
+    public string? NormalizedBaseDomain => DomainNames.TryNormalize(BaseDomain, allowLocal: true, out var host, out _) ? host : null;
 
     public IReadOnlyList<IPAddress> Addresses => ServerAddresses
         .SelectMany(a => a.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         .Select(a => IPAddress.TryParse(a, out var ip) ? Canonical(ip) : null)
         .OfType<IPAddress>().Distinct().ToList();
 
+    /// <summary>Canlı önizlemenin alt alan adı: onizleme.{BaseDomain}. Hiçbir işletmeye verilmez.</summary>
+    public const string PreviewLabel = "onizleme";
+
+    /// <summary>Tanıtım sayfasındaki canlı önizlemenin kökü (ör. https://onizleme.openslot.app); site alan adı yoksa null.</summary>
+    public string? PreviewOrigin => NormalizedBaseDomain is { } b ? SiteUrl($"{PreviewLabel}.{b}") : null;
+
     /// <summary>Panelde gösterilen site bağlantısı.</summary>
-    public string SiteUrl(string host) =>
-        PublicPort is null or 443 ? $"https://{host}" : $"https://{host}:{PublicPort}";
+    public string SiteUrl(string host)
+    {
+        var scheme = PublicScheme == "http" ? "http" : "https";
+        var defaultPort = scheme == "http" ? 80 : 443;
+        return PublicPort is null || PublicPort == defaultPort ? $"{scheme}://{host}" : $"{scheme}://{host}:{PublicPort}";
+    }
 
     internal static IPAddress Canonical(IPAddress ip) => ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip;
 }
@@ -57,7 +72,13 @@ public static class DomainNames
     /// Kullanıcının yazdığı ya da Host başlığından gelen değeri ("https://www.Berber.com/", "berber.com:443") sade
     /// alan adına çevirir. Geçersizse <paramref name="error"/> Türkçe nedeni taşır.
     /// </summary>
-    public static bool TryNormalize(string? input, out string host, out string error)
+    /// <param name="allowLocal">
+    /// .localhost / .local uzantısına izin verilir mi. Müşterinin eklediği alan adında asla (internette çalışmaz); yalnızca
+    /// sistemin kendi site alan adı ayarında ve gelen isteğin çözülmesinde (yerel geliştirme: *.openslot.localhost).
+    /// </param>
+    public static bool TryNormalize(string? input, out string host, out string error) => TryNormalize(input, false, out host, out error);
+
+    public static bool TryNormalize(string? input, bool allowLocal, out string host, out string error)
     {
         host = "";
         error = "Alan adı gerekli.";
@@ -94,7 +115,7 @@ public static class DomainNames
             { error = "Alan adı geçersiz. Yalnızca harf, rakam, tire ve nokta kullanılabilir."; return false; }
         }
         if (labels[^1].All(char.IsAsciiDigit)) { error = "Alan adı geçersiz."; return false; }
-        if (labels[^1] is "localhost" or "local" or "internal") { error = "Bu alan adı internette kullanılamaz."; return false; }
+        if (!allowLocal && labels[^1] is "localhost" or "local" or "internal") { error = "Bu alan adı internette kullanılamaz."; return false; }
 
         host = ascii;
         error = "";

@@ -1,0 +1,6 @@
+# Yalnızca yerel geliştirme (docker-compose.yml bağlar; canlıda kullanılmaz).
+# İşletme siteleri http://{kısa-ad}.openslot.localhost:8088 adresinde düz http ile sunulur: sertifika ve hosts dosyası
+# gerekmez, çünkü tarayıcılar *.localhost adreslerini kendiliğinden bu bilgisayara yönlendirir.
+http://*.openslot.localhost {
+	import isletme_sitesi
+}

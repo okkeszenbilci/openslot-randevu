@@ -1,7 +1,7 @@
 <?php
 /** @var string $title @var string $description @var string $body */
 use OpenSlot\Sites\View;
-$robots ??= null; $canonical ??= null; $head ??= ''; $theme ??= 'genel'; $sectorKey ??= null; $brand ??= null; $image ??= null; $siteName ??= null;
+$robots ??= null; $canonical ??= null; $head ??= ''; $theme ??= null; $sector ??= null; $brand ??= null; $image ??= null; $siteName ??= null;
 ?>
 <!DOCTYPE html>
 <html lang="tr">
@@ -34,14 +34,20 @@ $robots ??= null; $canonical ??= null; $head ??= ''; $theme ??= 'genel'; $sector
 <?php if ($brand !== null): ?>
   <meta name="theme-color" content="<?= View::e($brand) ?>">
 <?php endif ?>
+  <link rel="stylesheet" href="/assets/fonts/fonts.css">
   <link rel="stylesheet" href="/assets/site.css">
+<?php if ($sector !== null): ?>
+  <link rel="stylesheet" href="/assets/sektorler.css">
+<?php endif ?>
+<?php if ($theme !== null): ?>
   <link rel="stylesheet" href="/assets/tema-<?= View::e($theme) ?>.css">
+<?php endif ?>
 <?php if ($brand !== null && ($brandStyle = View::brandStyle($brand)) !== null): ?>
   <style><?= $brandStyle ?></style>
 <?php endif ?>
   <?= $head ?>
 </head>
-<body class="tema-<?= View::e($theme) ?><?= $sectorKey !== null ? ' sektor-' . View::e($sectorKey) : '' ?>">
+<body class="<?= $sector !== null ? 'd-' . View::e($sector['key']) . ($sector['dark'] ? ' koyu' : '') : '' ?><?= $theme !== null ? ' tema-' . View::e($theme) : '' ?>">
 <?= $body ?>
 </body>
 </html>

@@ -530,8 +530,21 @@ bilgiyle açık kalır.
 Let's Encrypt aynı ana alan adı için haftada 50 sertifika verir; alt alan adı kullanan işletme sayısı hızla artarsa
 wildcard sertifikaya (DNS doğrulamalı) geçilmelidir.
 
-Bağlantılardaki port `Sites__PublicPort` ile verilir (yalnızca 443 değilse; yerelde 8443). Yerelde denemek için `docker compose up -d` yeterlidir (`proxy` ve `sites` servisleri; sertifikaları Caddy'nin yerel
-sertifika otoritesi verir). Örnek: panelde Usta Berber'e `berberali.test` ekleyin, sonra
+Bağlantılardaki port `Sites__PublicPort` ile verilir (yalnızca protokolün varsayılanı değilse).
+
+**Yerelde:** `docker compose up -d` yeterlidir; hosts dosyası ya da sertifika gerekmez. Siteler düz http ile
+`*.openslot.localhost` adreslerinde açılır (tarayıcılar `.localhost` adlarını kendiliğinden bu bilgisayara yönlendirir;
+`Sites__PublicScheme: http`, `deploy/Caddyfile.gelistirme`):
+
+| Ne | Adres |
+|---|---|
+| Örnek işletme sitesi | http://usta-berber.openslot.localhost:8088 |
+| Site yönetimi | http://usta-berber.openslot.localhost:8088/yonetim |
+| Sektör tasarımlarının önizlemesi | http://onizleme.openslot.localhost:8088 |
+| Tanıtım sayfasındaki canlı önizleme | http://localhost:5080/#web-sitesi |
+
+Panelde "Web sitem" sekmesindeki "Siteyi aç" ve "Sektör tasarımlarını önizleyin" bu adreslere gider. Kendi alan adı
+akışı (TLS dahil) için https bloğu yerelde de çalışır; örnek: panelde Usta Berber'e `berberali.test` ekleyin, sonra
 
 ```bash
 curl -k --resolve berberali.test:8443:127.0.0.1 https://berberali.test:8443/
@@ -559,6 +572,15 @@ Her sektörün kendi slogan önerisi, ekip başlığı ("Doktorlarımız", "Saha
 (`sites/src/Sectors.php`). Saha, kort, stüdyo ve oda gibi kaynaklar kişi yerine mekân kartı olarak gösterilir. Sağlık
 mesleklerinde (veteriner hariç) müşteri puanı sitede gösterilmez. Açık ana renklerde düğme yazısı otomatik olarak
 koyulaşır.
+
+**Tasarımlar ve canlı önizleme:** 17 sektörün her birinin kendi tasarımı vardır (renk paleti, yazı tipi eşleşmesi,
+açılış düzeni, hizmet listesi biçimi; `sites/src/Sectors.php`, `sites/public/assets/sektorler.css`). İşletmenin ana rengi
+vurgu olarak kullanılır; galeriye fotoğraf yüklenmemişse sektörün hazır fotoğrafları görünür (`sites/public/assets/stok`,
+Pexels Lisansı, kaynaklar `KAYNAK.txt`). Yazı tipleri sunucudan gelir (`sites/public/assets/fonts`, SIL OFL); ziyaretçiden
+Google'a istek gitmez. `onizleme.SITES_BASE_DOMAIN` adresi örnek işletmelerle tüm tasarımları gösterir
+(`/berber`, `/klinik` …); tanıtım sayfasındaki "Web sitesi" bölümü bunu çerçeve içinde açar. Bu adres hiçbir işletmeye
+verilmez (`onizleme` ve `www` kısa ad olarak alınamaz), arama motorlarına kapalıdır ve yalnızca OpenSlot'un kendi
+sayfasında çerçeveye alınabilir. Wildcard DNS kaydı bu adresi de kapsar; ek ayar gerekmez.
 
 **Paketler:** Temel pakette site alt alan adında açılır. Profesyonel pakette işletme sahibi kendi alan adını panelden
 (**Ayarlar → Web sitem → Alan adı ekle**) kendisi ekler, DNS talimatını orada görür ve "Denetle" ile doğrular. Paketi

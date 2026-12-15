@@ -45,18 +45,15 @@
 	}
 }
 
-# İşletme siteleri: tanınmayan her alan adı. TLS el sıkışması, alan adı onaylı değilse burada reddedilir.
-https:// {
-	tls {
-		on_demand
-	}
+(isletme_sitesi) {
 	import guvenlik
 	encode zstd gzip
 
-	header {
-		Referrer-Policy strict-origin-when-cross-origin
-		X-Frame-Options SAMEORIGIN
-	}
+	header Referrer-Policy strict-origin-when-cross-origin
+	# Siteler başka sayfalarda çerçeve içine alınamaz. İstisna: canlı önizleme (onizleme.*), tanıtım sayfasında açılır;
+	# hangi sayfanın çerçeveye alabileceğini sitenin kendisi (frame-ancestors) belirler.
+	@cerceve_yasak not header_regexp Host ^onizleme\.
+	header @cerceve_yasak X-Frame-Options SAMEORIGIN
 
 	root * /srv/sites/public
 	# Tüm istekler tek giriş noktasından (index.php) geçer; statik dosyalar (assets) doğrudan sunulur.
@@ -65,3 +62,15 @@ https:// {
 	}
 	file_server
 }
+
+# İşletme siteleri: tanınmayan her alan adı. TLS el sıkışması, alan adı onaylı değilse burada reddedilir.
+https:// {
+	tls {
+		on_demand
+	}
+	import isletme_sitesi
+}
+
+# Yalnızca yerel geliştirme: docker-compose.yml, deploy/Caddyfile.gelistirme dosyasını buraya bağlar. Canlıda dosya yoktur
+# ve bu satır hiçbir şey eklemez.
+import /etc/caddy/gelistirme*.caddy

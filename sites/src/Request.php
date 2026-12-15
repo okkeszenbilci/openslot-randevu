@@ -16,6 +16,18 @@ final class Request
         return preg_match('{^[a-z0-9.-]{1,253}$}', $host) ? $host : '';
     }
 
+    /**
+     * Sitenin kökü, ziyaretçinin girdiği protokol ve portla: https://berberali.com ya da yerelde
+     * http://usta-berber.openslot.localhost:8088. Alan adı her zaman API'nin verdiği değerdir; Host başlığından yalnızca port alınır.
+     */
+    public static function origin(array $server, string $host): string
+    {
+        $https = ($server['HTTPS'] ?? '') === 'on';
+        $port = preg_match('{:(\d{1,5})$}', (string) ($server['HTTP_HOST'] ?? ''), $m) ? (int) $m[1] : null;
+        $default = $https ? 443 : 80;
+        return ($https ? 'https' : 'http') . '://' . $host . ($port !== null && $port !== $default ? ':' . $port : '');
+    }
+
     /** Ziyaretçi IP'si. Caddy, FastCGI üzerinden gerçek istemci adresini REMOTE_ADDR olarak verir. */
     public static function clientIp(array $server): ?string
     {
