@@ -366,9 +366,9 @@ async function renderSignup() {
     : new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(v);
   const plans = [
     { key: 'none', alias: 'ucretsiz', name: 'Ücretsiz', price: money(0), per: '',
-      text: 'Online randevu sistemi ve yönetim paneli. Rezervasyon bağlantınızı Instagram, Google ve WhatsApp\'ta paylaşırsınız.' },
+      text: 'Online randevu sistemi ve yönetim paneli. Randevu formunu tek satır kodla kendi web sitenize eklersiniz; bağlantısını Instagram, Google ve WhatsApp\'ta da paylaşabilirsiniz.' },
     { key: 'basic', alias: 'temel', name: 'Temel', price: money(config.sitePrices?.basic), per: config.sitePrices?.basic != null ? '/ ay' : '',
-      text: 'Randevu sistemine ek olarak sektörünüze uygun hazır web sitesi, size verilen alt alan adında.' },
+      text: 'Web siteniz yoksa: randevu sistemine ek olarak sektörünüze uygun hazır web sitesi, size verilen alt alan adında.' },
     { key: 'professional', alias: 'profesyonel', name: 'Profesyonel', price: money(config.sitePrices?.professional), per: config.sitePrices?.professional != null ? '/ ay' : '',
       text: 'Temel paketteki her şey; site kendi alan adınızda (ör. isletmeniz.com) açılır.' }
   ];
@@ -440,7 +440,7 @@ async function renderSignup() {
         slugState)] },
     { label: 'Sektör', title: 'Sektörünüzü seçin', sub: 'Hazır kaynak, hizmet ve çalışma saatleriyle başlarsınız; tasarımınız da buna göre belirlenir.', body: [
       sectorGrid, detail] },
-    { label: 'Paket', title: 'Paketinizi seçin', sub: 'Randevu sistemi her pakette vardır; Temel ve Profesyonel\'e işletmenize özel web sitesi eklenir.', body: [
+    { label: 'Paket', title: 'Paketinizi seçin', sub: 'Randevu sistemi her pakette vardır. Kendi web siteniz varsa Ücretsiz yeterlidir; yoksa Temel ve Profesyonel\'de size hazır bir site yapılır.', body: [
       planGrid, planNote] },
     { label: 'Hesap', title: 'Yönetici hesabınızı oluşturun', sub: 'Panele bu bilgilerle giriş yapacaksınız.', body: [
       field('Ad soyad', ownerName),
