@@ -58,6 +58,48 @@ final class OpenSlotClient
      *
      * @throws ApiUnavailable
      */
+    /**
+     * Önümüzdeki boş saatler (hizmet ya da kişi sayfası): boş saati olan ilk $days gün, her gün en fazla $perDay saat.
+     * $resourceId verilirse yalnızca o kişinin (ya da yerin) saatleri. Yanıtlar kısa önbellekli.
+     *
+     * @return list<array{date:\DateTimeImmutable,slots:list<\DateTimeImmutable>}>
+     */
+    public function upcoming(string $slug, int $serviceId, \DateTimeZone $tz, ?int $resourceId = null, int $days = 3, int $perDay = 6,
+        ?\DateTimeImmutable $now = null): array
+    {
+        $now = ($now ?? new \DateTimeImmutable('now'))->setTimezone($tz);
+        $base = '/api/t/' . rawurlencode($slug) . '/services/' . $serviceId;
+        $rid = $resourceId !== null ? '&resourceId=' . $resourceId : '';
+        $list = $this->cachedGet($base . '/available-days?from=' . $now->format('Y-m-d') . '&to=' . $now->modify('+20 days')->format('Y-m-d') . $rid) ?? [];
+        $out = [];
+        foreach ($list as $day) {
+            if (count($out) >= $days) {
+                break;
+            }
+            if (!is_string($day) || !preg_match('{^\d{4}-\d{2}-\d{2}$}', $day)) {
+                continue;
+            }
+            $slots = [];
+            foreach ($this->cachedGet($base . '/availability?date=' . $day . $rid) ?? [] as $slot) {
+                try {
+                    $start = new \DateTimeImmutable((string) ($slot['start'] ?? ''), $tz);
+                } catch (\Exception) {
+                    continue;
+                }
+                if ($start > $now) {
+                    $slots[] = $start;
+                }
+                if (count($slots) >= $perDay) {
+                    break;
+                }
+            }
+            if ($slots !== []) {
+                $out[] = ['date' => new \DateTimeImmutable($day, $tz), 'slots' => $slots];
+            }
+        }
+        return $out;
+    }
+
     public function nextSlot(string $slug, int $serviceId, \DateTimeZone $tz, ?\DateTimeImmutable $now = null): ?\DateTimeImmutable
     {
         $now = ($now ?? new \DateTimeImmutable('now'))->setTimezone($tz);

@@ -132,14 +132,14 @@ final class Samples
             'business' => [
                 'name' => $name, 'slug' => 'onizleme-' . $sector, 'theme' => $sector, 'logoUrl' => null, 'primaryColor' => $color,
                 'currency' => 'TRY', 'timeZone' => 'Europe/Istanbul', 'contactPhone' => '0212 555 01 23',
-                'contactEmail' => 'merhaba@ornek-isletme.com', 'address' => $address, 'privacyNotice' => null, 'reminders' => true,
+                'contactEmail' => 'merhaba@ornek-isletme.com', 'address' => $address, 'privacyNotice' => null, 'reminders' => true, 'resourceChoice' => true,
             ],
             'services' => array_map(static fn(array $s, int $i) => [
                 'id' => $i + 1, 'name' => $s[0], 'description' => $s[1] !== '' ? $s[1] : null, 'durationMinutes' => $s[2],
-                'price' => $s[3] > 0 ? (float) $s[3] : null,
+                'price' => $s[3] > 0 ? (float) $s[3] : null, 'team' => $members !== [],
             ], $services, array_keys($services)),
             'team' => ['typeName' => $type, 'members' => array_map(static fn(array $m, int $i) => [
-                'id' => $i + 1, 'name' => $m[0], 'description' => $m[1], 'photoUrl' => null,
+                'id' => $i + 1, 'name' => $m[0], 'description' => $m[1], 'photoUrl' => null, 'hours' => $hours,
             ], $members, array_keys($members))],
             'hours' => $hours,
             'rating' => ['average' => $avg, 'count' => $count],

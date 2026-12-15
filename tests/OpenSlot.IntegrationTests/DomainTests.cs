@@ -314,6 +314,12 @@ public class DomainTests(ApiFixture fx)
         Assert.All(hours, h => Assert.Equal("10:00", h.GetProperty("open").GetString()));
         Assert.Equal("20:00", hours[0].GetProperty("close").GetString());
 
+        // Sitedeki kişi ve hizmet sayfaları için: kişinin kendi haftası, hizmetin ekiple verildiği, kişi seçimi açık mı.
+        var member = site.GetProperty("team").GetProperty("members")[0];
+        Assert.Equal(6, member.GetProperty("hours").GetArrayLength());
+        Assert.All(site.GetProperty("services").EnumerateArray(), s => Assert.True(s.GetProperty("team").GetBoolean()));
+        Assert.True(site.GetProperty("business").GetProperty("resourceChoice").GetBoolean());
+
         // 3'ten az değerlendirmede puan gösterilmez; müşteri verisi yok.
         Assert.Equal(JsonValueKind.Null, site.GetProperty("rating").ValueKind);
         Assert.False(site.GetProperty("suspended").GetBoolean());

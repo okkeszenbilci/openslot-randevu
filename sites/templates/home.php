@@ -14,6 +14,9 @@ use OpenSlot\Sites\Icons;
 use OpenSlot\Sites\View;
 /** @var array $profile @var array $content @var array $gallery @var array $sector @var array $photos @var bool $preview */
 $slotService ??= null;
+$to ??= static fn(string $id): string => '#' . $id;
+$home ??= '#top';
+$links ??= ['service' => [], 'person' => [], 'root' => ''];
 $preview ??= false;
 $nextSlot ??= null;
 $now ??= new DateTimeImmutable('now');
@@ -42,6 +45,12 @@ $prices = array_values(array_filter(array_map(static fn(array $s) => $s['price']
 $from = $prices !== [] ? View::price((float) min($prices), $b['currency']) : null;
 $reminders = !empty($b['reminders']);
 $slotFor = $slotService['name'] ?? null;
+$pro = !empty($sector['pro']) && $hero === 'split';
+$city = !empty($b['address']) && str_contains($b['address'], ',') ? trim((string) substr(strrchr($b['address'], ','), 1)) : null;
+$workDays = View::dayRange(array_keys(array_filter($week, static fn(array $w) => $w['open'] !== null)));
+// Hizmet ve ekip sayfaları (yoksa randevu bölümüne gider).
+$svcUrl = static fn(array $s): string => $links['service'][(int) $s['id']] ?? '#randevu';
+$personUrl = static fn(array $m): ?string => $links['person'][(int) $m['id']] ?? null;
 
 // Sık sorulanlar: yalnızca sistemin gerçekten yaptığı şeyler ve işletmenin kendi verdiği bilgiler.
 $faq = [
@@ -59,46 +68,15 @@ if (!empty($b['address'])) {
     $faq[] = ['Nerede bulunuyorsunuz?', $b['address'] . '. Sayfanın altındaki "Haritada göster" bağlantısıyla yol tarifi alabilirsiniz.'];
 }
 ?>
-<?php if ($preview): ?>
-<div class="preview-bar" role="note">
-  <span><strong>Önizleme</strong> · <?= View::e($sector['label']) ?> tasarımı. İşletme, kişiler ve boş saat örnektir; randevu alınmaz.</span>
-  <a href="<?= View::e(View::publicUrl('/panel/#/kayit?paket=temel')) ?>" target="_top">Bu tasarımla başlayın →</a>
-</div>
-<?php endif ?>
-<header class="site-header<?= $hero === 'cover' ? ' over' : '' ?>">
-  <div class="wrap header-row">
-    <a class="brand" href="#top">
-<?php if ($logo !== null): ?>
-      <img src="<?= View::e($logo) ?>" alt="" width="40" height="40">
-<?php else: ?>
-      <span class="brand-mark" aria-hidden="true"><?= View::e(View::initials($b['name'])) ?></span>
-<?php endif ?>
-      <span class="brand-name"><?= View::e($b['name']) ?></span>
-    </a>
-    <nav class="nav" aria-label="Sayfa bölümleri">
-<?php if ($services !== []): ?>      <a href="#hizmetler">Hizmetler</a>
-<?php endif ?>
-<?php if ($members !== []): ?>      <a href="#ekip"><?= View::e($sector['nav']) ?></a>
-<?php endif ?>
-<?php if ($content['about'] !== ''): ?>      <a href="#hakkimizda">Hakkımızda</a>
-<?php endif ?>
-      <a href="#iletisim">İletişim</a>
-    </nav>
-<?php if (!empty($b['contactPhone'])): ?>
-    <a class="header-phone" href="<?= View::e(View::phoneLink($b['contactPhone'])) ?>" aria-label="Ara: <?= View::e($b['contactPhone']) ?>"><?= Icons::svg('phone') ?><span><?= View::e($b['contactPhone']) ?></span></a>
-<?php endif ?>
-    <a class="btn btn-small" href="#randevu"><?= View::e($cta) ?></a>
-  </div>
-</header>
-
+<?= View::render('parca/ust', ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'overHero' => $hero === 'cover']) ?>
 <main id="top">
-<section class="hero hero-<?= View::e($hero) ?>">
+<section class="hero hero-<?= View::e($hero) ?><?= $pro ? ' hero-pro' : '' ?>">
 <?php if ($hero === 'cover' && $heroImg !== null): ?>
   <img class="hero-bg" src="<?= View::e($heroImg) ?>" alt="" fetchpriority="high">
 <?php endif ?>
   <div class="wrap hero-grid">
     <div class="hero-text">
-      <p class="kicker"><span class="kicker-icon"><?= Icons::svg($icon) ?></span><?= View::e($sector['label']) ?></p>
+      <p class="kicker"><span class="kicker-icon"><?= Icons::svg($icon) ?></span><?= View::e($sector['label']) ?><?= $pro && $city !== null ? ' · ' . View::e($city) : '' ?></p>
       <h1><?= View::e($b['name']) ?></h1>
       <p class="lead"><?= View::e($tagline) ?></p>
       <div class="hero-actions">
@@ -107,7 +85,17 @@ if (!empty($b['address'])) {
         <a class="btn btn-ghost btn-large" href="#hizmetler"><?= $sector['services'] === 'menu' ? 'Fiyatlar' : 'Hizmetler' ?></a>
 <?php endif ?>
       </div>
-<?php if ($nextSlot !== null): ?>
+<?php if ($pro && $members !== []): ?>
+      <a class="hero-team" href="#ekip">
+        <span class="hero-team-faces" aria-hidden="true">
+<?php foreach (array_slice($members, 0, 4) as $m): $mp = View::imageUrl($m['photoUrl'] ?? null); ?>
+          <?= $mp !== null ? '<img src="' . View::e($mp) . '" alt="" width="40" height="40">' : '<span>' . View::e(View::initials($m['name'])) . '</span>' ?>
+<?php endforeach ?>
+        </span>
+        <span class="hero-team-text"><strong><?= count($members) ?> <?= View::e(mb_strtolower($typeName !== '' ? $typeName : 'uzman')) ?></strong><?php if ($workDays !== ''): ?><small><?= View::e($workDays) ?> · randevuyla</small><?php endif ?></span>
+      </a>
+<?php endif ?>
+<?php if ($nextSlot !== null && !($pro && $heroImg !== null)): ?>
       <a class="next-slot" href="#randevu">
         <span class="next-slot-pulse" aria-hidden="true"></span>
         <span class="next-slot-text">
@@ -118,7 +106,7 @@ if (!empty($b['address'])) {
       </a>
 <?php endif ?>
       <ul class="hero-facts">
-<?php if ($status !== null): ?>
+<?php if ($status !== null && !($pro && $heroImg !== null)): ?>
         <li class="status <?= $status['open'] ? 'is-open' : 'is-closed' ?>"><span class="status-dot" aria-hidden="true"></span><span><strong><?= View::e($status['text']) ?></strong> · <?= View::e($status['detail']) ?></span></li>
 <?php endif ?>
 <?php if ($rating !== null): ?>
@@ -132,6 +120,19 @@ if (!empty($b['address'])) {
 <?php if ($hero !== 'cover' && $heroImg !== null): ?>
     <figure class="hero-media">
       <img src="<?= View::e($heroImg) ?>" alt="<?= View::e($b['name']) ?>" fetchpriority="high">
+<?php if ($pro && $status !== null): ?>
+      <p class="hero-chip status <?= $status['open'] ? 'is-open' : 'is-closed' ?>"><span class="status-dot" aria-hidden="true"></span><span><strong><?= View::e($status['text']) ?></strong> · <?= View::e($status['detail']) ?></span></p>
+<?php endif ?>
+<?php if ($pro && $nextSlot !== null): ?>
+      <a class="next-slot hero-float" href="#randevu">
+        <span class="next-slot-pulse" aria-hidden="true"></span>
+        <span class="next-slot-text">
+          <span class="next-slot-label">En yakın boş saat<?= $slotFor !== null ? ' · ' . View::e($slotFor) : '' ?></span>
+          <strong><?= View::e(View::when($nextSlot, $now)) ?></strong>
+        </span>
+        <span class="next-slot-go">Bu saati al <?= Icons::svg('arrow', 'icon icon-arrow') ?></span>
+      </a>
+<?php endif ?>
     </figure>
 <?php endif ?>
   </div>
@@ -164,7 +165,7 @@ if (!empty($b['address'])) {
     <ul class="menu">
 <?php foreach ($services as $s): ?>
       <li>
-        <a class="menu-link" href="#randevu" aria-label="<?= View::e($s['name']) ?>: <?= View::e($cta) ?>">
+        <a class="menu-link" href="<?= View::e($svcUrl($s)) ?>">
           <span class="menu-line">
             <span class="menu-name"><?= View::e($s['name']) ?></span>
             <span class="menu-dots" aria-hidden="true"></span>
@@ -181,14 +182,14 @@ if (!empty($b['address'])) {
       <li>
         <span class="row-no"><?= sprintf('%02d', $i + 1) ?></span>
         <div class="row-main">
-          <h3><?= View::e($s['name']) ?></h3>
+          <h3><a href="<?= View::e($svcUrl($s)) ?>"><?= View::e($s['name']) ?></a></h3>
 <?php if (!empty($s['description'])): ?>
           <p><?= View::e($s['description']) ?></p>
 <?php endif ?>
         </div>
         <span class="row-time"><?= Icons::svg('clock') ?><?= View::e(View::duration((int) $s['durationMinutes'])) ?></span>
         <span class="row-price"><?= View::e($priceOf($s) ?? 'Bilgi alın') ?></span>
-        <a class="row-go" href="#randevu" aria-label="<?= View::e($s['name']) ?>: <?= View::e($cta) ?>"><?= Icons::svg('arrow') ?></a>
+        <a class="row-go" href="<?= View::e($svcUrl($s)) ?>" aria-label="<?= View::e($s['name']) ?>: ayrıntılar ve boş saatler"><?= Icons::svg('arrow') ?></a>
       </li>
 <?php endforeach ?>
     </ol>
@@ -197,7 +198,7 @@ if (!empty($b['address'])) {
 <?php foreach ($services as $s): ?>
       <li class="card-service">
         <span class="card-icon"><?= Icons::svg($icon) ?></span>
-        <h3><?= View::e($s['name']) ?></h3>
+        <h3><a class="card-link" href="<?= View::e($svcUrl($s)) ?>"><?= View::e($s['name']) ?></a></h3>
 <?php if (!empty($s['description'])): ?>
         <p><?= View::e($s['description']) ?></p>
 <?php endif ?>
@@ -205,7 +206,7 @@ if (!empty($b['address'])) {
           <span><?= Icons::svg('clock') ?><?= View::e(View::duration((int) $s['durationMinutes'])) ?></span>
           <strong><?= View::e($priceOf($s) ?? 'Bilgi alın') ?></strong>
         </div>
-        <a class="card-go" href="#randevu" aria-label="<?= View::e($s['name']) ?>: <?= View::e($cta) ?>"><?= View::e($cta) ?> <?= Icons::svg('arrow', 'icon icon-arrow') ?></a>
+        <span class="card-go" aria-hidden="true">Ayrıntılar ve boş saatler <?= Icons::svg('arrow', 'icon icon-arrow') ?></span>
       </li>
 <?php endforeach ?>
     </ul>
@@ -255,7 +256,7 @@ if (!empty($b['address'])) {
 <?php foreach ($members as $m): ?>
       <li class="member">
         <img class="member-photo" src="<?= View::e((string) View::imageUrl($m['photoUrl'] ?? null)) ?>" alt="<?= View::e($m['name']) ?>" loading="lazy" width="320" height="400">
-        <h3><?= View::e($m['name']) ?></h3>
+        <h3><?php if ($personUrl($m) !== null): ?><a href="<?= View::e($personUrl($m)) ?>"><?= View::e($m['name']) ?></a><?php else: ?><?= View::e($m['name']) ?><?php endif ?></h3>
 <?php if (!empty($m['description'])): ?>
         <p><?= View::e($m['description']) ?></p>
 <?php endif ?>
@@ -277,7 +278,7 @@ if (!empty($b['address'])) {
           <h3><?= View::e($m['name']) ?></h3>
           <p><?= View::e(!empty($m['description']) ? $m['description'] : ($sector['places'] ? 'Online rezervasyona açık' : $typeName)) ?></p>
         </div>
-        <a class="member-go" href="#randevu" aria-label="<?= View::e($m['name']) ?>: <?= View::e($cta) ?>"><?= Icons::svg('arrow') ?></a>
+        <a class="member-go" href="<?= View::e($personUrl($m) ?? '#randevu') ?>" aria-label="<?= View::e($m['name']) ?>: ayrıntılar ve boş saatler"><?= Icons::svg('arrow') ?></a>
       </li>
 <?php endforeach ?>
     </ul>
@@ -309,45 +310,7 @@ if (!empty($b['address'])) {
 </section>
 <?php endif ?>
 
-<section class="section booking" id="randevu">
-  <div class="wrap booking-grid">
-    <div class="booking-text">
-      <p class="eyebrow">Online randevu</p>
-      <h2><?= View::e($cta) ?></h2>
-      <p><?= View::e($typeName !== '' && !$sector['places'] ? 'Hizmeti, ' . mb_strtolower($typeName) . ' seçimini ve saati belirleyin.' : 'Hizmeti ve saati seçin.') ?> Takvim canlıdır: yalnızca gerçekten boş olan saatler görünür.</p>
-      <ol class="steps">
-        <li><span>1</span><?= $sector['places'] ? 'Hizmeti ve yeri seçin' : 'Hizmeti seçin' ?></li>
-        <li><span>2</span>Gün ve saati belirleyin</li>
-        <li><span>3</span>Bilgilerinizi yazın, onayı alın</li>
-      </ol>
-      <ul class="assure">
-        <li><?= Icons::svg('check') ?>Üyelik gerekmez</li>
-<?php if ($reminders): ?>
-        <li><?= Icons::svg('check') ?>Randevudan önce hatırlatma mesajı</li>
-<?php endif ?>
-        <li><?= Icons::svg('check') ?>Saatinizi kodunuzla kendiniz değiştirin</li>
-        <li><?= Icons::svg('shield') ?><span>Verileriniz <a href="/kvkk">aydınlatma metnine</a> göre işlenir</span></li>
-      </ul>
-    </div>
-    <div class="widget-box">
-<?php if ($preview): ?>
-      <div class="demo-widget" aria-label="Randevu formu örneği">
-        <p class="demo-step">Adım 1 · Hizmet seçin</p>
-        <ul>
-<?php foreach (array_slice($services, 0, 4) as $i => $s): ?>
-          <li<?= $i === 0 ? ' class="on"' : '' ?>><span><?= View::e($s['name']) ?><small><?= View::e(View::duration((int) $s['durationMinutes'])) ?></small></span><strong><?= View::e($priceOf($s) ?? '') ?></strong></li>
-<?php endforeach ?>
-        </ul>
-        <span class="btn demo-next">Devam et</span>
-        <p class="demo-note">Önizlemede randevu alınmaz. Gerçek sitede bu form işletmenizin takvimine bağlıdır.</p>
-      </div>
-<?php else: ?>
-      <script src="<?= View::e(View::publicUrl('/widget/openslot.js')) ?>" data-tenant="<?= View::e($b['slug']) ?>" data-lang="tr" async></script>
-      <noscript>Online randevu için tarayıcınızda JavaScript açık olmalı<?= !empty($b['contactPhone']) ? '; telefonla da randevu alabilirsiniz: ' . View::e($b['contactPhone']) : '' ?>.</noscript>
-<?php endif ?>
-    </div>
-  </div>
-</section>
+<?= View::render('parca/randevu', ['profile' => $profile, 'sector' => $sector, 'preview' => $preview]) ?>
 
 <section class="section" id="sss">
   <div class="wrap faq-grid">
@@ -410,25 +373,4 @@ if (!empty($b['address'])) {
 </section>
 </main>
 
-<footer class="site-footer">
-  <div class="wrap footer-grid">
-    <div class="footer-about">
-      <span class="footer-brand"><?= View::e($b['name']) ?></span>
-      <p><?= View::e($tagline) ?></p>
-    </div>
-    <nav class="footer-links" aria-label="Alt bağlantılar">
-<?php if ($services !== []): ?>      <a href="#hizmetler">Hizmetler</a>
-<?php endif ?>
-<?php if ($members !== []): ?>      <a href="#ekip"><?= View::e($sector['nav']) ?></a>
-<?php endif ?>
-      <a href="#randevu"><?= View::e($cta) ?></a>
-      <a href="#iletisim">İletişim</a>
-    </nav>
-  </div>
-  <div class="wrap footer-row">
-    <span>© <?= date('Y') ?> <?= View::e($b['name']) ?></span>
-    <a href="/kvkk">Kişisel verilerin korunması</a>
-    <span class="footer-note">Randevu altyapısı: OpenSlot</span>
-  </div>
-</footer>
-<a class="mobile-cta btn" href="#randevu"><?= Icons::svg('calendar') ?><?= View::e($cta) ?></a>
+<?= View::render('parca/alt', ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home]) ?>

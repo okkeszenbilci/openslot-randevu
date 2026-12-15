@@ -171,6 +171,94 @@ final class View
     }
 
     /** "En yakın boş saat" için hizmet: en kısa süreli olan (boş saati en sık olan, çoğu zaman en çok alınanı). */
+    /** Sayfa adresi için ad: "Göz muayenesi" → "goz-muayenesi" (Türkçe harfler sadeleşir). */
+    public static function slugify(string $text): string
+    {
+        $map = ['ç' => 'c', 'Ç' => 'c', 'ğ' => 'g', 'Ğ' => 'g', 'ı' => 'i', 'I' => 'i', 'İ' => 'i', 'ö' => 'o', 'Ö' => 'o',
+            'ş' => 's', 'Ş' => 's', 'ü' => 'u', 'Ü' => 'u', 'â' => 'a', 'Â' => 'a', 'î' => 'i', 'û' => 'u', '&' => ' ve '];
+        $s = mb_strtolower(strtr($text, $map), 'UTF-8');
+        $s = trim((string) preg_replace('{[^a-z0-9]+}', '-', $s), '-');
+        return $s !== '' ? mb_substr($s, 0, 60) : 'sayfa';
+    }
+
+    /**
+     * Hizmet ya da ekip listesinin sayfa adresleri: [id => ad]. Aynı ada denk gelen ikincisine numarası eklenir,
+     * böylece adres hiçbir zaman iki kayda gitmez.
+     *
+     * @param list<array{id:int,name:string}> $items
+     * @return array<int,string>
+     */
+    public static function slugs(array $items): array
+    {
+        $out = [];
+        foreach ($items as $it) {
+            $slug = self::slugify((string) $it['name']);
+            $out[(int) $it['id']] = in_array($slug, $out, true) ? $slug . '-' . (int) $it['id'] : $slug;
+        }
+        return $out;
+    }
+
+    private const SHORT_DAYS = [1 => 'Pzt', 2 => 'Sal', 3 => 'Çar', 4 => 'Per', 5 => 'Cum', 6 => 'Cmt', 7 => 'Paz'];
+
+    /** Çalışılan günlerin kısa yazımı: [1,2,3,4,5] → "Pzt – Cum", [1,3,5] → "Pzt, Çar, Cum". */
+    public static function dayRange(array $days): string
+    {
+        sort($days);
+        $days = array_values(array_unique(array_map('intval', $days)));
+        if ($days === []) {
+            return '';
+        }
+        $consecutive = count($days) >= 3 && $days[count($days) - 1] - $days[0] === count($days) - 1;
+        return $consecutive ? self::SHORT_DAYS[$days[0]] . ' – ' . self::SHORT_DAYS[$days[count($days) - 1]]
+            : implode(', ', array_map(static fn(int $d) => self::SHORT_DAYS[$d], $days));
+    }
+
+    /** "2026-12-17" → "Bugün", "Yarın" ya da "Perşembe 17 Aralık". */
+    public static function dayLabel(\DateTimeImmutable $day, \DateTimeImmutable $now): string
+    {
+        $diff = (int) $now->setTimezone($day->getTimezone())->setTime(0, 0)->diff($day->setTime(0, 0))->format('%r%a');
+        return match ($diff) {
+            0 => 'Bugün',
+            1 => 'Yarın',
+            default => self::DAYS[(int) $day->format('N')] . ' ' . $day->format('j') . ' ' . self::MONTHS[(int) $day->format('n')],
+        };
+    }
+
+    /**
+     * Önizleme için örnek boş saatler: çalışma saatleri içinde, bazıları dolu görünecek biçimde (her açılışta aynı).
+     *
+     * @return list<array{date:\DateTimeImmutable,slots:list<\DateTimeImmutable>}>
+     */
+    public static function sampleDays(array $hours, ?string $timeZone, int $days = 3, int $perDay = 6, ?\DateTimeImmutable $now = null): array
+    {
+        $first = self::sampleSlot($hours, $timeZone, $now);
+        if ($first === null) {
+            return [];
+        }
+        $week = self::week($hours);
+        $out = [];
+        for ($i = 0, $date = $first; $i < 14 && count($out) < $days; $i++, $date = $date->modify('+1 day')) {
+            $w = $week[(int) $date->format('N')];
+            if ($w['open'] === null) {
+                continue;
+            }
+            [$oh, $om] = array_map('intval', explode(':', $w['open']));
+            [$ch, $cm] = array_map('intval', explode(':', $w['close']));
+            $at = $out === [] ? $first : $date->setTime($oh, $om);
+            $end = $date->setTime($ch, $cm)->modify('-30 minutes');
+            $slots = [];
+            for ($k = 0; $at <= $end && count($slots) < $perDay; $k++, $at = $at->modify('+30 minutes')) {
+                if (($k + (int) $date->format('j')) % 3 !== 1) {
+                    $slots[] = $at;
+                }
+            }
+            if ($slots !== []) {
+                $out[] = ['date' => $date->setTime(0, 0), 'slots' => $slots];
+            }
+        }
+        return $out;
+    }
+
     public static function slotService(array $services): ?array
     {
         $best = null;

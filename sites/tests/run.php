@@ -6,12 +6,13 @@ declare(strict_types=1);
  * Kapsam: içerik doğrulama/sadeleştirme, galeri sınırı ve işletme ayrımı, görsel meta veri temizliği, görsel doğrulama.
  */
 
-foreach (['ContentStore', 'Media', 'Icons', 'Request', 'Sectors', 'Samples', 'View'] as $c) {
+foreach (['ContentStore', 'Media', 'Icons', 'Request', 'Sectors', 'Samples', 'View', 'Pages'] as $c) {
     require dirname(__DIR__) . "/src/{$c}.php";
 }
 
 use OpenSlot\Sites\ContentStore;
 use OpenSlot\Sites\Media;
+use OpenSlot\Sites\Pages;
 use OpenSlot\Sites\Request;
 use OpenSlot\Sites\Samples;
 use OpenSlot\Sites\Sectors;
@@ -182,6 +183,29 @@ check(Request::origin(['HTTPS' => 'on', 'HTTP_HOST' => 'kotu.example:8443'], 'be
 
 // Stil dosyaları sürümlü adresle verilir (eski önbellek yeni sayfayla karışmaz).
 check((bool) preg_match('{^/assets/site\.css\?v=[0-9a-z]+$}', View::asset('/assets/site.css')) && View::asset('/assets/yok.css') === '/assets/yok.css', 'stil dosyası sürümlü adresle');
+
+// Hizmet ve ekip sayfaları.
+check(View::slugify('Göz Muayenesi') === 'goz-muayenesi' && View::slugify('Saç & Sakal') === 'sac-ve-sakal' && View::slugify('??') === 'sayfa', 'Türkçe ad adrese çevrilir');
+check(View::slugs([['id' => 3, 'name' => 'Kesim'], ['id' => 9, 'name' => 'kesim']]) === [3 => 'kesim', 9 => 'kesim-9'], 'aynı adlı kayıtlar ayrı adres alır');
+check(View::dayRange([1, 2, 3, 4, 5]) === 'Pzt – Cum' && View::dayRange([5, 1, 3]) === 'Pzt, Çar, Cum', 'çalışma günleri kısa yazılır');
+$kp = Samples::profile('klinik');
+$ks = Sectors::for('klinik');
+$kl = Pages::links($kp, $ks);
+check($kl['service'][3] === '/hizmet/goz-muayenesi' && $kl['person'][1] === '/hekim/dr-ayse-yilmaz', 'klinikte ekip adresi /hekim');
+check(Pages::links(Samples::profile('berber'), Sectors::for('berber'))['person'][1] === '/ekip/' . View::slugify(Samples::profile('berber')['team']['members'][0]['name']), 'diğer sektörlerde /ekip');
+check(Pages::match($kp, $ks, '/hizmet/goz-muayenesi')['item']['id'] === 3 && Pages::match($kp, $ks, '/hizmet/yok') === null
+    && Pages::match($kp, $ks, '/ekip/dr-ayse-yilmaz') === null && Pages::match($kp, $ks, '/hekim/dr-ayse-yilmaz')['kind'] === 'person', 'adres doğru kayda gider');
+$fake = static fn(int $s, ?int $r): array => [['date' => new DateTimeImmutable('2026-12-16'), 'slots' => [new DateTimeImmutable('2026-12-16 10:30')]]];
+$asked = [];
+$spy = static function (int $s, ?int $r) use (&$asked, $fake): array { $asked[] = [$s, $r]; return $fake($s, $r); };
+$sp = Pages::render(Pages::match($kp, $ks, '/hizmet/goz-muayenesi'), $kp, Samples::content('klinik'), $ks, false, '', $spy, 'https://ornek.com', new DateTimeImmutable('2026-12-15 09:00'));
+check(str_contains($sp['body'], 'data-date="2026-12-16"') && str_contains($sp['body'], 'data-service="3"') && str_contains($sp['head'], 'BreadcrumbList')
+    && str_starts_with($sp['title'], 'Göz muayenesi'), 'hizmet sayfasında boş saatler ve hizmetle açılan form');
+$pp = Pages::render(Pages::match($kp, $ks, '/hekim/dr-mehmet-demir'), $kp, Samples::content('klinik'), $ks, false, '', $spy, 'https://ornek.com');
+check(end($asked)[1] === 2 && str_contains($pp['body'], 'data-resource="2"'), 'kişi sayfasında o kişinin saatleri ve form o kişiyle');
+$kp2 = $kp; $kp2['business']['resourceChoice'] = false; $asked = [];
+$np = Pages::render(Pages::match($kp2, $ks, '/hekim/dr-mehmet-demir'), $kp2, Samples::content('klinik'), $ks, false, '', $spy, 'https://ornek.com');
+check($asked === [] && !str_contains($np['body'], 'data-resource') && !str_contains($np['body'], 'slot-card'), 'kişi seçimi kapalıysa kişiye özel saat yok');
 
 // Önizleme vitrini: her sektörün örnek işletme kartı ve küçük kapak fotoğrafı.
 $card = Samples::card('berber');

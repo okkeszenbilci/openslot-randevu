@@ -30,10 +30,10 @@ final class Sectors
             'team' => 'Sanatçılar', 'nav' => 'Sanatçılar', 'gallery' => 'Çalışmalar',
             'tagline' => 'Ön görüşme ve seans randevunuzu online alın; fikrinizi birlikte çizelim.'],
 
-        'klinik' => ['label' => 'Poliklinik', 'hero' => 'split', 'services' => 'cards', 'schema' => 'MedicalClinic', 'rating' => false,
+        'klinik' => ['person_path' => 'hekim', 'pro' => true, 'label' => 'Poliklinik', 'hero' => 'split', 'services' => 'cards', 'schema' => 'MedicalClinic', 'rating' => false,
             'team' => 'Hekimlerimiz', 'nav' => 'Hekimler', 'gallery' => 'Kliniğimiz', 'services_title' => 'Muayene ve hizmetler',
             'tagline' => 'Muayene randevunuzu online alın; size uygun gün ve saati seçin.'],
-        'dis' => ['label' => 'Diş kliniği', 'hero' => 'split', 'services' => 'cards', 'schema' => 'Dentist', 'rating' => false,
+        'dis' => ['person_path' => 'hekim', 'pro' => true, 'label' => 'Diş kliniği', 'hero' => 'split', 'services' => 'cards', 'schema' => 'Dentist', 'rating' => false,
             'team' => 'Diş hekimlerimiz', 'nav' => 'Hekimler', 'gallery' => 'Kliniğimiz', 'services_title' => 'Tedaviler',
             'tagline' => 'Diş hekimi randevunuzu online alın; size uygun gün ve saati seçin.'],
         'diyetisyen' => ['label' => 'Beslenme ve diyet', 'hero' => 'center', 'services' => 'cards', 'schema' => 'MedicalBusiness', 'rating' => false,
@@ -45,7 +45,7 @@ final class Sectors
         'danisman' => ['label' => 'Psikolojik danışmanlık', 'hero' => 'center', 'services' => 'cards', 'schema' => 'MedicalBusiness', 'rating' => false,
             'team' => 'Danışmanlarımız', 'nav' => 'Danışmanlar', 'services_title' => 'Görüşmeler',
             'tagline' => 'Görüşmenizi birkaç adımda, size uygun saatte planlayın.'],
-        'veteriner' => ['label' => 'Veteriner kliniği', 'hero' => 'split', 'services' => 'cards', 'schema' => 'VeterinaryCare',
+        'veteriner' => ['person_path' => 'hekim', 'label' => 'Veteriner kliniği', 'hero' => 'split', 'services' => 'cards', 'schema' => 'VeterinaryCare',
             'team' => 'Veteriner hekimlerimiz', 'nav' => 'Hekimler', 'gallery' => 'Kliniğimiz', 'services_title' => 'Muayene ve bakım',
             'tagline' => 'Dostunuzun muayene, aşı ve bakım randevusunu online alın.'],
 
@@ -106,6 +106,10 @@ final class Sectors
         $s = (self::ALL[$theme] ?? []) + self::GENERAL;
         $s['key'] = $known ? $theme : 'genel';
         $s['places'] = $s['team_kind'] === 'places';
+        // Ekip sayfalarının adres öneki: /hekim/dr-ayse-yilmaz, /ekip/usta-kemal, /alan/saha-1.
+        $s['person_path'] ??= $s['places'] ? 'alan' : 'ekip';
+        // pro: kurumsal açılış (üstte bilgi şeridi, fotoğraf üstünde canlı kartlar, ekip satırı).
+        $s['pro'] ??= false;
         return $s;
     }
 

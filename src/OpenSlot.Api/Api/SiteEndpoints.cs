@@ -276,7 +276,11 @@ public static class SiteEndpoints
         // Çalışma saatleri: ekibin (yoksa gerekli tüm kaynakların) günlük en erken açılış ve en geç kapanışı.
         var hourIds = (team.Count > 0 ? team : resources).Select(r => r.Id).ToList();
         var hours = await db.WorkingHours.AsNoTracking().Where(w => hourIds.Contains(w.ResourceId))
-            .Select(w => new { w.DayOfWeek, w.StartTime, w.EndTime }).ToListAsync(ct);
+            .Select(w => new { w.ResourceId, w.DayOfWeek, w.StartTime, w.EndTime }).ToListAsync(ct);
+        // Ekipten her kişinin kendi haftası (sitedeki kişi sayfası).
+        var memberHours = hours.GroupBy(h => h.ResourceId).ToDictionary(g => g.Key, g => g.GroupBy(h => h.DayOfWeek)
+            .Select(d => new { Day = d.Key == DayOfWeek.Sunday ? 7 : (int)d.Key, Open = d.Min(x => x.StartTime), Close = d.Max(x => x.EndTime) })
+            .OrderBy(x => x.Day).Select(x => new { day = x.Day, open = x.Open.ToString("HH:mm"), close = x.Close.ToString("HH:mm") }).ToList());
         var opening = hours.GroupBy(h => h.DayOfWeek)
             .Select(g => new { Day = g.Key == DayOfWeek.Sunday ? 7 : (int)g.Key, Open = g.Min(x => x.StartTime), Close = g.Max(x => x.EndTime) })
             .OrderBy(x => x.Day)
@@ -293,13 +297,18 @@ public static class SiteEndpoints
                 t.Name, t.Slug, t.Theme, t.LogoUrl, t.PrimaryColor, t.Currency, t.TimeZone,
                 t.ContactPhone, t.ContactEmail, t.Address, t.PrivacyNotice,
                 // Sitede "hatırlatma mesajı gelir" yalnızca işletme hatırlatmayı kapatmadıysa yazılır.
-                reminders = t.ReminderHours > 0
+                reminders = t.ReminderHours > 0,
+                // Müşteri randevuda ekipten kişi seçebiliyor mu (sitede "bu kişiden randevu al").
+                resourceChoice = t.AllowResourceChoice
             },
-            services = services.Select(s => new { s.Id, s.Name, s.Description, s.DurationMinutes, s.Price }),
+            // team: hizmet ekipten biriyle verilir (sitede kişi sayfasında listelenir, kişiye göre boş saat aranır).
+            services = services.Select(s => new { s.Id, s.Name, s.Description, s.DurationMinutes, s.Price,
+                team = teamType is { } tt && s.TypeIds.Contains(tt) }),
             team = new
             {
                 typeName = team.FirstOrDefault()?.Type,
-                members = team.Select(r => new { r.Id, r.Name, r.Description, r.PhotoUrl })
+                members = team.Select(r => new { r.Id, r.Name, r.Description, r.PhotoUrl,
+                    hours = memberHours.TryGetValue(r.Id, out var mh) ? (object)mh : Array.Empty<object>() })
             },
             hours = opening,
             rating = ratings.Count >= 3 ? new { average = Math.Round(ratings.Average(), 1), count = ratings.Count } : null,

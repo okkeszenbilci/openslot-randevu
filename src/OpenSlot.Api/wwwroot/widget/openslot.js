@@ -1070,6 +1070,8 @@ input[type=text]:hover, input[type=tel]:hover, input[type=email]:hover, textarea
         this.today = todayIn(cfg.timeZone);
         if (cfg.suspended) {
           this.show('suspended');
+        } else if (this.applyPreset()) {
+          // `service` / `resource` / `date` öznitelikleriyle ön seçim (işletme sitesinin hizmet ve ekip sayfaları).
         } else if (cfg.services.length === 1) {
           this.pickService(cfg.services[0], { skipped: true });
         } else {
@@ -1117,6 +1119,36 @@ input[type=text]:hover, input[type=tel]:hover, input[type=email]:hover, textarea
     show(step, extra = {}) {
       Object.assign(this.state, { step, error: null, info: null }, extra);
       this.render();
+    }
+
+    static get observedAttributes() { return ['service', 'resource', 'date']; }
+
+    /** Ön seçim öznitelikleri sonradan değişirse (sitede gün düğmesine tıklama) form o adıma geçer. */
+    attributeChangedCallback(_name, oldValue, newValue) {
+      if (oldValue === newValue || !this.cfg || this.cfg.suspended || this.state?.step === 'done') return;
+      this.applyPreset();
+    }
+
+    /**
+     * Ön seçim: `service` (hizmet no), isteğe bağlı `resource` (ekipten kişi no) ve `date` (YYYY-MM-DD).
+     * Geçersiz değerler yok sayılır; hizmet bulunamazsa false döner ve form her zamanki gibi başlar.
+     */
+    applyPreset() {
+      const sid = Number(this.getAttribute('service'));
+      const service = sid ? this.cfg.services.find(x => x.id === sid) : null;
+      if (!service) return false;
+      this.pickService(service);
+      const rid = Number(this.getAttribute('resource'));
+      if (rid && service.resourceChoice?.resources.some(r => r.id === rid)) this.state.resourceId = rid;
+      if (service.resourceChoice && this.state.resourceId == null && !rid) { this.show('resource'); return true; }
+      const date = this.getAttribute('date') || '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date) && date >= this.today) {
+        Object.assign(this.state, { date, month: date.slice(0, 7) });
+        this.show('time');
+      } else {
+        this.show('date');
+      }
+      return true;
     }
 
     pickService(service, { skipped = false } = {}) {
@@ -1748,6 +1780,7 @@ input[type=text]:hover, input[type=tel]:hover, input[type=email]:hover, textarea
     el.setAttribute('tenant', SCRIPT.dataset.tenant);
     if (SCRIPT.dataset.lang) el.setAttribute('lang', SCRIPT.dataset.lang);
     if (SCRIPT.dataset.theme) el.setAttribute('theme', SCRIPT.dataset.theme);
+    for (const k of ['service', 'resource', 'date']) if (SCRIPT.dataset[k]) el.setAttribute(k, SCRIPT.dataset[k]);
     el.setAttribute('api', SCRIPT_ORIGIN);
     const target = SCRIPT.dataset.target ? document.querySelector(SCRIPT.dataset.target) : null;
     if (target) target.append(el);

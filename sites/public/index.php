@@ -14,12 +14,13 @@ use OpenSlot\Sites\ApiUnavailable;
 use OpenSlot\Sites\ContentStore;
 use OpenSlot\Sites\Media;
 use OpenSlot\Sites\OpenSlotClient;
+use OpenSlot\Sites\Pages;
 use OpenSlot\Sites\Request;
 use OpenSlot\Sites\Samples;
 use OpenSlot\Sites\Sectors;
 use OpenSlot\Sites\View;
 
-foreach (['OpenSlotClient', 'Request', 'View', 'Icons', 'Sectors', 'Samples', 'ContentStore', 'Media', 'Admin'] as $class) {
+foreach (['OpenSlotClient', 'Request', 'View', 'Icons', 'Sectors', 'Samples', 'ContentStore', 'Media', 'Admin', 'Pages'] as $class) {
     require dirname(__DIR__) . "/src/{$class}.php";
 }
 
@@ -53,7 +54,7 @@ if (($site['kind'] ?? '') === 'preview') {
     $origin = (string) preg_replace('{^(https?://[^/]+).*$}', '$1', View::publicUrl());
     header('X-Robots-Tag: noindex, nofollow');
     header("Content-Security-Policy: frame-ancestors 'self' " . $origin);
-    $key = trim($path, '/');
+    [$key, $rest] = array_pad(explode('/', trim($path, '/'), 2), 2, '');
     if ($path === '/') {
         View::send(200, 'layout', ['title' => 'Site tasarımları · Önizleme', 'description' => '', 'robots' => 'noindex',
             'head' => '<link rel="stylesheet" href="' . View::e(View::asset('/assets/sektorler.css')) . '">'
@@ -67,12 +68,28 @@ if (($site['kind'] ?? '') === 'preview') {
     }
     $profile = Samples::profile($key);
     $sector = Sectors::for($key);
+    $root = '/' . $key;
+    $page = ['sector' => $sector, 'brand' => $profile['business']['primaryColor'], 'siteName' => $profile['business']['name'], 'robots' => 'noindex'];
+    if ($rest !== '') {
+        // Hizmet ve ekip sayfalarının önizlemesi: boş saatler örnektir.
+        $match = Pages::match($profile, $sector, '/' . $rest);
+        if ($match === null) {
+            View::error(404, 'Böyle bir sayfa yok', 'Önizlemek istediğiniz sayfayı tasarımın ana sayfasından seçin.', true);
+            return;
+        }
+        $slotsFor = static fn(int $service, ?int $resource): array => View::sampleDays($profile['hours'], $profile['business']['timeZone'] ?? null);
+        $r = Pages::render($match, $profile, Samples::content($key), $sector, true, $root, $slotsFor, '');
+        View::send(200, 'layout', $page + ['title' => $r['title'] . ' (önizleme)', 'description' => '',
+            'head' => Pages::script(), 'body' => $r['body']]);
+        return;
+    }
     $slotService = View::slotService($profile['services']);
     View::send(200, 'layout', [
         'title' => $profile['business']['name'] . ' · ' . $sector['label'] . ' tasarımı (önizleme)', 'description' => '', 'robots' => 'noindex',
         'sector' => $sector, 'brand' => $profile['business']['primaryColor'], 'siteName' => $profile['business']['name'],
         'body' => View::render('home', ['profile' => $profile, 'content' => Samples::content($key), 'gallery' => [], 'sector' => $sector,
             'photos' => Sectors::photos($key, ''), 'preview' => true, 'slotService' => $slotService,
+            'links' => Pages::links($profile, $sector, $root),
             'nextSlot' => $slotService === null ? null : View::sampleSlot($profile['hours'], $profile['business']['timeZone'] ?? null)]),
     ]);
     return;
@@ -153,8 +170,12 @@ if ($path === '/sitemap.xml') {
     echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
         . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n"
         . '  <url><loc>' . View::e($canonical . '/') . "</loc></url>\n"
-        . '  <url><loc>' . View::e($canonical . '/kvkk') . "</loc></url>\n"
-        . "</urlset>\n";
+        . '  <url><loc>' . View::e($canonical . '/kvkk') . "</loc></url>\n";
+    $pages = Pages::links($profile, $sector);
+    foreach ([...array_values($pages['service']), ...array_values($pages['person'])] as $url) {
+        echo '  <url><loc>' . View::e($canonical . $url) . "</loc></url>\n";
+    }
+    echo "</urlset>\n";
     return;
 }
 
@@ -166,6 +187,30 @@ if ($path === '/kvkk') {
     View::send(200, 'layout', $common + [
         'title' => 'Kişisel verilerin korunması · ' . $b['name'], 'description' => '', 'canonical' => $canonical . '/kvkk',
         'body' => View::render('kvkk', ['profile' => $profile]),
+    ]);
+    return;
+}
+
+// Hizmet ve ekip sayfaları: önümüzdeki boş saatler takvimden (kısa önbellekli; alınamazsa sayfa onsuz çizilir).
+$match = Pages::match($profile, $sector, $path);
+if ($match !== null) {
+    $tz = View::zone($b['timeZone'] ?? null);
+    $slotsFor = static function (int $service, ?int $resource) use ($api, $slug, $tz): array {
+        try {
+            return $api->upcoming($slug, $service, $tz, $resource);
+        } catch (\Throwable $e) {
+            error_log('Boş saatler alınamadı: ' . $e->getMessage());
+            return [];
+        }
+    };
+    $r = Pages::render($match, $profile, $content, $sector, false, '', $slotsFor, $canonical);
+    $links = Pages::links($profile, $sector);
+    $own = $links[$match['kind']][(int) $match['item']['id']];
+    $cover = Sectors::photos($sector['key'], '')['cover'];
+    View::send(200, 'layout', $common + [
+        'title' => $r['title'], 'description' => $r['description'], 'canonical' => $canonical . $own,
+        'image' => View::imageUrl($match['item']['photoUrl'] ?? null) ?? View::imageUrl($b['logoUrl'] ?? null) ?? ($cover !== null ? $canonical . $cover : null),
+        'head' => $r['head'] . Pages::script(), 'body' => $r['body'],
     ]);
     return;
 }
@@ -203,5 +248,5 @@ View::send(200, 'layout', $common + [
     'image' => $image,
     'head' => View::jsonLd($profile, $content, $sector, $canonical . '/', $image),
     'body' => View::render('home', ['profile' => $profile, 'content' => $content, 'gallery' => $gallery, 'sector' => $sector,
-        'photos' => $photos, 'slotService' => $slotService, 'nextSlot' => $nextSlot]),
+        'photos' => $photos, 'slotService' => $slotService, 'nextSlot' => $nextSlot, 'links' => Pages::links($profile, $sector)]),
 ]);
