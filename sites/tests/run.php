@@ -180,6 +180,13 @@ check(Request::origin(['HTTPS' => 'on', 'HTTP_HOST' => 'berberali.com'], 'berber
 check(Request::origin(['HTTP_HOST' => 'usta.openslot.localhost:8088'], 'usta.openslot.localhost') === 'http://usta.openslot.localhost:8088', 'yerelde http ve port korunur');
 check(Request::origin(['HTTPS' => 'on', 'HTTP_HOST' => 'kotu.example:8443'], 'berberali.com') === 'https://berberali.com:8443', 'Host başlığından alan adı alınmaz');
 
+// Önizleme vitrini: her sektörün örnek işletme kartı ve küçük kapak fotoğrafı.
+$card = Samples::card('berber');
+check($card['name'] === 'Usta Berber' && $card['place'] === 'Kadıköy / İstanbul' && $card['color'] === '#B08D57', 'önizleme kartı örnek işletmeden');
+check(Sectors::thumb('berber') === '/assets/stok/berber/kucuk.jpg' && Sectors::thumb('yok') === null, 'kartta küçük kapak kullanılır');
+$vitrin = View::render('preview-index', ['names' => Samples::names()]);
+check(substr_count($vitrin, 'class="pv-card d-') === count(Samples::names()) && str_contains($vitrin, 'href="/berber"'), 'vitrinde her sektöre kart');
+
 array_map('unlink', glob($tmp . '/*') ?: []);
 rmdir($tmp);
 

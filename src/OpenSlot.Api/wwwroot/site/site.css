@@ -514,18 +514,29 @@ p { margin: 0; }
 .versus { margin-top: 4.5rem; text-align: center; }
 .versus h3 { font-size: clamp(1.5rem, 3vw, 2.1rem); letter-spacing: -.02em; margin: 0 0 .6rem; }
 .versus-lead { max-width: 40rem; margin: 0 auto 2.2rem; color: var(--muted); }
-.versus-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 440px)); justify-content: center; gap: 1.4rem; text-align: left; }
-.versus-col { border-radius: 24px; padding: 1.8rem; border: 1px solid var(--line); }
-.versus-old { background: #f6f5f9; color: #55525f; }
-.versus-new { background: #fff; box-shadow: var(--shadow-lg); border: 2px solid transparent;
-  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(135deg, #7c3aed, #ec4899) border-box; }
-.versus-tag { margin: 0 0 1rem; font-size: .8rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-.versus-new .versus-tag { color: #7c3aed; }
-.versus-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .85rem; font-size: .96rem; line-height: 1.5; }
-.versus-col li { position: relative; padding-left: 1.7rem; }
-.versus-col li::before { position: absolute; left: 0; top: .05em; font-weight: 800; }
-.versus-old li::before { content: "–"; color: #9b97a6; }
-.versus-new li::before { content: "✓"; color: #16a34a; }
+.versus-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.1rem; row-gap: 0; text-align: left; }
+.vs-card { margin-bottom: 1.1rem; }
+.vs-card { position: relative; display: grid; grid-template-rows: subgrid; grid-row: span 4; gap: .9rem; align-content: start; padding: 1.5rem 1.35rem 1.4rem; border-radius: 22px;
+  background: #fff; border: 1px solid var(--line); box-shadow: 0 1px 2px rgb(20 16 40 / .04), 0 16px 36px -24px rgb(60 30 120 / .35);
+  transition: transform .2s ease, box-shadow .2s ease; }
+.vs-card:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgb(20 16 40 / .05), 0 24px 48px -24px rgb(60 30 120 / .45); }
+.vs-ico { justify-self: start; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(135deg, #7c3aed, #ec4899); box-shadow: 0 8px 18px -8px rgb(168 85 247 / .8); }
+.vs-ico svg { width: 20px; height: 20px; }
+.vs-card h4 { margin: 0; font-size: 1.08rem; letter-spacing: -.01em; }
+.vs-card p { margin: 0; font-size: .92rem; line-height: 1.5; }
+.vs-card p > span { display: flex; align-items: center; gap: .4rem; margin-bottom: .3rem; font-size: .72rem; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; }
+.vs-old { padding: .85rem .9rem; border-radius: 14px; background: #f6f5f9; color: #6b6878; }
+.vs-old > span { color: #8f8b9c; }
+.vs-old > span::before { content: "–"; font-weight: 800; }
+.vs-new { flex: 1; padding: .85rem .9rem; border-radius: 14px; color: var(--ink);
+  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(135deg, #a78bfa, #f472b6) border-box; border: 1.5px solid transparent; }
+.vs-new > span { color: #7c3aed; }
+.vs-new > span::before { content: "✓"; color: #16a34a; font-weight: 800; }
+@media (max-width: 1100px) { .versus-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .versus-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .vs-card { transition: none; } }
 .plans { display: grid; grid-template-columns: repeat(2, minmax(0, 420px)); justify-content: center; gap: 1.4rem; margin-top: 4rem; }
 .plan { position: relative; display: flex; flex-direction: column; gap: 1.1rem; background: #fff; border: 1px solid var(--line); border-radius: 24px; padding: 2rem 1.8rem; }
 .plan h3 { font-size: 1.3rem; }
@@ -538,7 +549,7 @@ p { margin: 0; }
   background: linear-gradient(135deg, #7c3aed, #ec4899); }
 .btn-plain { background: #fff; color: var(--ink); border-color: var(--line); }
 @media (max-width: 860px) {
-  .site-previews, .plans, .versus-grid { grid-template-columns: 1fr; }
+  .site-previews, .plans { grid-template-columns: 1fr; }
   .live-address, .live-devices { display: none; }
   .live-bar { justify-content: space-between; }
   .live-chips { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; margin-inline: -1.25rem; padding: 0 1.25rem .4rem; scrollbar-width: none; }

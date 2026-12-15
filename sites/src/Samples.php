@@ -103,6 +103,18 @@ final class Samples
             'Yıkama Hattı', [['Hat 1', 'Otomobil'], ['Hat 2', 'SUV ve hafif ticari']], [[1, 6], '08:00', '20:00'], [4.6, 120]],
     ];
 
+    /**
+     * Önizleme listesindeki kart: örnek işletmenin adı, rengi, ilçe/il ve kısa cümlesi.
+     *
+     * @return array{name:string,color:string,place:string,tagline:string}
+     */
+    public static function card(string $sector): array
+    {
+        [$name, $color, $address, $tagline] = self::DATA[$sector];
+        $parts = explode(',', $address);
+        return ['name' => $name, 'color' => $color, 'place' => trim((string) end($parts)), 'tagline' => $tagline];
+    }
+
     public static function has(string $sector): bool
     {
         return isset(self::DATA[$sector]);

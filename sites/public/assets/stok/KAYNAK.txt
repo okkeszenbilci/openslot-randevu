@@ -20,3 +20,5 @@ egitim: 5427651 / 8423013
 foto: 1932666 / 39232446
 ofis: 20390771 / 22718136
 oto: 29922284 / 20051467
+
+kucuk.jpg: kapak.jpg'nin 720 px genişlikte küçük kopyası (önizleme listesindeki kartlar).

@@ -127,4 +127,16 @@ final class Sectors
         $url = static fn(string $f) => is_file("{$dir}/{$f}") ? "{$assetBase}/assets/stok/{$key}/{$f}" : null;
         return ['cover' => $url('kapak.jpg'), 'inside' => $url('ic.jpg')];
     }
+
+    /** Önizleme listesi için kapak fotoğrafının küçük kopyası (stok/<sektör>/kucuk.jpg), yoksa kapağın kendisi. */
+    public static function thumb(string $key): ?string
+    {
+        $dir = dirname(__DIR__) . '/public/assets/stok/' . $key;
+        foreach (['kucuk.jpg', 'kapak.jpg'] as $f) {
+            if (is_file("{$dir}/{$f}")) {
+                return "/assets/stok/{$key}/{$f}";
+            }
+        }
+        return null;
+    }
 }
