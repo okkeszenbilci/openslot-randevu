@@ -117,8 +117,9 @@ final class Sectors
         $s['places'] = $s['team_kind'] === 'places';
         // Ekip sayfalarının adres öneki: /hekim/dr-ayse-yilmaz, /ekip/usta-kemal, /alan/saha-1.
         $s['person_path'] ??= $s['places'] ? 'alan' : 'ekip';
-        // pro: kurumsal açılış (üstte bilgi şeridi, fotoğraf üstünde canlı kartlar, ekip satırı).
-        $s['pro'] ??= false;
+        // pro: kurumsal öğeler (üstte bilgi şeridi, açılışta ekip satırı ve şehir; bölünmüş açılışta fotoğraf üstü kartlar).
+        // Varsayılan açık; bir sektör 'pro' => false ile kapatabilir.
+        $s['pro'] ??= true;
         // Yazılar: sağlıkta "rehber" (her yazının altında bilgilendirme notuyla), diğerlerinde "blog".
         [$s['articles_title'], $s['articles_note']] = self::GUIDES[$s['key']] ?? ['Blog', null];
         $s['articles_path'] = isset(self::GUIDES[$s['key']]) ? 'rehber' : 'blog';

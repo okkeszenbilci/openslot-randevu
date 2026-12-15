@@ -274,6 +274,15 @@ $kn = $kp; $kn['business']['contactPhone'] = null; $kn['business']['address'] = 
 $fn = View::render('home', ['profile' => $kn, 'content' => ['whatsapp' => ''] + Samples::content('klinik'), 'gallery' => [], 'sector' => $ks, 'photos' => []]);
 check(!str_contains($fn, 'class="fab"') && str_contains($fn, 'dock-book'), 'iletişim bilgisi yoksa yalnızca randevu düğmesi');
 
+// Kurumsal öğeler tüm sektörlerde; fotoğraf üstü kartlar yalnızca bölünmüş açılışta.
+foreach (['berber', 'spa', 'diyetisyen', 'halisaha', 'fizyoterapi'] as $sk) {
+    $sh = View::render('home', ['profile' => Samples::profile($sk), 'content' => Samples::content($sk), 'gallery' => [], 'sector' => Sectors::for($sk),
+        'photos' => Sectors::photos($sk, ''), 'nextSlot' => new DateTimeImmutable('+1 day 10:00')]);
+    $split = Sectors::for($sk)['hero'] === 'split';
+    check(str_contains($sh, 'class="util-bar"') && str_contains($sh, 'class="hero-team"') && str_contains($sh, 'hero-float') === $split, "kurumsal öğeler: {$sk}");
+    check(count(Samples::articles($sk)) === 3, "örnek yazılar: {$sk}");
+}
+
 // Önizleme vitrini: her sektörün örnek işletme kartı ve küçük kapak fotoğrafı.
 $card = Samples::card('berber');
 check($card['name'] === 'Usta Berber' && $card['place'] === 'Kadıköy / İstanbul' && $card['color'] === '#B08D57', 'önizleme kartı örnek işletmeden');

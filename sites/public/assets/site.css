@@ -517,7 +517,7 @@ img { max-width: 100%; display: block; }
   .util-row { gap: 1rem; }
   .hero-pro .hero-media::after { display: none; }
 }
-.hero-pro .hero-address { display: none; }
+@media (min-width: 981px) { .hero-util .hero-address { display: none; } }
 
 /* Hizmet kartları: öne çıkan ilk kart; boyu hizmet sayısına göre (3 sütunda son satır boş kalmasın) */
 .card-badge { align-self: flex-start; margin: -.4rem 0 1rem; padding: .3rem .7rem; border-radius: 999px; font-size: .78rem; font-weight: 650;
@@ -656,3 +656,18 @@ img { max-width: 100%; display: block; }
   .site-footer { padding-bottom: 6rem; }
 }
 @media (prefers-reduced-motion: reduce) { .fab-menu { animation: none; } }
+
+/* Ekip satırı ve bilgi şeridi: tüm açılış stillerinde */
+.hero-team-faces > span .icon { width: 18px; height: 18px; }
+.hero-center .hero-team { margin-inline: auto; text-align: left; }
+.hero-editorial .hero-team { grid-column: 1; margin-top: 1.4rem; }
+.hero-cover .hero-team-text small { color: rgb(255 255 255 / .78); }
+.hero-cover .hero-team-faces > * { border-color: rgb(255 255 255 / .9); }
+.hero-cover .hero-team:hover strong { color: #fff; text-decoration: underline; }
+.koyu .util-bar { background: color-mix(in srgb, var(--bg) 70%, #000); color: color-mix(in srgb, var(--ink) 80%, transparent); border-bottom: 1px solid var(--line); }
+.koyu .util-open, .koyu .util-links a:hover { color: var(--ink); }
+
+/* Alt sayfalarda başlık boyutları sektörün büyük h2 stilinden etkilenmesin */
+.page .side-title { font-size: 1.05rem; font-weight: 700; }
+.page .page-main h2 { font-size: clamp(1.5rem, 2.6vw, 1.9rem); }
+.page .prose h2 { font-size: 1.45rem; }

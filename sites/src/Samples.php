@@ -181,9 +181,114 @@ final class Samples
                 "Dişlerin üzerinde biriken plak zamanla sertleşerek diş taşına dönüşür. Diş taşı fırçalamayla çıkmaz ve diş eti sağlığını olumsuz etkileyebilir.\n\n## İşlem nasıl geçer?\n\nDiş taşları özel aletlerle temizlenir, ardından dişler parlatılır. İşlemin süresi ağız içinin durumuna göre değişir; hekiminiz muayenede ne kadar süreceğini söyler.\n\n## Ne sıklıkla?\n\nÇoğu kişi için kontrollerde önerilen aralık yeterlidir; sizin için uygun sıklığı hekiminiz belirler."],
             self::BOOKING_ARTICLE,
         ],
+        'berber' => [
+            ["Sakal bakımında evde yapabileceğiniz üç şey", "Kesimler arasında sakalınızı düzenli tutmanın kolay yolları.",
+                "Kesimden sonraki günlerde birkaç basit alışkanlık sakalınızın şeklini korumasını sağlar.\n\n1. Sakalınızı ılık suyla, yüz sabunu yerine sakal şampuanıyla yıkayın.\n2. Yıkadıktan sonra birkaç damla sakal yağıyla cildi ve kılı nemlendirin.\n3. Tarağı aşağı doğru kullanın; şekli bozmamak için çizgileri kendiniz almayın, bir sonraki randevuya bırakın.\n\n**İpucu:** Kesimler arasında üç dört hafta bırakmak çoğu sakal modeli için iyi bir başlangıçtır."],
+            ["Kesime gelmeden önce: istediğiniz modeli nasıl anlatırsınız?", "Ustanızla aynı dili konuşmanın en kısa yolu.",
+                "Kesimin istediğiniz gibi olması için ne istediğinizi net anlatmak işin yarısıdır.\n\n- Beğendiğiniz modelin bir iki fotoğrafını telefonunuzda hazır tutun.\n- Yanların ne kadar kısa olacağını numarayla söyleyin (ör. yanlar 2 numara).\n- Saçınızı günlük nasıl taradığınızı anlatın; model buna göre ayarlanır.\n\nEmin değilseniz ustanıza danışın; yüz şeklinize uygun önerilerde bulunur."],
+            self::BOOKING_ARTICLE,
+        ],
+        'dovme' => [
+            ["Dövme sonrası ilk iki hafta bakım", "İyileşme döneminde dikkat etmeniz gereken temel kurallar.",
+                "Dövmenin iyi iyileşmesi, uygulamadan sonraki ilk haftalarda yapılan bakıma bağlıdır. Sanatçınızın size verdiği bakım talimatı her zaman önceliklidir.\n\n- Bölgeyi temiz ellerle, ılık su ve kokusuz sabunla nazikçe yıkayın.\n- Kabukları koparmayın, kaşımayın.\n- İyileşme süresince havuz, deniz ve uzun süreli güneşten kaçının.\n\nKızarıklık ya da şişlik artıyorsa sanatçınıza ve gerekirse bir hekime başvurun."],
+            ["İlk dövmeniz için tasarım görüşmesi nasıl geçer?", "Fikirden çizime: görüşmeye gelmeden önce hazırlamanız gerekenler.",
+                "Tasarım görüşmesinde fikriniz, yerleşim ve boyut birlikte netleşir.\n\n## Yanınıza alın\n\n- Beğendiğiniz çalışmaların örneklerini\n- Dövmenin vücuttaki yerini ve yaklaşık boyutunu\n\n## Görüşmede\n\nSanatçınız çizim için gereken süreyi ve seans sayısını görüşmede anlatır."],
+            self::BOOKING_ARTICLE,
+        ],
+        'diyetisyen' => [
+            ["İlk beslenme görüşmesine nasıl hazırlanılır?", "Görüşmenin size özel geçmesi için yanınıza almanız gerekenler.",
+                "İlk görüşmede beslenme alışkanlıklarınız ve hedefleriniz konuşulur; ne kadar bilgi getirirseniz plan o kadar size özel olur.\n\n- Son bir iki haftada ne yiyip içtiğinizi kabaca not edin.\n- Varsa yakın tarihli tahlil sonuçlarınızı getirin.\n- Kullandığınız ilaç ve takviyeleri listeleyin.\n\nDiyetisyeniniz ihtiyaçlarınıza göre izleme sıklığını birlikte belirler."],
+            ["Su tüketimini artırmanın pratik yolları", "Gün içinde daha fazla su içmeyi alışkanlık hâline getirin.",
+                "Gün içinde yeterli su içmek çoğu kişi için en zor alışkanlıklardan biridir. Birkaç küçük değişiklik yardımcı olur.\n\n- Yanınızda doldurulabilir bir şişe taşıyın.\n- Her öğünle birlikte bir bardak su için.\n- Telefonunuza gün içinde hatırlatıcı kurun.\n\nSize uygun miktar kişiden kişiye değişir; diyetisyeninize danışın."],
+            self::BOOKING_ARTICLE,
+        ],
+        'fizyoterapi' => [
+            ["İlk değerlendirme seansında neler olur?", "Tedavi planından önce yapılan değerlendirmeye nasıl hazırlanırsınız?",
+                "İlk seansta şikâyetiniz dinlenir ve hareket açıklığınız, kuvvetiniz değerlendirilir. Tedavi planı bu değerlendirmeye göre hazırlanır.\n\n- Rahat hareket edebileceğiniz kıyafetlerle gelin.\n- Varsa doktor raporunuzu ve görüntüleme sonuçlarınızı getirin.\n- Ağrının ne zaman arttığını ve azaldığını not edin."],
+            ["Masa başı çalışanlar için kısa hareket molaları", "Uzun süre oturmanın etkisini azaltmak için gün içinde yapabilecekleriniz.",
+                "Uzun süre aynı pozisyonda kalmak boyun ve bel bölgesinde gerginliğe yol açabilir.\n\n- Her saat birkaç dakika kalkıp yürüyün.\n- Ekranınızı göz hizasına getirin.\n- Omuzlarınızı birkaç kez yavaşça geriye doğru çevirin.\n\nAğrınız devam ediyorsa size uygun egzersizler için fizyoterapistinize danışın."],
+            self::BOOKING_ARTICLE,
+        ],
+        'danisman' => [
+            ["İlk görüşmeden ne beklemelisiniz?", "İlk görüşme bir tanışma ve birlikte yol haritası çıkarma fırsatıdır.",
+                "İlk görüşmede sizi buraya getiren konuyu ve beklentilerinizi konuşursunuz. Hazırlıklı olmanız gerekmez; aklınızdakileri paylaşmanız yeterlidir.\n\n- Görüşmeler gizlilik ilkesiyle yürütülür.\n- Görüşme sıklığı ve süresi birlikte belirlenir.\n- Sorularınızı çekinmeden sorabilirsiniz."],
+            ["Online görüşme için küçük bir hazırlık listesi", "Görüşmenin kesintisiz ve rahat geçmesi için.",
+                "Online görüşmeler yüz yüze görüşmeler kadar verimli olabilir; ortam hazırlığı fark yaratır.\n\n1. Sizi kimsenin duymayacağı sessiz bir oda seçin.\n2. Kulaklık kullanın.\n3. İnternet bağlantınızı ve kameranızı birkaç dakika önce deneyin."],
+            self::BOOKING_ARTICLE,
+        ],
+        'veteriner' => [
+            ["Yavru kedi ve köpeklerde ilk muayene", "Yeni dostunuzu eve getirdikten sonra ilk adımlar.",
+                "Yavrunuzu eve getirdikten sonraki ilk muayenede genel sağlık durumu değerlendirilir, aşı ve parazit uygulamaları planlanır.\n\n- Varsa önceki aşı karnesini getirin.\n- Yavrunuzu taşıma çantasında ya da tasmayla getirin.\n- Beslenme ve tuvalet alışkanlıklarını not edin.\n\nAşı takvimini veteriner hekiminiz dostunuza göre belirler."],
+            ["Kliniğe gelirken dostunuzu nasıl rahatlatırsınız?", "Ziyaretin onun için daha az stresli geçmesi için birkaç öneri.",
+                "Klinik ziyaretleri birçok hayvan için heyecan vericidir. Birkaç küçük adım stresi azaltır.\n\n- Taşıma çantasını evde açık bırakarak alışmasını sağlayın.\n- Çantanın içine onun kokusunu taşıyan bir örtü koyun.\n- Randevu saatinize yakın gelin; bekleme süresi kısalır."],
+            self::BOOKING_ARTICLE,
+        ],
+        'guzellik' => [
+            ["Cilt bakımı randevusundan önce dikkat edilecekler", "Uygulamadan en iyi sonucu almak için birkaç öneri.",
+                "Cilt bakımı öncesinde birkaç basit kurala uymak hem uygulamayı kolaylaştırır hem de sonucu iyileştirir.\n\n- Randevudan önceki gün yoğun peeling yapmayın.\n- Makyajsız gelmeye çalışın.\n- Kullandığınız ürünleri ve hassasiyetlerinizi uzmanınıza söyleyin."],
+            ["Manikürün daha uzun dayanması için", "Randevular arasında tırnaklarınızı korumanın kolay yolları.",
+                "Manikürün ömrü günlük alışkanlıklarla doğrudan ilişkilidir.\n\n- Bulaşık ve temizlik sırasında eldiven kullanın.\n- Tırnak etlerini her gün bir damla yağla nemlendirin.\n- Tırnaklarınızı alet gibi kullanmayın."],
+            self::BOOKING_ARTICLE,
+        ],
+        'spa' => [
+            ["Masaj öncesi ve sonrası nelere dikkat etmeli?", "Seanstan en iyi şekilde yararlanmak için.",
+                "Masajın rahatlatıcı etkisini artırmak için seans öncesi ve sonrasında birkaç şeye dikkat edin.\n\n- Seanstan hemen önce ağır yemek yemeyin.\n- Randevunuza birkaç dakika erken gelin.\n- Seanstan sonra bol su için ve acele etmeyin.\n\nSağlık durumunuzla ilgili özel bir durum varsa terapistinize önceden söyleyin."],
+            ["Hangi masaj size uygun?", "Klasik, aromaterapi ve derin doku masajı arasındaki farklar.",
+                "Masaj türleri baskı, süre ve amaç bakımından ayrılır.\n\n- **Klasik masaj:** Orta baskıyla genel rahatlama.\n- **Aromaterapi:** Bitkisel yağlarla yumuşak ve sakin bir seans.\n- **Derin doku:** Gergin kas bölgelerine yönelik daha yoğun baskı.\n\nKararsızsanız terapistiniz beklentinize göre öneride bulunur."],
+            self::BOOKING_ARTICLE,
+        ],
+        'spor' => [
+            ["İlk antrenmana gelmeden önce", "Salona ilk gelişinizde yanınızda olması gerekenler.",
+                "İlk antrenman, eğitmeninizin sizi tanıması ve size uygun bir başlangıç yapmanız için önemlidir.\n\n- Rahat spor kıyafeti ve temiz salon ayakkabısı getirin.\n- Yanınıza havlu ve su şişesi alın.\n- Varsa sakatlık ya da sağlık durumunuzu eğitmeninize söyleyin."],
+            ["Antrenman sonrası toparlanma için üç öneri", "Bir sonraki derse dinç gelmek için.",
+                "Gelişimin önemli kısmı antrenmanlar arasındaki dinlenmede olur.\n\n1. Antrenmandan sonra birkaç dakika esneme yapın.\n2. Gün içinde yeterli su için.\n3. Uykunuzu düzenli tutun.\n\nProgramınızı eğitmeninizle birlikte gözden geçirin."],
+            self::BOOKING_ARTICLE,
+        ],
+        'halisaha' => [
+            ["Maç öncesi ısınma neden önemli?", "Sakatlık riskini azaltmak için maçtan önce birkaç dakika ayırın.",
+                "Maça hemen başlamak yerine kısa bir ısınma yapmak kasları hazırlar.\n\n1. Birkaç dakika hafif tempoda koşun.\n2. Bacak ve kalça kaslarını açan hareketler yapın.\n3. Kısa paslaşmalarla topla ısının."],
+            ["Takımınızla saati kolayca ayarlamanın yolu", "Online kiralamayla boş saati görüp hemen ayırın.",
+                "Sahayı online kiraladığınızda takvimde yalnızca boş saatler görünür; telefonla saat sormanıza gerek kalmaz.\n\n- Boş saati seçin, adınızı ve telefonunuzu yazın.\n- Size verilen kodu takımınızla paylaşın.\n- Plan değişirse saatinizi kodunuzla kendiniz değiştirebilirsiniz."],
+            self::BOOKING_ARTICLE,
+        ],
+        'kort' => [
+            ["Teniste yeni başlayanlar için ilk ders", "İlk derse gelmeden önce bilmeniz gerekenler.",
+                "İlk derste temel vuruşlar ve kortta hareket üzerine çalışılır.\n\n- Kort ayakkabısı giyin; koşu ayakkabısı zemine uygun olmayabilir.\n- Raketiniz yoksa eğitmeninize önceden sorun.\n- Yanınıza su ve havlu alın."],
+            ["Padel ile tenis arasındaki farklar", "Hangi sporla başlayacağınıza karar verirken.",
+                "Padel ve tenis benzer görünse de oyun alanı ve kurallar farklıdır.\n\n- **Padel** daha küçük, camla çevrili bir kortta genellikle çiftler hâlinde oynanır; duvarlar oyunun parçasıdır.\n- **Tenis** daha büyük bir kortta tekler ya da çiftler oynanır.\n\nİkisini de denemek isterseniz deneme dersiyle başlayabilirsiniz."],
+            self::BOOKING_ARTICLE,
+        ],
+        'egitim' => [
+            ["Verimli ders çalışma için haftalık plan", "Düzenli tekrarla öğrendiklerinizi kalıcı hâle getirin.",
+                "Kısa ama düzenli çalışma, son güne bırakılan uzun çalışmadan daha verimlidir.\n\n1. Haftanın her günü için belirli bir ders ve süre belirleyin.\n2. Her çalışmanın sonunda kısa bir tekrar yapın.\n3. Haftada bir gün eksik konuları gözden geçirin."],
+            ["Deneme sınavından en iyi şekilde yararlanmak", "Sonuçtan çok, yanlışlarınızdan öğrenin.",
+                "Deneme sınavının asıl değeri, sonrasında yapılan analizdedir.\n\n- Yanlış ve boş bıraktığınız soruları konu konu ayırın.\n- Süre yetmediyse hangi bölümde zaman kaybettiğinizi not edin.\n- Eksik konuları bir sonraki haftanın planına ekleyin."],
+            self::BOOKING_ARTICLE,
+        ],
+        'foto' => [
+            ["Portre çekimine nasıl hazırlanılır?", "Çekimin rahat geçmesi ve fotoğrafların istediğiniz gibi olması için.",
+                "Çekim öncesinde birkaç hazırlık hem süreyi kısaltır hem de sonucu iyileştirir.\n\n- Düz ve sade renkli kıyafetler seçin; iri desenlerden kaçının.\n- Yanınıza bir yedek kıyafet alın.\n- Beğendiğiniz birkaç örnek fotoğrafı fotoğrafçınızla paylaşın."],
+            ["Vesikalık ve biyometrik fotoğraf arasındaki fark", "Hangi belge için hangi fotoğraf gerekir?",
+                "Vesikalık fotoğraf genel amaçlıdır; biyometrik fotoğraf ise pasaport ve kimlik gibi belgelerde istenen ölçü ve kurallara göre çekilir.\n\nBaşvurduğunuz kurumun güncel fotoğraf kurallarını kontrol edin ve çekim sırasında fotoğrafçınıza belirtin."],
+            self::BOOKING_ARTICLE,
+        ],
+        'ofis' => [
+            ["Toplantı odası rezervasyonunda dikkat edilecekler", "Toplantınızın sorunsuz başlaması için.",
+                "Doğru oda ve süre seçimi toplantının verimini doğrudan etkiler.\n\n- Katılımcı sayısına uygun odayı seçin.\n- Hazırlık için başına ve sonuna birkaç dakika ekleyin.\n- Sunum yapacaksanız ihtiyaçlarınızı önceden sorun."],
+            ["Esnek çalışma alanında verimli bir gün", "Ortak alanda odaklanmanın birkaç yolu.",
+                "Ortak çalışma alanlarında küçük alışkanlıklar odaklanmayı kolaylaştırır.\n\n- Görüşmeler için sessiz alanları ya da toplantı odalarını kullanın.\n- Kulaklık bulundurun.\n- Gününüzü bloklar hâlinde planlayın."],
+            self::BOOKING_ARTICLE,
+        ],
+        'oto' => [
+            ["Aracınızı yıkamaya getirmeden önce", "Yıkamanın hızlı ve sorunsuz geçmesi için.",
+                "Birkaç küçük hazırlık yıkama süresini kısaltır.\n\n- Araç içindeki değerli eşyalarınızı alın.\n- Bagajda yıkanmasını istemediğiniz bir şey varsa belirtin.\n- Özel bir isteğiniz varsa teslim ederken söyleyin."],
+            ["Kışın araç bakımında unutulmaması gerekenler", "Soğuk havalarda aracınızı korumak için.",
+                "Kış aylarında yol tuzu ve çamur aracın alt kısmında birikebilir.\n\n- Alt yıkamayı ihmal etmeyin.\n- Silecek suyunu antifrizli olanla değiştirin.\n- Lastik basınçlarını düzenli kontrol edin."],
+            self::BOOKING_ARTICLE,
+        ],
     ];
 
-    /** Önizleme yazıları (yalnızca bazı sektörlerde); tarihleri bugünden geriye. */
+    /** Önizleme yazıları; tarihleri bugünden geriye. Genel bilgilendirici içerik, işletmeye özgü iddia içermez. */
     public static function articles(string $sector, ?\DateTimeImmutable $now = null): array
     {
         $now ??= new \DateTimeImmutable('now');

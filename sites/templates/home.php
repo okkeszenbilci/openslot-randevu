@@ -48,7 +48,9 @@ $prices = array_values(array_filter(array_map(static fn(array $s) => $s['price']
 $from = $prices !== [] ? View::price((float) min($prices), $b['currency']) : null;
 $reminders = !empty($b['reminders']);
 $slotFor = $slotService['name'] ?? null;
-$pro = !empty($sector['pro']) && $hero === 'split';
+// pro: kurumsal öğeler (bilgi şeridi, ekip satırı, şehir); fotoğraf üstü kartlar yalnızca bölünmüş açılışta.
+$pro = !empty($sector['pro']);
+$proMedia = $pro && $hero === 'split';
 $city = !empty($b['address']) && str_contains($b['address'], ',') ? trim((string) substr(strrchr($b['address'], ','), 1)) : null;
 $workDays = View::dayRange(array_keys(array_filter($week, static fn(array $w) => $w['open'] !== null)));
 // Hizmet ve ekip sayfaları (yoksa randevu bölümüne gider).
@@ -73,7 +75,7 @@ if (!empty($b['address'])) {
 ?>
 <?= View::render('parca/ust', ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'overHero' => $hero === 'cover', 'blog' => $links['blog'] ?? null]) ?>
 <main id="top">
-<section class="hero hero-<?= View::e($hero) ?><?= $pro ? ' hero-pro' : '' ?>">
+<section class="hero hero-<?= View::e($hero) ?><?= $proMedia ? ' hero-pro' : '' ?><?= $pro ? ' hero-util' : '' ?>">
 <?php if ($hero === 'cover' && $heroImg !== null): ?>
   <img class="hero-bg" src="<?= View::e($heroImg) ?>" alt="" fetchpriority="high">
 <?php endif ?>
@@ -92,13 +94,13 @@ if (!empty($b['address'])) {
       <a class="hero-team" href="#ekip">
         <span class="hero-team-faces" aria-hidden="true">
 <?php foreach (array_slice($members, 0, 4) as $m): $mp = View::imageUrl($m['photoUrl'] ?? null); ?>
-          <?= $mp !== null ? '<img src="' . View::e($mp) . '" alt="" width="40" height="40">' : '<span>' . View::e(View::initials($m['name'])) . '</span>' ?>
+          <?= $mp !== null ? '<img src="' . View::e($mp) . '" alt="" width="40" height="40">' : '<span>' . ($sector['places'] ? Icons::svg($icon) : View::e(View::initials($m['name']))) . '</span>' ?>
 <?php endforeach ?>
         </span>
         <span class="hero-team-text"><strong><?= count($members) ?> <?= View::e(mb_strtolower($typeName !== '' ? $typeName : 'uzman')) ?></strong><?php if ($workDays !== ''): ?><small><?= View::e($workDays) ?> · randevuyla</small><?php endif ?></span>
       </a>
 <?php endif ?>
-<?php if ($nextSlot !== null && !($pro && $heroImg !== null)): ?>
+<?php if ($nextSlot !== null && !($proMedia && $heroImg !== null)): ?>
       <a class="next-slot" href="#randevu">
         <span class="next-slot-pulse" aria-hidden="true"></span>
         <span class="next-slot-text">
@@ -109,7 +111,7 @@ if (!empty($b['address'])) {
       </a>
 <?php endif ?>
       <ul class="hero-facts">
-<?php if ($status !== null && !($pro && $heroImg !== null)): ?>
+<?php if ($status !== null && !($proMedia && $heroImg !== null)): ?>
         <li class="status <?= $status['open'] ? 'is-open' : 'is-closed' ?>"><span class="status-dot" aria-hidden="true"></span><span><strong><?= View::e($status['text']) ?></strong> · <?= View::e($status['detail']) ?></span></li>
 <?php endif ?>
 <?php if ($rating !== null): ?>
@@ -123,10 +125,10 @@ if (!empty($b['address'])) {
 <?php if ($hero !== 'cover' && $heroImg !== null): ?>
     <figure class="hero-media">
       <img src="<?= View::e($heroImg) ?>" alt="<?= View::e($b['name']) ?>" fetchpriority="high">
-<?php if ($pro && $status !== null): ?>
+<?php if ($proMedia && $status !== null): ?>
       <p class="hero-chip status <?= $status['open'] ? 'is-open' : 'is-closed' ?>"><span class="status-dot" aria-hidden="true"></span><span><strong><?= View::e($status['text']) ?></strong> · <?= View::e($status['detail']) ?></span></p>
 <?php endif ?>
-<?php if ($pro && $nextSlot !== null): ?>
+<?php if ($proMedia && $nextSlot !== null): ?>
       <a class="next-slot hero-float" href="#randevu">
         <span class="next-slot-pulse" aria-hidden="true"></span>
         <span class="next-slot-text">
