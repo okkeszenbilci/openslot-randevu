@@ -35,4 +35,32 @@ $blog ??= null;
     <span class="footer-note">Randevu altyapısı: OpenSlot</span>
   </div>
 </footer>
-<a class="mobile-cta btn" href="#randevu"><?= Icons::svg('calendar') ?><?= View::e($cta) ?></a>
+<?php
+// Tek iletişim düğmesi: telefon, WhatsApp ve yol tarifi bir menüde (birbirinin üstüne binen ayrı düğmeler yerine).
+// Mobilde yanında randevu düğmesi; randevu bölümü ekrandayken o düğme gizlenir (sayfa.js).
+$phone = !empty($b['contactPhone']) ? $b['contactPhone'] : null;
+$wa = $content['whatsapp'] !== '' ? $content['whatsapp'] : null;
+$route = !empty($b['address']) ? 'https://www.google.com/maps/dir/?api=1&destination=' . rawurlencode($b['name'] . ' ' . $b['address']) : null;
+$st = View::status($profile['hours'], $b['timeZone'] ?? null);
+?>
+<div class="dock">
+  <a class="btn dock-book" href="#randevu"><?= Icons::svg('calendar') ?><?= View::e($cta) ?></a>
+<?php if ($phone !== null || $wa !== null || $route !== null): ?>
+  <details class="fab">
+    <summary aria-label="Bize ulaşın"><span class="fab-open"><?= Icons::svg('chat') ?></span><span class="fab-close"><?= Icons::svg('close') ?></span></summary>
+    <div class="fab-menu">
+      <p class="fab-head"><strong>Bize ulaşın</strong><?php if ($st !== null): ?><span class="status <?= $st['open'] ? 'is-open' : 'is-closed' ?>"><span class="status-dot" aria-hidden="true"></span><?= View::e($st['text']) ?> · <?= View::e($st['detail']) ?></span><?php endif ?></p>
+      <a class="fab-item fab-primary" href="#randevu"><?= Icons::svg('calendar') ?><span><strong><?= View::e($cta) ?></strong><small>Boş saatleri görün, online alın</small></span></a>
+<?php if ($phone !== null): ?>
+      <a class="fab-item" href="<?= View::e(View::phoneLink($phone)) ?>"><?= Icons::svg('phone') ?><span><strong>Arayın</strong><small><?= View::e($phone) ?></small></span></a>
+<?php endif ?>
+<?php if ($wa !== null): ?>
+      <a class="fab-item" href="https://wa.me/<?= View::e($wa) ?>" target="_blank" rel="noopener"><?= Icons::svg('whatsapp') ?><span><strong>WhatsApp</strong><small>Mesaj gönderin</small></span></a>
+<?php endif ?>
+<?php if ($route !== null): ?>
+      <a class="fab-item" href="<?= View::e($route) ?>" target="_blank" rel="noopener"><?= Icons::svg('route') ?><span><strong>Yol tarifi</strong><small><?= View::e($b['address']) ?></small></span></a>
+<?php endif ?>
+    </div>
+  </details>
+<?php endif ?>
+</div>

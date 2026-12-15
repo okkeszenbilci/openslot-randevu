@@ -82,7 +82,7 @@ if (($site['kind'] ?? '') === 'preview') {
             $article = $found[0];
         }
         $r = Pages::renderArticles($article, $articles, $profile, Samples::content($key), $sector, true, $root, '');
-        View::send(200, 'layout', $page + ['title' => $r['title'] . ' (önizleme)', 'description' => '', 'body' => $r['body']]);
+        View::send(200, 'layout', $page + ['title' => $r['title'] . ' (önizleme)', 'description' => '', 'head' => Pages::script(), 'body' => $r['body']]);
         return;
     }
     if ($rest !== '') {
@@ -101,7 +101,7 @@ if (($site['kind'] ?? '') === 'preview') {
     $slotService = View::slotService($profile['services']);
     View::send(200, 'layout', [
         'title' => $profile['business']['name'] . ' · ' . $sector['label'] . ' tasarımı (önizleme)', 'description' => '', 'robots' => 'noindex',
-        'sector' => $sector, 'brand' => $profile['business']['primaryColor'], 'siteName' => $profile['business']['name'],
+        'sector' => $sector, 'brand' => $profile['business']['primaryColor'], 'siteName' => $profile['business']['name'], 'head' => Pages::script(),
         'body' => View::render('home', ['profile' => $profile, 'content' => Samples::content($key), 'gallery' => [], 'sector' => $sector,
             'photos' => Sectors::photos($key, ''), 'preview' => true, 'slotService' => $slotService,
             'links' => Pages::links($profile, $sector, $root, $articles), 'articles' => $articles,
@@ -232,7 +232,7 @@ if ($route !== null && $articles !== []) {
         'title' => $r['title'], 'description' => $r['description'],
         'canonical' => $canonical . ($article !== null ? $links['article'][$article['id']] : $links['blog']),
         'image' => $r['image'] !== null ? $canonical . $r['image'] : View::imageUrl($b['logoUrl'] ?? null),
-        'head' => $r['head'], 'body' => $r['body'],
+        'head' => $r['head'] . Pages::script(), 'body' => $r['body'],
     ]);
     return;
 }
@@ -292,7 +292,7 @@ View::send(200, 'layout', $common + [
     'description' => $description,
     'canonical' => $canonical . '/',
     'image' => $image,
-    'head' => View::jsonLd($profile, $content, $sector, $canonical . '/', $image),
+    'head' => View::jsonLd($profile, $content, $sector, $canonical . '/', $image) . Pages::script(),
     'body' => View::render('home', ['profile' => $profile, 'content' => $content, 'gallery' => $gallery, 'sector' => $sector,
         'photos' => $photos, 'slotService' => $slotService, 'nextSlot' => $nextSlot,
         'links' => Pages::links($profile, $sector, '', $articles), 'articles' => $articles]),

@@ -267,6 +267,13 @@ check(str_contains($panel(null), 'Yeni yazı') && str_contains($panel(null), 'Si
 $pe = $panel(['id' => null, 'title' => '<b>', 'summary' => '', 'body' => '', 'image' => null, 'published' => true], ['title' => 'Başlık gerekli.']);
 check(str_contains($pe, 'action="/yonetim/yazi"') && str_contains($pe, '&lt;b&gt;') && str_contains($pe, 'Başlık gerekli.') && str_contains($pe, 'name="image"'), 'yazı formu: eski değer kaçırılır, hata ve galeri seçimi');
 
+// Tek iletişim düğmesi
+$fk = View::render('home', ['profile' => $kp, 'content' => Samples::content('klinik'), 'gallery' => [], 'sector' => $ks, 'photos' => []]);
+check(substr_count($fk, 'class="fab"') === 1 && str_contains($fk, 'google.com/maps/dir/') && str_contains($fk, 'class="btn dock-book"') && !str_contains($fk, 'mobile-cta'), 'iletişim seçenekleri tek düğmede');
+$kn = $kp; $kn['business']['contactPhone'] = null; $kn['business']['address'] = null;
+$fn = View::render('home', ['profile' => $kn, 'content' => ['whatsapp' => ''] + Samples::content('klinik'), 'gallery' => [], 'sector' => $ks, 'photos' => []]);
+check(!str_contains($fn, 'class="fab"') && str_contains($fn, 'dock-book'), 'iletişim bilgisi yoksa yalnızca randevu düğmesi');
+
 // Önizleme vitrini: her sektörün örnek işletme kartı ve küçük kapak fotoğrafı.
 $card = Samples::card('berber');
 check($card['name'] === 'Usta Berber' && $card['place'] === 'Kadıköy / İstanbul' && $card['color'] === '#B08D57', 'önizleme kartı örnek işletmeden');
