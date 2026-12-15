@@ -84,6 +84,10 @@ public sealed class ApiFixture : IAsyncLifetime
         // Kendi kendine kayıt: SMTP olmadığı için doğrulama bağlantısı loga yazılır, test oradan okur.
         env["Signup__PublicBaseUrl"] = _baseUri.ToString();
         env["Signup__LogLinks"] = "true";
+        // Site paketi fiyatı ve satış e-postası: paket talepleri bu adrese bildirilir (SMTP yok, loga yazılır).
+        env["Pricing__SiteBasicMonthly"] = "149";
+        env["Pricing__SiteProfessionalMonthly"] = "499";
+        env["Pricing__ContactEmail"] = "satis@openslot.test";
         // İşletme siteleri: gerçek DNS yerine sabit kayıtlar (sunucu 198.51.100.7 kabul edilir).
         env["Sites__BaseDomain"] = "siteler.test";
         env["Sites__ServerAddresses__0"] = "198.51.100.7";

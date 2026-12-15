@@ -185,7 +185,8 @@ if (video) {
   video.addEventListener('seeked', mark);
 }
 
-// ── Web sitesi paketleri: fiyat ve iletişim ayardan (/api/pricing). Fiyat girilmemişse "Bilgi alın" kalır.
+// ── Web sitesi paketleri: fiyat ayardan (/api/pricing); girilmemişse "Bilgi alın" kalır. Paket düğmeleri kayıt formunu
+// o paket seçili açar (paket kayıt sırasında seçilir, talep platform yöneticisine düşer).
 // Aynı cevapta canlı önizlemenin adresi gelir; yoksa (site alan adı ayarlanmamış) sabit görseller kalır.
 const plans = document.querySelector('[data-plans]');
 if (plans) {
@@ -196,10 +197,6 @@ if (plans) {
     for (const [key, value] of [['basic', p.basicMonthly], ['professional', p.professionalMonthly]]) {
       const el = plans.querySelector(`[data-price="${key}"]`);
       if (el && value != null) el.replaceChildren(money.format(value), ' ', Object.assign(document.createElement('small'), { textContent: '/ ay' }));
-    }
-    for (const a of plans.querySelectorAll('[data-plan-cta]')) {
-      if (p.contactEmail) a.href = `mailto:${p.contactEmail}?subject=${encodeURIComponent(`OpenSlot ${a.dataset.planCta} paket`)}`;
-      else a.textContent = 'Hesap açın';
     }
   }).catch(() => {});
 }

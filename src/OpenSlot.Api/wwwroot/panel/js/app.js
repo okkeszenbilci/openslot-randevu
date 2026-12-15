@@ -359,6 +359,36 @@ async function renderSignup() {
     preview.set(t.theme);
   }
 
+  // ---------------------------------------------------------------- Paket seçimi
+  // Ücretsiz: yalnızca randevu sistemi. Temel / Profesyonel: web sitesi de istenir; ödeme kayıtta alınmaz, talep platform
+  // yöneticisine düşer, ödeme alınınca site açılır. Tanıtım sayfasındaki paket düğmeleri ?paket=temel|profesyonel ile gelir.
+  const money = v => v == null ? 'Bilgi alın'
+    : new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(v);
+  const plans = [
+    { key: 'none', alias: 'ucretsiz', name: 'Ücretsiz', price: money(0), per: '',
+      text: 'Online randevu sistemi ve yönetim paneli. Rezervasyon bağlantınızı Instagram, Google ve WhatsApp\'ta paylaşırsınız.' },
+    { key: 'basic', alias: 'temel', name: 'Temel', price: money(config.sitePrices?.basic), per: config.sitePrices?.basic != null ? '/ ay' : '',
+      text: 'Randevu sistemine ek olarak sektörünüze uygun hazır web sitesi, size verilen alt alan adında.' },
+    { key: 'professional', alias: 'profesyonel', name: 'Profesyonel', price: money(config.sitePrices?.professional), per: config.sitePrices?.professional != null ? '/ ay' : '',
+      text: 'Temel paketteki her şey; site kendi alan adınızda (ör. isletmeniz.com) açılır.' }
+  ];
+  const wanted = new URLSearchParams(location.hash.split('?')[1] ?? '').get('paket');
+  let plan = plans.find(p => p.alias === wanted || p.key === wanted) ?? plans[0];
+  const planNote = h('p', { class: 'hint plan-note', 'aria-live': 'polite' });
+  const planGrid = h('div', { class: 'plan-grid', role: 'radiogroup', 'aria-label': 'Paket' }, plans.map(p =>
+    h('label', { class: 'plan-tile' },
+      h('input', { type: 'radio', name: 'su-plan', value: p.key, checked: p === plan, onChange: () => selectPlan(p) }),
+      h('span', { class: 'plan-tile-name' }, p.name),
+      h('span', { class: 'plan-tile-price' }, p.price, p.per ? h('small', {}, ` ${p.per}`) : null),
+      h('span', { class: 'plan-tile-text' }, p.text))));
+  function selectPlan(p) {
+    plan = p;
+    planNote.textContent = p.key === 'none'
+      ? 'Web sitesini istediğiniz zaman panelinizdeki Ayarlar → Web sitem bölümünden isteyebilirsiniz.'
+      : 'Ödeme kayıtta alınmaz. Seçiminiz bize iletilir; sizinle iletişime geçeriz, ödemeden sonra siteniz açılır. Bu arada randevu sistemini hemen kullanabilirsiniz.';
+  }
+  selectPlan(plan);
+
   // ---------------------------------------------------------------- Canlı önizleme (sol panel)
   const preview = (() => {
     const el = h('div', { class: 'sp-window', dataset: { theme: 'modern' } });
@@ -410,6 +440,8 @@ async function renderSignup() {
         slugState)] },
     { label: 'Sektör', title: 'Sektörünüzü seçin', sub: 'Hazır kaynak, hizmet ve çalışma saatleriyle başlarsınız; tasarımınız da buna göre belirlenir.', body: [
       sectorGrid, detail] },
+    { label: 'Paket', title: 'Paketinizi seçin', sub: 'Randevu sistemi her pakette vardır; Temel ve Profesyonel\'e işletmenize özel web sitesi eklenir.', body: [
+      planGrid, planNote] },
     { label: 'Hesap', title: 'Yönetici hesabınızı oluşturun', sub: 'Panele bu bilgilerle giriş yapacaksınız.', body: [
       field('Ad soyad', ownerName),
       field('E-posta', email, 'Doğrulama bağlantısı bu adrese gönderilir.'),
@@ -439,7 +471,7 @@ async function renderSignup() {
     sub.textContent = steps[i].sub;
     prevBtn.hidden = i === 0;
     nextBtn.textContent = i === steps.length - 1 ? 'Hesabımı oluştur' : 'Devam';
-    if (focus) (i === 0 ? name : i === 1 ? sectorGrid.querySelector('input:checked') : ownerName).focus();
+    if (focus) (i === 0 ? name : i === 1 ? sectorGrid.querySelector('input:checked') : i === 2 ? planGrid.querySelector('input:checked') : ownerName).focus();
   }
 
   async function validate(i) {
@@ -449,7 +481,7 @@ async function renderSignup() {
       const ok = slugOk !== null && slugChecked === slug.value.trim() ? slugOk : await checkSlug();
       if (!ok) { slug.focus(); return slugState.textContent || 'Bu kısa ad kullanılamıyor.'; }
     }
-    if (i === 2) {
+    if (i === 3) {
       if (!ownerName.value.trim()) { ownerName.focus(); return 'Adınızı ve soyadınızı yazın.'; }
       if (!email.value.trim() || !email.checkValidity()) { email.focus(); return 'Geçerli bir e-posta adresi yazın.'; }
       if (!pw.ok()) { password.focus(); return 'Şifre en az 8 karakter olmalı, en az bir harf ve bir rakam içermeli.'; }
@@ -468,9 +500,10 @@ async function renderSignup() {
       try {
         const res = await api('/api/signup', { method: 'POST', auth: false, body: {
           businessName: name.value.trim(), slug: slug.value.trim(), template: sector.key || null,
-          ownerName: ownerName.value.trim(), email: email.value.trim(), password: password.value, acceptTerms: true
+          ownerName: ownerName.value.trim(), email: email.value.trim(), password: password.value, acceptTerms: true,
+          sitePlan: plan.key
         } });
-        renderSignupSent(res.email, config.tokenHours, res.mailFailed);
+        renderSignupSent(res.email, config.tokenHours, res.mailFailed, plan.key === 'none' ? null : plan.name);
       } catch (ex) {
         // Kısa ad bu arada alındıysa ilk adıma dön.
         if (/kısa ad/i.test(ex.message)) { go(0); slugOk = null; checkSlug(); }
@@ -488,7 +521,8 @@ async function renderSignup() {
   go(0);
 }
 
-function renderSignupSent(email, hours, mailFailed = false) {
+function renderSignupSent(email, hours, mailFailed = false, planName = null) {
+  const planLine = planName ? h('p', { class: 'muted' }, `Seçtiğiniz ${planName} paket kaydınızla birlikte bize iletildi; web siteniz için sizinle iletişime geçeceğiz.`) : null;
   applyPanelTheme(null);
   const back = h('a', { href: '#' }, 'Giriş ekranına dön');
   back.addEventListener('click', e => { e.preventDefault(); location.hash = ''; renderLogin(); });
@@ -501,6 +535,7 @@ function renderSignupSent(email, hours, mailFailed = false) {
       h('p', {}, 'Doğrulama e-postasını ', h('strong', {}, email), ' adresine şu anda gönderemedik. Kaydınız silinmedi; '
         + 'platform yöneticisinin onayına iletildi.'),
       h('p', { class: 'muted' }, `Onaylandığında, kayıtta belirlediğiniz şifreyle giriş yapabilirsiniz. Kayıt isteği ${hours} saat geçerlidir.`),
+      planLine,
       h('p', { class: 'login-switch' }, back))));
     return;
   }
@@ -510,6 +545,7 @@ function renderSignupSent(email, hours, mailFailed = false) {
     h('h1', { class: 'login-title' }, 'E-postanızı kontrol edin'),
     h('p', {}, h('strong', {}, email), ' adresine bir doğrulama bağlantısı gönderdik. Kaydınızı tamamlamak için bağlantıyı açın.'),
     h('p', { class: 'muted' }, `Bağlantı ${hours} saat geçerlidir. E-posta birkaç dakika içinde gelmezse istenmeyen (spam) klasörüne bakın ya da bir dakika sonra yeniden kayıt olun.`),
+    planLine,
     h('p', { class: 'login-switch' }, back))));
 }
 

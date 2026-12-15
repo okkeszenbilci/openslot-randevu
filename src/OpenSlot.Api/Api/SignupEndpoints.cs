@@ -4,12 +4,13 @@ using OpenSlot.Api.Auth;
 using OpenSlot.Api.Data;
 using OpenSlot.Api.Domain;
 using OpenSlot.Api.Signup;
+using OpenSlot.Api.Sites;
 using OpenSlot.Api.Templates;
 
 namespace OpenSlot.Api.Api;
 
 public record SignupDto(string? BusinessName, string? Slug, string? Template, string? OwnerName, string? Email,
-    string? Password, bool AcceptTerms = false);
+    string? Password, bool AcceptTerms = false, string? SitePlan = null);
 public record VerifySignupDto(string? Token);
 
 /// <summary>
@@ -23,11 +24,17 @@ public static class SignupEndpoints
         var g = app.MapGroup("/api/signup").WithTags("Signup");
 
         // Kayıt ekranının ihtiyacı: kayıt açık mı ve hangi sektör şablonları var.
-        g.MapGet("/config", (SignupMailer mailer, IOptions<SignupOptions> options) => new
+        g.MapGet("/config", (SignupMailer mailer, IOptions<SignupOptions> options, IOptionsMonitor<PricingOptions> pricing) => new
         {
             enabled = mailer.SignupOpen,
             tokenHours = options.Value.TokenHours,
             passwordReset = mailer.CanSendLinks,
+            // Kayıt formundaki paket adımı: fiyatlar ayardan (boşsa null → "Bilgi alın").
+            sitePrices = new
+            {
+                basic = pricing.CurrentValue.SiteBasicMonthly is > 0 ? pricing.CurrentValue.SiteBasicMonthly : null,
+                professional = pricing.CurrentValue.SiteProfessionalMonthly is > 0 ? pricing.CurrentValue.SiteProfessionalMonthly : null
+            },
             templates = SectorTemplates.All.Select(x => new
             {
                 x.Key, x.Name, x.Icon, x.Description, x.Theme,
@@ -94,6 +101,7 @@ public static class SignupEndpoints
                 BusinessName = dto.BusinessName!.Trim(),
                 Slug = slug,
                 Template = template?.Key,
+                RequestedSitePlan = SitePlanRequests.TryParse(dto.SitePlan, out var sitePlan) ? sitePlan : null,
                 OwnerName = dto.OwnerName!.Trim(),
                 Email = email,
                 PasswordHash = passwords.Hash(new User { Email = email }, dto.Password!),
@@ -193,7 +201,12 @@ public static class SignupEndpoints
 
         await using var tx = await db.Database.BeginTransactionAsync();
         // Web sitesi kapalı başlar; yönetici paket satılınca açar.
-        var tenant = new Tenant { Name = req.BusinessName, Slug = req.Slug, SitePlan = SitePlan.None };
+        var tenant = new Tenant
+        {
+            Name = req.BusinessName, Slug = req.Slug, SitePlan = SitePlan.None,
+            RequestedSitePlan = req.RequestedSitePlan,
+            SitePlanRequestedAt = req.RequestedSitePlan is null ? null : DateTime.UtcNow
+        };
         SectorTemplates.Find(req.Template)?.ApplyTo(tenant);
         db.Tenants.Add(tenant);
         db.SignupRequests.Remove(req);
@@ -214,6 +227,8 @@ public static class SignupEndpoints
         else Audit.Signup(db, http, owner);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+        if (tenant.RequestedSitePlan is { } wanted)
+            await SitePlanRequests.NotifyAsync(http.RequestServices, tenant, owner.Name, owner.Email, wanted, atSignup: true, http.RequestAborted);
         return new(tenant, owner);
     }
 
@@ -227,6 +242,7 @@ public static class SignupEndpoints
         if (Validation.ValidateSlug(dto.Slug) is { } slugError) return slugError;
         if (!string.IsNullOrWhiteSpace(dto.Template) && SectorTemplates.Find(dto.Template) is null)
             return "Bilinmeyen sektör şablonu.";
+        if (!SitePlanRequests.TryParse(dto.SitePlan, out _)) return SitePlanRequests.InvalidMessage;
         return Validation.ValidateTenantUser(dto.OwnerName, UserRole.Owner)
                ?? Validation.ValidateEmail(dto.Email)
                ?? Validation.ValidatePassword(dto.Password)

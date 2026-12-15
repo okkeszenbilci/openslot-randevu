@@ -650,11 +650,17 @@ public class ApiTests(ApiFixture fx)
 
         var config = await Body(await anon.GetAsync("/api/signup/config"));
         Assert.True(config.GetProperty("enabled").GetBoolean());
+        Assert.Equal(149, config.GetProperty("sitePrices").GetProperty("basic").GetDecimal());
         Assert.True((await Body(await anon.GetAsync($"/api/signup/slug?value={slug}"))).GetProperty("available").GetBoolean());
 
+        // Kayıtta paket seçilir: Ücretsiz (none), Temel (basic) ya da Profesyonel (professional).
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/signup", new
+        {
+            businessName = "Kayıt Berber", slug, template = "berber", ownerName = "Kayıt Sahibi", email, password, acceptTerms = true, sitePlan = "altin"
+        })).StatusCode);
         var res = await anon.PostAsJsonAsync("/api/signup", new
         {
-            businessName = "Kayıt Berber", slug, template = "berber", ownerName = "Kayıt Sahibi", email, password, acceptTerms = true
+            businessName = "Kayıt Berber", slug, template = "berber", ownerName = "Kayıt Sahibi", email, password, acceptTerms = true, sitePlan = "basic"
         });
         Assert.Equal(HttpStatusCode.Accepted, res.StatusCode);
 
@@ -692,8 +698,16 @@ public class ApiTests(ApiFixture fx)
         var services = await Body(await owner.GetAsync($"/api/t/{slug}/services"));
         Assert.True(services.GetArrayLength() > 0);
         Assert.Equal(HttpStatusCode.OK, (await anon.GetAsync($"/api/t/{slug}/widget")).StatusCode);
-        // Web sitesi ücretli pakettir: kayıtla açılmaz, yönetici açar.
-        Assert.Equal("none", (await Body(await owner.GetAsync($"/api/t/{slug}/site/addresses"))).GetProperty("plan").GetString());
+        // Web sitesi ücretli pakettir: kayıtla açılmaz, yönetici açar. Kayıtta seçilen paket talep olarak bekler,
+        // satış e-postasına bildirilir ve konsolda görünür.
+        var site = await Body(await owner.GetAsync($"/api/t/{slug}/site/addresses"));
+        Assert.Equal("none", site.GetProperty("plan").GetString());
+        Assert.Equal("basic", site.GetProperty("requested").GetString());
+        Assert.Contains($"→ satis@openslot.test: OpenSlot: Kayıt Berber Temel paket istiyor", fx.ServerLog);
+        var adminList = await Body(await (await fx.AdminAsync()).GetAsync("/api/admin/tenants"));
+        var row = adminList.EnumerateArray().First(x => x.GetProperty("slug").GetString() == slug);
+        Assert.Equal("none", row.GetProperty("sitePlan").GetString());
+        Assert.Equal("basic", row.GetProperty("siteRequest").GetString());
         var me = await Body(await owner.GetAsync("/api/auth/me"));
         Assert.Equal("Owner", me.GetProperty("user").GetProperty("role").GetString());
         var audit = await Body(await owner.GetAsync($"/api/t/{slug}/audit"));

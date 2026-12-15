@@ -59,6 +59,8 @@ public static class AdminEndpoints
                     })
                 },
                 pendingSignups = await db.SignupRequests.CountAsync(r => r.ExpiresAt > now),
+                // Web sitesi paketi isteyen, yöneticinin henüz paketini belirlemediği işletmeler.
+                pendingSiteRequests = await db.Tenants.CountAsync(t => t.RequestedSitePlan != null),
                 sectors = tenants.GroupBy(t => t.Theme).Select(x => new { theme = x.Key, count = x.Count() }).OrderByDescending(x => x.count),
                 topTenants = top.Select(x => new { id = x.TenantId, name = names.GetValueOrDefault(x.TenantId), theme = themes.GetValueOrDefault(x.TenantId), count = x.Count }),
                 newestTenants = tenants.OrderByDescending(t => t.CreatedAt).Take(5).Select(t => new { t.Id, t.Name, t.Slug, t.Theme, t.CreatedAt }),
@@ -71,7 +73,8 @@ public static class AdminEndpoints
             var now = clock.GetUtcNow().UtcDateTime;
             var d30 = now.Date.AddDays(-29);
             var tenants = await db.Tenants.AsNoTracking().OrderBy(t => t.Name)
-                .Select(t => new { t.Id, t.Name, t.Slug, t.Theme, t.PrimaryColor, t.CreatedAt, t.SuspendedAt, t.SuspensionReason }).ToListAsync();
+                .Select(t => new { t.Id, t.Name, t.Slug, t.Theme, t.PrimaryColor, t.CreatedAt, t.SuspendedAt, t.SuspensionReason,
+                    t.SitePlan, t.RequestedSitePlan, t.SitePlanRequestedAt }).ToListAsync();
             var users = await db.Users.AsNoTracking().Where(u => u.TenantId != null).GroupBy(u => u.TenantId!.Value)
                 .Select(x => new { TenantId = x.Key, Count = x.Count(), LastLogin = x.Max(u => u.LastLoginAt) }).ToDictionaryAsync(x => x.TenantId);
             var owners = await db.Users.AsNoTracking().Where(u => u.TenantId != null && u.Role == UserRole.Owner)
@@ -97,6 +100,9 @@ public static class AdminEndpoints
                 return new
                 {
                     t.Id, t.Name, t.Slug, t.Theme, t.PrimaryColor, t.CreatedAt, t.SuspendedAt, t.SuspensionReason,
+                    sitePlan = SiteEndpoints.PlanName(t.SitePlan),
+                    siteRequest = t.RequestedSitePlan is { } r ? SiteEndpoints.PlanName(r) : null,
+                    siteRequestedAt = t.SitePlanRequestedAt,
                     owner = o is null ? null : new { o.Name, o.Email },
                     userCount = u?.Count ?? 0,
                     lastLoginAt = u?.LastLogin,
@@ -218,8 +224,14 @@ public static class AdminEndpoints
         g.MapGet("/signups", async (OpenSlotDbContext db, TimeProvider clock) =>
         {
             var now = clock.GetUtcNow().UtcDateTime;
-            return Results.Ok(await db.SignupRequests.AsNoTracking().Where(r => r.ExpiresAt > now).OrderByDescending(r => r.CreatedAt)
-                .Select(r => new { r.Id, r.BusinessName, r.Slug, r.Template, r.OwnerName, r.Email, r.CreatedAt, r.ExpiresAt }).ToListAsync());
+            var rows = await db.SignupRequests.AsNoTracking().Where(r => r.ExpiresAt > now).OrderByDescending(r => r.CreatedAt)
+                .Select(r => new { r.Id, r.BusinessName, r.Slug, r.Template, r.OwnerName, r.Email, r.CreatedAt, r.ExpiresAt, r.RequestedSitePlan })
+                .ToListAsync();
+            return Results.Ok(rows.Select(r => new
+            {
+                r.Id, r.BusinessName, r.Slug, r.Template, r.OwnerName, r.Email, r.CreatedAt, r.ExpiresAt,
+                sitePlan = r.RequestedSitePlan is { } p ? SiteEndpoints.PlanName(p) : null
+            }));
         }).RequireRole(UserRole.PlatformAdmin);
 
         // E-posta ulaşmadığında ya da işletmeyi yönetici açıyorsa: istek e-posta doğrulaması olmadan işletmeye dönüşür.

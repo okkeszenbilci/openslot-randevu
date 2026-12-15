@@ -25,7 +25,7 @@ export async function renderWebsite(body) {
 }
 
 function view(site, reload) {
-  if (site.plan === 'none') return [closed(site)];
+  if (site.plan === 'none') return [closed(site, reload)];
   if (!site.url) {
     return [h('section', { class: 'card' },
       h('h2', {}, 'Web siteniz'),
@@ -55,29 +55,58 @@ function overview(site) {
 }
 
 /** Site kapalı: paket satın alınınca platform yöneticisi açar (ödeme sistem dışında). */
-function closed(site) {
+const PLAN_LABEL = { basic: 'Temel', professional: 'Profesyonel' };
+const dateFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** Paket talebi gönderir ya da geri alır (plan: 'basic' | 'professional' | 'none'). */
+function requestButton(label, plan, cls, reload, done) {
+  return h('button', { class: cls, type: 'button', onClick: e => busy(e.currentTarget, async () => {
+    try {
+      await api(tenantPath('/site/request'), { method: 'PUT', body: { plan } });
+      toast(done, 'success');
+      reload();
+    } catch (ex) { toast(ex.message, 'error'); }
+  }) }, label);
+}
+
+/** Bekleyen talep: ne istendiği, ne zaman ve geri alma. */
+function requestStatus(site, reload) {
+  return h('div', { class: 'callout', role: 'status' },
+    h('strong', {}, `${PLAN_LABEL[site.requested]} paket talebiniz alındı`),
+    site.requestedAt ? ` (${dateFmt.format(new Date(site.requestedAt))}). ` : '. ',
+    'Sizinle iletişime geçeceğiz; ödemeden sonra paketiniz açılır ve bu sekmede görünür. ',
+    requestButton('Talebi geri al', 'none', 'btn btn-ghost btn-sm', reload, 'Paket talebiniz geri alındı.'));
+}
+
+function closed(site, reload) {
   const money = v => v == null ? 'Bilgi alın'
     : `${new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(v)} / ay`;
   const { basic, professional, contactEmail } = site.prices ?? {};
-  const contact = contactEmail
-    ? h('a', { class: 'btn btn-primary', href: `mailto:${contactEmail}?subject=${encodeURIComponent('OpenSlot web sitesi paketi')}` }, 'Paket için yazın')
-    : external('/#paketler', 'Paketleri inceleyin', 'btn btn-primary');
+  const asked = label => `${label} paket talebiniz alındı; sizinle iletişime geçeceğiz.`;
+  const contact = site.requested ? null : [
+    requestButton('Temel paketi istiyorum', 'basic', 'btn btn-primary', reload, asked('Temel')),
+    requestButton('Profesyonel paketi istiyorum', 'professional', 'btn btn-ghost', reload, asked('Profesyonel'))];
+  const mail = contactEmail
+    ? h('a', { class: 'btn btn-ghost', href: `mailto:${contactEmail}?subject=${encodeURIComponent('OpenSlot web sitesi paketi')}` }, 'Soru sorun')
+    : null;
   return h('section', { class: 'card website-card' },
     h('div', { class: 'website-head' },
       h('span', { class: 'website-icon', 'aria-hidden': 'true' }, icon('globe')),
       h('div', {},
         h('h2', {}, 'Web siteniz henüz açık değil'),
         h('p', { class: 'muted' }, 'Sektörünüze göre hazırlanmış bir web sitesi, paketlerden birini aldığınızda açılır.'))),
+    site.requested ? requestStatus(site, reload) : null,
     h('div', { class: 'toolbar' },
       contact,
-      site.previewUrl ? external(site.previewUrl, 'Sektör tasarımlarını önizleyin', 'btn btn-ghost') : null),
+      site.previewUrl ? external(site.previewUrl, 'Sektör tasarımlarını önizleyin', 'btn btn-ghost') : null,
+      mail),
     h('ul', { class: 'website-facts' },
       h('li', {}, h('strong', {}, `Temel · ${money(basic)}: `),
         'size verilen alt alan adında hazır site; hizmetler, fiyatlar, ekip ve saatler bu panelden kendiliğinden gelir, sayfada online randevu vardır.'),
       h('li', {}, h('strong', {}, `Profesyonel · ${money(professional)}: `),
         'Temel paketteki her şey, ayrıca kendi alan adınız (ör. isletmeniz.com) ve sertifikası.'),
       h('li', {}, h('strong', {}, 'Nasıl açılır: '),
-        'ödeme bu panelden alınmaz. Paketi aldığınızda platform yöneticisi sitenizi açar; bu sekmede adresiniz ve "Siteyi aç" görünür.')));
+        'ödeme bu panelden alınmaz. Paketi istediğinizde talebiniz bize iletilir; ödemeden sonra siteniz açılır, bu sekmede adresiniz ve "Siteyi aç" görünür.')));
 }
 
 function addresses(site, reload) {
@@ -86,7 +115,10 @@ function addresses(site, reload) {
   const add = pro ? h('button', { class: 'btn btn-primary btn-sm', type: 'button', disabled: full,
     title: full ? `En fazla ${site.setup.maxDomains} alan adı eklenebilir` : '',
     onClick: () => openAddDomain({ title: 'Kendi alan adınızı ekleyin', postUrl: tenantPath('/site/domains'), setup: site.setup, reload, owner: true }) },
-    icon('plus', 'icon icon-sm'), 'Alan adı ekle') : null;
+    icon('plus', 'icon icon-sm'), 'Alan adı ekle')
+    : site.requested === 'professional' ? null
+    : requestButton('Kendi alan adımı istiyorum (Profesyonel)', 'professional', 'btn btn-ghost btn-sm', reload,
+      'Profesyonel paket talebiniz alındı; sizinle iletişime geçeceğiz.');
 
   const rows = [
     ...(site.subdomain ? [row(site, { display: site.subdomain.host, url: site.subdomain.url, status: 'active' }, 'Kendiliğinden verilen adres', null)] : []),
@@ -104,9 +136,10 @@ function addresses(site, reload) {
       h('tbody', {}, rows))),
     pro
       ? dnsHelp(site.setup, null, { owner: true })
+      : site.requested ? requestStatus(site, reload)
       : h('div', { class: 'callout' },
         h('strong', {}, 'Kendi alan adınızı mı kullanmak istiyorsunuz? '),
-        'Siteniz isletmeniz.com gibi kendi adresinizde de açılabilir (Profesyonel paket). Paket değişikliği için platform yöneticisine başvurun. ',
+        'Siteniz isletmeniz.com gibi kendi adresinizde de açılabilir (Profesyonel paket). Yukarıdaki düğmeyle isteyin; sizinle iletişime geçeriz. ',
         h('a', { href: '/#paketler', target: '_blank', rel: 'noopener' }, 'Paketleri görün')));
 }
 

@@ -602,8 +602,14 @@ pakette kalır. Temel pakette site alt alan adında açılır. Profesyonel paket
 (**Ayarlar → Web sitem → Alan adı ekle**) kendisi ekler, DNS talimatını orada görür ve "Denetle" ile doğrular. Paketi
 platform yöneticisi konsolda işletmenin "Web sitesi ve alan adları" kartından değiştirir; ödeme sistemde alınmaz. Temel
 pakete dönmeden ya da siteyi kapatmadan önce kendi alan adları silinmelidir. Tanıtım sayfasındaki fiyatlar `.env`'den
-gelir (`PRICE_SITE_BASIC=149`, `PRICE_SITE_PROFESSIONAL=499`, aylık TL; boşsa "Bilgi alın"); paket düğmesi `SALES_EMAIL`
-verilmişse oraya e-posta, verilmemişse kayıt sayfasına gider ("Hesap açın").
+gelir (`PRICE_SITE_BASIC=149`, `PRICE_SITE_PROFESSIONAL=499`, aylık TL; boşsa "Bilgi alın").
+
+**Paket talebi:** İşletme kayıt olurken **Ücretsiz** (yalnızca randevu sistemi), **Temel** ya da **Profesyonel**'i seçer
+(tanıtım sayfasındaki paket düğmeleri kayıt formunu o paket seçili açar). Ödeme kayıtta alınmaz: seçim talep olarak
+saklanır, site kapalı başlar. Sahip sonradan da panelde **Ayarlar → Web sitem**'den paket isteyebilir ya da talebini geri
+alabilir. Talepler konsolda görünür: genel bakışta sayısı, İşletmeler listesinde "Site talebi" süzgeci ve "Web sitesi"
+sütunu, işletme sayfasında sahibin iletişim bilgisiyle birlikte; Kayıt istekleri listesinde de seçilen paket yazar.
+`SALES_EMAIL` verilmişse her talep oraya e-postayla da bildirilir. Yönetici ödemeyi alıp paketi açınca talep kapanır.
 
 **Site yönetimi (`/yonetim`):** İşletme sahibi panelde **Ayarlar → Web sitem** sekmesinden sitesinin adreslerini görür ve
 "Siteyi düzenle" ile (sitenin adresi + `/yonetim`) OpenSlot e-posta ve şifresiyle

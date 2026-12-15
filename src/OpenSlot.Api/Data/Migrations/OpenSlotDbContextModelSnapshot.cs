@@ -809,6 +809,9 @@ namespace OpenSlot.Api.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<int?>("RequestedSitePlan")
+                        .HasColumnType("int");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -986,11 +989,17 @@ namespace OpenSlot.Api.Data.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(24);
 
+                    b.Property<int?>("RequestedSitePlan")
+                        .HasColumnType("int");
+
                     b.Property<bool>("ReviewRequestsEnabled")
                         .HasColumnType("bit");
 
                     b.Property<int>("SitePlan")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("SitePlanRequestedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Slug")
                         .IsRequired()

@@ -154,6 +154,17 @@ function rel(s) {
   return fmtUtc(s).split(' ').slice(0, 3).join(' ');
 }
 
+const ownerOf = t => t.users?.find(u => u.role === 'Owner') ?? null;
+const PLAN_LABEL = { none: 'Kapalı', basic: 'Temel', professional: 'Profesyonel' };
+
+/** Web sitesi paketi; işletme başka bir paket istiyorsa talep vurgulanır (ödeme alınınca yönetici açar). */
+function siteChip(t) {
+  return h('div', { class: 'stack' },
+    h('span', {}, PLAN_LABEL[t.sitePlan] ?? '—'),
+    t.siteRequest ? h('span', { class: 'chip chip-pending', title: t.siteRequestedAt ? `${fmtUtc(t.siteRequestedAt)} tarihinde istendi` : '' },
+      `${PLAN_LABEL[t.siteRequest]} istiyor`) : null);
+}
+
 function statusChip(t) {
   return t.suspendedAt ? h('span', { class: 'chip chip-locked', title: t.suspensionReason ?? '' }, 'Askıda') : h('span', { class: 'chip chip-active' }, 'Aktif');
 }
@@ -237,7 +248,9 @@ async function renderOverview() {
       h('p', { class: 'console-kicker' }, today),
       h('h1', {}, `Tekrar hoş geldiniz${name}.`),
       h('p', {}, `${num.format(active)} aktif işletme son 30 günde ${num.format(o.bookings.last30)} rezervasyon aldı.`,
-        o.pendingSignups ? ` ${num.format(o.pendingSignups)} kayıt doğrulama ya da onayınızı bekliyor.` : '')),
+        o.pendingSignups ? ` ${num.format(o.pendingSignups)} kayıt doğrulama ya da onayınızı bekliyor.` : '',
+        o.pendingSiteRequests ? [' ', h('a', { href: '#/admin/isletmeler', class: 'console-hero-link',
+          onClick: () => { tenantView.status = 'request'; } }, `${num.format(o.pendingSiteRequests)} işletme web sitesi paketi istiyor.`)] : null)),
     h('div', { class: 'console-hero-actions' },
       h('button', { class: 'btn btn-white', type: 'button', onClick: () => app.openCreateTenant() }, icon('plus', 'icon icon-sm'), 'Yeni işletme'),
       h('a', { class: 'btn btn-glass', href: '#/admin/isletmeler' }, icon('building', 'icon icon-sm'), 'İşletmeler')));
@@ -316,7 +329,7 @@ const tenantView = { q: '', status: 'all', sort: 'name' };
 async function renderTenants() {
   const all = await api('/api/admin/tenants');
   const search = h('input', { type: 'search', placeholder: 'İşletme, kısa ad ya da sahip ara', value: tenantView.q, 'aria-label': 'İşletme ara' });
-  const segs = [['all', 'Tümü'], ['active', 'Aktif'], ['suspended', 'Askıda']].map(([k, label]) =>
+  const segs = [['all', 'Tümü'], ['active', 'Aktif'], ['suspended', 'Askıda'], ['request', 'Site talebi']].map(([k, label]) =>
     h('button', { class: 'seg', type: 'button', 'aria-pressed': String(tenantView.status === k), onClick: () => { tenantView.status = k; segs.forEach(b => b.setAttribute('aria-pressed', String(b === segs.find(x => x.dataset.k === k)))); draw(); }, dataset: { k } }, label));
   const sort = h('select', { 'aria-label': 'Sırala', onChange: () => { tenantView.sort = sort.value; draw(); } },
     [['name', 'Ada göre'], ['newest', 'En yeni'], ['busy', 'En hareketli'], ['login', 'Son giriş']].map(([v, l]) => h('option', { value: v, selected: tenantView.sort === v }, l)));
@@ -324,12 +337,14 @@ async function renderTenants() {
 
   const tbody = h('tbody');
   const count = h('p', { class: 'muted admin-count', 'aria-live': 'polite' });
-  const counts = { all: all.length, active: all.filter(t => !t.suspendedAt).length, suspended: all.filter(t => t.suspendedAt).length };
+  const counts = { all: all.length, active: all.filter(t => !t.suspendedAt).length, suspended: all.filter(t => t.suspendedAt).length,
+    request: all.filter(t => t.siteRequest).length };
   segs.forEach(b => b.append(h('span', { class: 'seg-count' }, String(counts[b.dataset.k]))));
 
   function draw() {
     const q = tenantView.q.toLocaleLowerCase('tr');
-    let rows = all.filter(t => tenantView.status === 'all' || (tenantView.status === 'active') === !t.suspendedAt)
+    const match = { all: () => true, active: t => !t.suspendedAt, suspended: t => !!t.suspendedAt, request: t => !!t.siteRequest };
+    let rows = all.filter(match[tenantView.status] ?? match.all)
       .filter(t => !q || [t.name, t.slug, t.owner?.name, t.owner?.email, sectorOf(t.theme)].some(v => v?.toLocaleLowerCase('tr').includes(q)));
     const by = { name: (a, b) => a.name.localeCompare(b.name, 'tr'), newest: (a, b) => b.createdAt.localeCompare(a.createdAt),
       busy: (a, b) => b.bookings30 - a.bookings30, login: (a, b) => (b.lastLoginAt ?? '').localeCompare(a.lastLoginAt ?? '') };
@@ -344,10 +359,11 @@ async function renderTenants() {
         h('td', { class: 'num' }, num.format(t.userCount)),
         h('td', { class: 'num' }, h('strong', {}, num.format(t.bookings30)), h('small', { class: 'muted' }, ` / ${num.format(t.bookingCount)}`)),
         h('td', {}, h('span', { title: t.lastLoginAt ? fmtUtc(t.lastLoginAt) : '' }, rel(t.lastLoginAt))),
+        h('td', {}, siteChip(t)),
         h('td', {}, statusChip(t)),
         h('td', { class: 'actions' }, enterBtn(t)));
       return tr;
-    }) : [emptyRow(8, all.length ? 'Aramaya uyan işletme yok.' : 'Henüz işletme yok.')]));
+    }) : [emptyRow(9, all.length ? 'Aramaya uyan işletme yok.' : 'Henüz işletme yok.')]));
   }
 
   main.replaceChildren(
@@ -357,7 +373,7 @@ async function renderTenants() {
       h('div', { class: 'segmented', role: 'group', 'aria-label': 'Durum' }, segs), sort),
     count,
     h('div', { class: 'table-wrap' }, h('table', { class: 'table admin-table' },
-      h('thead', {}, h('tr', {}, ['İşletme', 'Sektör', 'Sahip', 'Kullanıcı', 'Rez. 30 gün / toplam', 'Son giriş', 'Durum', ''].map(c => h('th', {}, c)))),
+      h('thead', {}, h('tr', {}, ['İşletme', 'Sektör', 'Sahip', 'Kullanıcı', 'Rez. 30 gün / toplam', 'Son giriş', 'Web sitesi', 'Durum', ''].map(c => h('th', {}, c)))),
       tbody)));
   draw();
   if (tenantView.q) search.focus();
@@ -426,7 +442,7 @@ async function renderTenantDetail(id) {
 // ------------------------------------------------------------------ Alan adları (işletme sitesi)
 
 /** İşletme sitesinin alan adları: ekle, DNS'i denetle, sil. Müşteriye verilecek DNS talimatı da burada. */
-function domainCard(t, { plan, domains, setup }, reload) {
+function domainCard(t, { plan, requested, requestedAt, domains, setup }, reload) {
   const siteUrl = host => setup.urlTemplate.replace('{host}', host);
   const rows = domains.length ? domains.map(d => h('tr', {},
     h('td', {}, h('div', { class: 'stack' },
@@ -467,6 +483,10 @@ function domainCard(t, { plan, domains, setup }, reload) {
         setup.siteUrl ? h('a', { href: setup.siteUrl, target: '_blank', rel: 'noopener', class: 'btn btn-ghost btn-sm' }, 'Siteyi aç ↗') : null,
         setup.adminUrl ? h('a', { href: setup.adminUrl, target: '_blank', rel: 'noopener', class: 'btn btn-ghost btn-sm' }, 'Site yönetimi ↗') : null,
         add)),
+    requested ? h('div', { class: 'callout', role: 'status' },
+      h('strong', {}, `İşletme ${PLAN_LABEL[requested]} paket istiyor`), requestedAt ? ` (${rel(requestedAt)}). ` : '. ',
+      ownerOf(t) ? ['Sahibi: ', h('a', { href: `mailto:${ownerOf(t).email}`, class: 'label-link' }, `${ownerOf(t).name} <${ownerOf(t).email}>`), '. '] : null,
+      'Ödemeyi aldıktan sonra paketi aşağıdan açın; talep o anda kapanır.') : null,
     planRow(t, plan, domains.length, reload),
     setup.subdomain && plan !== 'none' ? h('p', { class: 'hint' }, 'Kendiliğinden verilen adres: ',
       h('a', { href: siteUrl(setup.subdomain), target: '_blank', rel: 'noopener', class: 'mono label-link' }, setup.subdomain),
@@ -559,11 +579,12 @@ async function renderSignups() {
     pageHead('Kayıt istekleri', 'Kendi kendine kaydolan ve e-postasını henüz doğrulamamış işletmeler. Bağlantı açılınca işletme kendiliğinden oluşur; '
       + 'e-posta ulaşmadıysa ya da başvuranı tanıyorsanız buradan onaylayabilirsiniz.'),
     h('div', { class: 'table-wrap' }, h('table', { class: 'table admin-table' },
-      h('thead', {}, h('tr', {}, ['İşletme', 'Sektör şablonu', 'Başvuran', 'İstendi', 'Geçerlilik', ''].map(c => h('th', {}, c)))),
+      h('thead', {}, h('tr', {}, ['İşletme', 'Sektör şablonu', 'Paket', 'Başvuran', 'İstendi', 'Geçerlilik', ''].map(c => h('th', {}, c)))),
       h('tbody', {}, list.length ? list.map(r => h('tr', {},
         h('td', {}, h('div', { class: 'tenant-cell' }, emblem(tpl[r.template]?.theme ?? 'modern'),
           h('div', {}, h('strong', {}, r.businessName), h('small', { class: 'muted mono' }, `/${r.slug}`)))),
         h('td', {}, tpl[r.template]?.name ?? 'Boş işletme'),
+        h('td', {}, r.sitePlan ? h('span', { class: 'chip chip-pending' }, PLAN_LABEL[r.sitePlan]) : 'Ücretsiz'),
         h('td', {}, h('div', { class: 'stack' }, h('span', {}, r.ownerName), h('small', { class: 'muted' }, r.email))),
         h('td', {}, rel(r.createdAt)),
         h('td', {}, `${fmtUtc(r.expiresAt)}'e kadar`),
@@ -573,7 +594,7 @@ async function renderSignups() {
           confirmButton('Sil', 'Emin misiniz?', b => busy(b, async () => {
             try { await api(`/api/admin/signups/${r.id}`, { method: 'DELETE' }); toast('Kayıt isteği silindi; bağlantı artık çalışmaz.', 'success'); reload(); }
             catch (ex) { toast(ex.message, 'error'); }
-          }), 'btn-ghost btn-sm')))) : [emptyRow(6, 'Doğrulama ya da onay bekleyen kayıt yok.')]))));
+          }), 'btn-ghost btn-sm')))) : [emptyRow(7, 'Doğrulama ya da onay bekleyen kayıt yok.')]))));
 }
 
 /** E-posta doğrulaması olmadan onay: önce hangi işletmenin, kimin adına açılacağı gösterilir. */

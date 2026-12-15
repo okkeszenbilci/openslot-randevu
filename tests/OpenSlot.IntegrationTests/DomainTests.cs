@@ -25,6 +25,36 @@ public class DomainTests(ApiFixture fx)
     }
 
     [Fact]
+    public async Task Isletme_sahibi_site_paketi_ister_yonetici_acinca_talep_kapanir()
+    {
+        var t = await fx.CreateTenantAsync("berber", "talep", openSite: false);
+        var admin = await fx.AdminAsync();
+        var id = await TenantIdAsync(admin, t.Slug);
+        async Task<JsonElement> Mine() => await Body(await t.Owner.GetAsync(t.Path("/site/addresses")));
+
+        Assert.Equal(JsonValueKind.Null, (await Mine()).GetProperty("requested").ValueKind);
+        Assert.Equal(HttpStatusCode.BadRequest, (await t.Owner.PutAsJsonAsync(t.Path("/site/request"), new { plan = "altin" })).StatusCode);
+
+        // İster: talep görünür, konsolda sayılır.
+        Assert.Equal(HttpStatusCode.OK, (await t.Owner.PutAsJsonAsync(t.Path("/site/request"), new { plan = "professional" })).StatusCode);
+        Assert.Equal("professional", (await Mine()).GetProperty("requested").GetString());
+        Assert.Equal("professional", (await Body(await admin.GetAsync($"/api/admin/tenants/{id}/domains"))).GetProperty("requested").GetString());
+        Assert.True((await Body(await admin.GetAsync("/api/admin/overview"))).GetProperty("pendingSiteRequests").GetInt32() >= 1);
+
+        // Geri alır, yeniden ister.
+        Assert.Equal(HttpStatusCode.OK, (await t.Owner.PutAsJsonAsync(t.Path("/site/request"), new { plan = "none" })).StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await Mine()).GetProperty("requested").ValueKind);
+        Assert.Equal(HttpStatusCode.OK, (await t.Owner.PutAsJsonAsync(t.Path("/site/request"), new { plan = "basic" })).StatusCode);
+
+        // Yönetici paketi açınca talep kapanır; aynı paketi yeniden istemek anlamsızdır.
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/tenants/{id}/site-plan", new { plan = "Basic" })).StatusCode);
+        var after = await Mine();
+        Assert.Equal("basic", after.GetProperty("plan").GetString());
+        Assert.Equal(JsonValueKind.Null, after.GetProperty("requested").ValueKind);
+        Assert.Equal(HttpStatusCode.BadRequest, (await t.Owner.PutAsJsonAsync(t.Path("/site/request"), new { plan = "basic" })).StatusCode);
+    }
+
+    [Fact]
     public async Task Yeni_isletmenin_sitesi_kapali_baslar_ve_yonetici_acar()
     {
         var t = await fx.CreateTenantAsync("berber", "kapali", openSite: false);

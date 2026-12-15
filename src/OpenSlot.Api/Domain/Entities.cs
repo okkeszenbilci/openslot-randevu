@@ -16,6 +16,10 @@ public class Tenant
     public string PrimaryColor { get; set; } = "#2563EB";
     /// <summary>İşletme sitesinin paketi. Kendi alan adı yalnızca Profesyonel pakette eklenebilir.</summary>
     public SitePlan SitePlan { get; set; } = SitePlan.Basic;
+    /// <summary>İşletmenin istediği site paketi (kayıtta ya da "Web sitem" sekmesinde seçilir); null = talep yok.
+    /// Platform yöneticisi paketi değiştirdiğinde talep kapanır.</summary>
+    public SitePlan? RequestedSitePlan { get; set; }
+    public DateTime? SitePlanRequestedAt { get; set; }
     /// <summary>Widget tasarımı (Templates/WidgetThemes): yazı tipi, köşeler, başlık süslemesi. Renk ayrıca seçilir.</summary>
     public string Theme { get; set; } = "modern";
     public string? ContactPhone { get; set; }
@@ -614,6 +618,8 @@ public class SignupRequest
     public string BusinessName { get; set; } = "";
     public string Slug { get; set; } = "";
     public string? Template { get; set; }
+    /// <summary>Kayıtta seçilen web sitesi paketi; null = Ücretsiz (yalnızca randevu sistemi).</summary>
+    public SitePlan? RequestedSitePlan { get; set; }
     public string OwnerName { get; set; } = "";
     public string Email { get; set; } = "";
     public string PasswordHash { get; set; } = "";

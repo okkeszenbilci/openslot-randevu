@@ -1,0 +1,60 @@
+using Microsoft.Extensions.Options;
+using OpenSlot.Api.Domain;
+using OpenSlot.Api.Notifications;
+using OpenSlot.Api.Signup;
+
+namespace OpenSlot.Api.Sites;
+
+/// <summary>
+/// İşletmenin web sitesi paketi talebi: kayıtta (Ücretsiz / Temel / Profesyonel) ya da sonradan panelin "Web sitem"
+/// sekmesinden seçilir. Ödeme sistemde alınmaz; platform yöneticisi talebi konsolda görür, işletmeyle iletişime geçer ve
+/// ödeme alınınca paketi açar (talep o anda kapanır). Satış e-postası ayarlıysa her talep oraya da bildirilir.
+/// </summary>
+public static class SitePlanRequests
+{
+    /// <summary>
+    /// "none" / "free" / boş → talep yok (yalnızca randevu sistemi); "basic" / "professional" → o paket.
+    /// Geçersiz değerde false.
+    /// </summary>
+    public static bool TryParse(string? value, out SitePlan? plan)
+    {
+        plan = null;
+        switch ((value ?? "").Trim().ToLowerInvariant())
+        {
+            case "" or "none" or "free": return true;
+            case "basic": plan = SitePlan.Basic; return true;
+            case "professional": plan = SitePlan.Professional; return true;
+            default: return false;
+        }
+    }
+
+    public const string InvalidMessage = "Paket none, basic ya da professional olmalı.";
+
+    public static string Label(SitePlan plan) => plan == SitePlan.Professional ? "Profesyonel" : "Temel";
+
+    /// <summary>Talep satış e-postasına bildirilir (ayarlı değilse ya da e-posta gönderilemezse sessizce geçilir).</summary>
+    public static async Task NotifyAsync(IServiceProvider services, Tenant tenant, string ownerName, string ownerEmail, SitePlan plan,
+        bool atSignup, CancellationToken ct)
+    {
+        var to = services.GetRequiredService<IOptionsMonitor<PricingOptions>>().CurrentValue.ContactEmail?.Trim();
+        if (string.IsNullOrEmpty(to)) return;
+        var publicBase = services.GetRequiredService<IOptions<SignupOptions>>().Value.PublicBaseUrl?.TrimEnd('/');
+        var mailer = services.GetRequiredService<SignupMailer>();
+        var message = new OutgoingMessage(to, $"OpenSlot: {tenant.Name} {Label(plan)} paket istiyor", $"""
+            {(atSignup ? "Yeni kayıt olan" : "Kayıtlı")} bir işletme web sitesi paketi istedi.
+
+            İşletme: {tenant.Name} ({tenant.Slug})
+            Paket:   {Label(plan)}
+            Sahibi:  {ownerName} <{ownerEmail}>
+
+            Ödeme alındıktan sonra paketi Platform konsolu → İşletmeler → {tenant.Name} → "Site paketi" alanından açın.
+            {(publicBase is null ? "" : $"{publicBase}/panel/#/admin/isletme/{tenant.Id}")}
+            """);
+        try { await mailer.SendAsync(message, ct); }
+        catch (Exception ex)
+        {
+            services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(SitePlanRequests))
+                .LogWarning(ex, "Site paketi talebi satış e-postasına bildirilemedi.");
+        }
+    }
+}

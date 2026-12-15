@@ -11,6 +11,7 @@ namespace OpenSlot.Api.Api;
 
 public record AddDomainDto(string? Host);
 public record SitePlanDto(string? Plan);
+public record SitePlanRequestDto(string? Plan);
 
 /// <summary>
 /// İşletme sitelerinin alan adları.
@@ -30,7 +31,8 @@ public static class SiteEndpoints
 
         admin.MapGet("/tenants/{id:int}/domains", async (int id, OpenSlotDbContext db, IOptionsMonitor<SiteOptions> options) =>
         {
-            var t = await db.Tenants.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Id, x.Slug, x.SitePlan }).FirstOrDefaultAsync();
+            var t = await db.Tenants.AsNoTracking().Where(x => x.Id == id)
+                .Select(x => new { x.Id, x.Slug, x.SitePlan, x.RequestedSitePlan, x.SitePlanRequestedAt }).FirstOrDefaultAsync();
             if (t is null) return Results.NotFound(new { error = "İşletme bulunamadı." });
             var domains = await db.TenantDomains.AsNoTracking().Where(d => d.TenantId == id).OrderBy(d => d.Host).ToListAsync();
             var o = options.CurrentValue;
@@ -39,6 +41,8 @@ public static class SiteEndpoints
             return Results.Ok(new
             {
                 plan = PlanName(t.SitePlan),
+                requested = t.RequestedSitePlan is { } r ? PlanName(r) : null,
+                requestedAt = t.SitePlanRequestedAt,
                 domains = domains.Select(Row),
                 setup = new
                 {
@@ -79,6 +83,9 @@ public static class SiteEndpoints
                     ? "Siteyi kapatmadan önce işletmenin kendi alan adlarını silin."
                     : "Temel pakete geçmeden önce işletmenin kendi alan adlarını silin.", code = "domains" });
             tenant.SitePlan = plan;
+            // Yönetici paketi belirledi: işletmenin bekleyen talebi karşılandı (ya da reddedildi) sayılır.
+            tenant.RequestedSitePlan = null;
+            tenant.SitePlanRequestedAt = null;
             http.Items["TenantId"] = id;
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { plan = PlanName(plan) });
@@ -146,7 +153,8 @@ public static class SiteEndpoints
             IOptionsMonitor<PricingOptions> pricingOptions, CancellationToken ct) =>
         {
             var tid = http.TenantId();
-            var info = await db.Tenants.AsNoTracking().Where(t => t.Id == tid).Select(t => new { t.Slug, t.SitePlan }).FirstAsync(ct);
+            var info = await db.Tenants.AsNoTracking().Where(t => t.Id == tid)
+                .Select(t => new { t.Slug, t.SitePlan, t.RequestedSitePlan, t.SitePlanRequestedAt }).FirstAsync(ct);
             var slug = info.Slug;
             var domains = await db.TenantDomains.AsNoTracking().Where(d => d.TenantId == tid)
                 .OrderBy(d => d.CreatedAt).ThenBy(d => d.Id).ToListAsync(ct);
@@ -162,6 +170,8 @@ public static class SiteEndpoints
                 adminUrl = primary is null ? null : o.SiteUrl(primary) + "/yonetim",
                 subdomain = subdomain is null || !open ? null : new { host = subdomain, url = o.SiteUrl(subdomain) },
                 plan = PlanName(info.SitePlan),
+                requested = info.RequestedSitePlan is { } r ? PlanName(r) : null,
+                requestedAt = info.SitePlanRequestedAt,
                 previewUrl = o.PreviewOrigin,
                 // Site kapalıyken sahibe paketler ve iletişim gösterilir (fiyat girilmemişse null).
                 prices = new
@@ -184,6 +194,28 @@ public static class SiteEndpoints
                 }
             });
         }).WithTags("Siteler").RequireTenantRole(UserRole.Owner);
+
+        // İşletme sahibi site paketi ister ya da talebini geri alır ("none"). Ödeme sistemde alınmaz: talep konsolda görünür,
+        // satış e-postası ayarlıysa oraya da bildirilir; yönetici paketi açınca talep kapanır.
+        tenant.MapPut("/site/request", async (SitePlanRequestDto dto, HttpContext http, OpenSlotDbContext db, CancellationToken ct) =>
+        {
+            if (!SitePlanRequests.TryParse(dto.Plan, out var wanted))
+                return Results.BadRequest(new { error = SitePlanRequests.InvalidMessage });
+            var tid = http.TenantId();
+            var t = await db.Tenants.FirstAsync(x => x.Id == tid, ct);
+            if (wanted is { } w && w == t.SitePlan)
+                return Results.BadRequest(new { error = $"Siteniz zaten {SitePlanRequests.Label(w)} pakette.", code = "same" });
+            var changed = t.RequestedSitePlan != wanted;
+            t.RequestedSitePlan = wanted;
+            t.SitePlanRequestedAt = wanted is null ? null : changed ? DateTime.UtcNow : t.SitePlanRequestedAt;
+            await db.SaveChangesAsync(ct);
+            if (changed && wanted is { } plan)
+            {
+                var me = await db.Users.AsNoTracking().Where(u => u.Id == http.UserId()).Select(u => new { u.Name, u.Email }).FirstAsync(ct);
+                await SitePlanRequests.NotifyAsync(http.RequestServices, t, me.Name, me.Email, plan, atSignup: false, ct);
+            }
+            return Results.Ok(new { requested = wanted is { } r ? PlanName(r) : null, requestedAt = t.SitePlanRequestedAt });
+        }).WithTags("Siteler").RequireTenantRole(UserRole.Owner).RequireRateLimiting(RateLimits.PublicWrite);
 
         // İşletme sahibi kendi alan adını ekler, DNS'ini denetler, siler (yalnızca Profesyonel paket; silmek her pakette).
         // DNS sorgusu yaptığı için ekleme ve denetleme hız sınırlı.

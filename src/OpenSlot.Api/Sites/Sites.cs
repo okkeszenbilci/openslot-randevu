@@ -59,7 +59,7 @@ public sealed class PricingOptions
 {
     public decimal? SiteBasicMonthly { get; set; }
     public decimal? SiteProfessionalMonthly { get; set; }
-    /// <summary>"Bilgi alın" bağlantısının gideceği satış e-postası; boşsa kayıt sayfasına gider.</summary>
+    /// <summary>Satış e-postası: site paketi talepleri buraya bildirilir; sahibin "Web sitem" sekmesinde "Soru sorun" bağlantısı.</summary>
     public string? ContactEmail { get; set; }
 }
 
