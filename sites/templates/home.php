@@ -395,6 +395,29 @@ if (!empty($b['address'])) {
       </li>
 <?php endforeach ?>
     </ul>
+<?php elseif (!$sector['places']): ?>
+    <ol class="roster">
+<?php foreach ($members as $mi => $m):
+    $photo = View::imageUrl($m['photoUrl'] ?? null);
+    $mDays = View::dayRange(array_column($m['hours'] ?? [], 'day')); ?>
+      <li class="roster-row">
+        <span class="roster-no" aria-hidden="true"><?= sprintf('%02d', $mi + 1) ?></span>
+<?php if ($photo !== null): ?>
+        <img class="roster-face" src="<?= View::e($photo) ?>" alt="" loading="lazy" width="72" height="72">
+<?php else: ?>
+        <span class="roster-face" aria-hidden="true"><?= View::e(View::initials($m['name'])) ?></span>
+<?php endif ?>
+        <div class="roster-main">
+          <h3><a class="card-link" href="<?= View::e($personUrl($m) ?? '#randevu') ?>"><?= View::e($m['name']) ?></a></h3>
+          <p><?= View::e(!empty($m['description']) ? $m['description'] : $typeName) ?></p>
+        </div>
+<?php if ($mDays !== ''): ?>
+        <small class="member-days roster-days"><?= Icons::svg('clock') ?><?= View::e($mDays) ?></small>
+<?php endif ?>
+        <span class="roster-go" aria-hidden="true"><?= $personUrl($m) !== null ? 'Profil' : 'Randevu al' ?> <?= Icons::svg('arrow') ?></span>
+      </li>
+<?php endforeach ?>
+    </ol>
 <?php else: ?>
     <ul class="team team-tiles<?= $sector['places'] ? ' team-places' : '' ?>">
 <?php foreach ($members as $mi => $m):
@@ -473,6 +496,19 @@ if (!empty($b['address'])) {
       <p class="eyebrow">Sık sorulanlar</p>
       <h2>Merak edilenler</h2>
       <p class="muted">Aradığınızı bulamadıysanız bize yazın ya da arayın.</p>
+<?php if (!empty($b['contactPhone']) || $content['whatsapp'] !== ''): ?>
+      <div class="faq-help">
+        <p class="faq-help-title">Sorunuzu doğrudan sorun</p>
+        <div class="faq-help-links">
+<?php if (!empty($b['contactPhone'])): ?>
+          <a class="btn" href="<?= View::e(View::phoneLink($b['contactPhone'])) ?>"><?= Icons::svg('phone') ?> <?= View::e($b['contactPhone']) ?></a>
+<?php endif ?>
+<?php if ($content['whatsapp'] !== ''): ?>
+          <a class="btn btn-ghost" href="https://wa.me/<?= View::e($content['whatsapp']) ?>" target="_blank" rel="noopener"><?= Icons::svg('whatsapp') ?> WhatsApp</a>
+<?php endif ?>
+        </div>
+      </div>
+<?php endif ?>
     </div>
     <div class="faq">
 <?php foreach ($faq as $i => [$q, $a]): ?>

@@ -229,8 +229,8 @@ preg_match_all('{<img class="(?:stage-bg|hero-main|hero-inset|card-photo)" src="
 check(count($hm[1]) >= 2 && count(array_unique($hm[1])) === count($hm[1]), 'açılış ve öne çıkan kart aynı fotoğrafı tekrar etmez');
 check(str_contains($h5, 'class="hero hero-stage"') && str_contains($h5, 'class="stage-name"') && str_contains($h5, 'class="stage-card"')
     && str_contains($h5, 'class="stage-strip"') && !str_contains($h5, 'class="util-bar"') && str_contains($h5, 'site-header over'), 'sahne açılışı: iri ad, canlı kart, bilgi şeridi, saydam menü');
-check(str_contains($h5, 'class="ticker"') && str_contains($h5, 'class="photo-band"') && str_contains($h5, 'class="tile') && str_contains($h5, 'class="contact-panel"'),
-    'kayan bant, fotoğraf bandı, ekip karoları ve iletişim paneli var');
+check(str_contains($h5, 'class="ticker"') && str_contains($h5, 'class="photo-band"') && str_contains($h5, 'class="roster') && str_contains($h5, 'class="contact-panel"'),
+    'kayan bant, fotoğraf bandı, ekip listesi ve iletişim paneli var');
 check(View::serviceIcon('Göz muayenesi', 'klinik') === 'eye' && View::serviceIcon('Kardiyoloji', 'klinik') === 'heart' && View::serviceIcon('Masaj', 'spa') === 'spa', 'hizmet adına göre simge');
 
 // Hizmet ve ekip sayfaları.
@@ -291,8 +291,7 @@ foreach (['berber', 'spa', 'diyetisyen', 'halisaha', 'fizyoterapi'] as $sk) {
     $sh = View::render('home', ['profile' => Samples::profile($sk), 'content' => Samples::content($sk), 'gallery' => [], 'sector' => Sectors::for($sk),
         'photos' => Sectors::photos($sk, ''), 'nextSlot' => new DateTimeImmutable('+1 day 10:00')]);
     $hk = Sectors::for($sk)['hero'];
-    $full = in_array($hk, ['cover', 'stage'], true);
-    check(str_contains($sh, 'class="util-bar"') === !$full && str_contains($sh, $hk === 'stage' ? 'class="stage-strip"' : 'class="hero-team"')
+    check(!str_contains($sh, 'class="util-bar"') && str_contains($sh, $hk === 'stage' ? 'class="stage-strip"' : 'class="hero-team"')
         && str_contains($sh, 'hero-float') === ($hk === 'split'), "kurumsal öğeler: {$sk}");
     check(count(Samples::articles($sk)) === 3, "örnek yazılar: {$sk}");
 }
@@ -308,7 +307,12 @@ check(str_contains($kart, 'src="/assets/stok/spa/foto-') && !str_contains($kart,
 check(substr_count($vitrin, 'class="pv-card d-') === count(Samples::names()) && str_contains($vitrin, 'href="/berber"'), 'vitrinde her sektöre kart');
 $dh = View::render('home', ['profile' => Samples::profile('danisman'), 'content' => Samples::content('danisman'), 'gallery' => [], 'sector' => Sectors::for('danisman'),
     'photos' => Sectors::photos('danisman', ''), 'nextSlot' => null]);
-check(str_contains($dh, 'class="member-days"') && str_contains($dh, 'class="kicker-city"'), 'ekip kartında çalışma günleri; etikette şehir tek parça');
+check(str_contains($dh, 'class="member-days roster-days"') && str_contains($dh, 'class="kicker-city"'), 'ekip listesinde çalışma günleri; etikette şehir tek parça');
+check(str_contains($dh, 'class="roster"') && !str_contains($dh, 'tile-mono') && substr_count($dh, 'class="roster-row"') === count(Samples::profile('danisman')['team']['members']),
+    'fotoğrafsız kişiler iri isimli listede (boş baş harf kutusu yok)');
+$hp = View::render('home', ['profile' => Samples::profile('halisaha'), 'content' => Samples::content('halisaha'), 'gallery' => [], 'sector' => Sectors::for('halisaha'),
+    'photos' => Sectors::photos('halisaha', ''), 'nextSlot' => null]);
+check(str_contains($hp, 'class="team team-tiles team-places"') && !str_contains($hp, 'class="roster"'), 'mekânlar fotoğraflı karolarda');
 $badHours = [];
 foreach (array_keys(Samples::names()) as $sk) {
     foreach (Samples::profile($sk)['hours'] as $hh) {

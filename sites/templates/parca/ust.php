@@ -19,29 +19,6 @@ $blog ??= null;
   <a href="<?= View::e(View::publicUrl('/panel/#/kayit?paket=temel')) ?>" target="_top">Bu tasarımla başlayın →</a>
 </div>
 <?php endif ?>
-<?php if (!empty($sector['pro']) && !$overHero):
-    $st = View::status($profile['hours'], $b['timeZone'] ?? null);
-    $todayRow = View::today($profile['hours'], $b['timeZone'] ?? null); ?>
-<div class="util-bar">
-  <div class="wrap util-row">
-<?php if (!empty($b['address'])): ?>
-    <span class="util-item util-address"><?= Icons::svg('pin') ?><?= View::e($b['address']) ?></span>
-<?php endif ?>
-    <span class="util-item"><?= Icons::svg('clock') ?><?= $todayRow['open'] !== null ? 'Bugün ' . View::e($todayRow['open'] . ' – ' . $todayRow['close']) : 'Bugün kapalı' ?><?= $st !== null && $st['open'] ? ' <b class="util-open">· Açık</b>' : '' ?></span>
-    <span class="util-links">
-<?php if ($content['whatsapp'] !== ''): ?>
-      <a href="https://wa.me/<?= View::e($content['whatsapp']) ?>" target="_blank" rel="noopener" aria-label="WhatsApp"><?= Icons::svg('whatsapp') ?><span>WhatsApp</span></a>
-<?php endif ?>
-<?php if ($content['instagram'] !== ''): ?>
-      <a href="https://www.instagram.com/<?= View::e($content['instagram']) ?>/" target="_blank" rel="noopener" aria-label="Instagram"><?= Icons::svg('instagram') ?><span>Instagram</span></a>
-<?php endif ?>
-<?php if (!empty($b['contactEmail'])): ?>
-      <a href="mailto:<?= View::e($b['contactEmail']) ?>"><?= Icons::svg('mail') ?><span><?= View::e($b['contactEmail']) ?></span></a>
-<?php endif ?>
-    </span>
-  </div>
-</div>
-<?php endif ?>
 <header class="site-header<?= $overHero ? ' over' : '' ?>">
   <div class="wrap header-row">
     <a class="brand" href="<?= View::e($home) ?>">
