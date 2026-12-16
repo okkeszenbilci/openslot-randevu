@@ -34,6 +34,7 @@ $blog ??= null;
     <a href="<?= View::e($kvkk) ?>">Kişisel verilerin korunması</a>
     <span class="footer-note">Randevu altyapısı: OpenSlot</span>
   </div>
+  <div class="wrap"><p class="footer-mark" aria-hidden="true"><?= View::e($b['name']) ?></p></div>
 </footer>
 <?php
 // Tek iletişim düğmesi: telefon, WhatsApp ve yol tarifi bir menüde (birbirinin üstüne binen ayrı düğmeler yerine).

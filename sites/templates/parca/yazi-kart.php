@@ -2,12 +2,20 @@
 /**
  * Yazı kartı (ana sayfa, yazı listesi, "diğer yazılar").
  *
- * @var array $article @var string $url @var array $sector @var array $profile
+ * Yazının kendi görseli yoksa sektörün hazır karelerinden biri (sıraya göre) kullanılır.
+ *
+ * @var array $article @var string $url @var array $sector @var array $profile @var int $i
  */
 use OpenSlot\Sites\Icons;
 use OpenSlot\Sites\Pages;
+use OpenSlot\Sites\Sectors;
 use OpenSlot\Sites\View;
+$i ??= 0;
 $img = Pages::articleImage($article);
+if ($img === null) {
+    $stock = Sectors::photos($sector['key'], '')['extra'];
+    $img = $stock !== [] ? $stock[($i + 1) % count($stock)] : null;
+}
 $tz = $profile['business']['timeZone'] ?? null;
 $when = $article['published_at'] ?? $article['updated_at'];
 ?>

@@ -27,8 +27,8 @@ $shared = ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'p
 <section class="section page-body">
   <div class="wrap">
     <div class="posts posts-all">
-<?php foreach ($articles as $a): ?>
-      <?= View::render('parca/yazi-kart', ['article' => $a, 'url' => $links['article'][$a['id']], 'sector' => $sector, 'profile' => $profile]) ?>
+<?php foreach ($articles as $ai => $a): ?>
+      <?= View::render('parca/yazi-kart', ['article' => $a, 'url' => $links['article'][$a['id']], 'sector' => $sector, 'profile' => $profile, 'i' => $ai]) ?>
 <?php endforeach ?>
     </div>
   </div>

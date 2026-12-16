@@ -142,7 +142,9 @@ $missing = array_filter(Sectors::keys(), static fn(string $k) => !str_contains($
 check($missing === [], 'her sektörün kendi stili var' . ($missing ? ': ' . implode(', ', $missing) : ''));
 $noPhoto = array_filter(Sectors::keys(), static fn(string $k) => in_array(null, Sectors::photos($k, ''), true));
 check($noPhoto === [], 'her sektörün kapak ve iç fotoğrafı var' . ($noPhoto ? ': ' . implode(', ', $noPhoto) : ''));
-check(Sectors::photos('bilinmeyen', '') === ['cover' => null, 'inside' => null], 'tanımsız sektörde hazır fotoğraf yok');
+check(Sectors::photos('bilinmeyen', '') === ['cover' => null, 'inside' => null, 'extra' => []], 'tanımsız sektörde hazır fotoğraf yok');
+$fewExtra = array_filter(Sectors::keys(), static fn(string $k) => count(Sectors::photos($k, '')['extra']) !== 4);
+check($fewExtra === [], 'her sektörün 4 ek fotoğrafı var' . ($fewExtra ? ': ' . implode(', ', $fewExtra) : ''));
 $noSample = array_filter(Sectors::keys(), static fn(string $k) => !Samples::has($k));
 check($noSample === [] && !Samples::has('../x'), 'her sektörün önizleme örneği var, başka ad kabul edilmez');
 $fonts = (string) file_get_contents(dirname(__DIR__) . '/public/assets/fonts/fonts.css');
@@ -217,8 +219,14 @@ $feat = static function (int $n, array $gallery = []): string {
 };
 check(str_contains($feat(5), 'feat-tall') && str_contains($feat(6), 'feat-big') && str_contains($feat(4), 'feat-wide') && str_contains($feat(2), 'feat-two'), 'öne çıkan kartın boyu hizmet sayısına göre');
 $g3 = array_map(static fn($c) => ['file' => str_repeat($c, 24) . '.jpg', 'caption' => ''], ['a', 'b', 'c']);
-check(!str_contains($feat(5), 'card-photo') && str_contains($feat(5), 'card-mark'), 'işletme fotoğrafı yoksa öne çıkan kart düz renk (Hakkımızda fotoğrafı tekrar edilmez)');
-check(str_contains($feat(5, $g3), 'class="card-photo" src="/medya/' . str_repeat('c', 24) . '.jpg"'), 'galerinin 3. fotoğrafı öne çıkan kartta');
+check(str_contains($feat(5), 'class="card-photo" src="/assets/stok/klinik/foto-') && !str_contains($feat(5), 'class="card-photo" src="/assets/stok/klinik/ic.jpg"'),
+    'işletme fotoğrafı yoksa öne çıkan kartta hazır kare (Hakkımızda fotoğrafı tekrar edilmez)');
+check(str_contains($feat(5, $g3), 'class="hero-inset" src="/medya/' . str_repeat('c', 24) . '.jpg"'), 'galerinin 3. fotoğrafı hazır karelerden önce kullanılır');
+$h5 = $feat(5);
+preg_match_all('{<img class="(?:hero-main|hero-inset|card-photo)" src="([^"]+)"}', $h5, $hm);
+check(count($hm[1]) === 3 && count(array_unique($hm[1])) === 3, 'açılış ve öne çıkan kart aynı fotoğrafı tekrar etmez');
+check(str_contains($h5, 'class="ticker"') && str_contains($h5, 'class="photo-band"') && str_contains($h5, 'class="tile') && str_contains($h5, 'class="contact-panel"'),
+    'kayan bant, fotoğraf bandı, ekip karoları ve iletişim paneli var');
 check(View::serviceIcon('Göz muayenesi', 'klinik') === 'eye' && View::serviceIcon('Kardiyoloji', 'klinik') === 'heart' && View::serviceIcon('Masaj', 'spa') === 'spa', 'hizmet adına göre simge');
 
 // Hizmet ve ekip sayfaları.
@@ -288,6 +296,9 @@ $card = Samples::card('berber');
 check($card['name'] === 'Usta Berber' && $card['place'] === 'Kadıköy / İstanbul' && $card['color'] === '#B08D57', 'önizleme kartı örnek işletmeden');
 check(Sectors::thumb('berber') === '/assets/stok/berber/kucuk.jpg' && Sectors::thumb('yok') === null, 'kartta küçük kapak kullanılır');
 $vitrin = View::render('preview-index', ['names' => Samples::names()]);
+$kart = View::render('parca/yazi-kart', ['article' => ['id' => 1, 'title' => 'T', 'summary' => '', 'body' => 'b', 'image' => null, 'published_at' => '2026-12-01 10:00:00', 'updated_at' => '2026-12-01 10:00:00'],
+    'url' => '/blog/t', 'sector' => Sectors::for('spa'), 'profile' => Samples::profile('spa'), 'i' => 0]);
+check(str_contains($kart, 'src="/assets/stok/spa/foto-') && !str_contains($kart, 'no-photo'), 'görselsiz yazı kartında sektörün hazır karesi');
 check(substr_count($vitrin, 'class="pv-card d-') === count(Samples::names()) && str_contains($vitrin, 'href="/berber"'), 'vitrinde her sektöre kart');
 $dh = View::render('home', ['profile' => Samples::profile('danisman'), 'content' => Samples::content('danisman'), 'gallery' => [], 'sector' => Sectors::for('danisman'),
     'photos' => Sectors::photos('danisman', ''), 'nextSlot' => null]);

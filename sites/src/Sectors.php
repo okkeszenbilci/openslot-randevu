@@ -136,13 +136,15 @@ final class Sectors
      * Sektörün atmosfer görselleri (açılış ve "Hakkımızda"): public/assets/stok/<sektör>/{kapak,ic}.jpg varsa.
      * İşletmenin kendi galerisi yoksa kullanılır; galeri bölümünde asla gösterilmez.
      *
-     * @return array{cover:?string,inside:?string}
+     * @return array{cover:?string,inside:?string,extra:list<string>}
      */
     public static function photos(string $key, string $assetBase): array
     {
         $dir = dirname(__DIR__) . '/public/assets/stok/' . $key;
         $url = static fn(string $f) => is_file("{$dir}/{$f}") ? "{$assetBase}/assets/stok/{$key}/{$f}" : null;
-        return ['cover' => $url('kapak.jpg'), 'inside' => $url('ic.jpg')];
+        // extra: foto-1 … foto-4 (açılış mozaiği, kolaj, fotoğraf bandı, mekân ve yazı kartları için ek kareler).
+        $extra = array_values(array_filter(array_map($url, ['foto-1.jpg', 'foto-2.jpg', 'foto-3.jpg', 'foto-4.jpg'])));
+        return ['cover' => $url('kapak.jpg'), 'inside' => $url('ic.jpg'), 'extra' => $extra];
     }
 
     /** Önizleme listesi için kapak fotoğrafının küçük kopyası (stok/<sektör>/kucuk.jpg), yoksa kapağın kendisi. */

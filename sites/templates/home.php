@@ -34,9 +34,17 @@ $mapUrl = !empty($b['address']) ? 'https://www.google.com/maps/search/?api=1&que
 $own = static fn(int $i) => isset($gallery[$i]) ? '/medya/' . $gallery[$i]['file'] : null;
 $heroImg = $own(0) ?? $photos['cover'];
 $aboutImg = $own(1) ?? $photos['inside'] ?? $photos['cover'];
-// Öne çıkan hizmet kartının fotoğrafı: işletmenin 3. galeri fotoğrafı, ya da "Hakkımızda"da kullanılmıyorsa sektörün iç mekân fotoğrafı.
-$featImg = $own(2) ?? (($photos['inside'] ?? null) !== null && $aboutImg !== $photos['inside'] ? $photos['inside'] : null);
+
+// Fotoğraf havuzu: önce işletmenin kendi galerisi, sonra sektörün hazır kareleri (tekrarsız). Mozaik, kolaj, bant ve
+// kartlar buradan sırayla alır; hazır kareler "galeri" diye sunulmaz, yalnızca atmosfer için kullanılır.
+$pool = [];
+foreach (array_merge(array_map(static fn(array $g) => '/medya/' . $g['file'], array_slice($gallery, 2)), $photos['extra'] ?? [], [$photos['inside'] ?? null]) as $pp) {
+    if ($pp !== null && $pp !== $heroImg && $pp !== $aboutImg && !in_array($pp, $pool, true)) { $pool[] = $pp; }
+}
+$pic = static fn(int $i): ?string => $pool === [] ? null : $pool[$i % count($pool)];
+$band = array_values(array_unique(array_filter(array_merge([$heroImg, $aboutImg], $pool))));
 $icon = $sector['key'];
+$featImg = $pic(2);
 $cta = $sector['cta'];
 $hero = $sector['hero'];
 $priceOf = static fn(array $s) => $s['price'] !== null ? View::price((float) $s['price'], $b['currency']) : null;
@@ -123,8 +131,20 @@ if (!empty($b['address'])) {
       </ul>
     </div>
 <?php if ($hero !== 'cover' && $heroImg !== null): ?>
-    <figure class="hero-media">
-      <img src="<?= View::e($heroImg) ?>" alt="<?= View::e($b['name']) ?>" fetchpriority="high">
+<?php $mosaic = in_array($hero, ['center', 'editorial'], true) && $pic(1) !== null; ?>
+    <figure class="hero-media<?= $mosaic ? ' hero-mosaic' : '' ?>">
+<?php if ($mosaic && $hero === 'center'): ?>
+      <img class="mosaic-side" src="<?= View::e((string) $pic(0)) ?>" alt="" decoding="async">
+<?php endif ?>
+      <img class="hero-main" src="<?= View::e($heroImg) ?>" alt="<?= View::e($b['name']) ?>" fetchpriority="high">
+<?php if ($mosaic): ?>
+      <img class="mosaic-side" src="<?= View::e((string) $pic($hero === 'center' ? 1 : 0)) ?>" alt="" decoding="async">
+<?php if ($hero === 'editorial'): ?>
+      <img class="mosaic-side" src="<?= View::e((string) $pic(1)) ?>" alt="" decoding="async">
+<?php endif ?>
+<?php elseif ($hero === 'split' && $pic(0) !== null): ?>
+      <img class="hero-inset" src="<?= View::e((string) $pic(0)) ?>" alt="" decoding="async">
+<?php endif ?>
 <?php if ($proMedia && $status !== null): ?>
       <p class="hero-chip status <?= $status['open'] ? 'is-open' : 'is-closed' ?>"><span class="status-dot" aria-hidden="true"></span><span><strong><?= View::e($status['text']) ?></strong> · <?= View::e($status['detail']) ?></span></p>
 <?php endif ?>
@@ -143,18 +163,22 @@ if (!empty($b['address'])) {
   </div>
 </section>
 
-<section class="perks" aria-label="Online randevunun kolaylıkları">
-  <ul class="wrap perks-row">
-    <li><span class="perk-icon"><?= Icons::svg('calendar') ?></span><div><strong>7/24 online randevu</strong><span>Telefon beklemeden, gece de</span></div></li>
-    <li><span class="perk-icon"><?= Icons::svg('check') ?></span><div><strong>Canlı takvim</strong><span>Yalnızca gerçekten boş saatler</span></div></li>
-    <li><span class="perk-icon"><?= Icons::svg('clock') ?></span><div><strong><?= $reminders ? 'Hatırlatma mesajı' : 'Kolay değişiklik' ?></strong><span><?= $reminders ? 'Randevunuzu unutmazsınız' : 'Saatinizi kendiniz değiştirin' ?></span></div></li>
-<?php if ($rating !== null): ?>
-    <li><span class="perk-icon"><?= Icons::svg('star') ?></span><div><strong><?= View::e($num((float) $rating['average'])) ?> / 5 puan</strong><span><?= (int) $rating['count'] ?> müşteri değerlendirmesi</span></div></li>
-<?php elseif ($from !== null): ?>
-    <li><span class="perk-icon"><?= Icons::svg('tag') ?></span><div><strong>Açık fiyatlar</strong><span>Tüm hizmetler ve ücretleri burada</span></div></li>
+<?php if ($services !== []):
+    // Kayan hizmet bandı (süs; hizmetler aşağıda ayrıca listelenir). Az hizmette liste tekrarlanır ki bant boş kalmasın.
+    $tick = array_column($services, 'name');
+    while (count($tick) < 8) { $tick = array_merge($tick, array_column($services, 'name')); } ?>
+<div class="ticker" aria-hidden="true">
+  <div class="ticker-track">
+<?php for ($t = 0; $t < 2; $t++): ?>
+    <ul>
+<?php foreach ($tick as $tn): ?>
+      <li><?= View::e($tn) ?></li><li class="ticker-sep"><?= Icons::svg($icon) ?></li>
+<?php endforeach ?>
+    </ul>
+<?php endfor ?>
+  </div>
+</div>
 <?php endif ?>
-  </ul>
-</section>
 
 <?php if ($services !== []): ?>
 <section class="section" id="hizmetler">
@@ -167,6 +191,10 @@ if (!empty($b['address'])) {
       <p class="section-note"><?= count($services) ?> hizmet<?= $from !== null ? ' · en düşük ücret ' . View::e($from) : '' ?>. Hepsi online randevuya açık.</p>
     </div>
 <?php if ($sector['services'] === 'menu'): ?>
+    <div class="menu-wrap<?= $pic(0) !== null ? '' : ' no-photo' ?>">
+<?php if ($pic(0) !== null): ?>
+    <figure class="menu-photo"><img src="<?= View::e((string) $pic(0)) ?>" alt="" loading="lazy"></figure>
+<?php endif ?>
     <ul class="menu">
 <?php foreach ($services as $s): ?>
       <li>
@@ -181,10 +209,11 @@ if (!empty($b['address'])) {
       </li>
 <?php endforeach ?>
     </ul>
+    </div>
 <?php elseif ($sector['services'] === 'rows'): ?>
     <ol class="rows">
 <?php foreach ($services as $i => $s): ?>
-      <li>
+      <li<?= $pic($i) !== null ? ' data-img="' . View::e((string) $pic($i)) . '"' : '' ?>>
         <span class="row-no"><?= sprintf('%02d', $i + 1) ?></span>
         <div class="row-main">
           <h3><a href="<?= View::e($svcUrl($s)) ?>"><?= View::e($s['name']) ?></a></h3>
@@ -211,7 +240,7 @@ if (!empty($b['address'])) {
 <?php elseif ($i === 0): ?>
         <span class="card-mark" aria-hidden="true"><?= Icons::svg(View::serviceIcon($s['name'], $icon)) ?></span>
 <?php endif ?>
-        <span class="card-icon"><?= Icons::svg(View::serviceIcon($s['name'], $icon)) ?></span>
+        <span class="card-top"><span class="card-icon"><?= Icons::svg(View::serviceIcon($s['name'], $icon)) ?></span><span class="card-no"><?= sprintf('%02d', $i + 1) ?></span></span>
 <?php if ($i === 0): ?>
         <span class="card-badge"><?= !empty($s['team']) && $members !== [] ? count($members) . ' ' . View::e(mb_strtolower($typeName !== '' ? $typeName : 'uzman')) . ' · ' : '' ?>Online randevu</span>
 <?php endif ?>
@@ -232,41 +261,69 @@ if (!empty($b['address'])) {
 </section>
 <?php endif ?>
 
-<?php if ($content['about'] !== '' || $aboutImg !== null): ?>
+<?php if ($content['about'] !== '' || $aboutImg !== null):
+    $paras = $content['about'] !== '' ? array_values(array_filter(array_map('trim', preg_split("{\n\s*\n}", $content['about']) ?: []))) : [];
+    $aboutSide = $pic(1); ?>
 <section class="section section-alt about" id="hakkimizda">
-  <div class="wrap about-grid<?= $aboutImg === null ? ' no-media' : '' ?>">
-<?php if ($aboutImg !== null): ?>
-    <figure class="about-media"><img src="<?= View::e($aboutImg) ?>" alt="" loading="lazy"></figure>
-<?php endif ?>
-    <div class="about-text">
+  <div class="wrap">
+    <div class="about-top">
       <p class="eyebrow">Hakkımızda</p>
-      <h2><?= View::e($b['name']) ?></h2>
-<?php foreach ($content['about'] !== '' ? (preg_split("{\n\s*\n}", $content['about']) ?: []) : [$tagline] as $para): ?>
-      <p><?= nl2br(View::e(trim($para))) ?></p>
+      <h2 class="about-statement"><?= View::e($tagline) ?></h2>
+    </div>
+    <div class="about-grid<?= $aboutImg === null ? ' no-media' : '' ?>">
+<?php if ($aboutImg !== null): ?>
+      <div class="about-collage<?= $aboutSide !== null ? ' has-two' : '' ?>">
+        <figure class="about-media"><img src="<?= View::e($aboutImg) ?>" alt="" loading="lazy"></figure>
+<?php if ($aboutSide !== null): ?>
+        <figure class="about-media about-media-2"><img src="<?= View::e($aboutSide) ?>" alt="" loading="lazy"></figure>
+<?php endif ?>
+      </div>
+<?php endif ?>
+      <div class="about-text">
+        <h3 class="about-name"><?= View::e($b['name']) ?></h3>
+<?php foreach ($paras as $para): ?>
+        <p><?= nl2br(View::e($para)) ?></p>
 <?php endforeach ?>
-      <dl class="stats">
+        <dl class="stats">
 <?php if ($rating !== null): ?>
-        <div><dt>Müşteri puanı</dt><dd><?= View::e($num((float) $rating['average'])) ?><small>/5</small></dd></div>
+          <div><dt>Müşteri puanı</dt><dd><?= View::e($num((float) $rating['average'])) ?><small>/5</small></dd></div>
 <?php endif ?>
 <?php if ($services !== []): ?>
-        <div><dt>Hizmet</dt><dd><?= count($services) ?></dd></div>
+          <div><dt>Hizmet</dt><dd data-count="<?= count($services) ?>"><?= count($services) ?></dd></div>
 <?php endif ?>
 <?php if ($members !== []): ?>
-        <div><dt><?= View::e($sector['places'] ? $sector['nav'] : ($typeName !== '' ? $typeName : 'Ekip')) ?></dt><dd><?= count($members) ?></dd></div>
+          <div><dt><?= View::e($sector['places'] ? $sector['nav'] : ($typeName !== '' ? $typeName : 'Ekip')) ?></dt><dd data-count="<?= count($members) ?>"><?= count($members) ?></dd></div>
 <?php endif ?>
-        <div><dt>Online randevu</dt><dd>7/24</dd></div>
-      </dl>
+          <div><dt>Online randevu</dt><dd>7/24</dd></div>
+        </dl>
+        <a class="btn about-cta" href="#randevu"><?= View::e($cta) ?> <?= Icons::svg('arrow', 'icon icon-arrow') ?></a>
+      </div>
     </div>
   </div>
 </section>
 <?php endif ?>
 
+<?php if (count($band) >= 3): ?>
+<div class="photo-band" aria-hidden="true">
+  <div class="photo-track">
+<?php for ($t = 0; $t < 2; $t++): foreach ($band as $bi => $bp): ?>
+    <img src="<?= View::e($bp) ?>" alt="" loading="lazy" decoding="async" class="pb-<?= $bi % 3 ?>">
+<?php endforeach; endfor ?>
+  </div>
+</div>
+<?php endif ?>
+
 <?php if ($members !== []): ?>
 <section class="section" id="ekip">
   <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow"><?= View::e($sector['nav']) ?></p>
-      <h2><?= View::e($sector['team']) ?></h2>
+    <div class="section-head section-head-split">
+      <div>
+        <p class="eyebrow"><?= View::e($sector['nav']) ?></p>
+        <h2><?= View::e($sector['team']) ?></h2>
+      </div>
+<?php if ($workDays !== ''): ?>
+      <p class="section-note"><?= count($members) ?> <?= View::e(mb_strtolower($sector['places'] ? $sector['nav'] : ($typeName !== '' ? $typeName : 'uzman'))) ?> · <?= View::e($workDays) ?> · online randevuya açık.</p>
+<?php endif ?>
     </div>
 <?php if ($portraits): ?>
     <ul class="team team-portraits">
@@ -281,24 +338,25 @@ if (!empty($b['address'])) {
 <?php endforeach ?>
     </ul>
 <?php else: ?>
-    <ul class="team team-cards<?= $sector['places'] ? ' team-places' : '' ?>">
-<?php foreach ($members as $m): $photo = View::imageUrl($m['photoUrl'] ?? null); ?>
-      <li class="member-card">
-<?php if ($photo !== null): ?>
-        <img class="member-thumb" src="<?= View::e($photo) ?>" alt="" loading="lazy" width="64" height="64">
-<?php elseif ($sector['places']): ?>
-        <span class="member-thumb member-place" aria-hidden="true"><?= Icons::svg($icon) ?></span>
+    <ul class="team team-tiles<?= $sector['places'] ? ' team-places' : '' ?>">
+<?php foreach ($members as $mi => $m):
+    $photo = View::imageUrl($m['photoUrl'] ?? null);
+    $tileImg = $photo ?? ($sector['places'] ? $pic($mi + 1) : null);
+    $mDays = View::dayRange(array_column($m['hours'] ?? [], 'day')); ?>
+      <li class="tile<?= $tileImg !== null ? ' has-photo' : '' ?>">
+<?php if ($tileImg !== null): ?>
+        <img class="tile-photo" src="<?= View::e($tileImg) ?>" alt="" loading="lazy">
 <?php else: ?>
-        <span class="member-thumb member-mono" aria-hidden="true"><?= View::e(View::initials($m['name'])) ?></span>
+        <span class="tile-mono" aria-hidden="true"><?= View::e(View::initials($m['name'])) ?></span>
 <?php endif ?>
-        <div class="member-text">
-          <h3><?= View::e($m['name']) ?></h3>
+        <div class="tile-text">
+          <h3><a class="card-link" href="<?= View::e($personUrl($m) ?? '#randevu') ?>"><?= View::e($m['name']) ?></a></h3>
           <p><?= View::e(!empty($m['description']) ? $m['description'] : ($sector['places'] ? 'Online rezervasyona açık' : $typeName)) ?></p>
-<?php $mDays = View::dayRange(array_column($m['hours'] ?? [], 'day')); if ($mDays !== ''): ?>
+<?php if ($mDays !== ''): ?>
           <small class="member-days"><?= Icons::svg('clock') ?><?= View::e($mDays) ?></small>
 <?php endif ?>
         </div>
-        <a class="member-go" href="<?= View::e($personUrl($m) ?? '#randevu') ?>" aria-label="<?= View::e($m['name']) ?>: ayrıntılar ve boş saatler"><?= Icons::svg('arrow') ?></a>
+        <span class="tile-go" aria-hidden="true"><?= Icons::svg('arrow') ?></span>
       </li>
 <?php endforeach ?>
     </ul>
@@ -341,8 +399,8 @@ if (!empty($b['address'])) {
       <a class="section-more" href="<?= View::e($links['blog']) ?>">Tüm yazılar <?= Icons::svg('arrow', 'icon icon-arrow') ?></a>
     </div>
     <div class="posts">
-<?php foreach (array_slice($articles, 0, 3) as $a): ?>
-      <?= View::render('parca/yazi-kart', ['article' => $a, 'url' => $links['article'][$a['id']], 'sector' => $sector, 'profile' => $profile]) ?>
+<?php foreach (array_slice($articles, 0, 3) as $ai => $a): ?>
+      <?= View::render('parca/yazi-kart', ['article' => $a, 'url' => $links['article'][$a['id']], 'sector' => $sector, 'profile' => $profile, 'i' => $ai]) ?>
 <?php endforeach ?>
     </div>
   </div>
@@ -369,44 +427,48 @@ if (!empty($b['address'])) {
   </div>
 </section>
 
-<section class="section section-alt" id="iletisim">
-  <div class="wrap contact-grid">
-    <div class="contact-card">
-      <p class="eyebrow">Çalışma saatleri</p>
-      <h2>Ne zaman açığız?</h2>
-<?php if ($status !== null): ?>
-      <p class="status <?= $status['open'] ? 'is-open' : 'is-closed' ?>"><span class="status-dot" aria-hidden="true"></span><span><strong><?= View::e($status['text']) ?></strong> · <?= View::e($status['detail']) ?></span></p>
-<?php endif ?>
-      <table class="hours">
-<?php foreach ($week as $d => $w): ?>
-        <tr class="<?= $w['open'] === null ? 'closed' : '' ?><?= $d === $today['day'] ? ' today' : '' ?>">
-          <th scope="row"><?= View::e($w['name']) ?><?= $d === $today['day'] ? ' <span class="tag">Bugün</span>' : '' ?></th>
-          <td><?= $w['open'] === null ? 'Kapalı' : View::e($w['open'] . ' – ' . $w['close']) ?></td>
-        </tr>
-<?php endforeach ?>
-      </table>
-    </div>
-    <div class="contact-card">
-      <p class="eyebrow">İletişim</p>
-      <h2>Bize ulaşın</h2>
-      <ul class="contact-list">
+<section class="section contact" id="iletisim">
+  <div class="wrap">
+    <div class="contact-panel">
+      <div class="contact-main">
+        <p class="eyebrow">İletişim</p>
+        <h2>Bize ulaşın</h2>
 <?php if (!empty($b['address'])): ?>
-        <li><?= Icons::svg('pin') ?><div><span class="label">Adres</span><?= View::e($b['address']) ?><?php if ($mapUrl !== null): ?><br><a href="<?= View::e($mapUrl) ?>" target="_blank" rel="noopener">Haritada göster</a><?php endif ?></div></li>
+        <p class="contact-address"><?= View::e($b['address']) ?></p>
 <?php endif ?>
+        <ul class="contact-links">
 <?php if (!empty($b['contactPhone'])): ?>
-        <li><?= Icons::svg('phone') ?><div><span class="label">Telefon</span><a href="<?= View::e(View::phoneLink($b['contactPhone'])) ?>"><?= View::e($b['contactPhone']) ?></a></div></li>
+          <li><a href="<?= View::e(View::phoneLink($b['contactPhone'])) ?>"><?= Icons::svg('phone') ?><span><small>Telefon</small><?= View::e($b['contactPhone']) ?></span></a></li>
 <?php endif ?>
 <?php if ($content['whatsapp'] !== ''): ?>
-        <li><?= Icons::svg('whatsapp') ?><div><span class="label">WhatsApp</span><a href="https://wa.me/<?= View::e($content['whatsapp']) ?>" target="_blank" rel="noopener">Mesaj gönderin</a></div></li>
+          <li><a href="https://wa.me/<?= View::e($content['whatsapp']) ?>" target="_blank" rel="noopener"><?= Icons::svg('whatsapp') ?><span><small>WhatsApp</small>Mesaj gönderin</span></a></li>
 <?php endif ?>
 <?php if (!empty($b['contactEmail'])): ?>
-        <li><?= Icons::svg('mail') ?><div><span class="label">E-posta</span><a href="mailto:<?= View::e($b['contactEmail']) ?>"><?= View::e($b['contactEmail']) ?></a></div></li>
+          <li><a href="mailto:<?= View::e($b['contactEmail']) ?>"><?= Icons::svg('mail') ?><span><small>E-posta</small><?= View::e($b['contactEmail']) ?></span></a></li>
 <?php endif ?>
 <?php if ($content['instagram'] !== ''): ?>
-        <li><?= Icons::svg('instagram') ?><div><span class="label">Instagram</span><a href="https://www.instagram.com/<?= View::e($content['instagram']) ?>/" target="_blank" rel="noopener">@<?= View::e($content['instagram']) ?></a></div></li>
+          <li><a href="https://www.instagram.com/<?= View::e($content['instagram']) ?>/" target="_blank" rel="noopener"><?= Icons::svg('instagram') ?><span><small>Instagram</small>@<?= View::e($content['instagram']) ?></span></a></li>
 <?php endif ?>
-      </ul>
-      <a class="btn contact-cta" href="#randevu"><?= Icons::svg('calendar') ?><?= View::e($cta) ?></a>
+<?php if ($mapUrl !== null): ?>
+          <li><a href="<?= View::e($mapUrl) ?>" target="_blank" rel="noopener"><?= Icons::svg('route') ?><span><small>Yol tarifi</small>Haritada göster</span></a></li>
+<?php endif ?>
+        </ul>
+        <a class="btn btn-large contact-cta" href="#randevu"><?= Icons::svg('calendar') ?><?= View::e($cta) ?></a>
+      </div>
+      <div class="contact-hours">
+        <h3>Çalışma saatleri</h3>
+<?php if ($status !== null): ?>
+        <p class="status <?= $status['open'] ? 'is-open' : 'is-closed' ?>"><span class="status-dot" aria-hidden="true"></span><span><strong><?= View::e($status['text']) ?></strong> · <?= View::e($status['detail']) ?></span></p>
+<?php endif ?>
+        <table class="hours">
+<?php foreach ($week as $d => $w): ?>
+          <tr class="<?= $w['open'] === null ? 'closed' : '' ?><?= $d === $today['day'] ? ' today' : '' ?>">
+            <th scope="row"><?= View::e($w['name']) ?><?= $d === $today['day'] ? ' <span class="tag">Bugün</span>' : '' ?></th>
+            <td><?= $w['open'] === null ? 'Kapalı' : View::e($w['open'] . ' – ' . $w['close']) ?></td>
+          </tr>
+<?php endforeach ?>
+        </table>
+      </div>
     </div>
   </div>
 </section>
