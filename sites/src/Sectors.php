@@ -8,7 +8,7 @@ namespace OpenSlot\Sites;
  * Renk ve yazı tipi stil dosyasında (public/assets/sektorler.css, .d-<anahtar>); burada sayfanın kuruluşu ve metinler:
  *
  *  label     Sektörün adı (açılıştaki küçük başlık, ör. "Erkek kuaförü").
- *  hero      Açılış düzeni: split (metin + görsel), cover (tam ekran görsel), editorial (büyük yazı), center (ortalı).
+ *  hero      Açılış düzeni: split (metin + görsel), cover (tam ekran görsel), editorial (büyük yazı), center (ortalı), stage (sahne: tam ekran fotoğraf, çok iri ad, fotoğraf içinde canlı kart).
  *  services  Hizmet listesi: menu (noktalı fiyat listesi), cards (kartlar), rows (geniş satırlar).
  *  team      Ekip: portraits (yuvarlak/dikdörtgen portre) ya da places (saha, kort, stüdyo, oda: mekân kartı).
  *  schema    schema.org işletme türü (arama motorları).
@@ -23,59 +23,59 @@ namespace OpenSlot\Sites;
 final class Sectors
 {
     private const ALL = [
-        'berber' => ['dark' => true, 'label' => 'Erkek kuaförü', 'hero' => 'editorial', 'services' => 'menu', 'schema' => 'HairSalon',
+        'berber' => ['dark' => true, 'label' => 'Erkek kuaförü', 'hero' => 'stage', 'services' => 'menu', 'schema' => 'HairSalon',
             'team' => 'Ustalarımız', 'nav' => 'Ustalar', 'gallery' => 'Dükkândan', 'services_title' => 'Fiyat listesi',
             'tagline' => 'Usta işi kesim, sıcak havlu ve sohbet. Sıra beklemeden randevunuzu alın.'],
-        'dovme' => ['dark' => true, 'label' => 'Dövme ve piercing', 'hero' => 'cover', 'services' => 'rows', 'schema' => 'TattooParlor',
+        'dovme' => ['dark' => true, 'label' => 'Dövme ve piercing', 'hero' => 'stage', 'services' => 'rows', 'schema' => 'TattooParlor',
             'team' => 'Sanatçılar', 'nav' => 'Sanatçılar', 'gallery' => 'Çalışmalar',
             'tagline' => 'Ön görüşme ve seans randevunuzu online alın; fikrinizi birlikte çizelim.'],
 
-        'klinik' => ['person_path' => 'hekim', 'pro' => true, 'label' => 'Poliklinik', 'hero' => 'split', 'services' => 'cards', 'schema' => 'MedicalClinic', 'rating' => false,
+        'klinik' => ['person_path' => 'hekim', 'pro' => true, 'label' => 'Poliklinik', 'hero' => 'stage', 'services' => 'cards', 'schema' => 'MedicalClinic', 'rating' => false,
             'team' => 'Hekimlerimiz', 'nav' => 'Hekimler', 'gallery' => 'Kliniğimiz', 'services_title' => 'Muayene ve hizmetler',
             'tagline' => 'Muayene randevunuzu online alın; size uygun gün ve saati seçin.'],
-        'dis' => ['person_path' => 'hekim', 'pro' => true, 'label' => 'Diş kliniği', 'hero' => 'split', 'services' => 'cards', 'schema' => 'Dentist', 'rating' => false,
+        'dis' => ['person_path' => 'hekim', 'pro' => true, 'label' => 'Diş kliniği', 'hero' => 'stage', 'services' => 'cards', 'schema' => 'Dentist', 'rating' => false,
             'team' => 'Diş hekimlerimiz', 'nav' => 'Hekimler', 'gallery' => 'Kliniğimiz', 'services_title' => 'Tedaviler',
             'tagline' => 'Diş hekimi randevunuzu online alın; size uygun gün ve saati seçin.'],
-        'diyetisyen' => ['label' => 'Beslenme ve diyet', 'hero' => 'center', 'services' => 'cards', 'schema' => 'MedicalBusiness', 'rating' => false,
+        'diyetisyen' => ['label' => 'Beslenme ve diyet', 'hero' => 'stage', 'services' => 'cards', 'schema' => 'MedicalBusiness', 'rating' => false,
             'team' => 'Diyetisyenlerimiz', 'nav' => 'Diyetisyenler', 'services_title' => 'Görüşmeler',
             'tagline' => 'Beslenme danışmanlığı görüşmenizi yüz yüze ya da online planlayın.'],
-        'fizyoterapi' => ['label' => 'Fizik tedavi', 'hero' => 'split', 'services' => 'rows', 'schema' => 'Physiotherapy', 'rating' => false,
+        'fizyoterapi' => ['label' => 'Fizik tedavi', 'hero' => 'stage', 'services' => 'rows', 'schema' => 'Physiotherapy', 'rating' => false,
             'team' => 'Fizyoterapistlerimiz', 'nav' => 'Ekibimiz', 'services_title' => 'Seanslar',
             'tagline' => 'Değerlendirme ve tedavi seanslarınızı online planlayın.'],
-        'danisman' => ['label' => 'Psikolojik danışmanlık', 'hero' => 'center', 'services' => 'cards', 'schema' => 'MedicalBusiness', 'rating' => false,
+        'danisman' => ['label' => 'Psikolojik danışmanlık', 'hero' => 'stage', 'services' => 'cards', 'schema' => 'MedicalBusiness', 'rating' => false,
             'team' => 'Danışmanlarımız', 'nav' => 'Danışmanlar', 'services_title' => 'Görüşmeler',
             'tagline' => 'Görüşmenizi birkaç adımda, size uygun saatte planlayın.'],
-        'veteriner' => ['person_path' => 'hekim', 'label' => 'Veteriner kliniği', 'hero' => 'split', 'services' => 'cards', 'schema' => 'VeterinaryCare',
+        'veteriner' => ['person_path' => 'hekim', 'label' => 'Veteriner kliniği', 'hero' => 'stage', 'services' => 'cards', 'schema' => 'VeterinaryCare',
             'team' => 'Veteriner hekimlerimiz', 'nav' => 'Hekimler', 'gallery' => 'Kliniğimiz', 'services_title' => 'Muayene ve bakım',
             'tagline' => 'Dostunuzun muayene, aşı ve bakım randevusunu online alın.'],
 
-        'guzellik' => ['label' => 'Güzellik merkezi', 'hero' => 'center', 'services' => 'menu', 'schema' => 'BeautySalon',
+        'guzellik' => ['label' => 'Güzellik merkezi', 'hero' => 'stage', 'services' => 'menu', 'schema' => 'BeautySalon',
             'team' => 'Uzmanlarımız', 'nav' => 'Uzmanlar', 'gallery' => 'Salonumuzdan', 'services_title' => 'Bakım menüsü',
             'tagline' => 'Bakım randevunuzu online alın; size ayrılan saatte, beklemeden.'],
-        'spa' => ['dark' => true, 'label' => 'Spa ve masaj', 'hero' => 'cover', 'services' => 'menu', 'schema' => 'DaySpa',
+        'spa' => ['dark' => true, 'label' => 'Spa ve masaj', 'hero' => 'stage', 'services' => 'menu', 'schema' => 'DaySpa',
             'team' => 'Terapistlerimiz', 'nav' => 'Terapistler', 'gallery' => 'Mekânımız', 'services_title' => 'Ritüeller',
             'tagline' => 'Masaj ve bakım seansınızı online ayırın, kendinize zaman tanıyın.'],
 
-        'spor' => ['dark' => true, 'label' => 'Spor salonu', 'hero' => 'cover', 'services' => 'rows', 'schema' => 'ExerciseGym',
+        'spor' => ['dark' => true, 'label' => 'Spor salonu', 'hero' => 'stage', 'services' => 'rows', 'schema' => 'ExerciseGym',
             'team' => 'Eğitmenler', 'nav' => 'Eğitmenler', 'gallery' => 'Salonumuz', 'services_title' => 'Dersler ve seanslar',
             'cta' => 'Yerini ayır', 'tagline' => 'Ders ve seans yerinizi online ayırın.'],
-        'halisaha' => ['dark' => true, 'label' => 'Halı saha', 'hero' => 'editorial', 'services' => 'rows', 'team_kind' => 'places', 'schema' => 'SportsActivityLocation',
+        'halisaha' => ['dark' => true, 'label' => 'Halı saha', 'hero' => 'stage', 'services' => 'rows', 'team_kind' => 'places', 'schema' => 'SportsActivityLocation',
             'team' => 'Sahalar', 'nav' => 'Sahalar', 'gallery' => 'Tesisimiz', 'services_title' => 'Kiralama',
             'cta' => 'Saha kirala', 'tagline' => 'Sahayı online kiralayın; boş saatleri anında görün.'],
-        'kort' => ['label' => 'Tenis ve padel', 'hero' => 'split', 'services' => 'rows', 'team_kind' => 'places', 'schema' => 'TennisComplex',
+        'kort' => ['label' => 'Tenis ve padel', 'hero' => 'stage', 'services' => 'rows', 'team_kind' => 'places', 'schema' => 'TennisComplex',
             'team' => 'Kortlar', 'nav' => 'Kortlar', 'gallery' => 'Tesisimiz', 'services_title' => 'Kort ve dersler',
             'cta' => 'Kort ayır', 'tagline' => 'Kortunuzu ve dersinizi online ayırın.'],
 
-        'egitim' => ['label' => 'Eğitim ve etüt', 'hero' => 'split', 'services' => 'cards', 'schema' => 'EducationalOrganization',
+        'egitim' => ['label' => 'Eğitim ve etüt', 'hero' => 'stage', 'services' => 'cards', 'schema' => 'EducationalOrganization',
             'team' => 'Öğretmenlerimiz', 'nav' => 'Öğretmenler', 'services_title' => 'Dersler',
             'tagline' => 'Ders ve etüt randevunuzu online alın.'],
-        'foto' => ['label' => 'Fotoğraf stüdyosu', 'hero' => 'editorial', 'services' => 'rows', 'team_kind' => 'places', 'schema' => 'LocalBusiness',
+        'foto' => ['label' => 'Fotoğraf stüdyosu', 'hero' => 'stage', 'services' => 'rows', 'team_kind' => 'places', 'schema' => 'LocalBusiness',
             'team' => 'Stüdyolar', 'nav' => 'Stüdyolar', 'gallery' => 'Çalışmalar', 'services_title' => 'Çekimler',
             'tagline' => 'Stüdyo ve çekim randevunuzu online ayırın.'],
-        'ofis' => ['label' => 'Toplantı ve çalışma alanı', 'hero' => 'split', 'services' => 'rows', 'team_kind' => 'places', 'schema' => 'LocalBusiness',
+        'ofis' => ['label' => 'Toplantı ve çalışma alanı', 'hero' => 'stage', 'services' => 'rows', 'team_kind' => 'places', 'schema' => 'LocalBusiness',
             'team' => 'Toplantı odaları', 'nav' => 'Odalar', 'services_title' => 'Rezervasyon seçenekleri',
             'cta' => 'Oda ayır', 'tagline' => 'Toplantı odanızı online ayırın; boş saatleri anında görün.'],
-        'oto' => ['dark' => true, 'label' => 'Oto yıkama ve bakım', 'hero' => 'cover', 'services' => 'rows', 'team_kind' => 'places', 'schema' => 'AutoWash',
+        'oto' => ['dark' => true, 'label' => 'Oto yıkama ve bakım', 'hero' => 'stage', 'services' => 'rows', 'team_kind' => 'places', 'schema' => 'AutoWash',
             'team' => 'Yıkama hatları', 'nav' => 'Hatlar', 'services_title' => 'Paketler',
             'tagline' => 'Aracınızın yıkama ve bakım randevusunu online alın, sırada beklemeyin.'],
     ];
@@ -91,7 +91,7 @@ final class Sectors
 
     private const GENERAL = [
         'label' => 'Online randevu',
-        'hero' => 'split',
+        'hero' => 'stage',
         'services' => 'cards',
         'team_kind' => 'people',
         'schema' => 'LocalBusiness',

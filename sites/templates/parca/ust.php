@@ -19,7 +19,7 @@ $blog ??= null;
   <a href="<?= View::e(View::publicUrl('/panel/#/kayit?paket=temel')) ?>" target="_top">Bu tasarımla başlayın →</a>
 </div>
 <?php endif ?>
-<?php if (!empty($sector['pro'])):
+<?php if (!empty($sector['pro']) && !$overHero):
     $st = View::status($profile['hours'], $b['timeZone'] ?? null);
     $todayRow = View::today($profile['hours'], $b['timeZone'] ?? null); ?>
 <div class="util-bar">

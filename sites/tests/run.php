@@ -137,6 +137,8 @@ $ld = View::jsonLd(['business' => ['name' => '</script><b>', 'contactPhone' => n
     ['seo_description' => '', 'tagline' => '', 'instagram' => ''], Sectors::for('berber'), 'https://a.test/', null);
 check(!str_contains(substr($ld, 35, -9), '</script>') && str_contains($ld, '"HairSalon"'), 'yapılandırılmış veride betik kaçışı güvenli');
 check(Sectors::for('bilinmeyen')['schema'] === 'LocalBusiness', 'tanımsız sektör genel ayarları alır');
+$notStage = array_filter(Sectors::keys(), static fn(string $k) => Sectors::for($k)['hero'] !== 'stage');
+check($notStage === [] && Sectors::for('bilinmeyen')['hero'] === 'stage', 'tüm sektörlerde sahne açılışı' . ($notStage ? ': ' . implode(', ', $notStage) : ''));
 $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/sektorler.css');
 $missing = array_filter(Sectors::keys(), static fn(string $k) => !str_contains($css, '.d-' . $k . ' {'));
 check($missing === [], 'her sektörün kendi stili var' . ($missing ? ': ' . implode(', ', $missing) : ''));
@@ -221,10 +223,12 @@ check(str_contains($feat(5), 'feat-tall') && str_contains($feat(6), 'feat-big') 
 $g3 = array_map(static fn($c) => ['file' => str_repeat($c, 24) . '.jpg', 'caption' => ''], ['a', 'b', 'c']);
 check(str_contains($feat(5), 'class="card-photo" src="/assets/stok/klinik/foto-') && !str_contains($feat(5), 'class="card-photo" src="/assets/stok/klinik/ic.jpg"'),
     'işletme fotoğrafı yoksa öne çıkan kartta hazır kare (Hakkımızda fotoğrafı tekrar edilmez)');
-check(str_contains($feat(5, $g3), 'class="hero-inset" src="/medya/' . str_repeat('c', 24) . '.jpg"'), 'galerinin 3. fotoğrafı hazır karelerden önce kullanılır');
+check(str_contains($feat(5, $g3), 'src="/medya/' . str_repeat('c', 24) . '.jpg"'), 'galerinin 3. fotoğrafı da sayfada kullanılır');
 $h5 = $feat(5);
-preg_match_all('{<img class="(?:hero-main|hero-inset|card-photo)" src="([^"]+)"}', $h5, $hm);
-check(count($hm[1]) === 3 && count(array_unique($hm[1])) === 3, 'açılış ve öne çıkan kart aynı fotoğrafı tekrar etmez');
+preg_match_all('{<img class="(?:stage-bg|hero-main|hero-inset|card-photo)" src="([^"]+)"}', $h5, $hm);
+check(count($hm[1]) >= 2 && count(array_unique($hm[1])) === count($hm[1]), 'açılış ve öne çıkan kart aynı fotoğrafı tekrar etmez');
+check(str_contains($h5, 'class="hero hero-stage"') && str_contains($h5, 'class="stage-name"') && str_contains($h5, 'class="stage-card"')
+    && str_contains($h5, 'class="stage-strip"') && !str_contains($h5, 'class="util-bar"') && str_contains($h5, 'site-header over'), 'sahne açılışı: iri ad, canlı kart, bilgi şeridi, saydam menü');
 check(str_contains($h5, 'class="ticker"') && str_contains($h5, 'class="photo-band"') && str_contains($h5, 'class="tile') && str_contains($h5, 'class="contact-panel"'),
     'kayan bant, fotoğraf bandı, ekip karoları ve iletişim paneli var');
 check(View::serviceIcon('Göz muayenesi', 'klinik') === 'eye' && View::serviceIcon('Kardiyoloji', 'klinik') === 'heart' && View::serviceIcon('Masaj', 'spa') === 'spa', 'hizmet adına göre simge');
@@ -286,8 +290,10 @@ check(!str_contains($fn, 'class="fab"') && str_contains($fn, 'dock-book'), 'ilet
 foreach (['berber', 'spa', 'diyetisyen', 'halisaha', 'fizyoterapi'] as $sk) {
     $sh = View::render('home', ['profile' => Samples::profile($sk), 'content' => Samples::content($sk), 'gallery' => [], 'sector' => Sectors::for($sk),
         'photos' => Sectors::photos($sk, ''), 'nextSlot' => new DateTimeImmutable('+1 day 10:00')]);
-    $split = Sectors::for($sk)['hero'] === 'split';
-    check(str_contains($sh, 'class="util-bar"') && str_contains($sh, 'class="hero-team"') && str_contains($sh, 'hero-float') === $split, "kurumsal öğeler: {$sk}");
+    $hk = Sectors::for($sk)['hero'];
+    $full = in_array($hk, ['cover', 'stage'], true);
+    check(str_contains($sh, 'class="util-bar"') === !$full && str_contains($sh, $hk === 'stage' ? 'class="stage-strip"' : 'class="hero-team"')
+        && str_contains($sh, 'hero-float') === ($hk === 'split'), "kurumsal öğeler: {$sk}");
     check(count(Samples::articles($sk)) === 3, "örnek yazılar: {$sk}");
 }
 

@@ -93,3 +93,11 @@ if (mark) {
   document.fonts?.ready.then(fit);
   window.addEventListener('resize', fit, { passive: true });
 }
+
+// Önizleme çubuğu varsa sahne açılışı ekranın kalanını kaplar (alt şerit görünür kalsın).
+const pv = document.querySelector('.preview-bar');
+if (pv) {
+  const setPv = () => document.documentElement.style.setProperty('--pv-h', `${pv.offsetHeight}px`);
+  setPv();
+  window.addEventListener('resize', setPv, { passive: true });
+}

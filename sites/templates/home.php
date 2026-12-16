@@ -81,8 +81,65 @@ if (!empty($b['address'])) {
     $faq[] = ['Nerede bulunuyorsunuz?', $b['address'] . '. Sayfanın altındaki "Haritada göster" bağlantısıyla yol tarifi alabilirsiniz.'];
 }
 ?>
-<?= View::render('parca/ust', ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'overHero' => $hero === 'cover', 'blog' => $links['blog'] ?? null]) ?>
+<?= View::render('parca/ust', ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'overHero' => in_array($hero, ['cover', 'stage'], true), 'blog' => $links['blog'] ?? null]) ?>
 <main id="top">
+<?php if ($hero === 'stage'):
+    // Sahne açılışı: ekranı kaplayan fotoğraf, çok iri işletme adı (kelime kelime belirir), fotoğrafın içinde canlı bilgi kartı.
+    $words = preg_split('/\s+/u', trim($b['name'])) ?: [$b['name']]; ?>
+<section class="hero hero-stage">
+<?php if ($heroImg !== null): ?>
+  <img class="stage-bg" src="<?= View::e($heroImg) ?>" alt="" fetchpriority="high">
+<?php endif ?>
+  <div class="wrap stage-inner">
+    <p class="kicker stage-kicker"><span class="kicker-icon"><?= Icons::svg($icon) ?></span><span><?= View::e($sector['label']) ?><?php if ($city !== null): ?> · <span class="kicker-city"><?= View::e($city) ?></span><?php endif ?></span></p>
+    <h1 class="stage-name"><?php foreach ($words as $wi => $w): ?><span class="w"><span style="--i:<?= $wi ?>"><?= View::e($w) ?></span></span> <?php endforeach ?></h1>
+    <div class="stage-foot">
+      <div class="stage-lead">
+        <p class="lead"><?= View::e($tagline) ?></p>
+        <div class="hero-actions">
+          <a class="btn btn-large" href="#randevu"><?= View::e($cta) ?> <?= Icons::svg('arrow', 'icon icon-arrow') ?></a>
+<?php if ($services !== []): ?>
+          <a class="btn btn-ghost btn-large" href="#hizmetler"><?= $sector['services'] === 'menu' ? 'Fiyatlar' : 'Hizmetler' ?></a>
+<?php endif ?>
+        </div>
+      </div>
+<?php if ($nextSlot !== null || $status !== null): ?>
+      <aside class="stage-card" aria-label="Bugün">
+<?php if ($status !== null): ?>
+        <p class="status <?= $status['open'] ? 'is-open' : 'is-closed' ?>"><span class="status-dot" aria-hidden="true"></span><span><strong><?= View::e($status['text']) ?></strong> · <?= View::e($status['detail']) ?></span></p>
+<?php endif ?>
+<?php if ($nextSlot !== null): ?>
+        <a class="stage-slot" href="#randevu">
+          <span class="stage-slot-label">En yakın boş saat<?= $slotFor !== null ? ' · ' . View::e($slotFor) : '' ?></span>
+          <strong><?= View::e(View::when($nextSlot, $now)) ?></strong>
+          <span class="stage-slot-go">Bu saati al <?= Icons::svg('arrow', 'icon icon-arrow') ?></span>
+        </a>
+<?php endif ?>
+      </aside>
+<?php endif ?>
+    </div>
+  </div>
+  <div class="stage-strip">
+    <ul class="wrap stage-strip-row">
+<?php if ($members !== []): ?>
+      <li><a href="#ekip"><span class="hero-team-faces" aria-hidden="true">
+<?php foreach (array_slice($members, 0, 3) as $m): $mp = View::imageUrl($m['photoUrl'] ?? null); ?>
+        <?= $mp !== null ? '<img src="' . View::e($mp) . '" alt="" width="32" height="32">' : '<span>' . ($sector['places'] ? Icons::svg($icon) : View::e(View::initials($m['name']))) . '</span>' ?>
+<?php endforeach ?>
+      </span><span><strong><?= count($members) ?> <?= View::e(mb_strtolower($typeName !== '' ? $typeName : 'uzman')) ?></strong><?= $workDays !== '' ? ' · ' . View::e($workDays) : '' ?></span></a></li>
+<?php endif ?>
+      <li><?= Icons::svg('clock') ?><span><?= $today['open'] !== null ? 'Bugün <strong>' . View::e($today['open'] . ' – ' . $today['close']) . '</strong>' : 'Bugün kapalı' ?></span></li>
+<?php if ($rating !== null): ?>
+      <li><?= Icons::svg('star') ?><span><strong><?= View::e($num((float) $rating['average'])) ?></strong> / 5 · <?= (int) $rating['count'] ?> değerlendirme</span></li>
+<?php endif ?>
+<?php if (!empty($b['address'])): ?>
+      <li class="stage-address"><?= Icons::svg('pin') ?><span><?= View::e($b['address']) ?></span></li>
+<?php endif ?>
+      <li class="stage-scroll" aria-hidden="true"><span></span></li>
+    </ul>
+  </div>
+</section>
+<?php else: ?>
 <section class="hero hero-<?= View::e($hero) ?><?= $proMedia ? ' hero-pro' : '' ?><?= $pro ? ' hero-util' : '' ?>">
 <?php if ($hero === 'cover' && $heroImg !== null): ?>
   <img class="hero-bg" src="<?= View::e($heroImg) ?>" alt="" fetchpriority="high">
@@ -162,6 +219,7 @@ if (!empty($b['address'])) {
 <?php endif ?>
   </div>
 </section>
+<?php endif ?>
 
 <?php if ($services !== []):
     // Kayan hizmet bandı (süs; hizmetler aşağıda ayrıca listelenir). Az hizmette liste tekrarlanır ki bant boş kalmasın.

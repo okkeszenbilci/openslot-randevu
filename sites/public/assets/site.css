@@ -906,3 +906,82 @@ h2 { font-size: clamp(2.3rem, 5vw, 3.9rem); line-height: 1.02; }
 }
 .hero-split .hero-media { max-height: min(600px, 72vh); }
 .hero-center .next-slot { text-align: left; }
+
+/* ═══ Sahne açılışı (hero-stage): ekranı kaplayan fotoğraf, çok iri ad, fotoğraf içinde canlı kart ═══ */
+.hero-stage { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end;
+  min-height: max(640px, calc(100svh - var(--pv-h, 0px))); margin-top: calc(-1 * var(--header-h)); padding: calc(var(--header-h) + 2rem) 0 0; color: #fff; background: #0c0c0c; }
+.stage-bg { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; animation: stage-zoom 24s ease-out both; }
+.hero-stage::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(70% 60% at 0% 100%, color-mix(in srgb, var(--brand) 45%, transparent), transparent 70%),
+    linear-gradient(0deg, rgb(0 0 0 / .85) 0%, rgb(0 0 0 / .45) 48%, rgb(0 0 0 / .28) 72%, rgb(0 0 0 / .55) 100%); }
+.stage-kicker, .hero-stage .lead { text-shadow: 0 1px 14px rgb(0 0 0 / .45); }
+.site-header.over:not(.scrolled) .header-phone .icon { color: #fff; }
+@keyframes stage-zoom { from { transform: scale(1.12); } to { transform: scale(1.02); } }
+.stage-inner { position: relative; padding-bottom: clamp(1.6rem, 4vw, 3rem); }
+.stage-kicker { color: rgb(255 255 255 / .9); animation: rise .9s .05s var(--ease) both; }
+.stage-kicker .kicker-icon { background: rgb(255 255 255 / .14); color: #fff; }
+.hero.hero-stage h1.stage-name { margin: .2em 0 .35em; color: #fff; font-size: calc(var(--stage-scale, 1) * clamp(3.4rem, 10.5vw, 10.5rem)); line-height: .9; letter-spacing: calc(var(--head-track) - .02em);
+  max-width: none; text-wrap: balance; text-shadow: 0 6px 40px rgb(0 0 0 / .25); }
+.stage-name .w { display: inline-block; overflow: hidden; vertical-align: top; padding: 0 .04em .2em 0; margin-bottom: -.2em; }
+.stage-name .w > span { display: inline-block; animation: word-up 1.1s var(--ease) both; animation-delay: calc(.12s + var(--i) * .11s); }
+@keyframes word-up { from { transform: translateY(108%) rotate(4deg); } }
+.stage-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2rem; align-items: end; }
+.stage-lead { animation: rise 1s .45s var(--ease) both; }
+.hero-stage .lead { color: rgb(255 255 255 / .88); max-width: 34ch; font-size: clamp(1.1rem, 1.6vw, 1.35rem); margin-bottom: 1.6rem; }
+.hero-stage .btn-ghost { color: #fff; border-color: rgb(255 255 255 / .45); background: rgb(255 255 255 / .06); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.hero-stage .btn-ghost:hover { background: #fff; color: #111; border-color: #fff; }
+.stage-card { width: min(100%, 340px); padding: 1.2rem 1.3rem; border-radius: clamp(14px, var(--radius-lg), 24px); color: #fff;
+  background: rgb(255 255 255 / .1); border: 1px solid rgb(255 255 255 / .22); backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: 0 30px 60px -30px rgb(0 0 0 / .6); animation: rise 1s .6s var(--ease) both; }
+.stage-card .status { margin: 0; font-size: .9rem; color: rgb(255 255 255 / .85); }
+.stage-card .status.is-open .status-dot { background: #4ade80; box-shadow: 0 0 0 4px rgb(74 222 128 / .22); }
+.stage-slot { display: grid; gap: .15rem; margin-top: .9rem; padding-top: .9rem; border-top: 1px solid rgb(255 255 255 / .18); color: inherit; text-decoration: none; }
+.stage-card .status + .stage-slot { margin-top: .9rem; }
+.stage-card .stage-slot:first-child { margin-top: 0; padding-top: 0; border: 0; }
+.stage-slot-label { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: rgb(255 255 255 / .7); }
+.stage-slot strong { font-family: var(--head); font-style: var(--head-style); font-weight: var(--head-weight); text-transform: var(--head-case); font-size: 1.9rem; line-height: 1.1; }
+.stage-slot-go { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; margin-top: .7rem; padding: .7rem 1rem; border-radius: var(--radius-btn);
+  background: #fff; color: #111; font-weight: 700; font-size: .92rem; transition: transform .25s var(--ease), background-color .2s ease; }
+.stage-slot:hover .stage-slot-go { transform: translateY(-2px); background: var(--brand); color: var(--on-brand); }
+
+/* Alt bilgi şeridi */
+.stage-strip { position: relative; border-top: 1px solid rgb(255 255 255 / .16); background: rgb(0 0 0 / .28); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  animation: rise 1s .75s var(--ease) both; }
+.stage-strip-row { display: flex; align-items: center; gap: clamp(1rem, 3vw, 2.6rem); list-style: none; margin: 0 auto; padding-block: 1rem; font-size: .92rem; color: rgb(255 255 255 / .82); }
+.stage-strip-row li { display: flex; align-items: center; gap: .6rem; min-width: 0; white-space: nowrap; }
+.stage-strip-row li.stage-address { flex: 1 1 0; }
+.stage-strip-row a { display: flex; align-items: center; gap: .7rem; color: inherit; text-decoration: none; }
+.stage-strip-row strong { color: #fff; }
+.stage-strip-row .icon { width: 18px; height: 18px; color: var(--brand-glow); flex: none; }
+.stage-strip .hero-team-faces > * { width: 32px; height: 32px; font-size: .7rem; border-color: rgb(0 0 0 / .4); }
+.stage-address span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stage-scroll { margin-left: auto; }
+.stage-scroll span { display: block; width: 22px; height: 36px; border: 2px solid rgb(255 255 255 / .55); border-radius: 12px; position: relative; }
+.stage-scroll span::after { content: ""; position: absolute; left: 50%; top: 7px; width: 4px; height: 7px; margin-left: -2px; border-radius: 2px; background: #fff; animation: scroll-cue 1.8s ease-in-out infinite; }
+@keyframes scroll-cue { 0% { opacity: 0; transform: translateY(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(12px); } }
+
+/* Saydam menü kayınca zemin alır */
+.site-header.over { transition: background-color .35s ease, box-shadow .35s ease, color .35s ease; }
+.site-header.over.scrolled { background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.site-header.over.scrolled .brand, .site-header.over.scrolled .nav a, .site-header.over.scrolled .header-phone { color: var(--ink); }
+.site-header.over.scrolled .header-phone .icon { color: var(--accent); }
+
+@media (max-width: 860px) {
+  .stage-foot { grid-template-columns: 1fr; gap: 1.4rem; }
+  .stage-card { width: 100%; }
+  .stage-strip-row { overflow-x: auto; scrollbar-width: none; }
+  .stage-strip-row li { flex: none; }
+  .stage-address, .stage-scroll { display: none !important; }
+}
+@media (max-width: 560px) {
+  .hero.hero-stage h1.stage-name { font-size: calc(var(--stage-scale, 1) * clamp(3rem, 15vw, 5rem)); }
+  .hero-stage { min-height: max(600px, calc(100svh - var(--pv-h, 0px))); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-bg, .stage-name .w > span, .stage-kicker, .stage-lead, .stage-card, .stage-strip, .stage-scroll span::after { animation: none !important; }
+}
+
+/* İnce, yazı karakterli başlık fontlarında sahne adı biraz daha iri */
+.d-spa, .d-guzellik { --stage-scale: 1.18; }
+.d-diyetisyen, .d-danisman { --stage-scale: 1.08; }
+.d-berber .hero-stage h1.stage-name { font-style: italic; font-weight: 600; }
