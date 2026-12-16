@@ -289,6 +289,16 @@ check($card['name'] === 'Usta Berber' && $card['place'] === 'Kadıköy / İstanb
 check(Sectors::thumb('berber') === '/assets/stok/berber/kucuk.jpg' && Sectors::thumb('yok') === null, 'kartta küçük kapak kullanılır');
 $vitrin = View::render('preview-index', ['names' => Samples::names()]);
 check(substr_count($vitrin, 'class="pv-card d-') === count(Samples::names()) && str_contains($vitrin, 'href="/berber"'), 'vitrinde her sektöre kart');
+$dh = View::render('home', ['profile' => Samples::profile('danisman'), 'content' => Samples::content('danisman'), 'gallery' => [], 'sector' => Sectors::for('danisman'),
+    'photos' => Sectors::photos('danisman', ''), 'nextSlot' => null]);
+check(str_contains($dh, 'class="member-days"') && str_contains($dh, 'class="kicker-city"'), 'ekip kartında çalışma günleri; etikette şehir tek parça');
+$badHours = [];
+foreach (array_keys(Samples::names()) as $sk) {
+    foreach (Samples::profile($sk)['hours'] as $hh) {
+        if ($hh['close'] <= $hh['open']) { $badHours[] = $sk; break; }
+    }
+}
+check($badHours === [], 'örnek saatlerde kapanış açılıştan sonra (API ile aynı kural): ' . implode(',', $badHours));
 preg_match_all('{class="pv-card d-[a-z]+" data-group="([a-z]*)"}', $vitrin, $gm);
 check(!in_array('', $gm[1], true), 'vitrinde her sektör bir süzgeç grubunda');
 check(str_contains($vitrin, 'class="pv-filter"') && str_contains($vitrin, ' hidden>') && str_contains($vitrin, 'pv-card-own'), 'süzgeç JS ile açılır; kayıt kartı var');

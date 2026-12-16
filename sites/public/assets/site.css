@@ -671,3 +671,12 @@ img { max-width: 100%; display: block; }
 .page .side-title { font-size: 1.05rem; font-weight: 700; }
 .page .page-main h2 { font-size: clamp(1.5rem, 2.6vw, 1.9rem); }
 .page .prose h2 { font-size: 1.45rem; }
+
+/* Ekip kartları: az kişide kartlar satırı doldurur (tek kart çok uzamaz); çalışma günleri kartta */
+.team-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.team-cards:has(> li:only-child) { max-width: 560px; }
+.member-days { display: inline-flex; align-items: center; gap: .35rem; margin-top: .35rem; color: var(--muted); font-size: .82rem; }
+.member-days .icon { width: 14px; height: 14px; }
+
+/* Sektör etiketinde şehir tek parça kalır ("Osmangazi / Bursa" bölünmez) */
+.kicker-city { white-space: nowrap; }

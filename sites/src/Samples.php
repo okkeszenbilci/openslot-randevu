@@ -74,7 +74,7 @@ final class Samples
             "İki kapalı, bir açık saha. Soyunma odaları, duş ve otopark mevcuttur.\n\nMaç saatinden 15 dakika önce tesiste olmanızı öneririz; top ve yelek ücretsizdir.",
             [['Maç · 60 dakika', 'Top ve yelek dahil', 60, 1800], ['Maç · 90 dakika', 'Uzun maç', 90, 2600], ['Maç + çift krampon', '10 çift krampon kiralama', 60, 2100],
              ['Turnuva', 'Hafta sonu, 4 takım', 240, 8000], ['Okul maçı', 'Hafta içi gündüz', 60, 1200]],
-            'Saha', [['Saha A', 'Kapalı, 7+7, ışıklı'], ['Saha B', 'Kapalı, 7+7'], ['Saha C', 'Açık, 6+6']], [[1, 7], '09:00', '01:00'], [4.6, 77]],
+            'Saha', [['Saha A', 'Kapalı, 7+7, ışıklı'], ['Saha B', 'Kapalı, 7+7'], ['Saha C', 'Açık, 6+6']], [[1, 7], '10:00', '23:00'], [4.6, 77]],
         'kort' => ['Set Tenis Kulübü', '#D4622B', 'Etiler Mah. Kort Sok. No: 2, Beşiktaş / İstanbul', 'Kortunuzu ve dersinizi online ayırın.',
             "Üç toprak tenis kortu ve iki padel kortu; raket kiralama ve top makinesi mevcuttur.\n\nÖzel ve grup derslerimiz her seviyeye uygundur.",
             [['Tenis kortu · 60 dk', 'Tekler ya da çiftler', 60, 800], ['Padel kortu · 90 dk', '4 kişilik', 90, 1600], ['Özel tenis dersi', 'Birebir, antrenörle', 60, 1500],

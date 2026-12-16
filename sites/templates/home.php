@@ -81,7 +81,7 @@ if (!empty($b['address'])) {
 <?php endif ?>
   <div class="wrap hero-grid">
     <div class="hero-text">
-      <p class="kicker"><span class="kicker-icon"><?= Icons::svg($icon) ?></span><?= View::e($sector['label']) ?><?= $pro && $city !== null ? ' · ' . View::e($city) : '' ?></p>
+      <p class="kicker"><span class="kicker-icon"><?= Icons::svg($icon) ?></span><span><?= View::e($sector['label']) ?><?php if ($pro && $city !== null): ?> · <span class="kicker-city"><?= View::e($city) ?></span><?php endif ?></span></p>
       <h1><?= View::e($b['name']) ?></h1>
       <p class="lead"><?= View::e($tagline) ?></p>
       <div class="hero-actions">
@@ -294,6 +294,9 @@ if (!empty($b['address'])) {
         <div class="member-text">
           <h3><?= View::e($m['name']) ?></h3>
           <p><?= View::e(!empty($m['description']) ? $m['description'] : ($sector['places'] ? 'Online rezervasyona açık' : $typeName)) ?></p>
+<?php $mDays = View::dayRange(array_column($m['hours'] ?? [], 'day')); if ($mDays !== ''): ?>
+          <small class="member-days"><?= Icons::svg('clock') ?><?= View::e($mDays) ?></small>
+<?php endif ?>
         </div>
         <a class="member-go" href="<?= View::e($personUrl($m) ?? '#randevu') ?>" aria-label="<?= View::e($m['name']) ?>: ayrıntılar ve boş saatler"><?= Icons::svg('arrow') ?></a>
       </li>
