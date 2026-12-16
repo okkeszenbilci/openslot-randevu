@@ -21,6 +21,8 @@ foto: 1932666 / 39232446
 ofis: 20390771 / 22718136
 oto: 29922284 / 20051467
 
+oto, dovme, kort ve spor kapakları dikey fotoğraftan 4:5 oranında kırpılıp 1600 × 2000 boyutunda kaydedilmiştir.
+
 kucuk.jpg: kapak.jpg'nin 720 px genişlikte küçük kopyası (önizleme listesindeki kartlar).
 
 foto-1.jpg … foto-4.jpg: ek fotoğraflar (galeri, yazı kartları, hizmet görselleri), 1200 px genişlikte.
