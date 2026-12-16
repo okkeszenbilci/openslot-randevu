@@ -289,6 +289,9 @@ check($card['name'] === 'Usta Berber' && $card['place'] === 'Kadıköy / İstanb
 check(Sectors::thumb('berber') === '/assets/stok/berber/kucuk.jpg' && Sectors::thumb('yok') === null, 'kartta küçük kapak kullanılır');
 $vitrin = View::render('preview-index', ['names' => Samples::names()]);
 check(substr_count($vitrin, 'class="pv-card d-') === count(Samples::names()) && str_contains($vitrin, 'href="/berber"'), 'vitrinde her sektöre kart');
+preg_match_all('{class="pv-card d-[a-z]+" data-group="([a-z]*)"}', $vitrin, $gm);
+check(!in_array('', $gm[1], true), 'vitrinde her sektör bir süzgeç grubunda');
+check(str_contains($vitrin, 'class="pv-filter"') && str_contains($vitrin, ' hidden>') && str_contains($vitrin, 'pv-card-own'), 'süzgeç JS ile açılır; kayıt kartı var');
 
 array_map('unlink', glob($tmp . '/*') ?: []);
 rmdir($tmp);

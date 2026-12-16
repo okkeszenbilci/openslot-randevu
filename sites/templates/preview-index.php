@@ -11,6 +11,28 @@ use OpenSlot\Sites\Sectors;
 use OpenSlot\Sites\View;
 $home = View::publicUrl('/');
 $signup = View::publicUrl('/panel/#/kayit');
+// Vitrin filtresi için sektör grupları (yalnızca sunum; bir sektör burada yoksa "Tümü" altında yine görünür).
+$groups = [
+    'saglik' => ['Sağlık ve danışmanlık', ['klinik', 'dis', 'diyetisyen', 'fizyoterapi', 'danisman', 'veteriner']],
+    'bakim' => ['Güzellik ve bakım', ['berber', 'guzellik', 'spa', 'dovme']],
+    'spor' => ['Spor ve kiralama', ['spor', 'halisaha', 'kort']],
+    'hizmet' => ['Eğitim, stüdyo ve hizmet', ['egitim', 'foto', 'ofis', 'oto']],
+];
+$groupOf = [];
+foreach ($groups as $g => [, $keys]) {
+    foreach ($keys as $k) { $groupOf[$k] = $g; }
+}
+// Her sitede gerçekten olan özellikler (abartı yok; ürün ne yapıyorsa o).
+$features = [
+    ['calendar', 'Sayfada online randevu', 'Ziyaretçi hizmeti, kişiyi ve boş saati seçer; randevu takviminize düşer.'],
+    ['users', 'Hizmet ve ekip sayfaları', 'Her hizmetin ve her çalışanın kendi sayfası; oradan doğrudan randevu.'],
+    ['list', 'Yazılar ve rehber', 'Panelden yazı eklersiniz; site içinde liste ve yazı sayfaları oluşur.'],
+    ['chat', 'Tek dokunuşla iletişim', 'Arama, WhatsApp ve yol tarifi tek bir düğmede; telefonda da kolay.'],
+    ['clock', 'Saatler ve açık/kapalı', 'Çalışma saatleriniz panelden gelir; o an açık olup olmadığınız görünür.'],
+    ['globe', 'Kendi alan adınız', 'Siteniz kendi alan adınızda, https ile açılır; barındırma dahildir.'],
+];
+// Açılıştaki canlı örnekler: gerçek tasarım sayfaları, küçültülmüş çerçevede.
+$showDesk = 'klinik'; $showPhone = 'berber';
 ?>
 <div class="pv">
   <header class="pv-hero">
@@ -34,14 +56,30 @@ $signup = View::publicUrl('/panel/#/kayit');
           <li>Barındırma ve https dahil</li>
         </ul>
       </div>
+      <div class="pv-stage" aria-hidden="true">
+        <div class="pv-desk">
+          <span class="pv-desk-bar"><i></i><i></i><i></i><span>Örnek · <?= View::e(Samples::card($showDesk)['name']) ?></span></span>
+          <span class="pv-screen pv-screen-desk"><iframe src="/<?= View::e($showDesk) ?>" title="" tabindex="-1" loading="lazy" scrolling="no"></iframe></span>
+        </div>
+        <div class="pv-phone">
+          <span class="pv-screen pv-screen-phone"><iframe src="/<?= View::e($showPhone) ?>" title="" tabindex="-1" loading="lazy" scrolling="no"></iframe></span>
+        </div>
+      </div>
     </div>
   </header>
 
   <main class="pv-main wrap" id="tasarimlar">
+    <div class="pv-filter" role="group" aria-label="Sektöre göre süz" hidden>
+      <button type="button" data-group="" aria-pressed="true">Tümü <span><?= count($names) ?></span></button>
+<?php foreach ($groups as $g => [$label, $keys]):
+    $n = count(array_intersect($keys, array_keys($names))); if ($n === 0) { continue; } ?>
+      <button type="button" data-group="<?= View::e($g) ?>" aria-pressed="false"><?= View::e($label) ?> <span><?= $n ?></span></button>
+<?php endforeach ?>
+    </div>
     <ul class="pv-grid">
 <?php foreach ($names as $key => $name):
     $s = Sectors::for($key); $c = Samples::card($key); $photo = Sectors::thumb($key); ?>
-      <li class="pv-card d-<?= View::e($key) ?>" style="--pv-brand: <?= View::e($c['color']) ?>">
+      <li class="pv-card d-<?= View::e($key) ?>" data-group="<?= View::e($groupOf[$key] ?? '') ?>" style="--pv-brand: <?= View::e($c['color']) ?>">
         <a href="/<?= View::e($key) ?>" aria-label="<?= View::e($s['label'] . ' tasarımını aç: ' . $c['name']) ?>">
           <span class="pv-photo">
 <?php if ($photo !== null): ?>
@@ -60,9 +98,27 @@ $signup = View::publicUrl('/panel/#/kayit');
         </a>
       </li>
 <?php endforeach ?>
+      <li class="pv-card pv-card-own" data-group="*">
+        <a href="<?= View::e($signup) ?>">
+          <span class="pv-own-ico" aria-hidden="true"><?= Icons::svg('sparkle') ?></span>
+          <span class="pv-own-title">Kendi işletmenizle görün</span>
+          <span class="pv-own-text">Ücretsiz kayıt olun, hizmetlerinizi ve saatlerinizi girin; sitenizi panelden açtığınızda bu tasarımlar sizin bilgilerinizle çalışır.</span>
+          <span class="pv-go">Ücretsiz kayıt ol <span aria-hidden="true">→</span></span>
+        </a>
+      </li>
     </ul>
     <p class="pv-note">Önizlemedeki işletmeler ve kişiler örnektir; bu sayfalardan randevu alınmaz.</p>
   </main>
+
+  <section class="pv-feat wrap" aria-labelledby="pv-feat-title">
+    <h2 id="pv-feat-title">Her tasarımda aynı güçlü altyapı</h2>
+    <p class="pv-feat-lead">Görünüm sektörünüze göre değişir; randevu ve içerik özellikleri her sitede vardır.</p>
+    <ul class="pv-feat-grid">
+<?php foreach ($features as [$ico, $title, $text]): ?>
+      <li><span class="pv-feat-ico" aria-hidden="true"><?= Icons::svg($ico) ?></span><b><?= View::e($title) ?></b><span><?= View::e($text) ?></span></li>
+<?php endforeach ?>
+    </ul>
+  </section>
 
   <section class="pv-cta">
     <div class="wrap"><div class="pv-cta-inner">
@@ -77,3 +133,4 @@ $signup = View::publicUrl('/panel/#/kayit');
     </div></div>
   </section>
 </div>
+<script src="<?= View::e(View::asset('/assets/onizleme.js')) ?>" defer></script>
