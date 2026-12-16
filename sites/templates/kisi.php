@@ -9,6 +9,7 @@
  * @var array $member @var list<array> $services @var ?array $main @var list<array> $days @var bool $choice
  */
 use OpenSlot\Sites\Icons;
+use OpenSlot\Sites\Pages;
 use OpenSlot\Sites\View;
 $b = $profile['business'];
 $cta = $sector['cta'];
@@ -20,12 +21,16 @@ $todayN = (int) $now->setTimezone(View::zone($b['timeZone'] ?? null))->format('N
 $others = array_values(array_filter($profile['team']['members'], static fn(array $m) => (int) $m['id'] !== (int) $member['id']));
 $role = !empty($member['description']) ? $member['description'] : ($sector['places'] ? 'Online rezervasyona açık' : $typeName);
 $workDays = array_keys(array_filter($week, static fn(array $w) => $w['open'] !== null));
-$shared = ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'blog' => $links['blog'] ?? null];
+$shared = ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'blog' => $links['blog'] ?? null, 'overHero' => true];
 $preset = $main !== null ? ['service' => (int) $main['id']] + ($choice ? ['resource' => (int) $member['id']] : []) : [];
 ?>
 <?= View::render('parca/ust', $shared) ?>
 <main id="top" class="page">
-<section class="page-hero">
+<?php $bannerImg = Pages::banner($banners ?? [], (int) $member['id'] + 7); ?>
+<section class="page-hero page-hero-photo">
+<?php if ($bannerImg !== null): ?>
+  <img class="page-hero-bg" src="<?= View::e($bannerImg) ?>" alt="" fetchpriority="high">
+<?php endif ?>
   <div class="wrap page-hero-grid">
     <div class="page-hero-text">
       <nav class="crumbs" aria-label="Sayfa yolu">

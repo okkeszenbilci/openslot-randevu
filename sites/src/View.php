@@ -64,6 +64,20 @@ final class View
     }
 
     /** OpenSlot'taki göreli görsel adresi (/api/images/...) tam adrese çevrilir. */
+    /**
+     * Görsel tam ekran açılışa ya da sayfa başlığına uygun mu: en az 1200 piksel genişlikte ve belirgin biçimde yatay.
+     * Boyutu bilinmeyen görsel uygun sayılır (önizleme ve eski kayıtlar).
+     *
+     * @param array{w?:int,h?:int} $image
+     */
+    public static function isWide(array $image): bool
+    {
+        if (!isset($image['w'], $image['h'])) {
+            return true;
+        }
+        return $image['w'] >= 1200 && $image['h'] > 0 && $image['w'] / $image['h'] >= 1.25;
+    }
+
     public static function imageUrl(?string $url): ?string
     {
         if ($url === null || $url === '') {

@@ -279,6 +279,28 @@ check(str_contains($panel(null), 'Yeni yazı') && str_contains($panel(null), 'Si
 $pe = $panel(['id' => null, 'title' => '<b>', 'summary' => '', 'body' => '', 'image' => null, 'published' => true], ['title' => 'Başlık gerekli.']);
 check(str_contains($pe, 'action="/yonetim/yazi"') && str_contains($pe, '&lt;b&gt;') && str_contains($pe, 'Başlık gerekli.') && str_contains($pe, 'name="image"'), 'yazı formu: eski değer kaçırılır, hata ve galeri seçimi');
 
+// İşletme fotoğrafı açılışa uygun mu (geniş ve yatay)
+check(View::isWide(['file' => 'x']) && View::isWide(['w' => 1600, 'h' => 1000]) && !View::isWide(['w' => 1000, 'h' => 1500])
+    && !View::isWide(['w' => 900, 'h' => 600]) && !View::isWide(['w' => 1600, 'h' => 1400]), 'açılış fotoğrafı: en az 1200 px ve yatay');
+$tall = [['file' => str_repeat('a', 24) . '.jpg', 'caption' => '', 'w' => 1000, 'h' => 1500], ['file' => str_repeat('b', 24) . '.jpg', 'caption' => '', 'w' => 2000, 'h' => 1300]];
+$ht = View::render('home', ['profile' => Samples::profile('klinik'), 'content' => Samples::content('klinik'), 'gallery' => $tall, 'sector' => Sectors::for('klinik'),
+    'photos' => Sectors::photos('klinik', '')]);
+check(str_contains($ht, 'class="stage-bg" src="/medya/' . str_repeat('b', 24) . '.jpg"') && str_contains($ht, 'src="/medya/' . str_repeat('a', 24) . '.jpg"'),
+    'dikey fotoğraf açılışa konmaz, ilk geniş fotoğraf konur; dikey olan sayfada kalır');
+$ht2 = View::render('home', ['profile' => Samples::profile('klinik'), 'content' => Samples::content('klinik'), 'gallery' => [$tall[0]], 'sector' => Sectors::for('klinik'),
+    'photos' => Sectors::photos('klinik', '')]);
+check(str_contains($ht2, 'class="stage-bg" src="/assets/stok/klinik/kapak.jpg"'), 'geniş fotoğraf yoksa açılışta hazır kapak');
+$bn = \OpenSlot\Sites\Pages::banners($tall, 'klinik');
+check(in_array('/medya/' . str_repeat('b', 24) . '.jpg', $bn, true) && !in_array('/medya/' . str_repeat('a', 24) . '.jpg', $bn, true) && $bn[0] === '/medya/' . str_repeat('b', 24) . '.jpg',
+    'sayfa başlıklarında önce işletmenin geniş fotoğrafı, dikey olan kullanılmaz');
+
+$mroot = sys_get_temp_dir() . '/os-media-' . bin2hex(random_bytes(4));
+mkdir($mroot . '/deneme', 0700, true);
+copy(dirname(__DIR__) . '/public/assets/stok/klinik/kapak.jpg', $mroot . '/deneme/' . str_repeat('c', 24) . '.jpg');
+$ms = (new \OpenSlot\Sites\Media($mroot))->withSizes('deneme', [['file' => str_repeat('c', 24) . '.jpg'], ['file' => str_repeat('d', 24) . '.jpg']]);
+check(($ms[0]['w'] ?? 0) === 1600 && isset($ms[0]['h']) && !isset($ms[1]['w']), 'galeri görsellerinin boyutu diskten okunur (olmayan dosyada boyut yok)');
+unlink($mroot . '/deneme/' . str_repeat('c', 24) . '.jpg'); rmdir($mroot . '/deneme'); rmdir($mroot);
+
 // Tek iletişim düğmesi
 $fk = View::render('home', ['profile' => $kp, 'content' => Samples::content('klinik'), 'gallery' => [], 'sector' => $ks, 'photos' => []]);
 check(substr_count($fk, 'class="fab"') === 1 && str_contains($fk, 'google.com/maps/dir/') && str_contains($fk, 'class="btn dock-book"') && !str_contains($fk, 'mobile-cta'), 'iletişim seçenekleri tek düğmede');

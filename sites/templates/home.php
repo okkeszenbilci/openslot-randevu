@@ -31,14 +31,16 @@ $rating = $sector['rating'] && !empty($profile['rating']['count']) ? $profile['r
 $logo = View::imageUrl($b['logoUrl'] ?? null);
 $tagline = $content['tagline'] !== '' ? $content['tagline'] : $sector['tagline'];
 $mapUrl = !empty($b['address']) ? 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($b['name'] . ' ' . $b['address']) : null;
-$own = static fn(int $i) => isset($gallery[$i]) ? '/medya/' . $gallery[$i]['file'] : null;
-$heroImg = $own(0) ?? $photos['cover'];
-$aboutImg = $own(1) ?? $photos['inside'] ?? $photos['cover'];
+// Açılış fotoğrafı: işletmenin ilk geniş, yatay fotoğrafı (dikey ya da küçük fotoğraf tam ekranda kötü görünür); yoksa hazır kapak.
+$ownUrls = array_map(static fn(array $g) => '/medya/' . $g['file'], $gallery);
+$wideOwn = array_values(array_filter($gallery, static fn(array $g) => View::isWide($g)));
+$heroImg = $wideOwn !== [] ? '/medya/' . $wideOwn[0]['file'] : $photos['cover'];
+$aboutImg = array_values(array_diff($ownUrls, [$heroImg]))[0] ?? $photos['inside'] ?? $photos['cover'];
 
 // Fotoğraf havuzu: önce işletmenin kendi galerisi, sonra sektörün hazır kareleri (tekrarsız). Mozaik, kolaj, bant ve
 // kartlar buradan sırayla alır; hazır kareler "galeri" diye sunulmaz, yalnızca atmosfer için kullanılır.
 $pool = [];
-foreach (array_merge(array_map(static fn(array $g) => '/medya/' . $g['file'], array_slice($gallery, 2)), $photos['extra'] ?? [], [$photos['inside'] ?? null]) as $pp) {
+foreach (array_merge($ownUrls, $photos['extra'] ?? [], [$photos['inside'] ?? null]) as $pp) {
     if ($pp !== null && $pp !== $heroImg && $pp !== $aboutImg && !in_array($pp, $pool, true)) { $pool[] = $pp; }
 }
 $pic = static fn(int $i): ?string => $pool === [] ? null : $pool[$i % count($pool)];
@@ -56,9 +58,6 @@ $prices = array_values(array_filter(array_map(static fn(array $s) => $s['price']
 $from = $prices !== [] ? View::price((float) min($prices), $b['currency']) : null;
 $reminders = !empty($b['reminders']);
 $slotFor = $slotService['name'] ?? null;
-// pro: kurumsal öğeler (bilgi şeridi, ekip satırı, şehir); fotoğraf üstü kartlar yalnızca bölünmüş açılışta.
-$pro = !empty($sector['pro']);
-$proMedia = $pro && $hero === 'split';
 $city = !empty($b['address']) && str_contains($b['address'], ',') ? trim((string) substr(strrchr($b['address'], ','), 1)) : null;
 $workDays = View::dayRange(array_keys(array_filter($week, static fn(array $w) => $w['open'] !== null)));
 // Hizmet ve ekip sayfaları (yoksa randevu bölümüne gider).
@@ -137,86 +136,6 @@ if (!empty($b['address'])) {
 <?php endif ?>
       <li class="stage-scroll" aria-hidden="true"><span></span></li>
     </ul>
-  </div>
-</section>
-<?php else: ?>
-<section class="hero hero-<?= View::e($hero) ?><?= $proMedia ? ' hero-pro' : '' ?><?= $pro ? ' hero-util' : '' ?>">
-<?php if ($hero === 'cover' && $heroImg !== null): ?>
-  <img class="hero-bg" src="<?= View::e($heroImg) ?>" alt="" fetchpriority="high">
-<?php endif ?>
-  <div class="wrap hero-grid">
-    <div class="hero-text">
-      <p class="kicker"><span class="kicker-icon"><?= Icons::svg($icon) ?></span><span><?= View::e($sector['label']) ?><?php if ($pro && $city !== null): ?> · <span class="kicker-city"><?= View::e($city) ?></span><?php endif ?></span></p>
-      <h1><?= View::e($b['name']) ?></h1>
-      <p class="lead"><?= View::e($tagline) ?></p>
-      <div class="hero-actions">
-        <a class="btn btn-large" href="#randevu"><?= View::e($cta) ?> <?= Icons::svg('arrow', 'icon icon-arrow') ?></a>
-<?php if ($services !== []): ?>
-        <a class="btn btn-ghost btn-large" href="#hizmetler"><?= $sector['services'] === 'menu' ? 'Fiyatlar' : 'Hizmetler' ?></a>
-<?php endif ?>
-      </div>
-<?php if ($pro && $members !== []): ?>
-      <a class="hero-team" href="#ekip">
-        <span class="hero-team-faces" aria-hidden="true">
-<?php foreach (array_slice($members, 0, 4) as $m): $mp = View::imageUrl($m['photoUrl'] ?? null); ?>
-          <?= $mp !== null ? '<img src="' . View::e($mp) . '" alt="" width="40" height="40">' : '<span>' . ($sector['places'] ? Icons::svg($icon) : View::e(View::initials($m['name']))) . '</span>' ?>
-<?php endforeach ?>
-        </span>
-        <span class="hero-team-text"><strong><?= count($members) ?> <?= View::e(mb_strtolower($typeName !== '' ? $typeName : 'uzman')) ?></strong><?php if ($workDays !== ''): ?><small><?= View::e($workDays) ?> · randevuyla</small><?php endif ?></span>
-      </a>
-<?php endif ?>
-<?php if ($nextSlot !== null && !($proMedia && $heroImg !== null)): ?>
-      <a class="next-slot" href="#randevu">
-        <span class="next-slot-pulse" aria-hidden="true"></span>
-        <span class="next-slot-text">
-          <span class="next-slot-label">En yakın boş saat<?= $slotFor !== null ? ' · ' . View::e($slotFor) : '' ?></span>
-          <strong><?= View::e(View::when($nextSlot, $now)) ?></strong>
-        </span>
-        <span class="next-slot-go">Bu saati al <?= Icons::svg('arrow', 'icon icon-arrow') ?></span>
-      </a>
-<?php endif ?>
-      <ul class="hero-facts">
-<?php if ($status !== null && !($proMedia && $heroImg !== null)): ?>
-        <li class="status <?= $status['open'] ? 'is-open' : 'is-closed' ?>"><span class="status-dot" aria-hidden="true"></span><span><strong><?= View::e($status['text']) ?></strong> · <?= View::e($status['detail']) ?></span></li>
-<?php endif ?>
-<?php if ($rating !== null): ?>
-        <li><?= Icons::svg('star') ?><span><strong><?= View::e($num((float) $rating['average'])) ?></strong> / 5 · <?= (int) $rating['count'] ?> değerlendirme</span></li>
-<?php endif ?>
-<?php if (!empty($b['address'])): ?>
-        <li class="hero-address"><?= Icons::svg('pin') ?><?= View::e($b['address']) ?></li>
-<?php endif ?>
-      </ul>
-    </div>
-<?php if ($hero !== 'cover' && $heroImg !== null): ?>
-<?php $mosaic = in_array($hero, ['center', 'editorial'], true) && $pic(1) !== null; ?>
-    <figure class="hero-media<?= $mosaic ? ' hero-mosaic' : '' ?>">
-<?php if ($mosaic && $hero === 'center'): ?>
-      <img class="mosaic-side" src="<?= View::e((string) $pic(0)) ?>" alt="" decoding="async">
-<?php endif ?>
-      <img class="hero-main" src="<?= View::e($heroImg) ?>" alt="<?= View::e($b['name']) ?>" fetchpriority="high">
-<?php if ($mosaic): ?>
-      <img class="mosaic-side" src="<?= View::e((string) $pic($hero === 'center' ? 1 : 0)) ?>" alt="" decoding="async">
-<?php if ($hero === 'editorial'): ?>
-      <img class="mosaic-side" src="<?= View::e((string) $pic(1)) ?>" alt="" decoding="async">
-<?php endif ?>
-<?php elseif ($hero === 'split' && $pic(0) !== null): ?>
-      <img class="hero-inset" src="<?= View::e((string) $pic(0)) ?>" alt="" decoding="async">
-<?php endif ?>
-<?php if ($proMedia && $status !== null): ?>
-      <p class="hero-chip status <?= $status['open'] ? 'is-open' : 'is-closed' ?>"><span class="status-dot" aria-hidden="true"></span><span><strong><?= View::e($status['text']) ?></strong> · <?= View::e($status['detail']) ?></span></p>
-<?php endif ?>
-<?php if ($proMedia && $nextSlot !== null): ?>
-      <a class="next-slot hero-float" href="#randevu">
-        <span class="next-slot-pulse" aria-hidden="true"></span>
-        <span class="next-slot-text">
-          <span class="next-slot-label">En yakın boş saat<?= $slotFor !== null ? ' · ' . View::e($slotFor) : '' ?></span>
-          <strong><?= View::e(View::when($nextSlot, $now)) ?></strong>
-        </span>
-        <span class="next-slot-go">Bu saati al <?= Icons::svg('arrow', 'icon icon-arrow') ?></span>
-      </a>
-<?php endif ?>
-    </figure>
-<?php endif ?>
   </div>
 </section>
 <?php endif ?>
@@ -453,15 +372,15 @@ if (!empty($b['address'])) {
       <p class="eyebrow">Galeri</p>
       <h2><?= View::e($sector['gallery']) ?></h2>
     </div>
-    <ul class="gallery">
+    <ul class="gallery gallery-<?= min(count($gallery), 5) ?>" data-lightbox>
 <?php foreach ($gallery as $g): ?>
       <li>
-        <a href="/medya/<?= View::e($g['file']) ?>" target="_blank" rel="noopener">
+        <a href="/medya/<?= View::e($g['file']) ?>" target="_blank" rel="noopener" data-caption="<?= View::e($g['caption']) ?>">
           <img src="/medya/<?= View::e($g['file']) ?>" alt="<?= View::e($g['caption'] !== '' ? $g['caption'] : $b['name']) ?>" loading="lazy">
-        </a>
 <?php if ($g['caption'] !== ''): ?>
-        <span><?= View::e($g['caption']) ?></span>
+          <span class="gallery-cap"><?= View::e($g['caption']) ?></span>
 <?php endif ?>
+        </a>
       </li>
 <?php endforeach ?>
     </ul>

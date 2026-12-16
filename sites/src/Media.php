@@ -69,6 +69,26 @@ final class Media
         return ['file' => $file, 'content_type' => $contentType];
     }
 
+    /**
+     * Galeri kayıtlarına görselin piksel boyutunu ekler (w, h). Okunamayan dosyada boyut eklenmez.
+     *
+     * @param list<array{file:string}> $gallery
+     * @return list<array{file:string,w?:int,h?:int}>
+     */
+    public function withSizes(string $slug, array $gallery): array
+    {
+        foreach ($gallery as &$g) {
+            $path = $this->path($slug, $g['file']);
+            $info = $path !== null ? @getimagesize($path) : false;
+            if ($info !== false) {
+                $g['w'] = (int) $info[0];
+                $g['h'] = (int) $info[1];
+            }
+        }
+        unset($g);
+        return $gallery;
+    }
+
     public function path(string $slug, string $file): ?string
     {
         // Dosya adı yalnızca bizim ürettiğimiz biçimde olabilir: dizin dışına çıkılamaz.

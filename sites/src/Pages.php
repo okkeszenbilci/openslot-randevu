@@ -68,6 +68,26 @@ final class Pages
         return preg_match('{^/' . $base . '/([a-z0-9-]{1,80})/?$}', $path, $m) ? ['kind' => 'article', 'url' => $m[1]] : null;
     }
 
+    /**
+     * İç sayfaların başlık fotoğrafları: önce işletmenin geniş, yatay fotoğrafları, sonra sektörün hazır kareleri (tekrarsız).
+     *
+     * @param list<array{file:string}> $gallery
+     * @return list<string>
+     */
+    public static function banners(array $gallery, string $sectorKey): array
+    {
+        $ph = Sectors::photos($sectorKey, '');
+        $wide = array_filter($gallery, static fn(array $g) => View::isWide($g));
+        $all = array_merge(array_map(static fn(array $g) => '/medya/' . $g['file'], $wide), $ph['extra'], [$ph['inside'], $ph['cover']]);
+        return array_values(array_unique(array_filter($all, static fn($u) => $u !== null)));
+    }
+
+    /** Sayfaya göre sabit bir başlık fotoğrafı (her açılışta aynı). */
+    public static function banner(array $banners, int $seed): ?string
+    {
+        return $banners === [] ? null : $banners[abs($seed) % count($banners)];
+    }
+
     /** Yazının görseli: işletmenin galerisinden (önizlemede örnek yazıların görseli yok). */
     public static function articleImage(array $article): ?string
     {
@@ -81,14 +101,15 @@ final class Pages
      * @return array{title:string,description:string,body:string,head:string,image:?string}
      */
     public static function renderArticles(?array $article, array $articles, array $profile, array $content, array $sector, bool $preview,
-        string $root, string $origin, ?\DateTimeImmutable $now = null): array
+        string $root, string $origin, ?\DateTimeImmutable $now = null, array $gallery = []): array
     {
         $b = $profile['business'];
         $links = self::links($profile, $sector, $root, $articles);
         $home = $root === '' ? '/' : $root;
         $to = static fn(string $id): string => $home . '#' . $id;
         $vars = ['profile' => $profile, 'content' => $content, 'sector' => $sector, 'preview' => $preview, 'links' => $links,
-            'home' => $home, 'to' => $to, 'now' => $now ?? new \DateTimeImmutable('now'), 'kvkk' => $root . '/kvkk', 'articles' => $articles];
+            'home' => $home, 'to' => $to, 'now' => $now ?? new \DateTimeImmutable('now'), 'kvkk' => $root . '/kvkk', 'articles' => $articles,
+            'banners' => self::banners($gallery, $sector['key'])];
         $crumb = [[$sector['articles_title'], (string) $links['blog']]];
         if ($article === null) {
             $title = $sector['articles_title'] . ' · ' . $b['name'];
@@ -153,7 +174,7 @@ final class Pages
      * @return array{title:string,description:string,body:string,head:string}
      */
     public static function render(array $match, array $profile, array $content, array $sector, bool $preview, string $root,
-        callable $slotsFor, string $origin, ?\DateTimeImmutable $now = null, array $articles = []): array
+        callable $slotsFor, string $origin, ?\DateTimeImmutable $now = null, array $articles = [], array $gallery = []): array
     {
         $b = $profile['business'];
         $links = self::links($profile, $sector, $root, $articles);
@@ -163,7 +184,7 @@ final class Pages
         $item = $match['item'];
         $price = static fn(array $s) => $s['price'] !== null ? View::price((float) $s['price'], $b['currency']) : null;
         $vars = ['profile' => $profile, 'content' => $content, 'sector' => $sector, 'preview' => $preview, 'links' => $links,
-            'home' => $home, 'to' => $to, 'now' => $now, 'kvkk' => $root . '/kvkk'];
+            'home' => $home, 'to' => $to, 'now' => $now, 'kvkk' => $root . '/kvkk', 'banners' => self::banners($gallery, $sector['key'])];
 
         if ($match['kind'] === 'service') {
             $days = $slotsFor((int) $item['id'], null);

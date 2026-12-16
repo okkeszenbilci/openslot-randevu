@@ -6,13 +6,18 @@
  * @var string $home @var callable $to @var string $kvkk @var list<array> $articles
  */
 use OpenSlot\Sites\Icons;
+use OpenSlot\Sites\Pages;
 use OpenSlot\Sites\View;
 $b = $profile['business'];
-$shared = ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'blog' => $links['blog']];
+$shared = ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'blog' => $links['blog'], 'overHero' => true];
 ?>
 <?= View::render('parca/ust', $shared) ?>
 <main id="top" class="page">
-<section class="page-hero page-hero-slim">
+<?php $bannerImg = Pages::banner($banners ?? [], 1); ?>
+<section class="page-hero page-hero-slim page-hero-photo">
+<?php if ($bannerImg !== null): ?>
+  <img class="page-hero-bg" src="<?= View::e($bannerImg) ?>" alt="" fetchpriority="high">
+<?php endif ?>
   <div class="wrap">
     <nav class="crumbs" aria-label="Sayfa yolu">
       <a href="<?= View::e($home) ?>">Ana sayfa</a><span aria-hidden="true">/</span><span aria-current="page"><?= View::e($sector['articles_title']) ?></span>

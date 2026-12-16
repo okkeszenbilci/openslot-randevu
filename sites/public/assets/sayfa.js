@@ -101,3 +101,49 @@ if (pv) {
   setPv();
   window.addEventListener('resize', setPv, { passive: true });
 }
+
+// Galeri: tıklanınca sayfa içinde büyük görünüm (oklar, klavye, kaydırma). Betik yoksa bağlantı görseli yeni sekmede açar.
+const gal = document.querySelector('[data-lightbox]');
+if (gal && typeof HTMLDialogElement === 'function') {
+  const links = [...gal.querySelectorAll('a')];
+  const svg = (d) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const arrow = svg('<path d="M5 12h14M13 6l6 6-6 6"/>');
+  const dlg = document.createElement('dialog');
+  dlg.className = 'lightbox';
+  dlg.setAttribute('aria-label', 'Galeri');
+  dlg.innerHTML = `<figure><img alt=""></figure><div class="lightbox-bar"><p class="lightbox-cap"></p><span class="lightbox-count"></span></div>
+    <button type="button" class="lightbox-close" aria-label="Kapat">${svg('<path d="M6 6l12 12M18 6 6 18"/>')}</button>
+    <button type="button" class="lightbox-prev" aria-label="Önceki">${arrow}</button>
+    <button type="button" class="lightbox-next" aria-label="Sonraki">${arrow}</button>`;
+  document.body.appendChild(dlg);
+  const big = dlg.querySelector('img'); const cap = dlg.querySelector('.lightbox-cap'); const count = dlg.querySelector('.lightbox-count');
+  let at = 0;
+  const show = (i) => {
+    at = (i + links.length) % links.length;
+    const a = links[at]; const im = a.querySelector('img');
+    big.src = a.href; big.alt = im ? im.alt : '';
+    big.style.animation = 'none'; void big.offsetWidth; big.style.animation = '';
+    cap.textContent = a.dataset.caption || '';
+    count.textContent = `${at + 1} / ${links.length}`;
+  };
+  const single = links.length < 2;
+  dlg.querySelector('.lightbox-prev').hidden = single; dlg.querySelector('.lightbox-next').hidden = single;
+  links.forEach((a, i) => a.addEventListener('click', (e) => { e.preventDefault(); show(i); dlg.showModal(); }));
+  dlg.querySelector('.lightbox-close').addEventListener('click', () => dlg.close());
+  dlg.querySelector('.lightbox-prev').addEventListener('click', () => show(at - 1));
+  dlg.querySelector('.lightbox-next').addEventListener('click', () => show(at + 1));
+  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.tagName === 'FIGURE') dlg.close(); });
+  dlg.addEventListener('keydown', (e) => {
+    if (single) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); show(at + 1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); show(at - 1); }
+  });
+  let x0 = null;
+  dlg.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  dlg.addEventListener('touchend', (e) => {
+    if (x0 === null || single) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 50) show(at + (dx < 0 ? 1 : -1));
+  });
+  dlg.addEventListener('close', () => { links[at].focus({ preventScroll: true }); });
+}

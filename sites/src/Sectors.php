@@ -8,7 +8,7 @@ namespace OpenSlot\Sites;
  * Renk ve yazı tipi stil dosyasında (public/assets/sektorler.css, .d-<anahtar>); burada sayfanın kuruluşu ve metinler:
  *
  *  label     Sektörün adı (açılıştaki küçük başlık, ör. "Erkek kuaförü").
- *  hero      Açılış düzeni: split (metin + görsel), cover (tam ekran görsel), editorial (büyük yazı), center (ortalı), stage (sahne: tam ekran fotoğraf, çok iri ad, fotoğraf içinde canlı kart).
+ *  hero      Açılış düzeni: stage (sahne: tam ekran fotoğraf, çok iri ad, fotoğraf içinde canlı kart). Tek düzen; alan ileride yeni düzenler için.
  *  services  Hizmet listesi: menu (noktalı fiyat listesi), cards (kartlar), rows (geniş satırlar).
  *  team      Ekip: portraits (yuvarlak/dikdörtgen portre) ya da places (saha, kort, stüdyo, oda: mekân kartı).
  *  schema    schema.org işletme türü (arama motorları).
@@ -30,10 +30,10 @@ final class Sectors
             'team' => 'Sanatçılar', 'nav' => 'Sanatçılar', 'gallery' => 'Çalışmalar',
             'tagline' => 'Ön görüşme ve seans randevunuzu online alın; fikrinizi birlikte çizelim.'],
 
-        'klinik' => ['person_path' => 'hekim', 'pro' => true, 'label' => 'Poliklinik', 'hero' => 'stage', 'services' => 'cards', 'schema' => 'MedicalClinic', 'rating' => false,
+        'klinik' => ['person_path' => 'hekim', 'label' => 'Poliklinik', 'hero' => 'stage', 'services' => 'cards', 'schema' => 'MedicalClinic', 'rating' => false,
             'team' => 'Hekimlerimiz', 'nav' => 'Hekimler', 'gallery' => 'Kliniğimiz', 'services_title' => 'Muayene ve hizmetler',
             'tagline' => 'Muayene randevunuzu online alın; size uygun gün ve saati seçin.'],
-        'dis' => ['person_path' => 'hekim', 'pro' => true, 'label' => 'Diş kliniği', 'hero' => 'stage', 'services' => 'cards', 'schema' => 'Dentist', 'rating' => false,
+        'dis' => ['person_path' => 'hekim', 'label' => 'Diş kliniği', 'hero' => 'stage', 'services' => 'cards', 'schema' => 'Dentist', 'rating' => false,
             'team' => 'Diş hekimlerimiz', 'nav' => 'Hekimler', 'gallery' => 'Kliniğimiz', 'services_title' => 'Tedaviler',
             'tagline' => 'Diş hekimi randevunuzu online alın; size uygun gün ve saati seçin.'],
         'diyetisyen' => ['label' => 'Beslenme ve diyet', 'hero' => 'stage', 'services' => 'cards', 'schema' => 'MedicalBusiness', 'rating' => false,
@@ -117,9 +117,6 @@ final class Sectors
         $s['places'] = $s['team_kind'] === 'places';
         // Ekip sayfalarının adres öneki: /hekim/dr-ayse-yilmaz, /ekip/usta-kemal, /alan/saha-1.
         $s['person_path'] ??= $s['places'] ? 'alan' : 'ekip';
-        // pro: kurumsal öğeler (üstte bilgi şeridi, açılışta ekip satırı ve şehir; bölünmüş açılışta fotoğraf üstü kartlar).
-        // Varsayılan açık; bir sektör 'pro' => false ile kapatabilir.
-        $s['pro'] ??= true;
         // Yazılar: sağlıkta "rehber" (her yazının altında bilgilendirme notuyla), diğerlerinde "blog".
         [$s['articles_title'], $s['articles_note']] = self::GUIDES[$s['key']] ?? ['Blog', null];
         $s['articles_path'] = isset(self::GUIDES[$s['key']]) ? 'rehber' : 'blog';

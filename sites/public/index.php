@@ -205,6 +205,7 @@ if ($path === '/sitemap.xml') {
 }
 
 $content = $store->content($slug);
+$gallery = Media::fromEnvironment()->withSizes($slug, $store->gallery($slug));
 $common = ['sector' => $sector, 'brand' => $b['primaryColor'] ?? null, 'siteName' => $b['name']];
 
 if ($path === '/kvkk') {
@@ -226,7 +227,7 @@ if ($route !== null && $articles !== []) {
         ]);
         return;
     }
-    $r = Pages::renderArticles($article, $articles, $profile, $content, $sector, false, '', $canonical);
+    $r = Pages::renderArticles($article, $articles, $profile, $content, $sector, false, '', $canonical, null, $gallery);
     $links = Pages::links($profile, $sector, '', $articles);
     View::send(200, 'layout', $common + [
         'title' => $r['title'], 'description' => $r['description'],
@@ -249,7 +250,7 @@ if ($match !== null) {
             return [];
         }
     };
-    $r = Pages::render($match, $profile, $content, $sector, false, '', $slotsFor, $canonical, null, $articles);
+    $r = Pages::render($match, $profile, $content, $sector, false, '', $slotsFor, $canonical, null, $articles, $gallery);
     $links = Pages::links($profile, $sector);
     $own = $links[$match['kind']][(int) $match['item']['id']];
     $cover = Sectors::photos($sector['key'], '')['cover'];
@@ -269,7 +270,6 @@ if ($path !== '/') {
     return;
 }
 
-$gallery = $store->gallery($slug);
 // En yakın boş saat: randevu takviminden (kısa önbellekli). Alınamazsa sayfa onsuz çizilir.
 $slotService = View::slotService($profile['services']);
 $nextSlot = null;

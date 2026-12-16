@@ -8,17 +8,22 @@
  * @var array $service @var list<array> $people @var list<array> $days
  */
 use OpenSlot\Sites\Icons;
+use OpenSlot\Sites\Pages;
 use OpenSlot\Sites\View;
 $b = $profile['business'];
 $cta = $sector['cta'];
 $price = $service['price'] !== null ? View::price((float) $service['price'], $b['currency']) : null;
 $others = array_values(array_filter($profile['services'], static fn(array $s) => (int) $s['id'] !== (int) $service['id']));
 $typeName = $profile['team']['typeName'] ?? '';
-$shared = ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'blog' => $links['blog'] ?? null];
+$shared = ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'blog' => $links['blog'] ?? null, 'overHero' => true];
 ?>
 <?= View::render('parca/ust', $shared) ?>
 <main id="top" class="page">
-<section class="page-hero">
+<?php $bannerImg = Pages::banner($banners ?? [], (int) $service['id']); ?>
+<section class="page-hero page-hero-photo">
+<?php if ($bannerImg !== null): ?>
+  <img class="page-hero-bg" src="<?= View::e($bannerImg) ?>" alt="" fetchpriority="high">
+<?php endif ?>
   <div class="wrap page-hero-grid">
     <div class="page-hero-text">
       <nav class="crumbs" aria-label="Sayfa yolu">

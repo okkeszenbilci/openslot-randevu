@@ -9,14 +9,18 @@ use OpenSlot\Sites\Icons;
 use OpenSlot\Sites\Pages;
 use OpenSlot\Sites\View;
 $b = $profile['business'];
-$shared = ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'blog' => $links['blog']];
+$shared = ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'preview' => $preview, 'to' => $to, 'home' => $home, 'blog' => $links['blog'], 'overHero' => true];
 $img = Pages::articleImage($article);
 $when = $article['published_at'] ?? $article['updated_at'];
 $others = array_slice(array_values(array_filter($articles, static fn(array $a) => $a['id'] !== $article['id'])), 0, 4);
 ?>
 <?= View::render('parca/ust', $shared) ?>
 <main id="top" class="page">
-<section class="page-hero page-hero-slim">
+<?php $bannerImg = $img ?? Pages::banner($banners ?? [], (int) $article['id'] + 3); ?>
+<section class="page-hero page-hero-slim page-hero-photo">
+<?php if ($bannerImg !== null): ?>
+  <img class="page-hero-bg" src="<?= View::e($bannerImg) ?>" alt="" fetchpriority="high">
+<?php endif ?>
   <div class="wrap post-head">
     <nav class="crumbs" aria-label="Sayfa yolu">
       <a href="<?= View::e($home) ?>">Ana sayfa</a><span aria-hidden="true">/</span><a href="<?= View::e($links['blog']) ?>"><?= View::e($sector['articles_title']) ?></a><span aria-hidden="true">/</span><span aria-current="page"><?= View::e($article['title']) ?></span>
@@ -32,9 +36,6 @@ $others = array_slice(array_values(array_filter($articles, static fn(array $a) =
 <section class="section page-body">
   <div class="wrap page-grid">
     <div class="page-main">
-<?php if ($img !== null): ?>
-      <figure class="post-figure"><img src="<?= View::e($img) ?>" alt="" fetchpriority="high"></figure>
-<?php endif ?>
       <div class="prose">
 <?= View::richText($article['body']) ?>
       </div>
