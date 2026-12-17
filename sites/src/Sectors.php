@@ -137,8 +137,7 @@ final class Sectors
      */
     public static function photos(string $key, string $assetBase): array
     {
-        $dir = dirname(__DIR__) . '/public/assets/stok/' . $key;
-        $url = static fn(string $f) => is_file("{$dir}/{$f}") ? "{$assetBase}/assets/stok/{$key}/{$f}" : null;
+        $url = static fn(string $f) => ($u = self::stock($key, $f)) !== null ? $assetBase . $u : null;
         // extra: foto-1 … foto-4 (açılış mozaiği, kolaj, fotoğraf bandı, mekân ve yazı kartları için ek kareler).
         $extra = array_values(array_filter(array_map($url, ['foto-1.jpg', 'foto-2.jpg', 'foto-3.jpg', 'foto-4.jpg'])));
         return ['cover' => $url('kapak.jpg'), 'inside' => $url('ic.jpg'), 'extra' => $extra];
@@ -147,12 +146,32 @@ final class Sectors
     /** Önizleme listesi için kapak fotoğrafının küçük kopyası (stok/<sektör>/kucuk.jpg), yoksa kapağın kendisi. */
     public static function thumb(string $key): ?string
     {
-        $dir = dirname(__DIR__) . '/public/assets/stok/' . $key;
-        foreach (['kucuk.jpg', 'kapak.jpg'] as $f) {
-            if (is_file("{$dir}/{$f}")) {
-                return "/assets/stok/{$key}/{$f}";
-            }
+        return self::stock($key, 'kucuk.jpg') ?? self::stock($key, 'kapak.jpg');
+    }
+
+    /**
+     * Stok fotoğrafın sayfada kullanılacak adresi: yanında WebP kopyası varsa o (aynı görüntü, yaklaşık yarı boyut),
+     * sürüm ekiyle (?v=…, dosya değişince değişir; tarayıcı uzun süre önbellekte tutabilir). Dosya yoksa null.
+     */
+    private static function stock(string $key, string $file): ?string
+    {
+        $path = "/assets/stok/{$key}/{$file}";
+        if (!is_file(dirname(__DIR__) . '/public' . $path)) {
+            return null;
         }
-        return null;
+        $webp = substr($path, 0, -4) . '.webp';
+        return View::asset(is_file(dirname(__DIR__) . '/public' . $webp) ? $webp : $path);
+    }
+
+    /**
+     * Paylaşım önizlemesi (og:image) için JPEG adresi: bazı sosyal ağlar WebP göstermez. Stok WebP adresi JPEG'e çevrilir;
+     * başka adresler olduğu gibi döner.
+     */
+    public static function shareImage(?string $url): ?string
+    {
+        if ($url === null || !preg_match('~^(.*/assets/stok/[a-z]+/[a-z0-9-]+)\.webp(?:\?.*)?$~', $url, $m)) {
+            return $url;
+        }
+        return $m[1] . '.jpg';
     }
 }

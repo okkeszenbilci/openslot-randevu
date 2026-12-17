@@ -55,6 +55,22 @@
 	@cerceve_yasak not header_regexp Host ^onizleme\.
 	header @cerceve_yasak X-Frame-Options SAMEORIGIN
 
+	# Tarayıcı önbelleği. Sürümlü adresler (?v=<değişme zamanı>: stil, betik, stok fotoğraf) dosya değişince değiştiği için
+	# bir yıl saklanır; yazı tipleri hiç değişmez. Sürümsüz diğer dosyalar bir gün saklanır. Sayfaların kendisi saklanmaz.
+	@surumlu {
+		path /assets/*
+		query v=*
+	}
+	header @surumlu Cache-Control "public, max-age=31536000, immutable"
+	@yazi_tipi path /assets/fonts/*.woff2
+	header @yazi_tipi Cache-Control "public, max-age=31536000, immutable"
+	@diger_dosya {
+		path /assets/*
+		not query v=*
+		not path /assets/fonts/*.woff2
+	}
+	header @diger_dosya Cache-Control "public, max-age=86400"
+
 	root * /srv/sites/public
 	# Tüm istekler tek giriş noktasından (index.php) geçer; statik dosyalar (assets) doğrudan sunulur.
 	php_fastcgi sites:9000 {

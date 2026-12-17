@@ -160,7 +160,7 @@ check($notEmbedded === [], 'stilde adı geçen her yazı tipi gömülü' . ($not
 $html = View::render('home', ['profile' => Samples::profile('berber'), 'content' => Samples::content('berber'), 'gallery' => [],
     'sector' => Sectors::for('berber'), 'photos' => Sectors::photos('berber', ''), 'preview' => true]);
 check(str_contains($html, 'Usta Berber') && str_contains($html, 'demo-widget') && !str_contains($html, 'widget/openslot.js'), 'önizlemede gerçek randevu formu yüklenmez');
-check(str_contains($html, '/assets/stok/berber/kapak.jpg'), 'galeri yoksa sektörün kapak fotoğrafı kullanılır');
+check(str_contains($html, '/assets/stok/berber/kapak.webp?v='), 'galeri yoksa sektörün kapak fotoğrafı kullanılır');
 $sample = Samples::profile('klinik');
 $sample['business']['slug'] = 'gercek-klinik';
 $html = View::render('home', ['profile' => $sample, 'content' => Samples::content('klinik'), 'gallery' => [['file' => str_repeat('a', 24) . '.jpg', 'caption' => '']],
@@ -289,7 +289,7 @@ check(str_contains($ht, 'class="stage-bg" src="/medya/' . str_repeat('b', 24) . 
     'dikey fotoğraf açılışa konmaz, ilk geniş fotoğraf konur; dikey olan sayfada kalır');
 $ht2 = View::render('home', ['profile' => Samples::profile('klinik'), 'content' => Samples::content('klinik'), 'gallery' => [$tall[0]], 'sector' => Sectors::for('klinik'),
     'photos' => Sectors::photos('klinik', '')]);
-check(str_contains($ht2, 'class="stage-bg" src="/assets/stok/klinik/kapak.jpg"'), 'geniş fotoğraf yoksa açılışta hazır kapak');
+check(str_contains($ht2, 'class="stage-bg" src="/assets/stok/klinik/kapak.webp?v='), 'geniş fotoğraf yoksa açılışta hazır kapak');
 $bn = \OpenSlot\Sites\Pages::banners($tall, 'klinik');
 check(in_array('/medya/' . str_repeat('b', 24) . '.jpg', $bn, true) && !in_array('/medya/' . str_repeat('a', 24) . '.jpg', $bn, true) && $bn[0] === '/medya/' . str_repeat('b', 24) . '.jpg',
     'sayfa başlıklarında önce işletmenin geniş fotoğrafı, dikey olan kullanılmaz');
@@ -321,7 +321,19 @@ foreach (['berber', 'spa', 'diyetisyen', 'halisaha', 'fizyoterapi'] as $sk) {
 // Önizleme vitrini: her sektörün örnek işletme kartı ve küçük kapak fotoğrafı.
 $card = Samples::card('berber');
 check($card['name'] === 'Usta Berber' && $card['place'] === 'Kadıköy / İstanbul' && $card['color'] === '#B08D57', 'önizleme kartı örnek işletmeden');
-check(Sectors::thumb('berber') === '/assets/stok/berber/kucuk.jpg' && Sectors::thumb('yok') === null, 'kartta küçük kapak kullanılır');
+check(str_starts_with((string) Sectors::thumb('berber'), '/assets/stok/berber/kucuk.webp?v=') && Sectors::thumb('yok') === null, 'kartta küçük kapak kullanılır');
+
+// Stok fotoğraflar: sayfada WebP (sürüm ekiyle, uzun önbellek), paylaşım önizlemesinde JPEG.
+$noWebp = [];
+foreach (glob(dirname(__DIR__) . '/public/assets/stok/*/*.jpg') as $jpg) {
+    if (!is_file(substr($jpg, 0, -4) . '.webp')) { $noWebp[] = basename(dirname($jpg)) . '/' . basename($jpg); }
+}
+check($noWebp === [], 'her stok fotoğrafın WebP kopyası var' . ($noWebp ? ': ' . implode(', ', $noWebp) : ''));
+$kp = Sectors::photos('klinik', '');
+check((bool) preg_match('~^/assets/stok/klinik/kapak\.webp\?v=[0-9a-z]+$~', (string) $kp['cover']) && count($kp['extra']) === 4
+    && !array_filter($kp['extra'], static fn(string $u) => !str_contains($u, '.webp?v=')), 'stok fotoğraf adresleri WebP ve sürümlü');
+check(Sectors::shareImage($kp['cover']) === '/assets/stok/klinik/kapak.jpg' && Sectors::shareImage('/medya/abc.png') === '/medya/abc.png'
+    && Sectors::shareImage(null) === null, 'paylaşım önizlemesinde stok kapak JPEG');
 $vitrin = View::render('preview-index', ['names' => Samples::names()]);
 $kart = View::render('parca/yazi-kart', ['article' => ['id' => 1, 'title' => 'T', 'summary' => '', 'body' => 'b', 'image' => null, 'published_at' => '2026-12-01 10:00:00', 'updated_at' => '2026-12-01 10:00:00'],
     'url' => '/blog/t', 'sector' => Sectors::for('spa'), 'profile' => Samples::profile('spa'), 'i' => 0]);

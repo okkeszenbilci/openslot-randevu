@@ -256,7 +256,7 @@ if ($match !== null) {
     $cover = Sectors::photos($sector['key'], '')['cover'];
     View::send(200, 'layout', $common + [
         'title' => $r['title'], 'description' => $r['description'], 'canonical' => $canonical . $own,
-        'image' => View::imageUrl($match['item']['photoUrl'] ?? null) ?? View::imageUrl($b['logoUrl'] ?? null) ?? ($cover !== null ? $canonical . $cover : null),
+        'image' => View::imageUrl($match['item']['photoUrl'] ?? null) ?? View::imageUrl($b['logoUrl'] ?? null) ?? ($cover !== null ? $canonical . Sectors::shareImage($cover) : null),
         'head' => $r['head'] . Pages::script(), 'body' => $r['body'],
     ]);
     return;
@@ -282,7 +282,7 @@ if ($slotService !== null) {
 }
 $photos = Sectors::photos($sector['key'], '');
 $image = View::imageUrl($b['logoUrl'] ?? null) ?? ($gallery !== [] ? $canonical . '/medya/' . $gallery[0]['file'] : null)
-    ?? ($photos['cover'] !== null ? $canonical . $photos['cover'] : null);
+    ?? ($photos['cover'] !== null ? $canonical . Sectors::shareImage($photos['cover']) : null);
 $description = $content['seo_description'] !== '' ? $content['seo_description']
     : ($content['tagline'] !== '' ? $content['tagline'] : $b['name'] . ' · ' . $sector['tagline']);
 $title = $b['name'] . ($content['tagline'] !== '' ? ' · ' . $content['tagline'] : ' · Online randevu');
