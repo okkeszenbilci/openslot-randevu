@@ -202,6 +202,7 @@ img { max-width: 100%; display: block; }
 .assure .icon { color: var(--brand-glow); }
 .assure a { color: inherit; }
 .steps span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, currentColor 30%, transparent); font-size: .9rem; font-weight: 700; flex: none; }
+.booking-wait { margin: 0; padding: 2rem 0; text-align: center; color: #5b5965; font-size: .95rem; }
 .widget-box { background: #fff; color: #16151a; border-radius: min(var(--radius-lg), 28px); padding: clamp(1rem, 3vw, 1.75rem); box-shadow: 0 30px 60px -30px rgb(0 0 0 / .5); min-height: 360px; }
 .demo-widget { font-family: "Inter", system-ui, sans-serif; }
 .demo-step { margin: 0 0 1rem; font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #6b6977; }

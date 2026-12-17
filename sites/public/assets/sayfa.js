@@ -6,6 +6,34 @@ document.addEventListener('click', (e) => {
   if (form) form.setAttribute('date', link.dataset.date);
 });
 
+// Randevu formu: kodu sayfayla birlikte inmez (açılış fotoğrafıyla bant genişliği için yarışmasın). Ziyaretçi randevu
+// bölümüne yaklaşınca, bir randevu bağlantısına tıklayınca ya da sayfa tamamen yüklendikten sonra boşta indirilir.
+const widget = document.querySelector('openslot-booking[data-src]');
+if (widget) {
+  let started = false;
+  const start = () => {
+    if (started) return;
+    started = true;
+    const s = document.createElement('script');
+    s.src = widget.dataset.src;
+    s.async = true;
+    document.head.append(s);
+  };
+  if ('IntersectionObserver' in window) {
+    const near = new IntersectionObserver((entries) => {
+      if (entries.some((en) => en.isIntersecting)) { near.disconnect(); start(); }
+    }, { rootMargin: '600px 0px' });
+    near.observe(widget);
+  } else {
+    start();
+  }
+  document.addEventListener('click', (e) => {
+    if (e.target instanceof Element && e.target.closest('a[href="#randevu"]')) start();
+  });
+  const idle = () => (window.requestIdleCallback || setTimeout)(start);
+  if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle, { once: true });
+}
+
 // İletişim düğmesi: dışarı tıklayınca, Esc'e basınca ya da bir seçenek seçilince kapanır.
 const fab = document.querySelector('.fab');
 if (fab) {

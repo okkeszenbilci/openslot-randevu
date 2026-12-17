@@ -165,7 +165,9 @@ $sample = Samples::profile('klinik');
 $sample['business']['slug'] = 'gercek-klinik';
 $html = View::render('home', ['profile' => $sample, 'content' => Samples::content('klinik'), 'gallery' => [['file' => str_repeat('a', 24) . '.jpg', 'caption' => '']],
     'sector' => Sectors::for('klinik'), 'photos' => Sectors::photos('klinik', '')]);
-check(str_contains($html, 'data-tenant="gercek-klinik"') && !str_contains($html, 'Önizleme'), 'gerçek sitede randevu formu işletmeye bağlanır');
+check(str_contains($html, '<openslot-booking tenant="gercek-klinik" lang="tr"') && !str_contains($html, 'Önizleme'), 'gerçek sitede randevu formu işletmeye bağlanır');
+check(str_contains($html, 'data-src="' . View::publicUrl('/widget/openslot.js') . '"') && !str_contains($html, '<script src="' . View::publicUrl('/widget/openslot.js')),
+    'randevu formunun kodu sayfayla birlikte inmez (sayfa.js sonradan indirir)');
 check(str_contains($html, '/medya/' . str_repeat('a', 24) . '.jpg') && !str_contains($html, '4,6'), 'işletmenin kendi fotoğrafı öne geçer; sağlıkta puan yok');
 $hrs = [['day' => 2, 'open' => '10:00', 'close' => '20:00'], ['day' => 3, 'open' => '10:00', 'close' => '20:00']];
 $tue = new DateTimeImmutable('2026-12-15 12:00:00+03:00');
@@ -248,13 +250,13 @@ $fake = static fn(int $s, ?int $r): array => [['date' => new DateTimeImmutable('
 $asked = [];
 $spy = static function (int $s, ?int $r) use (&$asked, $fake): array { $asked[] = [$s, $r]; return $fake($s, $r); };
 $sp = Pages::render(Pages::match($kp, $ks, '/hizmet/goz-muayenesi'), $kp, Samples::content('klinik'), $ks, false, '', $spy, 'https://ornek.com', new DateTimeImmutable('2026-12-15 09:00'));
-check(str_contains($sp['body'], 'data-date="2026-12-16"') && str_contains($sp['body'], 'data-service="3"') && str_contains($sp['head'], 'BreadcrumbList')
+check(str_contains($sp['body'], 'data-date="2026-12-16"') && str_contains($sp['body'], ' service="3"') && str_contains($sp['head'], 'BreadcrumbList')
     && str_starts_with($sp['title'], 'Göz muayenesi'), 'hizmet sayfasında boş saatler ve hizmetle açılan form');
 $pp = Pages::render(Pages::match($kp, $ks, '/hekim/dr-mehmet-demir'), $kp, Samples::content('klinik'), $ks, false, '', $spy, 'https://ornek.com');
-check(end($asked)[1] === 2 && str_contains($pp['body'], 'data-resource="2"'), 'kişi sayfasında o kişinin saatleri ve form o kişiyle');
+check(end($asked)[1] === 2 && str_contains($pp['body'], ' resource="2"'), 'kişi sayfasında o kişinin saatleri ve form o kişiyle');
 $kp2 = $kp; $kp2['business']['resourceChoice'] = false; $asked = [];
 $np = Pages::render(Pages::match($kp2, $ks, '/hekim/dr-mehmet-demir'), $kp2, Samples::content('klinik'), $ks, false, '', $spy, 'https://ornek.com');
-check($asked === [] && !str_contains($np['body'], 'data-resource') && !str_contains($np['body'], 'slot-card'), 'kişi seçimi kapalıysa kişiye özel saat yok');
+check($asked === [] && !str_contains($np['body'], ' resource="') && !str_contains($np['body'], 'slot-card'), 'kişi seçimi kapalıysa kişiye özel saat yok');
 
 // Yazı sayfaları
 check(Pages::articleRoute(Sectors::for('klinik'), '/rehber') === ['kind' => 'articles'] && Pages::articleRoute(Sectors::for('klinik'), '/rehber/abc')['url'] === 'abc'

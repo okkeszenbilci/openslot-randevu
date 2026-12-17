@@ -49,8 +49,10 @@ $demo = isset($preset['service']) ? array_values(array_filter($services, static 
         <p class="demo-note">Önizlemede randevu alınmaz. Gerçek sitede bu form işletmenizin takvimine bağlıdır.</p>
       </div>
 <?php else: ?>
-      <script src="<?= View::e(View::publicUrl('/widget/openslot.js')) ?>" data-tenant="<?= View::e($b['slug']) ?>" data-lang="tr"<?php foreach ($preset as $k => $v): ?> data-<?= View::e($k) ?>="<?= (int) $v ?>"<?php endforeach ?> async></script>
-      <noscript>Online randevu için tarayıcınızda JavaScript açık olmalı<?= !empty($b['contactPhone']) ? '; telefonla da randevu alabilirsiniz: ' . View::e($b['contactPhone']) : '' ?>.</noscript>
+      <?php /* Form kodu (yaklaşık 120 KB) sayfayla birlikte inmez: ziyaretçi bu bölüme yaklaşınca, randevu bağlantısına
+           tıklayınca ya da sayfa tamamen yüklenince sayfa.js indirir; açılış fotoğrafıyla yarışmaz. */ ?>
+      <openslot-booking tenant="<?= View::e($b['slug']) ?>" lang="tr"<?php foreach ($preset as $k => $v): ?> <?= View::e($k) ?>="<?= (int) $v ?>"<?php endforeach ?> data-src="<?= View::e(View::publicUrl('/widget/openslot.js')) ?>"><p class="booking-wait">Randevu formu yükleniyor…</p></openslot-booking>
+      <noscript><style>.booking-wait { display: none; }</style>Online randevu için tarayıcınızda JavaScript açık olmalı<?= !empty($b['contactPhone']) ? '; telefonla da randevu alabilirsiniz: ' . View::e($b['contactPhone']) : '' ?>.</noscript>
 <?php endif ?>
     </div>
   </div>
