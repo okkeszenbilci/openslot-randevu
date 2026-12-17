@@ -137,3 +137,5 @@
 .d-genel { --bg: #ffffff; --bg-alt: #f5f5f8; --head: "Plus Jakarta Sans", system-ui, sans-serif; --head-weight: 750; --head-track: -.03em; }
 
 .d-dovme .stage-bg, .d-dovme .page-hero-bg { filter: grayscale(1) contrast(1.1); }
+/* Kapak dikey: masaüstünde ortadan kırpılınca yalnızca eller görünüyordu; dövme sanatçısının yüzü de kadraja girsin. */
+.d-dovme .stage-bg { object-position: 50% 24%; }

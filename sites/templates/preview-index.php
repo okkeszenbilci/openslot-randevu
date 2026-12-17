@@ -92,7 +92,7 @@ $showDesk = 'klinik'; $showPhone = 'berber';
             <span class="pv-tag"><?= View::e($c['tagline']) ?></span>
             <span class="pv-foot">
               <span class="pv-meta"><span class="pv-dot" aria-hidden="true"></span><?= $s['dark'] ? 'Koyu tasarım' : 'Açık tasarım' ?> · <?= View::e($c['place']) ?></span>
-              <span class="pv-go">Önizle <span aria-hidden="true">→</span></span>
+              <span class="pv-go">Önizle <?= Icons::svg('arrow') ?></span>
             </span>
           </span>
         </a>
@@ -103,7 +103,7 @@ $showDesk = 'klinik'; $showPhone = 'berber';
           <span class="pv-own-ico" aria-hidden="true"><?= Icons::svg('sparkle') ?></span>
           <span class="pv-own-title">Kendi işletmenizle görün</span>
           <span class="pv-own-text">Ücretsiz kayıt olun, hizmetlerinizi ve saatlerinizi girin; sitenizi panelden açtığınızda bu tasarımlar sizin bilgilerinizle çalışır.</span>
-          <span class="pv-go">Ücretsiz kayıt ol <span aria-hidden="true">→</span></span>
+          <span class="pv-go">Ücretsiz kayıt ol <?= Icons::svg('arrow') ?></span>
         </a>
       </li>
     </ul>

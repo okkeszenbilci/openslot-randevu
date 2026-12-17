@@ -16,7 +16,7 @@ $blog ??= null;
 <?php if ($preview): ?>
 <div class="preview-bar" role="note">
   <span><strong>Önizleme</strong> · <?= View::e($sector['label']) ?> tasarımı. İşletme, kişiler ve boş saat örnektir; randevu alınmaz.</span>
-  <a href="<?= View::e(View::publicUrl('/panel/#/kayit?paket=temel')) ?>" target="_top">Bu tasarımla başlayın →</a>
+  <a href="<?= View::e(View::publicUrl('/panel/#/kayit?paket=temel')) ?>" target="_top">Bu tasarımla başlayın <?= Icons::svg('arrow') ?></a>
 </div>
 <?php endif ?>
 <header class="site-header<?= $overHero ? ' over' : '' ?>">
