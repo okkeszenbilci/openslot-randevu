@@ -6,7 +6,7 @@
 // imleç, vurgu halkası ve altyazılar sayfanın üstüne çizilir. Bitince açtığı işletmeyi siler.
 //
 // Kullanım (tests/OpenSlot.UiTests içinde):  node video/kullanim-videosu.js
-// Çıktı: wwwroot/site/media/kullanim.webm ve kullanim-poster.jpg; index.html'deki bölüm listesi ve video/kullanim-bolumler.json güncellenir.
+// Çıktı: wwwroot/site/media/kullanim.webm ve kullanim-poster.jpg; bölüm zamanları video/kullanim-bolumler.json'a yazılır.
 
 const { chromium } = require('@playwright/test');
 const fs = require('node:fs');
@@ -258,23 +258,6 @@ async function startCapture(context, pg, dir) {
       for (const c of chapters) c.t = Math.max(0, c.t - (first - t0) / 1000);
     },
   };
-}
-
-// Tanıtım sayfasındaki bölüm listesini (index.html, "bolumler" işaretleri arası) yeni zamanlarla yazar.
-function writeChapterList(list) {
-  const file = path.join(OUT_DIR, '../../index.html');
-  const html = fs.readFileSync(file, 'utf8');
-  const start = '<!-- bolumler: tests/OpenSlot.UiTests/video/kullanim-videosu.js yazar -->', end = '<!-- /bolumler -->';
-  const i = html.indexOf(start), j = html.indexOf(end);
-  if (i < 0 || j < i) { console.warn('index.html içinde bölüm işaretleri bulunamadı; liste güncellenmedi.'); return; }
-  const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-  const pad = ' '.repeat(12);
-  const items = list.map((c, n) => { const t = Math.floor(c.t);
-    return `${pad}<li><button class="chapter" type="button" data-t="${t}"><span class="chapter-no">${String(n + 1).padStart(2, '0')}</span>`
-      + `<span class="chapter-body"><b>${esc(c.title)}</b><small>${esc(c.desc || '')}</small></span>`
-      + `<time datetime="PT${Math.floor(t / 60)}M${t % 60}S">${mmss(t)}</time><span class="chapter-bar" aria-hidden="true"></span></button></li>`; });
-  fs.writeFileSync(file, html.slice(0, i) + start + '\n' + items.join('\n') + '\n' + pad + html.slice(j));
 }
 
 async function deleteTenant(adminToken, slug) {
@@ -541,7 +524,6 @@ async function deleteTenant(adminToken, slug) {
     if (ok) {
       fs.mkdirSync(OUT_DIR, { recursive: true });
       await capture.encode(path.join(OUT_DIR, 'kullanim.webm'));
-      writeChapterList(chapters);
       fs.writeFileSync(path.join(__dirname, 'kullanim-bolumler.json'), JSON.stringify(chapters.map(c => ({ t: Math.round(c.t * 10) / 10, title: c.title, desc: c.desc })), null, 2) + '\n');
       console.log('Video:', path.join(OUT_DIR, 'kullanim.webm'), `${(fs.statSync(path.join(OUT_DIR, 'kullanim.webm')).size / 1e6).toFixed(1)} MB`,
         `· bölümler: ${chapters.map(c => `${c.title} ${c.t.toFixed(0)} sn`).join(', ')}`);

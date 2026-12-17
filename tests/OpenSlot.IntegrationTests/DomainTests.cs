@@ -432,6 +432,21 @@ public class DomainTests(ApiFixture fx)
     }
 
     [Fact]
+    public async Task Gelistirici_sayfasi_tanitimla_ayni_csp_ile_sunulur()
+    {
+        // API/webhook anlatımı tanıtım sayfasından ayrı sayfaya taşındı; aynı katı CSP ile sunulmalı.
+        var res = await fx.Anonymous().GetAsync("/gelistirici.html");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var csp = res.Headers.GetValues("Content-Security-Policy").Single();
+        Assert.Contains("script-src 'self'", csp);
+        Assert.Contains("frame-ancestors 'none'", csp);
+        var html = await res.Content.ReadAsStringAsync();
+        Assert.Contains("Kendi sisteminize bağlayın", html);
+        Assert.Contains("/swagger", html);
+        Assert.Contains("booking.created", html); // örnek webhook gövdesi
+    }
+
+    [Fact]
     public async Task Onizleme_adresi_isletmeye_bagli_degildir_ve_kisa_ad_olarak_alinamaz()
     {
         var anon = fx.Anonymous();

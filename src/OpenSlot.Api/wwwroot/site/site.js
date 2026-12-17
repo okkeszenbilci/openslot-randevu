@@ -105,35 +105,38 @@ function show(s, focus = false) {
   }
 }
 
-row.append(...SECTORS.map(s => {
-  const b = el('button', 'sector-chip', el('span', 'ic', icon(s.theme)), s.label);
-  b.type = 'button';
-  b.setAttribute('role', 'tab');
-  b.dataset.theme = s.theme;
-  b.style.setProperty('--c', s.color);
-  b.addEventListener('click', () => { stopAuto(); show(s); });
-  return b;
-}));
-row.addEventListener('keydown', e => {
-  const i = SECTORS.findIndex(s => s.theme === document.activeElement?.dataset.theme);
-  if (i < 0 || !['ArrowRight', 'ArrowLeft'].includes(e.key)) return;
-  e.preventDefault();
-  stopAuto();
-  show(SECTORS[(i + (e.key === 'ArrowRight' ? 1 : SECTORS.length - 1)) % SECTORS.length], true);
-});
-show(SECTORS[0]);
+// Açılış sahnesi yalnızca tanıtım sayfasında var (geliştirici sayfası aynı betiği kullanır).
+if (row && cal) {
+  row.append(...SECTORS.map(s => {
+    const b = el('button', 'sector-chip', el('span', 'ic', icon(s.theme)), s.label);
+    b.type = 'button';
+    b.setAttribute('role', 'tab');
+    b.dataset.theme = s.theme;
+    b.style.setProperty('--c', s.color);
+    b.addEventListener('click', () => { stopAuto(); show(s); });
+    return b;
+  }));
+  row.addEventListener('keydown', e => {
+    const i = SECTORS.findIndex(s => s.theme === document.activeElement?.dataset.theme);
+    if (i < 0 || !['ArrowRight', 'ArrowLeft'].includes(e.key)) return;
+    e.preventDefault();
+    stopAuto();
+    show(SECTORS[(i + (e.key === 'ArrowRight' ? 1 : SECTORS.length - 1)) % SECTORS.length], true);
+  });
+  show(SECTORS[0]);
 
-// Kullanıcı dokunana kadar ilk birkaç sektör kendiliğinden döner (hareket azaltma tercihine saygı).
-let timer = null, idx = 0;
-function stopAuto() { clearInterval(timer); timer = null; }
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  timer = setInterval(() => {
-    if (document.hidden) return;
-    idx = (idx + 1) % 6;
-    show(SECTORS[idx]);
-  }, 4200);
+  // Kullanıcı dokunana kadar ilk birkaç sektör kendiliğinden döner (hareket azaltma tercihine saygı).
+  let timer = null, idx = 0;
+  var stopAuto = () => { clearInterval(timer); timer = null; };
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    timer = setInterval(() => {
+      if (document.hidden) return;
+      idx = (idx + 1) % 6;
+      show(SECTORS[idx]);
+    }, 4200);
+  }
+  q('.stage').addEventListener('pointerenter', stopAuto);
 }
-q('.stage').addEventListener('pointerenter', stopAuto);
 
 // ── Rapor kartındaki yoğunluk haritası (7 gün × 12 saat, öğle ve akşam yoğun).
 const heat = q('[data-heat]');
@@ -147,42 +150,20 @@ if (heat) {
   heat.replaceChildren(...cells);
 }
 
-// ── Kullanım videosu: oynat düğmesi, bölüm kartları (o ana sarar) ve bölüm içi ilerleme çubuğu.
+// ── Kullanım videosu: kapakta oynat düğmesi; kontroller video başlayınca gelir (JS yoksa HTML'deki controls kalır).
 const video = document.getElementById('tutorial-video');
 if (video) {
   const player = video.closest('.player');
-  const startBtn = player.querySelector('.player-start');
-  const chapters = [...document.querySelectorAll('#tutorial-chapters .chapter[data-t]')].map(b => ({ b, t: Number(b.dataset.t) }));
-  const play = () => video.play().catch(() => {});
-  video.controls = false; // kapakta yalnızca oynat düğmesi; kontroller video başlayınca gelir (JS yoksa HTML'deki controls kalır)
-  startBtn.addEventListener('click', () => { play(); video.focus({ preventScroll: true }); });
+  video.controls = false;
+  player.querySelector('.player-start').addEventListener('click', () => { video.play().catch(() => {}); video.focus({ preventScroll: true }); });
   video.addEventListener('play', () => { player.classList.add('is-playing'); video.controls = true; });
-  for (const c of chapters) c.b.addEventListener('click', () => {
-    video.currentTime = c.t;
-    play();
-    if (player.getBoundingClientRect().top < 0) player.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  });
-
-  const fmtLong = s => { const n = Math.round(s), m = Math.floor(n / 60), r = n % 60; return r ? `${m} dk ${r} sn` : `${m} dakika`; };
   const showDuration = () => {
     if (!Number.isFinite(video.duration)) return;
-    for (const el of document.querySelectorAll('[data-duration]')) el.textContent = fmtLong(video.duration);
+    const n = Math.round(video.duration), m = Math.floor(n / 60), r = n % 60;
+    for (const e of document.querySelectorAll('[data-duration]')) e.textContent = r ? `${m} dk ${r} sn` : `${m} dakika`;
   };
   video.addEventListener('loadedmetadata', showDuration);
   if (video.readyState >= 1) showDuration(); // bilgi betikten önce yüklenmiş olabilir
-
-  const mark = () => {
-    const now = video.currentTime, end = video.duration || Infinity, started = now > 0 || !video.paused;
-    chapters.forEach((c, i) => {
-      const next = chapters[i + 1]?.t ?? end;
-      const active = started && now >= c.t - .25 && now < next;
-      const p = now <= c.t ? 0 : Math.min(1, (now - c.t) / (next - c.t));
-      c.b.setAttribute('aria-current', String(active));
-      c.b.querySelector('.chapter-bar')?.style.setProperty('--p', started ? p.toFixed(3) : '0');
-    });
-  };
-  video.addEventListener('timeupdate', mark);
-  video.addEventListener('seeked', mark);
 }
 
 // ── Web sitesi paketleri: fiyat ayardan (/api/pricing); girilmemişse "Bilgi alın" kalır. Paket düğmeleri kayıt formunu
@@ -251,7 +232,7 @@ function livePreview(origin) {
 const io = new IntersectionObserver(entries => {
   for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
 }, { rootMargin: '0px 0px -8% 0px' });
-for (const e of document.querySelectorAll('.section-head, .tile, .split-card, .step, .site-preview, .plan, .player, .chapters, .code-card, .faq details, .cta-inner')) {
+for (const e of document.querySelectorAll('.section-head, .tile, .split-card, .step, .site-preview, .plan, .player, .code-card, .faq details, .cta-inner')) {
   e.classList.add('reveal');
   io.observe(e);
 }

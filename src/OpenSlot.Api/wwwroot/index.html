@@ -34,10 +34,8 @@
     <nav class="top-nav" id="top-nav" aria-label="Ana menü">
       <a href="#neden">Neden OpenSlot</a>
       <a href="#sektorler">Sektörler</a>
-      <a href="#video">Video</a>
       <a href="#nasil">Nasıl çalışır</a>
       <a href="#web-sitesi">Web sitesi</a>
-      <a href="#gelistirici">Geliştiriciler</a>
       <a href="#sss">SSS</a>
       <span class="top-nav-cta">
         <a class="btn btn-ghost" href="/panel/">Giriş yap</a>
@@ -188,6 +186,18 @@
           </div>
         </article>
 
+        <article class="tile tile-full tile-new">
+          <span class="shield shield-light"><span data-icon="star"></span></span>
+          <div class="tile-copy">
+            <h3>Yeni eklenenler</h3>
+            <p>Randevudan sonra müşteriye değerlendirme bağlantısı kendiliğinden gider; yorumları panelde görürsünüz.
+              Haftalık düzenli müşteriler ve seans paketleri artık tek seferde tanımlanır.</p>
+          </div>
+          <ul class="pills pills-light">
+            <li>Değerlendirme isteme</li><li>Tekrarlayan randevu</li><li>Seans paketi</li><li>Google ve Outlook takvimiyle eşitleme</li>
+          </ul>
+        </article>
+
         <article class="tile tile-full tile-dark">
           <span class="shield"><span data-icon="shield"></span></span>
           <div class="tile-copy">
@@ -243,10 +253,9 @@
         <p class="kicker kicker-light">Kullanım videosu</p>
         <h2 id="video-baslik">Kayıttan ilk randevuya, <span class="grad">adım adım.</span></h2>
         <p>Yeni bir kuaför işletmesini birlikte kuruyoruz: nerede ne yapılır, hangi ayar ne işe yarar.
-          Gerçek ürünün ekran kaydı; istediğiniz bölüme atlayabilirsiniz.</p>
+          Gerçek ürünün ekran kaydı.</p>
         <ul class="watch-meta" aria-label="Video hakkında">
           <li><span data-icon="clock"></span> <span data-duration>Yaklaşık 6 dakika</span></li>
-          <li><span data-icon="list"></span> 9 bölüm</li>
           <li><span data-icon="check"></span> Altyazılı, sessiz izlenebilir</li>
         </ul>
       </header>
@@ -264,26 +273,11 @@
           </video>
           <button class="player-start" type="button" aria-label="Kullanım videosunu oynat">
             <span class="player-ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg></span>
-            <span class="player-cta"><b>Videoyu izleyin</b><small><span data-duration>≈ 6 dk</span> · 9 bölüm</small></span>
+            <span class="player-cta"><b>Videoyu izleyin</b><small><span data-duration>≈ 6 dk</span></small></span>
           </button>
         </div>
       </div>
 
-      <nav class="chapters" aria-label="Video bölümleri">
-        <ol id="tutorial-chapters">
-            <!-- bolumler: tests/OpenSlot.UiTests/video/kullanim-videosu.js yazar -->
-            <li><button class="chapter" type="button" data-t="4"><span class="chapter-no">01</span><span class="chapter-body"><b>Kayıt</b><small>İşletme adı, sektör ve yönetici hesabı</small></span><time datetime="PT0M4S">0:04</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
-            <li><button class="chapter" type="button" data-t="66"><span class="chapter-no">02</span><span class="chapter-body"><b>E-posta doğrulama</b><small>Bağlantıya tıklayın, hesabınız açılsın</small></span><time datetime="PT1M6S">1:06</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
-            <li><button class="chapter" type="button" data-t="85"><span class="chapter-no">03</span><span class="chapter-body"><b>Panel turu</b><small>İlk girişte panelin kısa turu</small></span><time datetime="PT1M25S">1:25</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
-            <li><button class="chapter" type="button" data-t="124"><span class="chapter-no">04</span><span class="chapter-body"><b>Kaynaklar</b><small>Usta, oda ya da saha; çalışma saatleri</small></span><time datetime="PT2M4S">2:04</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
-            <li><button class="chapter" type="button" data-t="167"><span class="chapter-no">05</span><span class="chapter-body"><b>Hizmetler</b><small>Süre, fiyat ve gereken kaynak</small></span><time datetime="PT2M47S">2:47</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
-            <li><button class="chapter" type="button" data-t="201"><span class="chapter-no">06</span><span class="chapter-body"><b>Ayarlar ve widget</b><small>İşletme bilgileri ve tek satırlık kod</small></span><time datetime="PT3M21S">3:21</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
-            <li><button class="chapter" type="button" data-t="235"><span class="chapter-no">07</span><span class="chapter-body"><b>Müşteri randevu alır</b><small>Sitenizdeki widget'tan dört adımda</small></span><time datetime="PT3M55S">3:55</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
-            <li><button class="chapter" type="button" data-t="291"><span class="chapter-no">08</span><span class="chapter-body"><b>Randevuları yönetme</b><small>Liste, ayrıntı, takvim ve müşteriler</small></span><time datetime="PT4M51S">4:51</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
-            <li><button class="chapter" type="button" data-t="334"><span class="chapter-no">09</span><span class="chapter-body"><b>Raporlar</b><small>Doluluk, iptal, gelmeme ve ciro</small></span><time datetime="PT5M34S">5:34</time><span class="chapter-bar" aria-hidden="true"></span></button></li>
-            <!-- /bolumler -->
-        </ol>
-      </nav>
     </div>
   </section>
 
@@ -304,7 +298,7 @@
         <li class="step">
           <span class="step-no">2</span>
           <h3>Sitenize tek satır ekleyin</h3>
-          <p>Panelden aldığınız kodu web sitenize, Instagram bağlantı sayfanıza ya da Google profilinize koyun.</p>
+          <p>Panelden aldığınız kodu web sitenize yapıştırın. Siteniz yoksa <a href="#paketler">hazır web sitesi</a> alabilirsiniz; form içinde gelir.</p>
           <pre class="snippet"><code><span class="t">&lt;script</span> <span class="a">src</span>=<span class="s">"…/widget/openslot.js"</span>
         <span class="a">data-tenant</span>=<span class="s">"usta-berber"</span> <span class="a">async</span><span class="t">&gt;&lt;/script&gt;</span></code></pre>
         </li>
@@ -429,7 +423,8 @@
             <li>Sektörünüze uygun hazır site, size verilen alt alan adında</li>
             <li>Hizmetler, fiyatlar, ekip ve saatler panelden kendiliğinden</li>
             <li>Sayfa içinde online randevu, KVKK sayfası</li>
-            <li>Galeri, slogan, "Hakkımızda", Instagram ve WhatsApp</li>
+            <li>Hizmet ve ekip sayfaları, blog ve galeri</li>
+            <li>Slogan, "Hakkımızda", Instagram ve WhatsApp</li>
             <li>Google için işletme bilgisi, https kendiliğinden</li>
           </ul>
           <a class="btn btn-plain plan-cta" href="/panel/#/kayit?paket=temel">Temel ile kaydolun</a>
@@ -453,41 +448,6 @@
     </div>
   </section>
 
-  <!-- ───────────── Geliştirici ───────────── -->
-  <section class="section dev" id="gelistirici" aria-labelledby="dev-baslik">
-    <div class="wrap dev-grid">
-      <div>
-        <p class="kicker kicker-light">Geliştiriciler için</p>
-        <h2 id="dev-baslik">Kendi sisteminize bağlayın.</h2>
-        <p class="dev-lede">Belgelenmiş REST API, yetki kapsamlı API anahtarları ve imzalı webhook'larla OpenSlot'u
-          CRM'inize, muhasebe yazılımınıza ya da kendi uygulamanıza bağlayın.</p>
-        <ul class="dev-list">
-          <li><span data-icon="check"></span> Swagger / OpenAPI belgesi</li>
-          <li><span data-icon="check"></span> Kapsamı sınırlanabilen, iptal edilebilen API anahtarları</li>
-          <li><span data-icon="check"></span> HMAC imzalı webhook'lar, otomatik yeniden deneme</li>
-          <li><span data-icon="check"></span> Gönderim kaydı ve SSRF koruması</li>
-        </ul>
-        <a class="btn btn-light" href="/swagger">API belgesine göz atın <span data-icon="arrow"></span></a>
-      </div>
-      <div class="code-card" aria-label="Örnek webhook gövdesi">
-        <div class="code-top"><i></i><i></i><i></i><span>POST https://siteniz.com/openslot-webhook</span></div>
-<pre><code><span class="c">// X-OpenSlot-Signature: t=1765531800,v1=9f2c…</span>
-{
-  <span class="k">"event"</span>: <span class="s">"booking.created"</span>,
-  <span class="k">"tenant"</span>: <span class="s">"usta-berber"</span>,
-  <span class="k">"data"</span>: {
-    <span class="k">"code"</span>: <span class="s">"K7QF2M"</span>,
-    <span class="k">"status"</span>: <span class="s">"Confirmed"</span>,
-    <span class="k">"serviceName"</span>: <span class="s">"Saç kesimi"</span>,
-    <span class="k">"start"</span>: <span class="s">"2026-12-12T14:30:00"</span>,
-    <span class="k">"timeZone"</span>: <span class="s">"Europe/Istanbul"</span>,
-    <span class="k">"resources"</span>: [{ <span class="k">"name"</span>: <span class="s">"Usta Mehmet"</span> }]
-  }
-}</code></pre>
-      </div>
-    </div>
-  </section>
-
   <!-- ───────────── SSS ───────────── -->
   <section class="section" id="sss" aria-labelledby="sss-baslik">
     <div class="wrap faq-grid">
@@ -499,9 +459,9 @@
       <div class="faq">
         <details>
           <summary>Web sitem yoksa kullanabilir miyim?</summary>
-          <p>Evet. Rezervasyon ekranınızın bağlantısını Instagram profilinize, Google İşletme profilinize ya da WhatsApp
-            mesajlarınıza koyabilirsiniz; telefonla gelen randevuları da panelden eklersiniz. İsterseniz sektörünüze uygun
-            <a href="#paketler">hazır bir web sitesi</a> de alabilirsiniz (Temel paket).</p>
+          <p>Evet. Telefonla gelen randevuları panelden ekleyip takviminizi ve hatırlatmaları OpenSlot'la yönetebilirsiniz.
+            Müşterilerinizin kendisinin online randevu alması için formun bir web sitesinde olması gerekir: sektörünüze uygun
+            <a href="#paketler">hazır bir web sitesi</a> alabilirsiniz (Temel paket).</p>
         </details>
         <details>
           <summary>Sitem kendi alan adımda (isletmem.com) açılabilir mi?</summary>
@@ -559,7 +519,7 @@
     <nav aria-label="Alt menü" class="foot-nav">
       <div><b>Ürün</b><a href="#neden">Özellikler</a><a href="#sektorler">Sektörler</a><a href="#video">Kullanım videosu</a><a href="#nasil">Nasıl çalışır</a></div>
       <div><b>Hesap</b><a href="/panel/#/kayit">Kayıt ol</a><a href="/panel/">Giriş yap</a><a href="/panel/#/sifremi-unuttum">Şifremi unuttum</a></div>
-      <div><b>Geliştirici</b><a href="/swagger">API belgesi</a><a href="#gelistirici">Webhook'lar</a></div>
+      <div><b>Geliştirici</b><a href="/gelistirici.html">API ve webhook'lar</a><a href="/swagger">API belgesi</a></div>
       <div><b>Yasal</b><a href="/yasal/kullanim-kosullari">Kullanım koşulları</a><a href="/yasal/gizlilik">Gizlilik ve KVKK</a><a href="/yasal/mesafeli-satis">Mesafeli satış</a></div>
     </nav>
   </div>

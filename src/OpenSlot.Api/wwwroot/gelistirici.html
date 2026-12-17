@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Geliştiriciler · OpenSlot API ve webhook'lar</title>
+  <meta name="description" content="OpenSlot REST API'si, yetki kapsamlı API anahtarları ve HMAC imzalı webhook'larla randevuları kendi sisteminize bağlayın.">
+  <meta name="theme-color" content="#0f0d1a">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/site/site.css">
+  <script type="module" src="/site/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#icerik">İçeriğe geç</a>
+
+<header class="top" id="top">
+  <div class="wrap top-inner">
+    <a class="brand" href="/" aria-label="OpenSlot ana sayfa">
+      <span class="brand-mark" aria-hidden="true"><span data-icon="calendar"></span></span>
+      OpenSlot
+    </a>
+    <nav class="top-nav" id="top-nav" aria-label="Ana menü">
+      <a href="/#neden">Neden OpenSlot</a>
+      <a href="/#sektorler">Sektörler</a>
+      <a href="/#nasil">Nasıl çalışır</a>
+      <a href="/#web-sitesi">Web sitesi</a>
+      <a href="/#sss">SSS</a>
+      <span class="top-nav-cta">
+        <a class="btn btn-ghost" href="/panel/">Giriş yap</a>
+        <a class="btn btn-primary" href="/panel/#/kayit">Ücretsiz başlayın</a>
+      </span>
+    </nav>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="top-nav" aria-label="Menüyü aç">
+      <span data-icon="menu"></span>
+    </button>
+  </div>
+</header>
+
+<main id="icerik">
+  <section class="section dev dev-page" aria-labelledby="dev-baslik">
+    <div class="wrap dev-grid">
+      <div>
+        <p class="kicker kicker-light">Geliştiriciler için</p>
+        <h1 id="dev-baslik">Kendi sisteminize bağlayın.</h1>
+        <p class="dev-lede">Belgelenmiş REST API, yetki kapsamlı API anahtarları ve imzalı webhook'larla OpenSlot'u
+          CRM'inize, muhasebe yazılımınıza ya da kendi uygulamanıza bağlayın.</p>
+        <ul class="dev-list">
+          <li><span data-icon="check"></span> Swagger / OpenAPI belgesi</li>
+          <li><span data-icon="check"></span> Kapsamı sınırlanabilen, iptal edilebilen API anahtarları</li>
+          <li><span data-icon="check"></span> HMAC imzalı webhook'lar, otomatik yeniden deneme</li>
+          <li><span data-icon="check"></span> Gönderim kaydı ve SSRF koruması</li>
+        </ul>
+        <a class="btn btn-light" href="/swagger">API belgesine göz atın <span data-icon="arrow"></span></a>
+        <p class="dev-note">API anahtarlarını panelde Ayarlar → Entegrasyon bölümünden oluşturursunuz.</p>
+      </div>
+      <div class="code-card" aria-label="Örnek webhook gövdesi">
+        <div class="code-top"><i></i><i></i><i></i><span>POST https://siteniz.com/openslot-webhook</span></div>
+<pre><code><span class="c">// X-OpenSlot-Signature: t=1765531800,v1=9f2c…</span>
+{
+  <span class="k">"event"</span>: <span class="s">"booking.created"</span>,
+  <span class="k">"tenant"</span>: <span class="s">"usta-berber"</span>,
+  <span class="k">"data"</span>: {
+    <span class="k">"code"</span>: <span class="s">"K7QF2M"</span>,
+    <span class="k">"status"</span>: <span class="s">"Confirmed"</span>,
+    <span class="k">"serviceName"</span>: <span class="s">"Saç kesimi"</span>,
+    <span class="k">"start"</span>: <span class="s">"2026-12-12T14:30:00"</span>,
+    <span class="k">"timeZone"</span>: <span class="s">"Europe/Istanbul"</span>,
+    <span class="k">"resources"</span>: [{ <span class="k">"name"</span>: <span class="s">"Usta Mehmet"</span> }]
+  }
+}</code></pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <div>
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><span data-icon="calendar"></span></span> OpenSlot</a>
+      <p>Hizmet işletmeleri için açık, çok kiracılı online randevu platformu.</p>
+    </div>
+    <nav aria-label="Alt menü" class="foot-nav">
+      <div><b>Ürün</b><a href="/#neden">Özellikler</a><a href="/#sektorler">Sektörler</a><a href="/#video">Kullanım videosu</a><a href="/#nasil">Nasıl çalışır</a></div>
+      <div><b>Hesap</b><a href="/panel/#/kayit">Kayıt ol</a><a href="/panel/">Giriş yap</a><a href="/panel/#/sifremi-unuttum">Şifremi unuttum</a></div>
+      <div><b>Geliştirici</b><a href="/gelistirici.html">API ve webhook'lar</a><a href="/swagger">API belgesi</a></div>
+      <div><b>Yasal</b><a href="/yasal/kullanim-kosullari">Kullanım koşulları</a><a href="/yasal/gizlilik">Gizlilik ve KVKK</a><a href="/yasal/mesafeli-satis">Mesafeli satış</a></div>
+    </nav>
+  </div>
+  <div class="wrap foot-bottom"><span>© 2026 OpenSlot</span><a href="#top">Başa dön ↑</a></div>
+</footer>
+</body>
+</html>

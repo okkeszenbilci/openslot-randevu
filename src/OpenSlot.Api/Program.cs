@@ -202,6 +202,7 @@ app.Use(async (ctx, next) =>
         ctx.Response.Headers.CacheControl = "no-cache";
     }
     else if (ctx.Request.Path == "/" || ctx.Request.Path == "/index.html" || ctx.Request.Path == "/degerlendir.html" || ctx.Request.Path == "/bekleme.html"
+             || ctx.Request.Path == "/gelistirici.html"
              || ctx.Request.Path.StartsWithSegments("/site") || ctx.Request.Path.StartsWithSegments("/yasal"))
     {
         // Tanıtım sayfası (wwwroot/index.html + wwwroot/site): panelle aynı katı CSP, yalnızca kendi kaynakları.
