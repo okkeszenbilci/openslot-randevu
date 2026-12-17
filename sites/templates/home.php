@@ -34,8 +34,8 @@ $mapUrl = !empty($b['address']) ? 'https://www.google.com/maps/search/?api=1&que
 // Açılış fotoğrafı: işletmenin ilk geniş, yatay fotoğrafı (dikey ya da küçük fotoğraf tam ekranda kötü görünür); yoksa hazır kapak.
 $ownUrls = array_map(static fn(array $g) => '/medya/' . $g['file'], $gallery);
 $wideOwn = array_values(array_filter($gallery, static fn(array $g) => View::isWide($g)));
-$heroImg = $wideOwn !== [] ? '/medya/' . $wideOwn[0]['file'] : $photos['cover'];
-$aboutImg = array_values(array_diff($ownUrls, [$heroImg]))[0] ?? $photos['inside'] ?? $photos['cover'];
+$heroImg = $wideOwn !== [] ? '/medya/' . $wideOwn[0]['file'] : ($photos['cover'] ?? null);
+$aboutImg = array_values(array_diff($ownUrls, [$heroImg]))[0] ?? $photos['inside'] ?? $photos['cover'] ?? null;
 
 // Fotoğraf havuzu: önce işletmenin kendi galerisi, sonra sektörün hazır kareleri (tekrarsız). Mozaik, kolaj, bant ve
 // kartlar buradan sırayla alır; hazır kareler "galeri" diye sunulmaz, yalnızca atmosfer için kullanılır.

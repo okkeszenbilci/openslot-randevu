@@ -124,7 +124,7 @@ $raw = "\x00\xFF\x00\x00";
 file_put_contents($png1, "\x89PNG\r\n\x1A\n" . $chunk('IHDR', pack('NN', 1, 1) . "\x08\x02\x00\x00\x00") . $chunk('tEXt', "Yer\0GPS-GIZLI") . $chunk('IDAT', gzcompress($raw)) . $chunk('IEND', ''));
 $saved = $media->store('a', $png1, filesize($png1));
 $path = $media->path('a', $saved['file']);
-check($saved['content_type'] === 'image/png' && $path !== null && !str_contains((string) file_get_contents($path), 'GPS-GIZLI'), 'gerçek PNG temizlenip rastgele adla saklanır');
+check(in_array($saved['content_type'], ['image/png', 'image/webp'], true) && $path !== null && !str_contains((string) file_get_contents($path), 'GPS-GIZLI'), 'gerçek PNG temizlenip rastgele adla saklanır');
 check($media->path('b', $saved['file']) === null, 'dosya yalnızca kendi işletmesinin klasöründe aranır');
 check($media->path('a', '../../etc/passwd') === null && $media->path('a', 'x.php') === null, 'dosya adı dizin dışına çıkamaz');
 
@@ -300,6 +300,59 @@ copy(dirname(__DIR__) . '/public/assets/stok/klinik/kapak.jpg', $mroot . '/denem
 $ms = (new \OpenSlot\Sites\Media($mroot))->withSizes('deneme', [['file' => str_repeat('c', 24) . '.jpg'], ['file' => str_repeat('d', 24) . '.jpg']]);
 check(($ms[0]['w'] ?? 0) === 1600 && isset($ms[0]['h']) && !isset($ms[1]['w']), 'galeri görsellerinin boyutu diskten okunur (olmayan dosyada boyut yok)');
 unlink($mroot . '/deneme/' . str_repeat('c', 24) . '.jpg'); rmdir($mroot . '/deneme'); rmdir($mroot);
+
+// Yükleme: EXIF yön etiketi okunur; gd varsa görsel döndürülür, küçültülür ve WebP olarak saklanır.
+$exifJpeg = static function (string $jpeg, int $orientation): string {
+    $tiff = 'MM' . "\x00\x2A" . pack('N', 8) . pack('n', 1) . pack('nnN', 0x0112, 3, 1) . pack('n', $orientation) . "\x00\x00" . pack('N', 0);
+    $gps = 'GPS 41.0082N 28.9784E';
+    $app1 = "Exif\x00\x00" . $tiff . $gps;
+    return "\xFF\xD8\xFF\xE1" . pack('n', 2 + strlen($app1)) . $app1 . substr($jpeg, 2);
+};
+$plain = (string) file_get_contents(dirname(__DIR__) . '/public/assets/stok/klinik/foto-1.jpg');
+check(Media::jpegOrientation($exifJpeg($plain, 6)) === 6 && Media::jpegOrientation($exifJpeg($plain, 3)) === 3 && Media::jpegOrientation($plain) === 1
+    && Media::jpegOrientation('bozuk') === 1, 'JPEG yön etiketi okunur');
+if (function_exists('imagewebp')) {
+    $up = sys_get_temp_dir() . '/os-yukle-' . bin2hex(random_bytes(4));
+    mkdir($up, 0700, true);
+    $media = new Media($up);
+    // 3000×2000, sol üst köşesi kırmızı; telefon "saat yönünde 90° çevir" (6) demiş: sonuç dikey, kırmızı sağ üstte.
+    $src = imagecreatetruecolor(3000, 2000);
+    imagefill($src, 0, 0, imagecolorallocate($src, 20, 90, 200));
+    imagefilledrectangle($src, 0, 0, 599, 399, imagecolorallocate($src, 230, 20, 20));
+    ob_start(); imagejpeg($src, null, 90); $big = $exifJpeg((string) ob_get_clean(), 6); imagedestroy($src);
+    file_put_contents($up . '/a.jpg', $big);
+    $r = $media->store('deneme', $up . '/a.jpg', strlen($big));
+    $out = $media->path('deneme', $r['file']);
+    $oi = $out !== null ? getimagesize($out) : false;
+    $px = $out !== null ? imagecreatefromwebp($out) : false;
+    $rgb = $px !== false ? imagecolorsforindex($px, imagecolorat($px, imagesx($px) - 20, 20)) : ['red' => 0, 'blue' => 255];
+    $tl = $px !== false ? imagecolorsforindex($px, imagecolorat($px, 20, 20)) : ['red' => 255];
+    check($r['content_type'] === 'image/webp' && str_ends_with($r['file'], '.webp') && $oi !== false && $oi[0] === 1333 && $oi[1] === 2000,
+        'telefon fotoğrafı WebP, uzun kenarı 2000 piksele küçültülmüş' . ($oi ? " ({$oi[0]}×{$oi[1]})" : ''));
+    check($rgb['red'] > 180 && $rgb['blue'] < 90 && $tl['red'] < 100, 'telefonun kaydettiği yön uygulanır (dik fotoğraf yan yatmaz)');
+    $saved = (string) file_get_contents((string) $out);
+    check(!str_contains($saved, 'Exif') && !str_contains($saved, '41.0082') && strlen($saved) < strlen($big) / 3, 'saklanan görselde konum bilgisi yok, boyut küçük');
+    // Saydam PNG: saydamlık korunur.
+    $pn = imagecreatetruecolor(2400, 1200); imagealphablending($pn, false); imagesavealpha($pn, true);
+    imagefill($pn, 0, 0, imagecolorallocatealpha($pn, 0, 0, 0, 127));
+    imagefilledrectangle($pn, 1000, 400, 1400, 800, imagecolorallocatealpha($pn, 10, 160, 80, 0));
+    ob_start(); imagepng($pn); $png = (string) ob_get_clean(); imagedestroy($pn);
+    file_put_contents($up . '/b.png', $png);
+    $rp = $media->store('deneme', $up . '/b.png', strlen($png));
+    $pw = imagecreatefromwebp((string) $media->path('deneme', $rp['file']));
+    $corner = imagecolorsforindex($pw, imagecolorat($pw, 5, 5));
+    check($rp['content_type'] === 'image/webp' && imagesx($pw) === 2000 && $corner['alpha'] > 120, 'saydam PNG küçültülür, saydamlık korunur');
+    // Küçük WebP: olduğu gibi kalır.
+    $sm = imagecreatetruecolor(800, 600); imagefill($sm, 0, 0, imagecolorallocate($sm, 200, 200, 0));
+    ob_start(); imagewebp($sm, null, 80); $webp = (string) ob_get_clean(); imagedestroy($sm);
+    file_put_contents($up . '/c.webp', $webp);
+    $rw = $media->store('deneme', $up . '/c.webp', strlen($webp));
+    check(file_get_contents((string) $media->path('deneme', $rw['file'])) === $webp, 'küçük WebP yeniden sıkıştırılmaz');
+    foreach ([$r, $rp, $rw] as $x) { $media->delete('deneme', $x['file']); }
+    array_map('unlink', glob($up . '/*.*') ?: []); @rmdir($up . '/deneme'); @rmdir($up);
+} else {
+    echo "ATLANDI yükleme işleme testleri (bu PHP'de gd yok; sites kalıbında çalıştırın)\n";
+}
 
 // Tek iletişim düğmesi
 $fk = View::render('home', ['profile' => $kp, 'content' => Samples::content('klinik'), 'gallery' => [], 'sector' => $ks, 'photos' => []]);

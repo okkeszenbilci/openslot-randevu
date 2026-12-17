@@ -4,17 +4,24 @@ declare(strict_types=1);
 namespace OpenSlot\Sites;
 
 /**
- * Galeri görselleri: doğrulama, meta veri temizliği ve diskte saklama.
+ * Galeri görselleri: doğrulama, meta veri temizliği, küçültme ve diskte saklama.
  *
  * Tür, dosya adına ya da tarayıcının söylediğine değil içeriğin kendisine bakılarak belirlenir (JPEG, PNG, WebP).
  * Telefonla çekilen fotoğraflarda çekim yerinin GPS koordinatı bulunabilir: EXIF/XMP meta verisi kaydetmeden önce
- * silinir, görüntü verisine dokunulmaz.
+ * silinir. Ardından (PHP'de gd varsa) görsel, telefonun kaydettiği yöne çevrilir, uzun kenarı en fazla 2000 piksele
+ * küçültülür ve WebP olarak saklanır: telefondan yüklenen 4 MB'lık fotoğraf sitede birkaç yüz KB'a iner.
+ * gd yoksa ya da görsel çözülemezse (çok büyük, hareketli WebP) temizlenmiş özgün dosya saklanır.
  */
 final class Media
 {
     public const MAX_BYTES = 5 * 1024 * 1024;
     private const MAX_PIXELS = 8000;
     private const TYPES = [IMAGETYPE_JPEG => ['image/jpeg', 'jpg'], IMAGETYPE_PNG => ['image/png', 'png'], IMAGETYPE_WEBP => ['image/webp', 'webp']];
+    /** Sitede gösterilen en uzun kenar (tam ekran açılış için yeterli). */
+    public const MAX_EDGE = 2000;
+    /** Bundan büyük görsel belleğe açılmaz (yaklaşık 50 MP; açmak için ~250 MB gerekir), özgün dosya saklanır. */
+    private const MAX_DECODE_PIXELS = 50_000_000;
+    private const WEBP_QUALITY = 82;
 
     public function __construct(private readonly string $root)
     {
@@ -56,6 +63,11 @@ final class Media
         };
         if ($clean === null) {
             throw new \InvalidArgumentException('Görsel dosyası bozuk görünüyor.');
+        }
+        $orientation = $info[2] === IMAGETYPE_JPEG ? self::jpegOrientation($data) : 1;
+        $optimized = self::optimize($clean, (int) $info[0], (int) $info[1], $info[2], $orientation);
+        if ($optimized !== null) {
+            [$clean, $contentType, $ext] = [$optimized, 'image/webp', 'webp'];
         }
 
         $dir = $this->dir($slug);
@@ -105,6 +117,123 @@ final class Media
         if ($path !== null) {
             @unlink($path);
         }
+    }
+
+    /**
+     * Görseli yönüne çevirir, gerekirse küçültür ve WebP'ye dönüştürür. Değişiklik gerekmiyorsa, gd yoksa ya da
+     * görsel çözülemezse null (özgün dosya saklanır).
+     */
+    public static function optimize(string $data, int $w, int $h, int $type, int $orientation = 1): ?string
+    {
+        if (!function_exists('imagewebp') || $w * $h > self::MAX_DECODE_PIXELS) {
+            return null;
+        }
+        $resize = max($w, $h) > self::MAX_EDGE;
+        $rotate = $orientation >= 2 && $orientation <= 8;
+        if (!$resize && !$rotate && $type === IMAGETYPE_WEBP) {
+            return null;
+        }
+        $limit = ini_get('memory_limit');
+        ini_set('memory_limit', '384M');
+        try {
+            $im = @imagecreatefromstring($data);
+            if ($im === false) {
+                return null;
+            }
+            if (!imageistruecolor($im)) {
+                imagepalettetotruecolor($im);
+            }
+            if ($rotate) {
+                $im = self::orient($im, $orientation);
+            }
+            if ($resize) {
+                $sw = imagesx($im);
+                $sh = imagesy($im);
+                $k = self::MAX_EDGE / max($sw, $sh);
+                $dw = max(1, (int) round($sw * $k));
+                $dh = max(1, (int) round($sh * $k));
+                $dst = imagecreatetruecolor($dw, $dh);
+                imagealphablending($dst, false);
+                imagesavealpha($dst, true);
+                imagefill($dst, 0, 0, imagecolorallocatealpha($dst, 0, 0, 0, 127));
+                imagecopyresampled($dst, $im, 0, 0, 0, 0, $dw, $dh, $sw, $sh);
+                imagedestroy($im);
+                $im = $dst;
+            }
+            imagesavealpha($im, true);
+            ob_start();
+            $ok = imagewebp($im, null, self::WEBP_QUALITY);
+            $out = (string) ob_get_clean();
+            imagedestroy($im);
+            if (!$ok || $out === '') {
+                return null;
+            }
+            // Yalnızca biçim değişecekse ve WebP daha büyük çıktıysa özgün dosya daha iyidir.
+            return !$resize && !$rotate && strlen($out) >= strlen($data) ? null : $out;
+        } finally {
+            ini_set('memory_limit', (string) $limit);
+        }
+    }
+
+    /** EXIF yön değerine (2–8) göre görseli dik konuma getirir. */
+    private static function orient(\GdImage $im, int $o): \GdImage
+    {
+        // imagerotate saat yönünün tersine döndürür: 270 = saat yönünde 90 derece.
+        $turn = [3 => 180, 5 => 270, 6 => 270, 7 => 90, 8 => 90][$o] ?? 0;
+        if ($turn !== 0) {
+            $r = imagerotate($im, $turn, 0);
+            if ($r !== false) {
+                imagedestroy($im);
+                $im = $r;
+            }
+        }
+        match ($o) {
+            2, 5, 7 => imageflip($im, IMG_FLIP_HORIZONTAL),
+            4 => imageflip($im, IMG_FLIP_VERTICAL),
+            default => null,
+        };
+        return $im;
+    }
+
+    /** JPEG'in EXIF yön etiketi (1–8); yoksa ya da okunamazsa 1. Meta veri silinmeden önce okunur. */
+    public static function jpegOrientation(string $d): int
+    {
+        if (!str_starts_with($d, "\xFF\xD8")) {
+            return 1;
+        }
+        $i = 2;
+        $len = strlen($d);
+        while ($i + 4 <= $len && $d[$i] === "\xFF") {
+            $marker = ord($d[$i + 1]);
+            if ($marker === 0xDA) {
+                break;
+            }
+            $size = unpack('n', substr($d, $i + 2, 2))[1];
+            if ($size < 2 || $i + 2 + $size > $len) {
+                break;
+            }
+            if ($marker === 0xE1 && substr($d, $i + 4, 6) === "Exif\0\0") {
+                $t = substr($d, $i + 10, $size - 8);
+                $le = substr($t, 0, 2) === 'II';
+                if (!$le && substr($t, 0, 2) !== 'MM') {
+                    return 1;
+                }
+                $u16 = static fn(int $p) => $p + 2 <= strlen($t) ? unpack($le ? 'v' : 'n', substr($t, $p, 2))[1] : null;
+                $u32 = static fn(int $p) => $p + 4 <= strlen($t) ? unpack($le ? 'V' : 'N', substr($t, $p, 4))[1] : null;
+                $ifd = $u32(4);
+                $n = $ifd === null ? null : $u16($ifd);
+                for ($k = 0; $n !== null && $k < $n; $k++) {
+                    $e = $ifd + 2 + 12 * $k;
+                    if ($u16($e) === 0x0112) {
+                        $v = $u16($e + 8);
+                        return $v !== null && $v >= 1 && $v <= 8 ? $v : 1;
+                    }
+                }
+                return 1;
+            }
+            $i += 2 + $size;
+        }
+        return 1;
     }
 
     private function dir(string $slug): string

@@ -945,10 +945,11 @@ h2 { font-size: clamp(2.3rem, 5vw, 3.9rem); line-height: 1.02; }
 /* Büyük görünüm */
 .lightbox { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgb(8 8 8 / .94); color: #fff; }
 .lightbox::backdrop { background: transparent; }
-.lightbox[open] { display: grid; grid-template-rows: 1fr auto; place-items: center; animation: lb-in .3s ease both; }
+.lightbox[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; place-items: center; animation: lb-in .3s ease both; }
 @keyframes lb-in { from { opacity: 0; } }
-.lightbox figure { margin: 0; display: grid; place-items: center; width: 100%; height: 100%; padding: 4.5rem 4.5rem 1rem; box-sizing: border-box; }
-.lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; animation: lb-img .35s var(--ease) both; }
+/* Satır yüksekliği görsele göre büyümez (minmax 0): dikey fotoğraf da ekrana sığar, açıklama satırı görünür kalır. */
+.lightbox figure { margin: 0; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 0; padding: 4.5rem 4.5rem 1rem; box-sizing: border-box; }
+.lightbox img { max-width: 100%; max-height: 100%; width: auto; height: auto; min-height: 0; object-fit: contain; border-radius: 6px; animation: lb-img .35s var(--ease) both; }
 @keyframes lb-img { from { opacity: 0; transform: scale(.96); } }
 .lightbox-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: min(100%, 1100px); padding: 0 1.2rem 1.4rem; box-sizing: border-box; }
 .lightbox-cap { margin: 0; color: rgb(255 255 255 / .85); font-size: .95rem; }

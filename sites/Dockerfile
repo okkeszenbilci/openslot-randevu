@@ -2,7 +2,13 @@
 FROM php:8.3-fpm-alpine
 
 # opcache: derlenmiş betikler bellekte tutulur. pdo_sqlite: site içerikleri (galeri, metinler) için; PHP ile birlikte gelir.
-RUN docker-php-ext-install opcache \
+# gd (JPEG, PNG, WebP): yüklenen galeri fotoğrafları küçültülür, yönü düzeltilir ve WebP olarak saklanır.
+# Derleme paketleri kurulumdan sonra silinir; yalnızca çalışma kitaplıkları kalır.
+RUN apk add --no-cache libjpeg-turbo libpng libwebp \
+    && apk add --no-cache --virtual .gd-derleme libjpeg-turbo-dev libpng-dev libwebp-dev zlib-dev \
+    && docker-php-ext-configure gd --with-jpeg --with-webp \
+    && docker-php-ext-install gd opcache \
+    && apk del .gd-derleme \
     && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
 COPY docker/php.ini "$PHP_INI_DIR/conf.d/zz-openslot.ini"
