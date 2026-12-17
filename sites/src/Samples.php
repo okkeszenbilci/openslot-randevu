@@ -59,7 +59,7 @@ final class Samples
             [['Klasik cilt bakımı', 'Temizlik, peeling, maske', 60, 1200], ['Kaş tasarımı', 'Şekillendirme ve boyama', 30, 450], ['Manikür', 'Klasik', 40, 400],
              ['Kalıcı oje', 'El', 50, 550], ['Lazer epilasyon', 'Bölgesel, seans', 30, 900], ['Kirpik lifting', 'Boyama dahil', 45, 800]],
             'Uzman', [['Lâl Akın', 'Cilt bakım uzmanı'], ['Seda Bal', 'Kaş ve kirpik'], ['İpek Su', 'Manikür ve pedikür']], [[2, 7], '10:00', '20:00'], [4.8, 143]],
-        'spa' => ['Ada Spa & Masaj', '#6B7D5C', 'Kumbahçe Mah. No: 3, Bodrum / Muğla', 'Bir saatliğine her şeyi dışarıda bırakın.',
+        'spa' => ['Ada Spa & Masaj', '#637553', 'Kumbahçe Mah. No: 3, Bodrum / Muğla', 'Bir saatliğine her şeyi dışarıda bırakın.',
             "Klasik masajdan Türk hamamı ritüeline, her seans sessiz bir odada, ısıtılmış yataklarda yapılır.\n\nSeanstan 15 dakika önce gelip bitki çayınızı yudumlamanızı öneririz.",
             [['Klasik masaj', 'Tüm vücut', 60, 1800], ['Aromaterapi masajı', 'Seçtiğiniz yağla', 60, 2000], ['Hamam ritüeli', 'Kese ve köpük', 45, 1500],
              ['Sıcak taş masajı', 'Bazalt taşlarla', 75, 2400], ['Çift masajı', 'Aynı odada, iki terapist', 60, 3400], ['Refleksoloji', 'Ayak', 30, 1000]],

@@ -447,7 +447,7 @@ img { max-width: 100%; display: block; }
 .post-media.no-photo .icon { width: 54px; height: 54px; stroke-width: 1.3; }
 .post-text { display: flex; flex-direction: column; flex: 1; padding: 1.3rem 1.4rem 1.4rem; }
 .post-meta { margin: 0 0 .5rem; font-size: .82rem; color: var(--muted); }
-.post-text h3 { font-size: 1.15rem; line-height: 1.3; margin: 0 0 .5rem; }
+.post-text :is(h2, h3) { font-size: 1.15rem; line-height: 1.3; margin: 0 0 .5rem; }
 .post-text p:not(.post-meta) { color: var(--muted); font-size: .94rem; margin: 0 0 1rem; }
 .post-go { margin-top: auto; display: inline-flex; align-items: center; gap: .4rem; color: var(--accent); font-weight: 650; font-size: .9rem; }
 .post-card:hover .icon-arrow { transform: translateX(3px); }
@@ -694,7 +694,7 @@ h2 { font-size: clamp(2.3rem, 5vw, 3.9rem); line-height: 1.02; }
 .post-card:hover .post-media img { transform: scale(1.06); }
 .post-media img { transition: transform .7s var(--ease); }
 .post-text { padding: 1.2rem 0 0; }
-.post-text h3 { font-size: clamp(1.2rem, 1.7vw, 1.4rem); }
+.post-text :is(h2, h3) { font-size: clamp(1.2rem, 1.7vw, 1.4rem); }
 .post-card:hover h3 { color: var(--accent); }
 
 /* ——— Randevu: ışıltılı koyu zemin ——— */

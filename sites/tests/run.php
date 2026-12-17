@@ -264,6 +264,19 @@ $kl2 = Pages::links($kp, $ks, '', $ka);
 check($kl2['blog'] === '/rehber' && $kl2['article'][1] === '/rehber/' . $ka[0]['url'] && Pages::links($kp, $ks)['blog'] === null, 'yazı yoksa menüde bağlantı yok');
 $home = View::render('home', ['profile' => $kp, 'content' => Samples::content('klinik'), 'gallery' => [], 'sector' => $ks, 'photos' => [], 'links' => $kl2, 'articles' => $ka]);
 check(str_contains($home, 'id="yazilar"') && str_contains($home, 'href="/rehber">Hasta rehberi</a>') && substr_count($home, 'class="post-card"') === 3, 'ana sayfada son yazılar ve menüde rehber');
+// Bölümler çoğu zaman tonlu zeminlidir (kartlar, ara bölümler): vurgu metni bu zeminlerde de 4,5:1 sağlamalı.
+$hexRgb = static fn(string $h): array => array_map('hexdec', str_split(substr($h, 1), 2));
+$tintOk = true;
+foreach ([...array_map(static fn(string $k) => Samples::card($k)['color'], array_keys(Samples::names())), '#84CC16', '#F5C400', '#1F2937'] as $hex) {
+    $st = (string) View::brandStyle($hex);
+    preg_match('{--brand-ink: (#[0-9a-f]{6})}', $st, $im);
+    preg_match('{--brand-glow: (#[0-9a-f]{6})}', $st, $gm2);
+    $tintOk = $tintOk && View::contrast($hexRgb($im[1] ?? '#ffffff'), [239, 232, 226]) >= 4.5
+        && View::contrast($hexRgb($gm2[1] ?? '#000000'), [36, 39, 31]) >= 4.5;
+}
+check($tintOk, 'vurgu rengi tonlu açık ve koyu bölüm zeminlerinde de okunur');
+$card = static fn(array $extra) => View::render('parca/yazi-kart', ['article' => $ka[0], 'url' => '/rehber/x', 'sector' => $ks, 'profile' => $kp, 'i' => 0] + $extra);
+check(str_contains($card(['level' => 2]), '<h2><a class="card-link"') && str_contains($card([]), '<h3><a class="card-link"'), 'yazı listesinde kart başlıkları h2, ana sayfada h3');
 $homeNo = View::render('home', ['profile' => $kp, 'content' => Samples::content('klinik'), 'gallery' => [], 'sector' => $ks, 'photos' => []]);
 check(!str_contains($homeNo, 'id="yazilar"') && !str_contains($homeNo, 'Hasta rehberi'), 'yazı yoksa bölüm ve bağlantı yok');
 $ya = Pages::renderArticles($ka[0], $ka, $kp, Samples::content('klinik'), $ks, false, '', 'https://ornek.com');

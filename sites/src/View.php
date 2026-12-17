@@ -399,7 +399,8 @@ final class View
 
     /**
      * İşletmenin ana rengi için CSS değişkenleri: --brand, üstündeki yazı rengi (--on-brand) ve açık zeminde okunur
-     * metin/bağlantı rengi (--brand-ink). Açık renklerde (ör. limon yeşili) beyaz yazı okunmaz; en az 4,5:1 kontrast aranır.
+     * metin/bağlantı rengi (--brand-ink). Açık renklerde (ör. limon yeşili) beyaz yazı okunmaz; en az 4,5:1 kontrast aranır
+     * (tonlu bölüm zeminleri dahil).
      */
     public static function brandStyle(?string $hex): ?string
     {
@@ -408,13 +409,15 @@ final class View
         }
         $rgb = array_map(static fn(string $c) => hexdec($c), str_split(substr($hex, 1), 2));
         $onBrand = self::contrast($rgb, [255, 255, 255]) >= self::contrast($rgb, [17, 17, 17]) ? '#ffffff' : '#111111';
+        // Bölümlerin çoğu beyaz değil, hafif tonlu zeminlidir (kartlar, ara bölümler); bu yüzden hedef zemin beyaz
+        // yerine tasarımlardaki en koyu açık zemin (#e8e8e8 dolayı) alınır, böylece her bölümde 4,5:1 sağlanır.
         $ink = $rgb;
-        for ($i = 0; $i < 20 && self::contrast($ink, [255, 255, 255]) < 4.5; $i++) {
+        for ($i = 0; $i < 20 && self::contrast($ink, [232, 232, 232]) < 4.5; $i++) {
             $ink = array_map(static fn(float|int $c) => $c * 0.9, $ink);
         }
-        // Koyu zeminli tasarımlar için: koyu renkler açılarak #111 üzerinde okunur hale getirilir.
+        // Koyu zeminli tasarımlar için: koyu renkler açılarak koyu bölümlerin en açığında (#282828 dolayı) okunur hale getirilir.
         $glow = $rgb;
-        for ($i = 0; $i < 20 && self::contrast($glow, [17, 17, 17]) < 4.5; $i++) {
+        for ($i = 0; $i < 20 && self::contrast($glow, [40, 40, 40]) < 4.5; $i++) {
             $glow = array_map(static fn(float|int $c) => $c + (255 - $c) * 0.15, $glow);
         }
         $toHex = static fn(array $c) => sprintf('#%02x%02x%02x', ...array_map(static fn(float|int $v) => (int) round($v), $c));

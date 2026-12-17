@@ -33,7 +33,7 @@ $shared = ['profile' => $profile, 'sector' => $sector, 'content' => $content, 'p
   <div class="wrap">
     <div class="posts posts-all">
 <?php foreach ($articles as $ai => $a): ?>
-      <?= View::render('parca/yazi-kart', ['article' => $a, 'url' => $links['article'][$a['id']], 'sector' => $sector, 'profile' => $profile, 'i' => $ai, 'thumbs' => $thumbs ?? []]) ?>
+      <?= View::render('parca/yazi-kart', ['article' => $a, 'url' => $links['article'][$a['id']], 'sector' => $sector, 'profile' => $profile, 'i' => $ai, 'thumbs' => $thumbs ?? [], 'level' => 2]) ?>
 <?php endforeach ?>
     </div>
   </div>
