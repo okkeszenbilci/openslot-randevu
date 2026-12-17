@@ -2,3 +2,7 @@ Bu klasördeki yazı tipleri Google Fonts'tan alınmıştır ve SIL Open Font Li
 (https://openfontlicense.org): Inter, Manrope, Plus Jakarta Sans, Outfit, Space Grotesk, Nunito,
 Bricolage Grotesque, Barlow Condensed, Fraunces, Playfair Display, Cormorant Garamond, DM Serif Display, Lora.
 Yalnızca Latin ve Latin Extended (Türkçe) alt kümeleri bulunur. Telif hakları ilgili tasarımcılarına aittir.
+
+*-latin-tr.woff2 dosyaları, aynı adlı *-latin-ext.woff2 dosyalarından yalnızca Türkçe harfler (Ğ ğ İ Ş ş) ve ₺
+bırakılarak fontTools ile çıkarılmış alt kümelerdir; başka değişiklik yapılmamıştır. Lisansında Ayrılmış Yazı Tipi
+Adı (Reserved Font Name) bulunan Lora ve Playfair Display için alt küme üretilmez, özgün dosyalar kullanılır.
