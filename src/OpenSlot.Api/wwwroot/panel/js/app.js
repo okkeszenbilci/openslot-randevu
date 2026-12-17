@@ -366,7 +366,7 @@ async function renderSignup() {
     : new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(v);
   const plans = [
     { key: 'none', alias: 'ucretsiz', name: 'Ücretsiz', price: money(0), per: '',
-      text: 'Online randevu sistemi ve yönetim paneli. Randevu formunu tek satır kodla kendi web sitenize eklersiniz; bağlantısını Instagram, Google ve WhatsApp\'ta da paylaşabilirsiniz.' },
+      text: 'Online randevu sistemi ve yönetim paneli. Randevu formunu tek satır kodla kendi web sitenize eklersiniz.' },
     { key: 'basic', alias: 'temel', name: 'Temel', price: money(config.sitePrices?.basic), per: config.sitePrices?.basic != null ? '/ ay' : '',
       text: 'Web siteniz yoksa: randevu sistemine ek olarak sektörünüze uygun hazır web sitesi, size verilen alt alan adında.' },
     { key: 'professional', alias: 'profesyonel', name: 'Profesyonel', price: money(config.sitePrices?.professional), per: config.sitePrices?.professional != null ? '/ ay' : '',
@@ -437,8 +437,8 @@ async function renderSignup() {
       field('İşletme adı', name),
       h('div', { class: 'field' },
         h('label', { for: 'su-slug' }, 'Kısa ad'),
-        h('div', { class: 'slug-field' }, h('span', { class: 'slug-prefix', 'aria-hidden': 'true' }, '/t/'), slug),
-        h('small', { id: 'su-slug-hint', class: 'hint' }, 'Rezervasyon adresinizde görünür. Küçük harf, rakam ve tire; sonradan değiştirilemez.'),
+        slug,
+        h('small', { id: 'su-slug-hint', class: 'hint' }, 'Randevu formu kodunda ve hazır web sitenizin adresinde kullanılır. Küçük harf, rakam ve tire; sonradan değiştirilemez.'),
         slugState)] },
     { label: 'Sektör', title: 'Sektörünüzü seçin', sub: 'Hazır kaynak, hizmet ve çalışma saatleriyle başlarsınız; tasarımınız da buna göre belirlenir.', body: [
       sectorGrid, detail] },

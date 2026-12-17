@@ -65,3 +65,13 @@ test('geliştirici sayfası örnek webhook ile hatasız açılır', async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   expect(errors).toEqual([]);
 });
+
+test('kayıt ekranı yalnızca doğru olanı söyler', async ({ page }) => {
+  await page.goto('/panel/#/kayit');
+  await page.waitForSelector('#su-name');
+  // Tek başına açılan randevu sayfası yok: kısa ad bir adres öneki gibi gösterilmez.
+  await expect(page.locator('.slug-prefix')).toHaveCount(0);
+  await expect(page.locator('#su-slug-hint')).not.toContainText('Rezervasyon adresinizde');
+  // Ücretsiz paket metni bağlantıyı Instagram/Google/WhatsApp'ta paylaşmayı vaat etmez.
+  await expect(page.locator('.plan-tile', { hasText: 'Ücretsiz' })).not.toContainText('Instagram');
+});
