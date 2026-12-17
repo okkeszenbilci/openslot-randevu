@@ -303,6 +303,47 @@ final class ContentStore
         return $st->rowCount() > 0;
     }
 
+    /** Adının ilk 24 karakteri verilen galeri görseli (küçük kopyanın sahibi), bu işletmeye aitse dosya adı. */
+    public function findImageByStem(string $slug, string $stem): ?string
+    {
+        if (!preg_match('{^[0-9a-f]{24}$}', $stem)) {
+            return null;
+        }
+        $st = $this->db->prepare("SELECT file FROM gallery WHERE slug = ? AND file IN (?, ?, ?)");
+        $st->execute([$slug, "{$stem}.webp", "{$stem}.jpg", "{$stem}.png"]);
+        $file = $st->fetchColumn();
+        return $file === false ? null : (string) $file;
+    }
+
+    /**
+     * Görselin dosyasını değiştirir (eski yüklemelerin dönüştürülmesi): galeri kaydı ve onu kullanan yazılar birlikte,
+     * tek işlemde güncellenir.
+     */
+    public function replaceImageFile(string $slug, string $old, string $new, string $contentType): bool
+    {
+        $this->db->beginTransaction();
+        try {
+            $st = $this->db->prepare('UPDATE gallery SET file = ?, content_type = ? WHERE slug = ? AND file = ?');
+            $st->execute([$new, $contentType, $slug, $old]);
+            if ($st->rowCount() !== 1) {
+                $this->db->rollBack();
+                return false;
+            }
+            $this->db->prepare('UPDATE articles SET image = ? WHERE slug = ? AND image = ?')->execute([$new, $slug, $old]);
+            $this->db->commit();
+            return true;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /** İçinde galeri görseli olan işletmelerin kısa adları. @return list<string> */
+    public function gallerySlugs(): array
+    {
+        return array_map('strval', $this->db->query('SELECT DISTINCT slug FROM gallery ORDER BY slug')->fetchAll(PDO::FETCH_COLUMN));
+    }
+
     /** Ziyaretçiye sunulacak görsel: dosya bu işletmeye aitse içerik türüyle döner. */
     public function findImage(string $slug, string $file): ?string
     {

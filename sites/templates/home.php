@@ -11,6 +11,8 @@
  * fotoğrafları), $nextSlot (en yakın boş saat ya da null), $preview (canlı önizleme: randevu formu yerine örnek).
  */
 use OpenSlot\Sites\Icons;
+use OpenSlot\Sites\Media;
+use OpenSlot\Sites\Pages;
 use OpenSlot\Sites\View;
 /** @var array $profile @var array $content @var array $gallery @var array $sector @var array $photos @var bool $preview */
 $slotService ??= null;
@@ -45,6 +47,10 @@ foreach (array_merge($ownUrls, $photos['extra'] ?? [], [$photos['inside'] ?? nul
 }
 $pic = static fn(int $i): ?string => $pool === [] ? null : $pool[$i % count($pool)];
 $band = array_values(array_unique(array_filter(array_merge([$heroImg, $aboutImg], $pool))));
+// Ekranda küçük gösterilen yerler (kartlar, fotoğraf bandı, galeri kareleri, Hakkımızda) yüklenen görselin küçük kopyasını
+// kullanır; açılış ve büyük görünüm asıl görseli.
+$thumbs = Pages::thumbs($gallery);
+$sm = static fn(?string $u): ?string => $u === null ? null : ($thumbs[$u] ?? $u);
 $icon = $sector['key'];
 $featImg = $pic(2);
 $cta = $sector['cta'];
@@ -170,7 +176,7 @@ if (!empty($b['address'])) {
 <?php if ($sector['services'] === 'menu'): ?>
     <div class="menu-wrap<?= $pic(0) !== null ? '' : ' no-photo' ?>">
 <?php if ($pic(0) !== null): ?>
-    <figure class="menu-photo"><img src="<?= View::e((string) $pic(0)) ?>" alt="" loading="lazy"></figure>
+    <figure class="menu-photo"><img src="<?= View::e((string) $sm($pic(0))) ?>" alt="" loading="lazy"></figure>
 <?php endif ?>
     <ul class="menu">
 <?php foreach ($services as $s): ?>
@@ -190,7 +196,7 @@ if (!empty($b['address'])) {
 <?php elseif ($sector['services'] === 'rows'): ?>
     <ol class="rows">
 <?php foreach ($services as $i => $s): ?>
-      <li<?= $pic($i) !== null ? ' data-img="' . View::e((string) $pic($i)) . '"' : '' ?>>
+      <li<?= $pic($i) !== null ? ' data-img="' . View::e((string) $sm($pic($i))) . '"' : '' ?>>
         <span class="row-no"><?= sprintf('%02d', $i + 1) ?></span>
         <div class="row-main">
           <h3><a href="<?= View::e($svcUrl($s)) ?>"><?= View::e($s['name']) ?></a></h3>
@@ -213,7 +219,7 @@ if (!empty($b['address'])) {
 <?php foreach ($services as $i => $s): ?>
       <li class="card-service<?= $i === 0 ? ' card-feature' . ($featImg !== null ? ' has-photo' : '') : '' ?>">
 <?php if ($i === 0 && $featImg !== null): ?>
-        <img class="card-photo" src="<?= View::e($featImg) ?>" alt="" loading="lazy">
+        <img class="card-photo" src="<?= View::e($sm($featImg)) ?>" alt="" loading="lazy">
 <?php elseif ($i === 0): ?>
         <span class="card-mark" aria-hidden="true"><?= Icons::svg(View::serviceIcon($s['name'], $icon)) ?></span>
 <?php endif ?>
@@ -250,9 +256,9 @@ if (!empty($b['address'])) {
     <div class="about-grid<?= $aboutImg === null ? ' no-media' : '' ?>">
 <?php if ($aboutImg !== null): ?>
       <div class="about-collage<?= $aboutSide !== null ? ' has-two' : '' ?>">
-        <figure class="about-media"><img src="<?= View::e($aboutImg) ?>" alt="" loading="lazy"></figure>
+        <figure class="about-media"><img src="<?= View::e($sm($aboutImg)) ?>" alt="" loading="lazy"></figure>
 <?php if ($aboutSide !== null): ?>
-        <figure class="about-media about-media-2"><img src="<?= View::e($aboutSide) ?>" alt="" loading="lazy"></figure>
+        <figure class="about-media about-media-2"><img src="<?= View::e($sm($aboutSide)) ?>" alt="" loading="lazy"></figure>
 <?php endif ?>
       </div>
 <?php endif ?>
@@ -284,7 +290,7 @@ if (!empty($b['address'])) {
 <div class="photo-band" aria-hidden="true">
   <div class="photo-track">
 <?php for ($t = 0; $t < 2; $t++): foreach ($band as $bi => $bp): ?>
-    <img src="<?= View::e($bp) ?>" alt="" loading="lazy" decoding="async" class="pb-<?= $bi % 3 ?>">
+    <img src="<?= View::e($sm($bp)) ?>" alt="" loading="lazy" decoding="async" class="pb-<?= $bi % 3 ?>">
 <?php endforeach; endfor ?>
   </div>
 </div>
@@ -345,7 +351,7 @@ if (!empty($b['address'])) {
     $mDays = View::dayRange(array_column($m['hours'] ?? [], 'day')); ?>
       <li class="tile<?= $tileImg !== null ? ' has-photo' : '' ?>">
 <?php if ($tileImg !== null): ?>
-        <img class="tile-photo" src="<?= View::e($tileImg) ?>" alt="" loading="lazy">
+        <img class="tile-photo" src="<?= View::e($sm($tileImg)) ?>" alt="" loading="lazy">
 <?php else: ?>
         <span class="tile-mono" aria-hidden="true"><?= View::e(View::initials($m['name'])) ?></span>
 <?php endif ?>
@@ -373,10 +379,19 @@ if (!empty($b['address'])) {
       <h2><?= View::e($sector['gallery']) ?></h2>
     </div>
     <ul class="gallery gallery-<?= min(count($gallery), 5) ?>" data-lightbox>
-<?php foreach ($gallery as $g): ?>
+<?php foreach ($gallery as $g):
+    // Küçük kopya ve asıl görsel birlikte sunulur: telefon küçük kopyayı, tam genişlikteki karede yüksek çözünürlüklü
+    // geniş ekran asıl görseli seçer.
+    $set = '';
+    if (!empty($g['thumb']) && !empty($g['w']) && !empty($g['h'])) {
+        $tw = $g['w'] >= $g['h'] ? Media::THUMB_EDGE : (int) round(Media::THUMB_EDGE * $g['w'] / $g['h']);
+        $set = ' srcset="/medya/' . View::e($g['thumb']) . ' ' . $tw . 'w, /medya/' . View::e($g['file']) . ' ' . (int) $g['w'] . 'w"'
+            . ' sizes="(max-width: 720px) 100vw, 1120px"';
+    }
+?>
       <li>
         <a href="/medya/<?= View::e($g['file']) ?>" target="_blank" rel="noopener" data-caption="<?= View::e($g['caption']) ?>">
-          <img src="/medya/<?= View::e($g['file']) ?>" alt="<?= View::e($g['caption'] !== '' ? $g['caption'] : $b['name']) ?>" loading="lazy">
+          <img src="/medya/<?= View::e($g['thumb'] ?? $g['file']) ?>"<?= $set ?> alt="<?= View::e($g['caption'] !== '' ? $g['caption'] : $b['name']) ?>" loading="lazy">
 <?php if ($g['caption'] !== ''): ?>
           <span class="gallery-cap"><?= View::e($g['caption']) ?></span>
 <?php endif ?>
@@ -400,7 +415,7 @@ if (!empty($b['address'])) {
     </div>
     <div class="posts">
 <?php foreach (array_slice($articles, 0, 3) as $ai => $a): ?>
-      <?= View::render('parca/yazi-kart', ['article' => $a, 'url' => $links['article'][$a['id']], 'sector' => $sector, 'profile' => $profile, 'i' => $ai]) ?>
+      <?= View::render('parca/yazi-kart', ['article' => $a, 'url' => $links['article'][$a['id']], 'sector' => $sector, 'profile' => $profile, 'i' => $ai, 'thumbs' => $thumbs]) ?>
 <?php endforeach ?>
     </div>
   </div>

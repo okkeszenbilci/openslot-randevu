@@ -301,6 +301,20 @@ $ms = (new \OpenSlot\Sites\Media($mroot))->withSizes('deneme', [['file' => str_r
 check(($ms[0]['w'] ?? 0) === 1600 && isset($ms[0]['h']) && !isset($ms[1]['w']), 'galeri görsellerinin boyutu diskten okunur (olmayan dosyada boyut yok)');
 unlink($mroot . '/deneme/' . str_repeat('c', 24) . '.jpg'); rmdir($mroot . '/deneme'); rmdir($mroot);
 
+// Küçük kopyalar: açılış ve büyük görünüm asıl görseli, galeri kareleri ve kartlar küçük kopyayı kullanır.
+$tg = [];
+foreach (['1', '2', '3', '4'] as $c) {
+    $tg[] = ['id' => (int) $c, 'file' => str_repeat($c, 24) . '.webp', 'caption' => '', 'content_type' => 'image/webp', 'w' => 2000, 'h' => 1333, 'thumb' => str_repeat($c, 24) . '-k.webp'];
+}
+$th = View::render('home', ['profile' => Samples::profile('berber'), 'content' => Samples::content('berber'), 'gallery' => $tg, 'sector' => Sectors::for('berber'),
+    'photos' => Sectors::photos('berber', '')]);
+$gal = (string) strstr((string) strstr($th, 'data-lightbox'), '</ul>', true);
+check(str_contains($th, 'class="stage-bg" src="/medya/' . str_repeat('1', 24) . '.webp"') && substr_count($gal, '-k.webp"') === 4
+    && substr_count($gal, 'href="/medya/' . str_repeat('1', 24) . '.webp"') === 1 && !preg_match('{<img[^>]*src="/medya/[0-9a-f]{24}\.webp"[^>]*loading="lazy"}', $th),
+    'açılış ve büyük görünüm asıl görseli, sayfadaki küçük görseller küçük kopyayı kullanır');
+check(Pages::thumbs($tg)['/medya/' . str_repeat('2', 24) . '.webp'] === '/medya/' . str_repeat('2', 24) . '-k.webp' && Pages::thumbs([['file' => 'x.webp']]) === [],
+    'küçük kopya eşlemesi yalnızca kopyası olan görsellerde');
+
 // Yükleme: EXIF yön etiketi okunur; gd varsa görsel döndürülür, küçültülür ve WebP olarak saklanır.
 $exifJpeg = static function (string $jpeg, int $orientation): string {
     $tiff = 'MM' . "\x00\x2A" . pack('N', 8) . pack('n', 1) . pack('nnN', 0x0112, 3, 1) . pack('n', $orientation) . "\x00\x00" . pack('N', 0);
@@ -348,6 +362,40 @@ if (function_exists('imagewebp')) {
     file_put_contents($up . '/c.webp', $webp);
     $rw = $media->store('deneme', $up . '/c.webp', strlen($webp));
     check(file_get_contents((string) $media->path('deneme', $rw['file'])) === $webp, 'küçük WebP yeniden sıkıştırılmaz');
+    // Küçük kopya: büyük görselde üretilir, galeri kaydına eklenir, görselle birlikte silinir.
+    $tn = $up . '/deneme/' . Media::thumbName($r['file']);
+    $ti = is_file($tn) ? getimagesize($tn) : false;
+    $ws = $media->withSizes('deneme', [['file' => $r['file']], ['file' => $rw['file']]]);
+    check($ti !== false && max($ti[0], $ti[1]) === Media::THUMB_EDGE && ($ws[0]['thumb'] ?? '') === Media::thumbName($r['file']) && !isset($ws[1]['thumb'])
+        && $media->path('deneme', Media::thumbName($r['file'])) !== null, 'büyük görselin 1200 piksellik küçük kopyası üretilir (küçük görselde yok)');
+    $media->delete('deneme', $r['file']);
+    check(!is_file($tn) && $media->path('deneme', $r['file']) === null, 'görsel silinince küçük kopyası da silinir');
+    $r = ['file' => str_repeat('0', 24) . '.webp'];
+    // Dönüştürme komutu: eski biçim JPEG → WebP + küçük kopya; galeri ve yazı kaydı güncellenir.
+    $cv = sys_get_temp_dir() . '/os-donustur-' . bin2hex(random_bytes(4));
+    mkdir($cv . '/up/eski', 0700, true);
+    $cs = ContentStore::open($cv . '/sites.sqlite');
+    $old = str_repeat('e', 24) . '.jpg';
+    $oi = imagecreatetruecolor(2600, 1700); imagefill($oi, 0, 0, imagecolorallocate($oi, 120, 60, 30));
+    imagejpeg($oi, $cv . '/up/eski/' . $old, 95); imagedestroy($oi);
+    $cs->addImage('eski', $old, 'image/jpeg', 'Eski');
+    $art = $cs->saveArticle('eski', ['title' => 'Yazı', 'body' => 'Metin', 'image' => $old, 'published' => '1'], 'x')['id'];
+    $cmd = 'OPENSLOT_SITES_DB=' . escapeshellarg($cv . '/sites.sqlite') . ' OPENSLOT_UPLOADS_DIR=' . escapeshellarg($cv . '/up') . ' ' . escapeshellarg(PHP_BINARY)
+        . ' ' . escapeshellarg(dirname(__DIR__) . '/bin/donustur.php');
+    exec($cmd . ' 2>&1', $dry, $dryCode);
+    $untouched = is_file($cv . '/up/eski/' . $old) && $cs->gallery('eski')[0]['file'] === $old;
+    exec($cmd . ' --uygula 2>&1', $run, $runCode);
+    $new = str_repeat('e', 24) . '.webp';
+    $cg = $cs->gallery('eski')[0];
+    $ni = is_file($cv . '/up/eski/' . $new) ? getimagesize($cv . '/up/eski/' . $new) : false;
+    check($dryCode === 0 && $untouched && $runCode === 0 && $cg['file'] === $new && $cg['content_type'] === 'image/webp' && !is_file($cv . '/up/eski/' . $old)
+        && $ni !== false && $ni[0] === Media::MAX_EDGE && is_file($cv . '/up/eski/' . Media::thumbName($new))
+        && $cs->findArticle('eski', $art)['image'] === $new && $cs->findImageByStem('eski', str_repeat('e', 24)) === $new,
+        'dönüştürme komutu: denemede dokunmaz; uygulayınca WebP, küçük kopya, galeri ve yazı kaydı güncel' . ($runCode !== 0 ? ': ' . implode(' | ', $run) : ''));
+    exec($cmd . ' --uygula 2>&1', $again, $againCode);
+    check($againCode === 0 && str_contains(implode("\n", $again), 'Dönüştürülen: 0'), 'dönüştürme komutu ikinci kez çalışınca değişiklik yapmaz');
+    array_map('unlink', glob($cv . '/up/eski/*') ?: []); rmdir($cv . '/up/eski'); rmdir($cv . '/up');
+    array_map('unlink', glob($cv . '/*') ?: []); rmdir($cv);
     foreach ([$r, $rp, $rw] as $x) { $media->delete('deneme', $x['file']); }
     array_map('unlink', glob($up . '/*.*') ?: []); @rmdir($up . '/deneme'); @rmdir($up);
 } else {

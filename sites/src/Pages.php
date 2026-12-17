@@ -82,6 +82,24 @@ final class Pages
         return array_values(array_unique(array_filter($all, static fn($u) => $u !== null)));
     }
 
+    /**
+     * Galeri görsellerinin küçük kopyaları: asıl adres → küçük kopya adresi (/medya/abc.webp → /medya/abc-k.webp).
+     * Ekranda küçük gösterilen yerler (kartlar, galeri kareleri) bunu kullanır.
+     *
+     * @param list<array{file:string,thumb?:string}> $gallery
+     * @return array<string,string>
+     */
+    public static function thumbs(array $gallery): array
+    {
+        $map = [];
+        foreach ($gallery as $g) {
+            if (!empty($g['thumb'])) {
+                $map['/medya/' . $g['file']] = '/medya/' . $g['thumb'];
+            }
+        }
+        return $map;
+    }
+
     /** Sayfaya göre sabit bir başlık fotoğrafı (her açılışta aynı). */
     public static function banner(array $banners, int $seed): ?string
     {
@@ -109,7 +127,7 @@ final class Pages
         $to = static fn(string $id): string => $home . '#' . $id;
         $vars = ['profile' => $profile, 'content' => $content, 'sector' => $sector, 'preview' => $preview, 'links' => $links,
             'home' => $home, 'to' => $to, 'now' => $now ?? new \DateTimeImmutable('now'), 'kvkk' => $root . '/kvkk', 'articles' => $articles,
-            'banners' => self::banners($gallery, $sector['key'])];
+            'banners' => self::banners($gallery, $sector['key']), 'thumbs' => self::thumbs($gallery)];
         $crumb = [[$sector['articles_title'], (string) $links['blog']]];
         if ($article === null) {
             $title = $sector['articles_title'] . ' · ' . $b['name'];
@@ -184,7 +202,8 @@ final class Pages
         $item = $match['item'];
         $price = static fn(array $s) => $s['price'] !== null ? View::price((float) $s['price'], $b['currency']) : null;
         $vars = ['profile' => $profile, 'content' => $content, 'sector' => $sector, 'preview' => $preview, 'links' => $links,
-            'home' => $home, 'to' => $to, 'now' => $now, 'kvkk' => $root . '/kvkk', 'banners' => self::banners($gallery, $sector['key'])];
+            'home' => $home, 'to' => $to, 'now' => $now, 'kvkk' => $root . '/kvkk', 'banners' => self::banners($gallery, $sector['key']),
+            'thumbs' => self::thumbs($gallery)];
 
         if ($match['kind'] === 'service') {
             $days = $slotsFor((int) $item['id'], null);

@@ -19,6 +19,8 @@ final class Media
     private const TYPES = [IMAGETYPE_JPEG => ['image/jpeg', 'jpg'], IMAGETYPE_PNG => ['image/png', 'png'], IMAGETYPE_WEBP => ['image/webp', 'webp']];
     /** Sitede gösterilen en uzun kenar (tam ekran açılış için yeterli). */
     public const MAX_EDGE = 2000;
+    /** Küçük kopya (<ad>-k.webp): galeri kareleri, fotoğraf bandı, kartlar; ekranda küçük gösterilen yerler. */
+    public const THUMB_EDGE = 1200;
     /** Bundan büyük görsel belleğe açılmaz (yaklaşık 50 MP; açmak için ~250 MB gerekir), özgün dosya saklanır. */
     private const MAX_DECODE_PIXELS = 50_000_000;
     private const WEBP_QUALITY = 82;
@@ -78,14 +80,45 @@ final class Media
         if (file_put_contents($dir . '/' . $file, $clean, LOCK_EX) === false) {
             throw new \RuntimeException('Görsel kaydedilemedi.');
         }
+        $this->makeThumb($slug, $file);
         return ['file' => $file, 'content_type' => $contentType];
+    }
+
+    /** Küçük kopyanın dosya adı: abc….webp / .jpg / .png → abc…-k.webp */
+    public static function thumbName(string $file): string
+    {
+        return substr($file, 0, 24) . '-k.webp';
+    }
+
+    /**
+     * Görselin küçük kopyasını üretir (uzun kenarı THUMB_EDGE'den büyükse; gd gerekir). Üretildiyse ya da zaten
+     * varsa true.
+     */
+    public function makeThumb(string $slug, string $file): bool
+    {
+        $src = $this->path($slug, $file);
+        if ($src === null || !preg_match('{^[0-9a-f]{24}\.(jpg|png|webp)$}', $file)) {
+            return false;
+        }
+        $target = $this->dir($slug) . '/' . self::thumbName($file);
+        if (is_file($target)) {
+            return true;
+        }
+        $info = @getimagesize($src);
+        if ($info === false || max($info[0], $info[1]) <= self::THUMB_EDGE) {
+            return false;
+        }
+        $out = self::optimize((string) file_get_contents($src), (int) $info[0], (int) $info[1], $info[2], 1, self::THUMB_EDGE);
+        return $out !== null && file_put_contents($target, $out, LOCK_EX) !== false;
     }
 
     /**
      * Galeri kayıtlarına görselin piksel boyutunu ekler (w, h). Okunamayan dosyada boyut eklenmez.
      *
      * @param list<array{file:string}> $gallery
-     * @return list<array{file:string,w?:int,h?:int}>
+     * Küçük kopyası varsa adı da eklenir (thumb).
+     *
+     * @return list<array{file:string,w?:int,h?:int,thumb?:string}>
      */
     public function withSizes(string $slug, array $gallery): array
     {
@@ -96,6 +129,9 @@ final class Media
                 $g['w'] = (int) $info[0];
                 $g['h'] = (int) $info[1];
             }
+            if ($path !== null && is_file($this->dir($slug) . '/' . self::thumbName($g['file']))) {
+                $g['thumb'] = self::thumbName($g['file']);
+            }
         }
         unset($g);
         return $gallery;
@@ -104,7 +140,7 @@ final class Media
     public function path(string $slug, string $file): ?string
     {
         // Dosya adı yalnızca bizim ürettiğimiz biçimde olabilir: dizin dışına çıkılamaz.
-        if (!preg_match('{^[0-9a-f]{24}\.(jpg|png|webp)$}', $file)) {
+        if (!preg_match('{^[0-9a-f]{24}(\.(jpg|png|webp)|-k\.webp)$}', $file)) {
             return null;
         }
         $path = $this->dir($slug) . '/' . $file;
@@ -113,9 +149,11 @@ final class Media
 
     public function delete(string $slug, string $file): void
     {
-        $path = $this->path($slug, $file);
-        if ($path !== null) {
-            @unlink($path);
+        foreach ([$file, self::thumbName($file)] as $f) {
+            $path = $this->path($slug, $f);
+            if ($path !== null) {
+                @unlink($path);
+            }
         }
     }
 
@@ -123,12 +161,12 @@ final class Media
      * Görseli yönüne çevirir, gerekirse küçültür ve WebP'ye dönüştürür. Değişiklik gerekmiyorsa, gd yoksa ya da
      * görsel çözülemezse null (özgün dosya saklanır).
      */
-    public static function optimize(string $data, int $w, int $h, int $type, int $orientation = 1): ?string
+    public static function optimize(string $data, int $w, int $h, int $type, int $orientation = 1, int $maxEdge = self::MAX_EDGE): ?string
     {
         if (!function_exists('imagewebp') || $w * $h > self::MAX_DECODE_PIXELS) {
             return null;
         }
-        $resize = max($w, $h) > self::MAX_EDGE;
+        $resize = max($w, $h) > $maxEdge;
         $rotate = $orientation >= 2 && $orientation <= 8;
         if (!$resize && !$rotate && $type === IMAGETYPE_WEBP) {
             return null;
@@ -149,7 +187,7 @@ final class Media
             if ($resize) {
                 $sw = imagesx($im);
                 $sh = imagesy($im);
-                $k = self::MAX_EDGE / max($sw, $sh);
+                $k = $maxEdge / max($sw, $sh);
                 $dw = max(1, (int) round($sw * $k));
                 $dh = max(1, (int) round($sh * $k));
                 $dst = imagecreatetruecolor($dw, $dh);

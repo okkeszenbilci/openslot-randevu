@@ -18,6 +18,8 @@ WORKDIR /app
 COPY src/ /app/src/
 COPY templates/ /app/templates/
 COPY public/ /app/public/
+# Tek seferlik bakım komutları (ör. bin/donustur.php: eski galeri yüklemelerini WebP'ye çevirir).
+COPY bin/ /app/bin/
 
 # Yazılabilir veri: önbellek, site içeriği (SQLite) ve galeri görselleri. Canlıda /app/var kalıcı birimdir (yedeklenir).
 # Süreç www-data kullanıcısıyla çalışır (kök değil).

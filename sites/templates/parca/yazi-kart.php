@@ -5,6 +5,7 @@
  * Yazının kendi görseli yoksa sektörün hazır karelerinden biri (sıraya göre) kullanılır.
  *
  * @var array $article @var string $url @var array $sector @var array $profile @var int $i
+ * @var array<string,string> $thumbs galeri görsellerinin küçük kopyaları (Pages::thumbs)
  */
 use OpenSlot\Sites\Icons;
 use OpenSlot\Sites\Pages;
@@ -12,6 +13,7 @@ use OpenSlot\Sites\Sectors;
 use OpenSlot\Sites\View;
 $i ??= 0;
 $img = Pages::articleImage($article);
+$img = $img !== null ? (($thumbs ?? [])[$img] ?? $img) : null;
 if ($img === null) {
     $stock = Sectors::photos($sector['key'], '')['extra'];
     $img = $stock !== [] ? $stock[($i + 1) % count($stock)] : null;

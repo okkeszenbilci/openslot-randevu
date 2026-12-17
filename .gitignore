@@ -1,4 +1,6 @@
 bin/
+# İşletme sitelerinin bakım komutları (PHP) derleme çıktısı değildir.
+!sites/bin/
 obj/
 *.user
 .vs/

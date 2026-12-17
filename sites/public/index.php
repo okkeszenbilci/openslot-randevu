@@ -144,8 +144,11 @@ if ($path === '/robots.txt') {
 }
 
 // Galeri görseli: yalnızca bu işletmeye ait dosya sunulur.
-if (preg_match('{^/medya/([0-9a-f]{24}\.(?:jpg|png|webp))$}', $path, $m)) {
-    $type = ContentStore::fromEnvironment()->findImage($slug, $m[1]);
+// Küçük kopya (<ad>-k.webp): asıl görsel bu işletmenin galerisindeyse sunulur.
+if (preg_match('{^/medya/(([0-9a-f]{24})(?:\.(?:jpg|png|webp)|-k\.webp))$}', $path, $m)) {
+    $thumb = str_ends_with($m[1], '-k.webp');
+    $type = $thumb ? (ContentStore::fromEnvironment()->findImageByStem($slug, $m[2]) !== null ? 'image/webp' : null)
+        : ContentStore::fromEnvironment()->findImage($slug, $m[1]);
     $file = $type === null ? null : Media::fromEnvironment()->path($slug, $m[1]);
     if ($file === null) {
         View::error(404, 'Görsel bulunamadı', 'Bu görsel kaldırılmış olabilir.', true);
