@@ -284,7 +284,8 @@ saf HTML/CSS/JS modülleri):
   `tenant_suspended`); panel açık kalır ve her ekranda uyarı gösterilir, mevcut rezervasyonlar yönetilebilir.
 - Platform yöneticisi önce işletme seçer veya yeni işletmeyi sahibiyle birlikte oluşturur. Yeni işletme boş ya da
   bir **sektör şablonuyla** açılabilir (aşağıda).
-  Oturum sekme kapanınca biter (sessionStorage).
+  Oturum sekme kapanınca biter (sessionStorage); giriş ekranında **"Bu bilgisayarda beni hatırla"** seçilirse aynı
+  gün içinde kapatılıp açılan pencerede de sürer (aşağıda, *Masaüstü uygulaması olarak kurma*).
 
 Sıfırdan kurulum akışı: **Yeni işletme → Ayarlar → Kaynak türleri → Kaynaklar (çalışma saatleri) →
 Hizmetler → Takvimden rezervasyon.** Hiçbiri kod veya SQL gerektirmez.
@@ -356,6 +357,24 @@ OpenSlot'un kendi tasarımıyla kalır.
 
 - Güvenlik: sıkı CSP (`script-src 'self'`, satır içi stil/betik yok), kullanıcı verisi yalnızca metin düğümü
   olarak eklenir (innerHTML kullanılmaz).
+
+### Masaüstü uygulaması olarak kurma
+
+Panel, tarayıcının **"uygulama olarak yükle"** özelliğiyle bilgisayara kurulabilir (PWA): masaüstünde, Başlat
+menüsünde / Dock'ta OpenSlot simgesi olur ve panel adres çubuğu olmadan kendi penceresinde açılır. Ayrı bir
+kurulum dosyası yoktur; panel güncellendiğinde kurulu uygulama da kendiliğinden güncel sürümü açar.
+
+- **Windows ve Mac — Edge veya Chrome:** paneli (`/panel/`) açın, giriş yapın; sol menünün altındaki
+  **"Bilgisayara yükle"** düğmesine (ya da adres çubuğundaki yükleme simgesine) tıklayın. Düğme yalnızca tarayıcı
+  yüklemeye izin verdiğinde ve panel henüz kurulu pencerede açılmamışken görünür.
+- **Mac — Safari 17 ve sonrası:** paneli açın, **Dosya → Dock'a Ekle**.
+- **Giriş:** her token 60 dakika geçerlidir; panel açıkken arka planda kendiliğinden yenilenir, şifreyle girişten
+  16 saat sonra (`Jwt:MaxSessionHours`) yeniden şifre istenir. "Bu bilgisayarda beni hatırla" seçilirse oturum
+  bu bilgisayarda saklanır (localStorage) ve pencere aynı gün içinde kapatılıp açılsa da şifre sorulmaz;
+  seçilmezse pencere kapanınca oturum biter. Ortak kullanılan bilgisayarlarda işaretlemeyin.
+  Şifre değişince ya da kullanıcı pasife alınınca açık oturumlar en geç token süresi (60 dk) dolunca kapanır.
+- **İnternet yokken:** panel açılışta "Bağlantı yok" ekranını gösterir ve bağlantı gelince kendiliğinden açılır.
+  Panel çevrimdışı çalışmaz; randevu verisi bilgisayarda saklanmaz (service worker yalnızca bu ekranı önbelleğe alır).
 
 ### Rezervasyon widget'ı
 
@@ -816,6 +835,7 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | Metot | Yol | Açıklama |
 |---|---|---|
 | POST | `/api/auth/login` | 🌐 Giriş, JWT token (5 hatalı denemede 15 dk kilit) |
+| POST | `/api/auth/refresh` | 🌐 Oturumu yenile: gövdede mevcut token; yeni 60 dk'lık token. Şifreyle girişten 16 saat sonra, şifre değişince ya da hesap pasife alınınca 401. "Beni hatırla" ile alınan token'ın süresi dolmuş olsa da (16 saat içinde) yenilenir |
 | GET | `/api/auth/me` | 👤 Oturumdaki kullanıcı ve bağlı işletme (`{ user, tenant }`) |
 | POST | `/api/auth/change-password` | 👤 Kendi şifresini değiştir |
 | POST | `/api/auth/forgot-password` | 🌐 Şifre sıfırlama bağlantısı iste (yanıt her zaman 202) |

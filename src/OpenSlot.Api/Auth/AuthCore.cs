@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -15,6 +16,8 @@ public class JwtOptions
     public string Key { get; set; } = "";
     /// <summary>YET-02: token süresi sınırlı.</summary>
     public int ExpiryMinutes { get; set; } = 60;
+    /// <summary>Günde bir giriş: şifreyle girişten bu kadar saat sonra token artık yenilenmez.</summary>
+    public int MaxSessionHours { get; set; } = 16;
 
     public SymmetricSecurityKey SigningKey()
     {
@@ -46,13 +49,20 @@ public static class Claims
     /// <summary>ENT-01: istek bir API anahtarıyla geldiyse anahtarın kimliği ve yetkileri.</summary>
     public const string ApiKeyId = "api_key_id";
     public const string Scope = "scope";
+    /// <summary>Şifreyle girişin anı (Unix saniye). Yenilemede değişmeden taşınır.</summary>
+    public const string AuthTime = "auth_time";
+    /// <summary>Şifre hash'inden türetilmiş kısa özet: şifre değişince eski oturum yenilenemez.</summary>
+    public const string PasswordStamp = "pwd";
+    /// <summary>"Beni hatırla" ile girildi ("1"): süresi dolmuş token aynı gün içinde yenilenebilir.</summary>
+    public const string RememberMe = "rm";
 }
 
 public class TokenService(JwtOptions options, TimeProvider clock)
 {
     private readonly SigningCredentials _credentials = new(options.SigningKey(), SecurityAlgorithms.HmacSha256);
 
-    public (string Token, DateTime ExpiresAt) Create(User user)
+    /// <param name="authTime">Şifreyle girişin anı; null ise şimdi (yeni giriş). Yenilemede eski değer verilir.</param>
+    public (string Token, DateTime ExpiresAt) Create(User user, bool rememberMe = false, DateTime? authTime = null)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var expires = now.AddMinutes(options.ExpiryMinutes);
@@ -60,8 +70,12 @@ public class TokenService(JwtOptions options, TimeProvider clock)
         {
             new(Claims.UserId, user.Id.ToString()),
             new(Claims.Email, user.Email),
-            new(Claims.Role, user.Role.ToString())
+            new(Claims.Role, user.Role.ToString()),
+            new(Claims.AuthTime, new DateTimeOffset(authTime ?? now, TimeSpan.Zero).ToUnixTimeSeconds().ToString()),
+            new(Claims.PasswordStamp, PasswordStamp(user))
         };
+        if (rememberMe)
+            claims.Add(new Claim(Claims.RememberMe, "1"));
         if (user.TenantId is { } tid)
             claims.Add(new Claim(Claims.TenantId, tid.ToString()));
 
@@ -77,6 +91,9 @@ public class TokenService(JwtOptions options, TimeProvider clock)
         });
         return (token, expires);
     }
+
+    public static string PasswordStamp(User user) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(user.PasswordHash)))[..16];
 }
 
 /// <summary>YET-01: şifreler PBKDF2 ile (ASP.NET Core Identity PasswordHasher) hash'lenir.</summary>

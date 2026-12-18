@@ -109,6 +109,7 @@ builder.Services.AddRateLimiter(o =>
             _ => new FixedWindowRateLimiterOptions { PermitLimit = permitPerMinute, Window = TimeSpan.FromMinutes(1) }));
 
     PerIp(RateLimits.Login, limits.GetValue("LoginPerMinute", 10));
+    PerIp(RateLimits.Refresh, limits.GetValue("RefreshPerMinute", 60));
     PerIp(RateLimits.PublicRead, limits.GetValue("PublicReadPerMinute", 120));
     PerIp(RateLimits.PublicWrite, limits.GetValue("PublicWritePerMinute", 20));
     PerIp(RateLimits.Signup, limits.GetValue("SignupPerMinute", 5));

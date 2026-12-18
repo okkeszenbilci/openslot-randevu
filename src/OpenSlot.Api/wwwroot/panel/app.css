@@ -480,6 +480,14 @@ details.more summary { cursor: pointer; font-weight: 600; color: var(--primary-d
 .nav a[aria-current="page"]::before {
   content: ""; position: absolute; left: -.9rem; top: .5rem; bottom: .5rem; width: 3px; border-radius: 0 3px 3px 0; background: var(--side-active-bar);
 }
+.side-install {
+  display: flex; align-items: center; gap: .7rem; width: 100%; margin: 0 0 .7rem; padding: .55rem .7rem;
+  font: inherit; font-size: .88rem; font-weight: 600; color: var(--side-strong); background: var(--side-hover);
+  border: 1px dashed var(--side-border); border-radius: 10px; cursor: pointer; text-align: left;
+}
+.side-install[hidden] { display: none; }
+.side-install .icon { width: 19px; height: 19px; }
+.side-install:hover { background: var(--side-active-bg); color: var(--side-active-fg); }
 .side-user { display: flex; align-items: center; gap: .55rem; padding: .85rem .3rem 0; border-top: 1px solid var(--side-border); }
 .avatar {
   width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%;

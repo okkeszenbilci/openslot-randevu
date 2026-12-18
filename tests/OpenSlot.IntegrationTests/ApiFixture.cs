@@ -22,6 +22,8 @@ public sealed class ApiFixture : IAsyncLifetime
     public const string AdminEmail = "admin@integration.test";
     public const string AdminPassword = "Admin2026test";
     public const string OwnerPassword = "Owner2026test";
+    /// <summary>Test sunucusunun JWT imza anahtarı: testler süresi dolmuş / eski token'ları kendisi üretebilsin.</summary>
+    public const string JwtKey = "integration-test-only-signing-key-0123456789-abcdefghijklmnop";
 
     private readonly MsSqlContainer _db = new MsSqlBuilder().WithImage("mcr.microsoft.com/mssql/server:2022-latest").Build();
     private Process? _api;
@@ -69,7 +71,7 @@ public sealed class ApiFixture : IAsyncLifetime
         env["ConnectionStrings__OpenSlot"] = cs;
         env["Demo__Seed"] = "false";
         env["Demo__EnableNaiveEndpoint"] = "false";
-        env["Jwt__Key"] = "integration-test-only-signing-key-0123456789-abcdefghijklmnop";
+        env["Jwt__Key"] = JwtKey;
         env["Bootstrap__AdminEmail"] = AdminEmail;
         env["Bootstrap__AdminPassword"] = AdminPassword;
         env["Notifications__WorkerEnabled"] = "false"; // giden kutusu doğrudan kontrol edilir
@@ -78,6 +80,7 @@ public sealed class ApiFixture : IAsyncLifetime
         env["Notifications__Sms__Provider"] = "log";
         env["Notifications__Email__Host"] = "";
         env["RateLimit__LoginPerMinute"] = "100000";
+        env["RateLimit__RefreshPerMinute"] = "100000";
         env["RateLimit__PublicReadPerMinute"] = "100000";
         env["RateLimit__PublicWritePerMinute"] = "100000";
         env["RateLimit__SignupPerMinute"] = "100000";

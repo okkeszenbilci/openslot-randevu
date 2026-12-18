@@ -1,4 +1,4 @@
-import { api, getSession, setSession, setUnauthorizedHandler, tenantPath, ApiError } from './api.js';
+import { api, getSession, setSession, setUnauthorizedHandler, tenantPath, ApiError, sessionExpired, refreshSession, startSessionKeepAlive } from './api.js';
 import { h, replace, field, errorBox, busy, toast, openModal } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
 import { renderToday, TAGLINES } from './today.js';
@@ -12,6 +12,7 @@ import { renderServices } from './services.js';
 import { renderSettings } from './settings.js';
 import { setTimeZone } from './time.js';
 import { icon, SECTOR_LABELS } from './icons.js';
+import { setupInstallButton } from './install.js';
 
 const root = document.getElementById('app');
 
@@ -112,6 +113,7 @@ function renderLogin(message, { notice, email: presetEmail } = {}) {
   document.title = 'Giriş · OpenSlot';
   const email = h('input', { type: 'email', autocomplete: 'username', required: true, autofocus: !presetEmail, value: presetEmail ?? '' });
   const password = h('input', { id: 'login-pass', type: 'password', autocomplete: 'current-password', required: true, autofocus: !!presetEmail });
+  const remember = h('input', { type: 'checkbox' });
   const forgot = h('a', { class: 'label-link', href: '#/sifremi-unuttum' }, 'Şifremi unuttum');
   forgot.addEventListener('click', e => { e.preventDefault(); history.replaceState(null, '', '#/sifremi-unuttum'); renderForgot(email.value.trim()); });
   const err = errorBox();
@@ -124,8 +126,9 @@ function renderLogin(message, { notice, email: presetEmail } = {}) {
     busy(submit, async () => {
       err.hide();
       try {
-        const res = await api('/api/auth/login', { method: 'POST', auth: false, body: { email: email.value, password: password.value } });
-        setSession({ token: res.token, expiresAt: res.expiresAt, user: res.user, tenant: null });
+        const res = await api('/api/auth/login', { method: 'POST', auth: false,
+          body: { email: email.value, password: password.value, rememberMe: remember.checked } });
+        setSession({ token: res.token, expiresAt: res.expiresAt, remember: remember.checked, user: res.user, tenant: null });
         if (/^#\/(kayit|dogrula|sifre)/.test(location.hash)) location.hash = '';
         await start();
       } catch (ex) {
@@ -145,6 +148,7 @@ function renderLogin(message, { notice, email: presetEmail } = {}) {
         h('label', { for: 'login-pass' }, 'Şifre'),
         forgot),
       password),
+    h('label', { class: 'check login-remember' }, remember, 'Bu bilgisayarda beni hatırla'),
     err.el,
     submit,
     h('p', { class: 'login-switch' }, 'İşletmeniz henüz kayıtlı değil mi? ', h('a', { href: '#/kayit' }, 'Ücretsiz kayıt olun')));
@@ -577,8 +581,11 @@ async function renderVerify(token) {
 async function start() {
   // Doğrulama bağlantısı oturum olsa da işlenir; kayıt sayfası yalnızca oturumsuzken.
   if (location.hash.startsWith('#/dogrula/') || location.hash.startsWith('#/sifre-yenile/')) return void publicRoute();
-  const s = getSession();
+  let s = getSession();
   if (!s) return publicRoute() || renderLogin();
+  // "Beni hatırla": pencere kapalıyken süresi dolan token aynı gün içinde sessizce yenilenir.
+  // Yenilenemezse aşağıdaki /me 401 döner ve giriş ekranı gelir.
+  if (s.remember && sessionExpired() && await refreshSession()) s = getSession();
 
   let me;
   try {
@@ -590,6 +597,7 @@ async function start() {
   s.user = me.user;
   if (me.tenant) s.tenant = me.tenant;
   setSession(s);
+  startSessionKeepAlive();
 
   // Platform yöneticisi bir işletmeye bağlı değildir: önce işletme seçer.
   if (!s.tenant) return openConsole();
@@ -717,6 +725,15 @@ function renderFatal(message) {
 
 // ------------------------------------------------------------------ Kabuk ve yönlendirme
 
+/** Masaüstü uygulaması: tarayıcı izin verdiğinde görünen "Bilgisayara yükle" düğmesi (install.js). */
+function installButton() {
+  const b = h('button', { class: 'side-install', type: 'button', hidden: true,
+    title: 'Paneli bu bilgisayara uygulama olarak yükleyin: masaüstünden kendi penceresinde açılır.' },
+    icon('download'), h('span', {}, 'Bilgisayara yükle'));
+  setupInstallButton(b);
+  return b;
+}
+
 let main;
 
 function renderShell() {
@@ -747,6 +764,7 @@ function renderShell() {
         h('strong', { class: 'tenant-name' }, s.tenant.name),
         h('small', { class: 'tenant-sector' }, SECTOR_LABELS[theme] ?? ''))),
     nav,
+    installButton(),
     h('div', { class: 'side-user' },
       h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials || '?'),
       h('span', { class: 'user-name' }, h('strong', {}, s.user.name), h('small', {}, ROLE_LABELS[s.user.role] ?? s.user.role)),
@@ -833,6 +851,9 @@ window.addEventListener('hashchange', () => {
   if (session.user.role === 'PlatformAdmin' && !session.tenant) { if (!adminRoute()) openConsole(); return; }
   route();
 });
+// Uygulama olarak yükleme ve çevrimdışı açılış ekranı için (bkz. sw.js). Panel dosyaları SW'den geçmez.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/panel/sw.js').catch(() => {});
+
 start();
 
 /** Sektör şablonu seçimi: "Boş işletme" + hazır şablonlar (ne oluşturulacağı özetiyle). */

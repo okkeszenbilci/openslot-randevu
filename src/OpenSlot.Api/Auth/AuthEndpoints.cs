@@ -48,9 +48,41 @@ public static class AuthEndpoints
             LoginPolicy.RegisterSuccess(user, now);
             Audit.Login(db, http, email, user, 200);
             await db.SaveChangesAsync();
-            var (token, expiresAt) = tokens.Create(user);
+            var (token, expiresAt) = tokens.Create(user, dto.RememberMe);
             return Results.Ok(new { token, expiresAt, user = ToView(user) });
         }).RequireRateLimiting(RateLimits.Login);
+
+        // Masaüstü uygulaması / açık panel: oturumu yeniler (günde bir giriş). Kimlik doğrulaması bilinçli olarak yok:
+        // "beni hatırla" ile girilmişse süresi dolmuş token da kabul edilir, bu yüzden token burada elle doğrulanır.
+        // Her yeni token yine ExpiryMinutes (60 dk) geçerlidir; şifreyle girişten MaxSessionHours sonra yenileme biter.
+        auth.MapPost("/refresh", async (RefreshDto dto, OpenSlotDbContext db, TokenService tokens, JwtOptions jwt, TimeProvider clock) =>
+        {
+            var expired = Error(401, "Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.");
+            if (string.IsNullOrWhiteSpace(dto.Token)) return expired;
+
+            var parameters = jwt.ValidationParameters();
+            parameters.ValidateLifetime = false; // süre aşağıda "beni hatırla"ya göre denetlenir
+            var result = await new Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler().ValidateTokenAsync(dto.Token, parameters);
+            if (!result.IsValid || result.SecurityToken is not Microsoft.IdentityModel.JsonWebTokens.JsonWebToken token) return expired;
+
+            string? Claim(string type) => token.TryGetPayloadValue<object>(type, out var v) ? v?.ToString() : null;
+            if (Claim(Claims.ApiKeyId) is not null || !int.TryParse(Claim(Claims.UserId), out var userId)) return expired;
+
+            var now = clock.GetUtcNow().UtcDateTime;
+            var remember = Claim(Claims.RememberMe) == "1";
+            if (token.ValidTo <= now && !remember) return expired;
+            if (!long.TryParse(Claim(Claims.AuthTime), out var authUnix)) return expired;
+            var authTime = DateTimeOffset.FromUnixTimeSeconds(authUnix).UtcDateTime;
+            if (now - authTime > TimeSpan.FromHours(jwt.MaxSessionHours)) return expired;
+
+            var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+            if (user is null || !user.IsActive || LoginPolicy.IsLockedOut(user, now)
+                || Claim(Claims.PasswordStamp) != TokenService.PasswordStamp(user))
+                return expired;
+
+            var (newToken, expiresAt) = tokens.Create(user, remember, authTime);
+            return Results.Ok(new { token = newToken, expiresAt });
+        }).RequireRateLimiting(RateLimits.Refresh);
 
         auth.MapGet("/me", async (HttpContext http, OpenSlotDbContext db) =>
         {
@@ -162,6 +194,8 @@ public static class AuthEndpoints
 public static class RateLimits
 {
     public const string Login = "login";
+    /// <summary>Oturum yenileme: girişten ayrı sayılır, aynı IP'deki birkaç pencere giriş sınırını tüketmesin.</summary>
+    public const string Refresh = "refresh";
     public const string PublicRead = "public-read";
     public const string PublicWrite = "public-write";
     /// <summary>Kendi kendine kayıt ve doğrulama: e-posta gönderdiği için en sıkı sınır.</summary>

@@ -7,6 +7,7 @@ const c = (cx, cy, r, fill) => ['circle', { cx, cy, r, ...(fill ? { fill: 'curre
 
 const ICONS = {
   // Menü
+  download: [p('M12 4v11'), p('m7.5 10.5 4.5 4.5 4.5-4.5'), p('M5 19.5h14')],
   home: [p('M3 10.5 12 3l9 7.5'), p('M5 9.5V20h14V9.5'), p('M10 20v-5.5h4V20')],
   calendar: [['rect', { x: 3, y: 5, width: 18, height: 16, rx: 2.5 }], p('M3 10h18'), p('M8 3v4M16 3v4'), p('M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2M11 17.5h2')],
   list: [p('M9 6h11M9 12h11M9 18h11'), c(4.5, 6, 1.2, true), c(4.5, 12, 1.2, true), c(4.5, 18, 1.2, true)],

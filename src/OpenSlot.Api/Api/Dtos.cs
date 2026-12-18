@@ -179,7 +179,11 @@ public record CustomerBookingView(
 
 // ------------------------------------------------------------------ Kimlik doğrulama ve kullanıcılar
 
-public record LoginDto(string Email, string Password);
+/// <summary>RememberMe: "Bu bilgisayarda beni hatırla" — süresi dolmuş token aynı gün içinde yenilenebilir.</summary>
+public record LoginDto(string Email, string Password, bool RememberMe = false);
+
+/// <summary>Panelin oturumu yenilemesi: mevcut (süresi dolmuş olabilir) token gövdede gelir.</summary>
+public record RefreshDto(string? Token);
 
 public record ChangePasswordDto(string CurrentPassword, string NewPassword);
 

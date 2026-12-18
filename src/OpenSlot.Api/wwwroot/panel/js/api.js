@@ -1,16 +1,30 @@
-// API istemcisi ve oturum. Token sessionStorage'da tutulur: sekme kapanınca oturum biter.
+// API istemcisi ve oturum. Token varsayılan olarak sessionStorage'da tutulur: pencere/sekme kapanınca oturum biter.
+// "Bu bilgisayarda beni hatırla" seçildiyse (session.remember) localStorage'da tutulur: aynı gün içinde
+// kapatılıp açılan pencerede de oturum sürer (sunucu en fazla Jwt:MaxSessionHours yeniler).
 
 const KEY = 'openslot.session';
-let session = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+const read = store => { try { return JSON.parse(store.getItem(KEY) || 'null'); } catch { return null; } };
+let session = read(sessionStorage) ?? read(localStorage);
 let onUnauthorized = () => {};
 
 export const getSession = () => session;
 
 export function setSession(s) {
   session = s;
-  if (s) sessionStorage.setItem(KEY, JSON.stringify(s));
-  else sessionStorage.removeItem(KEY);
+  if (s) {
+    const [keep, drop] = s.remember ? [localStorage, sessionStorage] : [sessionStorage, localStorage];
+    keep.setItem(KEY, JSON.stringify(s));
+    drop.removeItem(KEY);
+  } else {
+    sessionStorage.removeItem(KEY);
+    localStorage.removeItem(KEY);
+  }
 }
+
+// Başka bir pencerede "beni hatırla" oturumundan çıkış yapıldıysa bu pencere de giriş ekranına döner.
+addEventListener('storage', e => {
+  if (e.key === KEY && e.newValue === null && session?.remember) location.reload();
+});
 
 export function setUnauthorizedHandler(fn) { onUnauthorized = fn; }
 
@@ -47,6 +61,62 @@ export async function api(path, { method = 'GET', body, auth = true, raw = false
     throw new ApiError(res.status, message, data?.code, data);
   }
   return raw ? { data, headers: res.headers } : data;
+}
+
+// ------------------------------------------------------------------ Oturumu yenileme (günde bir giriş)
+
+const REFRESH_BEFORE_MS = 15 * 60_000;
+let refreshing = null;
+
+/** Oturumun süresi dolmuş mu (sunucunun verdiği expiresAt'e göre)? */
+export const sessionExpired = () => !session?.expiresAt || Date.parse(session.expiresAt) <= Date.now();
+
+/**
+ * Token'ı /api/auth/refresh ile yeniler. Başarıda true; sunucu reddederse ya da bağlantı yoksa false
+ * (oturumu silmez, karar çağıranındır). Aynı anda gelen çağrılar tek isteğe iner.
+ */
+export function refreshSession() {
+  if (!session?.token) return Promise.resolve(false);
+  refreshing ??= (async () => {
+    try {
+      const res = await fetch('/api/auth/refresh', {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: session.token })
+      });
+      if (!res.ok || !session) return false;
+      const data = await res.json();
+      // Yerinde güncellenir: panelin tuttuğu oturum nesnesi (ctx.session) de yeni token'ı görür.
+      Object.assign(session, { token: data.token, expiresAt: data.expiresAt });
+      setSession(session);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      refreshing = null;
+    }
+  })();
+  return refreshing;
+}
+
+let keepAlive = null;
+
+/**
+ * Açık panelde dakikada bir (ve pencere yeniden görünür olduğunda) bakar: token'ın bitmesine 15 dakikadan az
+ * kaldıysa yeniler. Sunucu yenilemeyi reddederse (16 saat doldu, şifre değişti…) giriş ekranına dönülür.
+ */
+export function startSessionKeepAlive() {
+  if (keepAlive) return;
+  const check = async () => {
+    if (!session?.token || !session.expiresAt) return;
+    if (Date.parse(session.expiresAt) - Date.now() > REFRESH_BEFORE_MS) return;
+    if (await refreshSession()) return;
+    // Bağlantı yoksa token henüz geçerliyken bir sonraki denemeye kalır; süresi dolduysa giriş ekranı.
+    if (session && sessionExpired()) onUnauthorized();
+  };
+  keepAlive = setInterval(check, 60_000);
+  addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  check();
 }
 
 /**
