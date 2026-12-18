@@ -64,7 +64,8 @@ public class WhatsAppOptions
     public string BaseUrl { get; set; } = "https://graph.facebook.com";
 }
 
-public record OutgoingMessage(string Recipient, string? Subject, string Body);
+/// <param name="Brand">E-postada görünen ad ve renk (yalnızca e-posta); yoksa OpenSlot.</param>
+public record OutgoingMessage(string Recipient, string? Subject, string Body, EmailBrand? Brand = null);
 
 /// <summary>BİL-03: bildirim kanalı eklentisi (adapter). Yeni sağlayıcı = bu arayüzü uygulayan bir sınıf.</summary>
 public interface INotificationChannel
@@ -99,7 +100,7 @@ public class SmtpEmailChannel(IOptions<NotificationOptions> options) : INotifica
     /// <summary>
     /// İletinin kendisi. Spam filtrelerine takılmamak için iki ayrıntı: .NET Message-ID eklemez (SpamAssassin MISSING_MID),
     /// gönderen alan adıyla biz ekleriz; Türkçe metni varsayılan base64 yerine okunur kalan quoted-printable ile kodlarız
-    /// (MIME_BASE64_TEXT).
+    /// (MIME_BASE64_TEXT). Görünüm: <see cref="EmailHtml"/>.
     /// </summary>
     public static MailMessage BuildMessage(string fromSetting, OutgoingMessage message)
     {
@@ -107,12 +108,19 @@ public class SmtpEmailChannel(IOptions<NotificationOptions> options) : INotifica
         var mail = new MailMessage(new MailAddress(from.Address, from.DisplayName, Encoding.UTF8), new MailAddress(message.Recipient))
         {
             Subject = message.Subject ?? "",
-            SubjectEncoding = Encoding.UTF8,
-            Body = message.Body,
-            BodyEncoding = Encoding.UTF8,
-            BodyTransferEncoding = System.Net.Mime.TransferEncoding.QuotedPrintable,
-            IsBodyHtml = false
+            SubjectEncoding = Encoding.UTF8
         };
+        // Düz metin ve aynı metnin tasarımlı HTML hâli (multipart/alternative): HTML göstermeyen programlar metni okur.
+        foreach (var (content, type) in new[]
+                 {
+                     (message.Body, "text/plain"),
+                     (EmailHtml.Render(message.Brand ?? EmailBrand.OpenSlot, message.Subject, message.Body), "text/html")
+                 })
+        {
+            var view = AlternateView.CreateAlternateViewFromString(content, Encoding.UTF8, type);
+            view.TransferEncoding = System.Net.Mime.TransferEncoding.QuotedPrintable;
+            mail.AlternateViews.Add(view);
+        }
         mail.Headers.Add("Message-ID", $"<{Guid.NewGuid():N}@{from.Host}>");
         return mail;
     }

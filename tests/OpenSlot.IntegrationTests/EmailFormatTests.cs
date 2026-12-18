@@ -41,4 +41,14 @@ public class EmailFormatTests
         Assert.Contains("charset=utf-8", raw);
         Assert.Contains("https://ornek.com/panel/#/dogrula/abc", raw.Replace("=\r\n", ""));
     }
+
+    [Fact]
+    public void Eposta_duz_metin_ve_html_olarak_birlikte_gider()
+    {
+        var raw = Raw(new OutgoingMessage("musteri@ornek.net", "Konu", "Merhaba Şule,\n\nhttps://ornek.com/panel/", new EmailBrand("Usta Berber", "#B45309")));
+        Assert.Contains("multipart/alternative", raw);
+        Assert.Contains("Content-Type: text/plain; charset=utf-8", raw);
+        Assert.Contains("Content-Type: text/html; charset=utf-8", raw);
+        Assert.DoesNotContain("base64", raw);
+    }
 }

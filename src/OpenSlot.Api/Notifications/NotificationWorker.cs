@@ -153,6 +153,12 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
             .OrderBy(l => l.NextAttemptAt).Take(BatchSize)
             .ToListAsync(ct);
 
+        // E-postada işletmenin adı ve rengi görünür.
+        var tenantIds = due.Where(l => l.Channel == NotificationChannelKind.Email).Select(l => l.TenantId).Distinct().ToList();
+        var brands = tenantIds.Count == 0 ? new Dictionary<int, EmailBrand>() : await db.Tenants.AsNoTracking()
+            .Where(t => tenantIds.Contains(t.Id))
+            .ToDictionaryAsync(t => t.Id, t => new EmailBrand(t.Name, t.PrimaryColor), ct);
+
         foreach (var log in due)
         {
             // Kira: kaydı önce bu sunucuya ayır. Başka bir sunucu aynı kaydı aldıysa atla.
@@ -167,7 +173,7 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
             {
                 try
                 {
-                    await channel.SendAsync(new OutgoingMessage(log.Recipient, log.Subject, log.Body), ct);
+                    await channel.SendAsync(new OutgoingMessage(log.Recipient, log.Subject, log.Body, brands.GetValueOrDefault(log.TenantId)), ct);
                 }
                 catch (Exception ex) when (!ct.IsCancellationRequested)
                 {

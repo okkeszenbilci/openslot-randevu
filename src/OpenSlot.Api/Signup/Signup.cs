@@ -67,8 +67,7 @@ public static class SignupMessages
 
         {link}
 
-        Bağlantı {hours} saat geçerlidir ve tek kullanımlıktır. İşletmeniz ve yönetim paneli hesabınız bağlantıyı
-        açtığınızda oluşturulur.
+        Bağlantı {hours} saat geçerlidir ve tek kullanımlıktır. İşletmeniz ve yönetim paneli hesabınız bağlantıyı açtığınızda oluşturulur.
 
         Bu kaydı siz yapmadıysanız bu e-postayı yok sayın; hiçbir hesap oluşturulmaz.
         """);
@@ -79,8 +78,7 @@ public static class SignupMessages
         $"""
         Merhaba {name},
 
-        OpenSlot yönetim paneli hesabınız için şifre sıfırlama isteği aldık. Yeni şifrenizi belirlemek için
-        aşağıdaki bağlantıyı açın:
+        OpenSlot yönetim paneli hesabınız için şifre sıfırlama isteği aldık. Yeni şifrenizi belirlemek için aşağıdaki bağlantıyı açın:
 
         {link}
 
@@ -96,8 +94,7 @@ public static class SignupMessages
         $"""
         Merhaba {ownerName},
 
-        "{businessName}" için yaptığınız OpenSlot kaydı platform yöneticisi tarafından onaylandı. Kayıt sırasında
-        belirlediğiniz şifreyle giriş yapabilirsiniz:
+        "{businessName}" için yaptığınız OpenSlot kaydı platform yöneticisi tarafından onaylandı. Kayıt sırasında belirlediğiniz şifreyle giriş yapabilirsiniz:
 
         {loginUrl}
 
@@ -114,8 +111,7 @@ public static class SignupMessages
         $"""
         Merhaba,
 
-        Bu e-posta adresiyle yeni bir OpenSlot işletmesi oluşturma isteği aldık; ancak adres zaten kayıtlı.
-        Mevcut hesabınızla giriş yapabilirsiniz:
+        Bu e-posta adresiyle yeni bir OpenSlot işletmesi oluşturma isteği aldık; ancak adres zaten kayıtlı. Mevcut hesabınızla giriş yapabilirsiniz:
 
         {loginUrl}
 
