@@ -92,16 +92,29 @@ public class SmtpEmailChannel(IOptions<NotificationOptions> options) : INotifica
         if (!string.IsNullOrEmpty(O.UserName))
             client.Credentials = new NetworkCredential(O.UserName, O.Password);
 
-        var from = new MailAddress(O.From); // "OpenSlot <bildirim@...>" biçimini ayrıştırır
-        using var mail = new MailMessage(new MailAddress(from.Address, from.DisplayName, Encoding.UTF8), new MailAddress(message.Recipient))
+        using var mail = BuildMessage(O.From, message);
+        await client.SendMailAsync(mail, ct);
+    }
+
+    /// <summary>
+    /// İletinin kendisi. Spam filtrelerine takılmamak için iki ayrıntı: .NET Message-ID eklemez (SpamAssassin MISSING_MID),
+    /// gönderen alan adıyla biz ekleriz; Türkçe metni varsayılan base64 yerine okunur kalan quoted-printable ile kodlarız
+    /// (MIME_BASE64_TEXT).
+    /// </summary>
+    public static MailMessage BuildMessage(string fromSetting, OutgoingMessage message)
+    {
+        var from = new MailAddress(fromSetting); // "OpenSlot <bildirim@...>" biçimini ayrıştırır
+        var mail = new MailMessage(new MailAddress(from.Address, from.DisplayName, Encoding.UTF8), new MailAddress(message.Recipient))
         {
             Subject = message.Subject ?? "",
             SubjectEncoding = Encoding.UTF8,
             Body = message.Body,
             BodyEncoding = Encoding.UTF8,
+            BodyTransferEncoding = System.Net.Mime.TransferEncoding.QuotedPrintable,
             IsBodyHtml = false
         };
-        await client.SendMailAsync(mail, ct);
+        mail.Headers.Add("Message-ID", $"<{Guid.NewGuid():N}@{from.Host}>");
+        return mail;
     }
 }
 

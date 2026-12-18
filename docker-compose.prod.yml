@@ -36,6 +36,8 @@ services:
       context: .
       dockerfile: src/OpenSlot.Api/Dockerfile
     restart: unless-stopped
+    # E-posta sunucusuna kendini bu adla tanıtır (SMTP EHLO). Konteynerin rastgele adı spam puanını artırır.
+    hostname: "${OPENSLOT_DOMAIN}"
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       TZ: "Europe/Istanbul"
