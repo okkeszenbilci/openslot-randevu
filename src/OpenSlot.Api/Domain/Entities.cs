@@ -401,9 +401,6 @@ public class SpecialHour
     public Resource? Resource { get; set; }
 }
 
-/// <summary>
-/// BİL-04: işletmenin bir bildirim türü × kanal için yazdığı metin. Kayıt yoksa varsayılan şablon kullanılır.
-/// </summary>
 /// <summary>Platform e-postasının (kayıt doğrulama, şifre sıfırlama ...) yönetici tarafından yazılmış metni.</summary>
 public class PlatformEmailTemplate
 {
@@ -414,6 +411,9 @@ public class PlatformEmailTemplate
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
 
+/// <summary>
+/// BİL-04: işletmenin bir bildirim türü × kanal için yazdığı metin. Kayıt yoksa varsayılan şablon kullanılır.
+/// </summary>
 public class NotificationTemplateOverride
 {
     public int Id { get; set; }

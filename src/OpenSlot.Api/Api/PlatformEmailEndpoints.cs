@@ -44,7 +44,16 @@ public static class PlatformEmailEndpoints
             row.Subject = dto.Subject!.Trim();
             row.Body = dto.Body!.Trim().Replace("\r\n", "\n");
             row.UpdatedAt = clock.GetUtcNow().UtcDateTime;
-            await db.SaveChangesAsync();
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException)
+            {
+                // Aynı anda başka bir yönetici ilk kaydı yaptı: onun satırını bu metinle güncelle (son yazan kazanır).
+                db.ChangeTracker.Clear();
+                await db.PlatformEmailTemplates.Where(x => x.Key == kind.ToString()).ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.Subject, dto.Subject!.Trim())
+                    .SetProperty(x => x.Body, dto.Body!.Trim().Replace("\r\n", "\n"))
+                    .SetProperty(x => x.UpdatedAt, clock.GetUtcNow().UtcDateTime));
+            }
             return Results.NoContent();
         }).RequireRole(UserRole.PlatformAdmin);
 
@@ -74,8 +83,8 @@ public static class PlatformEmailEndpoints
             {
                 return Results.Json(new { error = $"E-posta gönderilemedi: {ex.GetBaseException().Message}" }, statusCode: StatusCodes.Status502BadGateway);
             }
-            return Results.Accepted(value: new { email = me });
-        }).RequireRole(UserRole.PlatformAdmin).RequireRateLimiting(RateLimits.Signup);
+            return Results.Accepted(value: new { email = me, delivered = mailer.HasSmtp });
+        }).RequireRole(UserRole.PlatformAdmin).RequireRateLimiting(RateLimits.TestEmail);
     }
 
     private record Rendered(string Subject, string Body, string? Error);

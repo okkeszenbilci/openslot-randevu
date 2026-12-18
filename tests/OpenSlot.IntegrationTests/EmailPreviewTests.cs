@@ -73,4 +73,24 @@ public class EmailPreviewTests(ApiFixture fx)
         var tokens = Enumerable.Range(0, 10).Select(i => previews.Store($"<p>{i}</p>")).ToList();
         Assert.True(tokens.Count(t => previews.Get(t) is not null) <= 3);
     }
+
+    [Fact]
+    public async Task Smtp_yokken_deneme_gonderilmedi_der()
+    {
+        var t = await fx.CreateTenantAsync("berber", "deneme-log");
+        var res = await t.Owner.PostAsJsonAsync(t.Path("/notification-templates/test"), Draft());
+        Assert.Equal(HttpStatusCode.Accepted, res.StatusCode);
+        Assert.False((await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("delivered").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Deneme_gonderimi_kendi_sinirina_sahip()
+    {
+        var t = await fx.CreateTenantAsync("berber", "deneme-sinir");
+        var codes = new List<HttpStatusCode>();
+        for (var i = 0; i < 6; i++)
+            codes.Add((await t.Owner.PostAsJsonAsync(t.Path("/notification-templates/test"), Draft())).StatusCode);
+        Assert.Equal(5, codes.Count(c => c == HttpStatusCode.Accepted));
+        Assert.Equal(HttpStatusCode.TooManyRequests, codes[5]);
+    }
 }

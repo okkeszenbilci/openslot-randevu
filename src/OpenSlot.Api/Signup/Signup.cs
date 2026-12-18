@@ -63,6 +63,9 @@ public class SignupMailer(IEnumerable<INotificationChannel> channels, IOptions<S
 
     public bool IsAvailable => Email is not null || options.Value.LogLinks;
 
+    /// <summary>Gerçekten e-posta gidiyor mu (SMTP). Yalnızca LogLinks açıksa ileti sunucu kaydına yazılır.</summary>
+    public bool HasSmtp => Email is not null;
+
     /// <summary>Kayıt açık mı: ayar açık, kök adres tanımlı ve e-posta gönderilebiliyor.</summary>
     public bool SignupOpen =>
         options.Value.Enabled && Uri.TryCreate(options.Value.PublicBaseUrl, UriKind.Absolute, out _) && IsAvailable;

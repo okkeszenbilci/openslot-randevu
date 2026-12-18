@@ -112,6 +112,9 @@ builder.Services.AddRateLimiter(o =>
     PerIp(RateLimits.PublicRead, limits.GetValue("PublicReadPerMinute", 120));
     PerIp(RateLimits.PublicWrite, limits.GetValue("PublicWritePerMinute", 20));
     PerIp(RateLimits.Signup, limits.GetValue("SignupPerMinute", 5));
+    o.AddPolicy(RateLimits.TestEmail, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.User.FindFirst(OpenSlot.Api.Auth.Claims.UserId)?.Value is { } uid ? $"u:{uid}" : $"ip:{http.Connection.RemoteIpAddress}",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.GetValue("TestEmailPerMinute", 5), Window = TimeSpan.FromMinutes(1) }));
 });
 
 // ------------------------------------------------------------------ Canlı ortam

@@ -15,8 +15,8 @@ import { h, replace, field, errorBox, busy, openModal, toast } from './dom.js';
  * @param {(d:{subject:string|null, body:string}) => Promise<{subject?:string, body:string, length?:number, previewUrl?:string|null}>} o.preview
  * @param {(d:{subject:string|null, body:string}) => Promise<void>} o.save
  * @param {() => Promise<void>} o.reset
- * @param {((d:{subject:string|null, body:string}) => Promise<{email:string}>)|null} o.test  yalnızca e-posta
- * @param {string} [o.smsHint]          SMS önizlemesinde 160 karakter uyarısı
+ * @param {((d:{subject:string|null, body:string}) => Promise<{email:string, delivered:boolean}>)|null} o.test  yalnızca e-posta
+ * @param {boolean} [o.smsHint]         SMS şablonu: 160 karakteri aşınca çok parçalı gönderim uyarısı
  * @param {() => void} o.onSaved
  */
 export function openTemplateEditor(o) {
@@ -54,9 +54,10 @@ export function openTemplateEditor(o) {
       replace(preview, h('strong', {}, 'Önizleme (örnek verilerle)'),
         r.subject ? h('p', {}, h('span', { class: 'muted' }, 'Konu: '), r.subject) : null,
         r.previewUrl
-          ? h('iframe', { class: 'email-preview-frame', sandbox: '', title: 'E-posta önizlemesi', src: r.previewUrl, loading: 'lazy' })
+          ? [h('iframe', { class: 'email-preview-frame', sandbox: '', title: 'E-posta önizlemesi', src: r.previewUrl, loading: 'lazy' }),
+             h('p', { class: 'hint' }, 'Önizlemedeki bağlantılar örnektir, tıklanmaz. Gerçek görünüm için kendinize deneme gönderin.')]
           : h('pre', { class: 'message-body' }, r.body),
-        !o.isEmail && r.length > 160 ? h('p', { class: 'hint' }, `${r.length} karakter: SMS birden çok parça olarak gönderilir.`) : null);
+        o.smsHint && r.length > 160 ? h('p', { class: 'hint' }, `${r.length} karakter: SMS birden çok parça olarak gönderilir.`) : null);
       preview.hidden = false;
     } catch (ex) { if (mine === seq) err.show(ex.message); }
   };
@@ -77,7 +78,8 @@ export function openTemplateEditor(o) {
     err.hide();
     try {
       const r = await o.test(draft());
-      toast(`Deneme e-postası ${r.email} adresine gönderildi.`, 'success');
+      if (r.delivered) toast(`Deneme e-postası ${r.email} adresine gönderildi.`, 'success');
+      else toast('E-posta gönderimi (SMTP) ayarlı değil; deneme yalnızca sunucu kaydına yazıldı.', 'info');
     } catch (ex) { err.show(ex.message); }
   }) }, 'Bana deneme gönder') : null;
 

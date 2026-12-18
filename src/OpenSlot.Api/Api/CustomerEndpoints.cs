@@ -274,8 +274,8 @@ public static class CustomerEndpoints
             {
                 return Results.Json(new { error = $"E-posta gönderilemedi: {ex.GetBaseException().Message}" }, statusCode: StatusCodes.Status502BadGateway);
             }
-            return Results.Accepted(value: new { email = me });
-        }).WithTags("Bildirimler").RequireTenantRole(UserRole.Owner).RequireRateLimiting(RateLimits.Signup);
+            return Results.Accepted(value: new { email = me, delivered = mailer.HasSmtp });
+        }).WithTags("Bildirimler").RequireTenantRole(UserRole.Owner).RequireRateLimiting(RateLimits.TestEmail);
 
         // BİL-05: başarısız bildirimi elle yeniden kuyruğa al.
         t.MapPost("/notifications/{id:int}/retry", async (int id, HttpContext http, OpenSlotDbContext db, TimeProvider clock) =>

@@ -40,14 +40,17 @@ public static class SitePlanRequests
         if (string.IsNullOrEmpty(to)) return;
         var publicBase = services.GetRequiredService<IOptions<SignupOptions>>().Value.PublicBaseUrl?.TrimEnd('/');
         var mailer = services.GetRequiredService<SignupMailer>();
-        var db = services.GetRequiredService<OpenSlot.Api.Data.OpenSlotDbContext>();
-        var message = await PlatformEmails.RenderAsync(db, PlatformEmailKind.SitePlanRequest, to, new Dictionary<string, string>
+        try
         {
-            ["{durum}"] = atSignup ? "Yeni kayıt olan" : "Kayıtlı", ["{isletme}"] = tenant.Name, ["{kisa_ad}"] = tenant.Slug,
-            ["{paket}"] = Label(plan), ["{sahip}"] = ownerName, ["{eposta}"] = ownerEmail,
-            ["{baglanti}"] = publicBase is null ? "" : $"{publicBase}/panel/#/admin/isletme/{tenant.Id}"
-        }, ct);
-        try { await mailer.SendAsync(message, ct); }
+            var db = services.GetRequiredService<OpenSlot.Api.Data.OpenSlotDbContext>();
+            var message = await PlatformEmails.RenderAsync(db, PlatformEmailKind.SitePlanRequest, to, new Dictionary<string, string>
+            {
+                ["{durum}"] = atSignup ? "Yeni kayıt olan" : "Kayıtlı", ["{isletme}"] = tenant.Name, ["{kisa_ad}"] = tenant.Slug,
+                ["{paket}"] = Label(plan), ["{sahip}"] = ownerName, ["{eposta}"] = ownerEmail,
+                ["{baglanti}"] = publicBase is null ? "" : $"{publicBase}/panel/#/admin/isletme/{tenant.Id}"
+            }, ct);
+            await mailer.SendAsync(message, ct);
+        }
         catch (Exception ex)
         {
             services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(SitePlanRequests))

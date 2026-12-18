@@ -153,7 +153,7 @@ function openItemEditor(item, placeholders, onSaved) {
   const isEmail = item.channel === 'Email';
   openTemplateEditor({
     title: `${KIND[item.kind] ?? item.kind} · ${CHANNEL[item.channel] ?? item.channel} şablonu`,
-    isEmail, subject: item.subject, body: item.body, maxLength: item.maxLength, placeholders, custom: item.custom,
+    isEmail, smsHint: item.channel === 'Sms', subject: item.subject, body: item.body, maxLength: item.maxLength, placeholders, custom: item.custom,
     preview: d => api(tenantPath('/notification-templates/preview'), { method: 'POST', body: { kind: item.kind, channel: item.channel, ...d } }),
     test: isEmail ? d => api(tenantPath('/notification-templates/test'), { method: 'POST', body: { kind: item.kind, channel: item.channel, ...d } }) : null,
     save: d => api(base, { method: 'PUT', body: d }),
