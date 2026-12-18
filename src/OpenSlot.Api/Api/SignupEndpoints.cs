@@ -90,7 +90,11 @@ public static class SignupEndpoints
             {
                 if (pending is not null) db.SignupRequests.Remove(pending);
                 await db.SaveChangesAsync();
-                try { await mailer.SendAsync(SignupMessages.AlreadyRegistered(email, $"{baseUrl}/panel/"), http.RequestAborted); }
+                try
+                {
+                    await mailer.SendAsync(await PlatformEmails.RenderAsync(db, PlatformEmailKind.AlreadyRegistered, email,
+                        new Dictionary<string, string> { ["{baglanti}"] = $"{baseUrl}/panel/" }, http.RequestAborted), http.RequestAborted);
+                }
                 catch (Exception ex) { log.LogWarning(ex, "Kayıt bilgi e-postası gönderilemedi."); }
                 return Results.Accepted(value: accepted);
             }
@@ -123,8 +127,11 @@ public static class SignupEndpoints
 
             try
             {
-                await mailer.SendAsync(SignupMessages.Verify(email, request.OwnerName, request.BusinessName,
-                    SignupTokens.VerifyLink(baseUrl, token), o.TokenHours), http.RequestAborted);
+                await mailer.SendAsync(await PlatformEmails.RenderAsync(db, PlatformEmailKind.SignupVerify, email, new Dictionary<string, string>
+                {
+                    ["{ad}"] = request.OwnerName, ["{isletme}"] = request.BusinessName,
+                    ["{baglanti}"] = SignupTokens.VerifyLink(baseUrl, token), ["{sure}"] = o.TokenHours.ToString()
+                }, http.RequestAborted), http.RequestAborted);
             }
             catch (Exception ex)
             {

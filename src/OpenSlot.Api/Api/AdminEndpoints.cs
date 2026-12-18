@@ -272,8 +272,10 @@ public static class AdminEndpoints
             {
                 try
                 {
-                    await mailer.SendAsync(SignupMessages.Approved(owner.Email, owner.Name, tenant.Name,
-                        $"{options.Value.PublicBaseUrl!.TrimEnd('/')}/panel/"), http.RequestAborted);
+                    await mailer.SendAsync(await PlatformEmails.RenderAsync(db, PlatformEmailKind.SignupApproved, owner.Email, new Dictionary<string, string>
+                    {
+                        ["{ad}"] = owner.Name, ["{isletme}"] = tenant.Name, ["{baglanti}"] = $"{options.Value.PublicBaseUrl!.TrimEnd('/')}/panel/"
+                    }, http.RequestAborted), http.RequestAborted);
                     notified = true;
                 }
                 catch (Exception ex) { log.LogWarning(ex, "Onay bildirimi gönderilemedi."); }

@@ -45,6 +45,8 @@ builder.Services.AddHostedService<OpenSlot.Api.Notifications.NotificationWorker>
 // ENT-02: webhook giden kutusu ve gönderim görevi.
 builder.Services.Configure<OpenSlot.Api.Signup.SignupOptions>(builder.Configuration.GetSection("Signup"));
 builder.Services.AddSingleton<OpenSlot.Api.Signup.SignupMailer>();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<OpenSlot.Api.Notifications.EmailPreviews>();
 // İşletme siteleri: müşterinin kendi alan adı, DNS doğrulaması (Sites bölümü).
 builder.Services.Configure<OpenSlot.Api.Sites.SiteOptions>(builder.Configuration.GetSection("Sites"));
 builder.Services.Configure<OpenSlot.Api.Sites.PricingOptions>(builder.Configuration.GetSection("Pricing"));
@@ -274,9 +276,11 @@ app.MapAuth();
 app.MapSignup();
 app.MapLegal();
 app.MapPasswordReset();
+OpenSlot.Api.Notifications.EmailPreviewEndpoints.MapEmailPreview(app);
 app.MapCarePublic();
 app.MapWaitlistHolds();
 app.MapAdmin();
+app.MapPlatformEmails();
 app.MapSites();
 app.MapSitePayments();
 app.MapOpenSlot();

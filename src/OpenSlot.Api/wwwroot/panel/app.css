@@ -1983,3 +1983,6 @@ tr.is-warning td { background: #fff7e0; }
 .payment-fields .field { margin-bottom: 0; }
 .payment-form .hint { margin: .7rem 0; }
 @media (max-width: 760px) { .payment-fields { grid-template-columns: 1fr 1fr; } }
+
+/* E-posta önizlemesi: sunucunun ürettiği HTML, ayrı adreste ve betik çalıştıramayan çerçevede. */
+.email-preview-frame { display: block; width: 100%; height: min(560px, 70vh); margin-top: .6rem; border: 1px solid var(--border); border-radius: var(--radius); background: #f4f3f8; }

@@ -22,6 +22,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<Webhook> Webhooks => Set<Webhook>();
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
     public DbSet<NotificationTemplateOverride> NotificationTemplates => Set<NotificationTemplateOverride>();
+    public DbSet<PlatformEmailTemplate> PlatformEmailTemplates => Set<PlatformEmailTemplate>();
     public DbSet<SpecialHour> SpecialHours => Set<SpecialHour>();
     public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
@@ -313,6 +314,13 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.ToTable(t => t.HasCheckConstraint("CK_SpecialHour_Range", "[EndTime] > [StartTime]"));
         });
 
+        b.Entity<PlatformEmailTemplate>(e =>
+        {
+            e.HasKey(x => x.Key);
+            e.Property(x => x.Key).HasMaxLength(40);
+            e.Property(x => x.Subject).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Body).HasMaxLength(4000).IsRequired();
+        });
         b.Entity<NotificationTemplateOverride>(e =>
         {
             e.ToTable("NotificationTemplates");

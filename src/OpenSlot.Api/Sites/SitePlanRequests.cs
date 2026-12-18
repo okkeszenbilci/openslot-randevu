@@ -40,16 +40,13 @@ public static class SitePlanRequests
         if (string.IsNullOrEmpty(to)) return;
         var publicBase = services.GetRequiredService<IOptions<SignupOptions>>().Value.PublicBaseUrl?.TrimEnd('/');
         var mailer = services.GetRequiredService<SignupMailer>();
-        var message = new OutgoingMessage(to, $"OpenSlot: {tenant.Name} {Label(plan)} paket istiyor", $"""
-            {(atSignup ? "Yeni kayıt olan" : "Kayıtlı")} bir işletme web sitesi paketi istedi.
-
-            İşletme: {tenant.Name} ({tenant.Slug})
-            Paket:   {Label(plan)}
-            Sahibi:  {ownerName} <{ownerEmail}>
-
-            Ödeme alındıktan sonra paketi Platform konsolu → İşletmeler → {tenant.Name} → "Site paketi" alanından açın.
-            {(publicBase is null ? "" : $"{publicBase}/panel/#/admin/isletme/{tenant.Id}")}
-            """);
+        var db = services.GetRequiredService<OpenSlot.Api.Data.OpenSlotDbContext>();
+        var message = await PlatformEmails.RenderAsync(db, PlatformEmailKind.SitePlanRequest, to, new Dictionary<string, string>
+        {
+            ["{durum}"] = atSignup ? "Yeni kayıt olan" : "Kayıtlı", ["{isletme}"] = tenant.Name, ["{kisa_ad}"] = tenant.Slug,
+            ["{paket}"] = Label(plan), ["{sahip}"] = ownerName, ["{eposta}"] = ownerEmail,
+            ["{baglanti}"] = publicBase is null ? "" : $"{publicBase}/panel/#/admin/isletme/{tenant.Id}"
+        }, ct);
         try { await mailer.SendAsync(message, ct); }
         catch (Exception ex)
         {

@@ -45,8 +45,10 @@ public static class PasswordResetEndpoints
 
         try
         {
-            await mailer.SendAsync(SignupMessages.PasswordReset(user.Email, user.Name,
-                SignupTokens.ResetLink(o.PublicBaseUrl!, token), o.ResetMinutes), http.RequestAborted);
+            await mailer.SendAsync(await PlatformEmails.RenderAsync(db, PlatformEmailKind.PasswordReset, user.Email, new Dictionary<string, string>
+            {
+                ["{ad}"] = user.Name, ["{baglanti}"] = SignupTokens.ResetLink(o.PublicBaseUrl!, token), ["{sure}"] = o.ResetMinutes.ToString()
+            }, http.RequestAborted), http.RequestAborted);
             return true;
         }
         catch (Exception ex)

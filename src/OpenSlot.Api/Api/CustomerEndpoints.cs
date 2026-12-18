@@ -5,6 +5,7 @@ using OpenSlot.Api.Data;
 using OpenSlot.Api.Domain;
 using OpenSlot.Api.Notifications;
 using OpenSlot.Api.Privacy;
+using OpenSlot.Api.Signup;
 
 namespace OpenSlot.Api.Api;
 
@@ -139,6 +140,23 @@ public static class CustomerEndpoints
         }).WithTags("Müşteriler").RequireTenantRole(UserRole.Owner);
     }
 
+    private record SampleRender(NotificationChannelKind Channel, string? Subject, string Body, EmailBrand Brand, string? Error);
+
+    /// <summary>Taslak şablonu örnek bir rezervasyonla doldurur (önizleme ve deneme için). Şablon yoksa null.</summary>
+    private static async Task<SampleRender?> RenderSampleAsync(NotificationTemplatePreviewDto dto, HttpContext http, OpenSlotDbContext db)
+    {
+        if (!TryParseTemplateKey(dto.Kind, dto.Channel, out var k, out var ch)) return null;
+        var tenant = await db.Tenants.AsNoTracking().Where(x => x.Id == http.TenantId())
+            .Select(x => new { x.Name, x.ContactPhone, x.Address, x.PrimaryColor }).FirstAsync();
+        var brand = new EmailBrand(tenant.Name, tenant.PrimaryColor);
+        if (NotificationTemplates.Validate(ch, dto.Subject, dto.Body) is { } error) return new SampleRender(ch, null, "", brand, error);
+        var start = http.TenantNow().Date.AddDays(1).AddHours(14).AddMinutes(30);
+        var sample = new NotificationData(tenant.Name, "Ayşe Yılmaz", "Örnek hizmet", start, start.AddMinutes(30), "AB12CD34",
+            ["Örnek kaynak"], tenant.ContactPhone, tenant.Address, Link: "https://ornek.openslot/degerlendir.html#ornek", Deadline: start.AddHours(-2));
+        var (subject, body) = NotificationTemplates.Render(k, ch, sample, (dto.Subject, dto.Body!));
+        return new SampleRender(ch, subject, body, brand, null);
+    }
+
     private static bool TryParseTemplateKey(string? kind, string? channel, out NotificationKind k, out NotificationChannelKind ch)
     {
         ch = default;
@@ -230,21 +248,34 @@ public static class CustomerEndpoints
             return Results.NoContent();
         }).WithTags("Bildirimler").RequireTenantRole(UserRole.Owner);
 
-        // Kaydetmeden önce örnek verilerle önizleme.
-        t.MapPost("/notification-templates/preview", async (NotificationTemplatePreviewDto dto, HttpContext http, OpenSlotDbContext db) =>
+        // Kaydetmeden önce örnek verilerle önizleme. E-postada tasarımlı hâlin adresi de döner (previewUrl).
+        t.MapPost("/notification-templates/preview", async (NotificationTemplatePreviewDto dto, HttpContext http, OpenSlotDbContext db,
+            EmailPreviews previews) =>
         {
-            if (!TryParseTemplateKey(dto.Kind, dto.Channel, out var k, out var ch))
-                return Results.NotFound(new { error = "Şablon bulunamadı." });
-            if (NotificationTemplates.Validate(ch, dto.Subject, dto.Body) is { } error)
-                return Results.BadRequest(new { error });
-            var tenant = await db.Tenants.AsNoTracking().Where(x => x.Id == http.TenantId())
-                .Select(x => new { x.Name, x.ContactPhone, x.Address }).FirstAsync();
-            var start = http.TenantNow().Date.AddDays(1).AddHours(14).AddMinutes(30);
-            var sample = new NotificationData(tenant.Name, "Ayşe Yılmaz", "Örnek hizmet", start, start.AddMinutes(30), "AB12CD34",
-                ["Örnek kaynak"], tenant.ContactPhone, tenant.Address);
-            var (subject, body) = NotificationTemplates.Render(k, ch, sample, (dto.Subject, dto.Body!));
-            return Results.Ok(new { subject, body, length = body.Length });
+            if (await RenderSampleAsync(dto, http, db) is not { } r) return Results.NotFound(new { error = "Şablon bulunamadı." });
+            if (r.Error is { } error) return Results.BadRequest(new { error });
+            var previewUrl = r.Channel == NotificationChannelKind.Email
+                ? EmailPreviews.Url(previews.Store(EmailHtml.Render(r.Brand, r.Subject, r.Body)))
+                : null;
+            return Results.Ok(new { subject = r.Subject, body = r.Body, length = r.Body.Length, previewUrl });
         }).WithTags("Bildirimler").RequireTenantRole(UserRole.Owner);
+
+        // Deneme: örnek verilerle doldurulmuş e-posta, oturumdaki kullanıcının kendi adresine gider.
+        t.MapPost("/notification-templates/test", async (NotificationTemplatePreviewDto dto, HttpContext http, OpenSlotDbContext db,
+            SignupMailer mailer) =>
+        {
+            if (await RenderSampleAsync(dto, http, db) is not { } r) return Results.NotFound(new { error = "Şablon bulunamadı." });
+            if (r.Error is { } error) return Results.BadRequest(new { error });
+            if (r.Channel != NotificationChannelKind.Email) return Results.BadRequest(new { error = "Deneme yalnızca e-posta şablonlarında gönderilebilir." });
+            if (!mailer.IsAvailable) return Results.BadRequest(new { error = "E-posta gönderimi ayarlı değil." });
+            var me = await db.Users.AsNoTracking().Where(u => u.Id == http.UserId()).Select(u => u.Email).FirstAsync();
+            try { await mailer.SendAsync(new OutgoingMessage(me, $"[Deneme] {r.Subject}", r.Body, r.Brand), http.RequestAborted); }
+            catch (Exception ex)
+            {
+                return Results.Json(new { error = $"E-posta gönderilemedi: {ex.GetBaseException().Message}" }, statusCode: StatusCodes.Status502BadGateway);
+            }
+            return Results.Accepted(value: new { email = me });
+        }).WithTags("Bildirimler").RequireTenantRole(UserRole.Owner).RequireRateLimiting(RateLimits.Signup);
 
         // BİL-05: başarısız bildirimi elle yeniden kuyruğa al.
         t.MapPost("/notifications/{id:int}/retry", async (int id, HttpContext http, OpenSlotDbContext db, TimeProvider clock) =>

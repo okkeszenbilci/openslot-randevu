@@ -5,6 +5,7 @@ import { api, getSession } from './api.js';
 import { h, css, toast, busy, openModal, field, errorBox, confirmButton } from './dom.js';
 import { icon, SECTOR_LABELS } from './icons.js';
 import { fmtUtc } from './time.js';
+import { openTemplateEditor } from './template-editor.js';
 import { dnsHelp, openAddDomain } from './domains-ui.js';
 
 const ROUTES = [
@@ -12,6 +13,7 @@ const ROUTES = [
   ['isletmeler', 'İşletmeler', 'building', renderTenants],
   ['kullanicilar', 'Kullanıcılar', 'users', renderUsers],
   ['kayitlar', 'Kayıt istekleri', 'inbox', renderSignups],
+  ['epostalar', 'E-postalar', 'mail', renderEmails],
   ['denetim', 'Denetim kaydı', 'shield', renderAudit]
 ];
 const ROLE_LABELS = { Owner: 'İşletme sahibi', Staff: 'Personel', PlatformAdmin: 'Platform yöneticisi' };
@@ -684,6 +686,32 @@ async function renderSignups() {
             try { await api(`/api/admin/signups/${r.id}`, { method: 'DELETE' }); toast('Kayıt isteği silindi; bağlantı artık çalışmaz.', 'success'); reload(); }
             catch (ex) { toast(ex.message, 'error'); }
           }), 'btn-ghost btn-sm')))) : [emptyRow(7, 'Doğrulama ya da onay bekleyen kayıt yok.')]))));
+}
+
+// ------------------------------------------------------------------ E-postalar
+/** OpenSlot'un kendi e-postaları (kayıt doğrulama, şifre sıfırlama ...): metin, önizleme, deneme. */
+async function renderEmails() {
+  const { items } = await api('/api/admin/email-templates');
+  main.replaceChildren(
+    pageHead('E-postalar', 'OpenSlot\'un kendi gönderdiği e-postalar. Konu ve metni değiştirebilir, örnek verilerle önizleyebilir ve '
+      + 'kendinize deneme gönderebilirsiniz. Tasarım sabittir; işletmelerin müşterilerine giden e-postalar işletme panelinden düzenlenir.'),
+    h('div', { class: 'table-wrap' }, h('table', { class: 'table admin-table' },
+      h('thead', {}, h('tr', {}, ['E-posta', 'Konu', 'Durum', ''].map(c => h('th', {}, c)))),
+      h('tbody', {}, items.map(item => h('tr', {},
+        h('td', {}, h('strong', {}, item.label)),
+        h('td', { class: 'template-snippet' }, item.subject),
+        h('td', {}, h('span', { class: `chip ${item.custom ? 'chip-active' : 'chip-inactive'}` },
+          item.custom ? `Özel · ${rel(item.updatedAt)}` : 'Varsayılan')),
+        h('td', { class: 'actions' }, h('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'aria-label': `${item.label} e-postasını düzenle`,
+          onClick: () => openTemplateEditor({
+            title: `${item.label} e-postası`, isEmail: true, subject: item.subject, body: item.body, maxLength: item.maxLength,
+            placeholders: item.placeholders, custom: item.custom,
+            preview: d => api('/api/admin/email-templates/preview', { method: 'POST', body: { key: item.key, ...d } }),
+            test: d => api('/api/admin/email-templates/test', { method: 'POST', body: { key: item.key, ...d } }),
+            save: d => api(`/api/admin/email-templates/${item.key}`, { method: 'PUT', body: d }),
+            reset: () => api(`/api/admin/email-templates/${item.key}`, { method: 'DELETE' }),
+            onSaved: () => adminRoute()
+          }) }, 'Düzenle'))))))));
 }
 
 /** E-posta doğrulaması olmadan onay: önce hangi işletmenin, kimin adına açılacağı gösterilir. */

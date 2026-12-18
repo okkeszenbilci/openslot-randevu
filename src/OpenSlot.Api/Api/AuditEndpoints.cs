@@ -27,7 +27,8 @@ public static partial class Audit
         var write = method is "POST" or "PUT" or "PATCH" or "DELETE";
         var export = method == "GET" && pattern.EndsWith("/reports/export", StringComparison.Ordinal);
         if (!write && !export) return;
-        if (pattern.EndsWith("/notification-templates/preview", StringComparison.Ordinal)) return; // salt okuma
+        if (pattern.EndsWith("/notification-templates/preview", StringComparison.Ordinal)
+            || pattern.EndsWith("/email-templates/preview", StringComparison.Ordinal)) return; // salt okuma
         var status = ctx.Response.StatusCode;
         if (status >= 400 && status != StatusCodes.Status403Forbidden) return;
 
@@ -183,6 +184,10 @@ public static partial class Audit
         ["POST /api/auth/change-password"] = "Şifre değiştirildi",
         ["PUT /notification-templates/{kind}/{channel}"] = "Mesaj şablonu düzenlendi",
         ["DELETE /notification-templates/{kind}/{channel}"] = "Mesaj şablonu varsayılana döndü",
+        ["POST /notification-templates/test"] = "Deneme e-postası gönderildi",
+        ["PUT /api/admin/email-templates/{key}"] = "Platform e-postası düzenlendi",
+        ["DELETE /api/admin/email-templates/{key}"] = "Platform e-postası varsayılana döndü",
+        ["POST /api/admin/email-templates/test"] = "Platform e-postası denemesi gönderildi",
         ["POST /notifications/{id}/retry"] = "Bildirim yeniden gönderildi",
         ["POST /api-keys"] = "API anahtarı oluşturuldu",
         ["POST /api-keys/{id}/revoke"] = "API anahtarı iptal edildi",
