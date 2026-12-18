@@ -13,7 +13,7 @@ import { renderSettings } from './settings.js';
 import { setTimeZone } from './time.js';
 import { icon, SECTOR_LABELS } from './icons.js';
 import { setupInstallButton } from './install.js';
-import { startEventPolling, stopEventPolling, notifyBanner } from './desktop-notify.js';
+import { startEventPolling, stopEventPolling, notifyBanner, removePushSubscription } from './desktop-notify.js';
 
 const root = document.getElementById('app');
 
@@ -722,6 +722,7 @@ function refreshDailyView() {
 
 function logout() {
   stopEventPolling();
+  removePushSubscription().catch(() => {}); // bu bilgisayara artık bildirim gitmesin (oturum bilgisi çağrı anında alınır)
   document.body.classList.remove('nav-open');
   setSession(null);
   location.hash = '';

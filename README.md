@@ -373,14 +373,22 @@ kurulum dosyası yoktur; panel güncellendiğinde kurulu uygulama da kendiliğin
   bu bilgisayarda saklanır (localStorage) ve pencere aynı gün içinde kapatılıp açılsa da şifre sorulmaz;
   seçilmezse pencere kapanınca oturum biter. Ortak kullanılan bilgisayarlarda işaretlemeyin.
   Şifre değişince ya da kullanıcı pasife alınınca açık oturumlar en geç token süresi (60 dk) dolunca kapanır.
-- **Bildirimler (yalnızca OpenSlot açıkken):** müşteri siteden ya da widget'tan randevu aldığında, onay talebi
+- **Bildirimler (pencere kapalıyken de):** müşteri siteden ya da widget'tan randevu aldığında, onay talebi
   gönderdiğinde, randevusunu iptal ettiğinde veya saatini değiştirdiğinde bilgisayarın bildirimi çıkar ("Yeni randevu ·
-  Ad · Hizmet · gün saat"); tıklanınca Rezervasyonlar açılır. Panel öndeyse bildirim yerine köşe mesajı çıkar ve
-  Bugün/Takvim/Rezervasyonlar yenilenir. Panelden yapılan işlemler bildirim üretmez. Panel 30 saniyede bir yoklar;
-  pencere kapalıyken bildirim gelmez, açılışta kaçırılanlar (son 24 saat) tek özetle bildirilir. Ayar bilgisayar
-  başınadır: üstteki "Yeni randevularda bu bilgisayarda bildirim göster" şeridi ya da Ayarlar → Bildirimler
-  (personel için Ayarlar → Hesabım). İşletme sahibi ve personel alır, platform yöneticisi almaz. Olaylar sunucuda
-  kişisel veri olmadan (`PanelEvents`: rezervasyon no, tür, zaman) 7 gün tutulur.
+  Ad · Hizmet · gün saat"); tıklanınca açık panel öne gelir ya da yeni pencere açılır ve Rezervasyonlar gösterilir.
+  Panel öndeyse bildirim yerine köşe mesajı çıkar ve Bugün/Takvim/Rezervasyonlar yenilenir. Panelden yapılan işlemler
+  bildirim üretmez. Ayar bilgisayar başınadır: üstteki "Yeni randevularda bu bilgisayarda bildirim göster" şeridi ya da
+  Ayarlar → Bildirimler (personel için Ayarlar → Hesabım). İşletme sahibi ve personel alır, platform yöneticisi almaz.
+  - **Web Push:** izin verilen bilgisayar sunucuya kaydedilir; OpenSlot penceresi kapalıyken bildirim tarayıcı
+    üreticisinin push servisi (Chrome: Google, Edge: Microsoft, Safari: Apple, Firefox: Mozilla) üzerinden gelir.
+    İçerik uçtan uca şifrelidir (RFC 8291); servis metni okuyamaz. Tarayıcı arka planda çalışıyor olmalıdır; bilgisayar
+    kapalı ya da uykudaysa bildirimler açılınca (en fazla 24 saat içinde) gelir. Çıkışta, ayar kapatılınca, şifre
+    değişince ya da push servisi aboneliğin bittiğini söyleyince kayıt silinir; pasif kullanıcıya gönderilmez.
+    Sunucu yalnızca bilinen push servislerine istek atar (`Push__AllowedHosts`). VAPID anahtarı ilk açılışta üretilip
+    veritabanında saklanır; ayar gerekmez (`Push__Subject` boşsa `Signup__PublicBaseUrl` kullanılır).
+  - **Yoklama:** panel açıkken 30 saniyede bir de sorar; açılışta kaçırılanlar (son 24 saat) tek özetle bildirilir.
+    İki yol aynı olay için aynı etiketi kullanır, bildirim iki kez görünmez. Olaylar sunucuda kişisel veri olmadan
+    (`PanelEvents`: rezervasyon no, tür, zaman) 7 gün tutulur.
 - **İnternet yokken:** panel açılışta "Bağlantı yok" ekranını gösterir ve bağlantı gelince kendiliğinden açılır.
   Panel çevrimdışı çalışmaz; randevu verisi bilgisayarda saklanmaz (service worker yalnızca bu ekranı önbelleğe alır).
 
@@ -922,6 +930,9 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET | `/api/t/{slug}/notifications?status=Failed&limit=100` | 🔑 Kanal durumu ve gönderim kaydı |
 | POST | `/api/t/{slug}/notifications/{id}/retry` | 🔑 Başarısız bildirimi yeniden kuyruğa al |
 | GET | `/api/t/{slug}/events?after={id}` | 👤 Masaüstü bildirimleri: müşterinin kendi işlemleri (randevu, onay talebi, iptal, saat değişikliği), son 24 saat, en fazla 50. `after` yoksa yalnızca `{ lastId }`. İşletme sahibi ve personel; platform yöneticisi 403 |
+| GET | `/api/t/{slug}/push/key` | 👤 Web Push genel anahtarı (VAPID, base64url). İşletme sahibi ve personel |
+| PUT | `/api/t/{slug}/push/subscription` | 👤 Bu bilgisayarı Web Push için kaydeder: `{ endpoint, keys: { p256dh, auth } }` (tarayıcının `PushSubscription.toJSON()`). Yalnızca bilinen push servisleri; kullanıcı başına en fazla 10 bilgisayar |
+| POST | `/api/t/{slug}/push/unsubscribe` | 👤 Bu bilgisayarın kaydını siler `{ endpoint }` (yalnızca kendi kaydı) |
 | GET/POST | `/api/t/{slug}/time-offs` | 👤 GET, 🔑 POST — Kapalı dönemler (izin, bakım, tatil). `resourceId: null` = tüm işletme |
 | DELETE | `/api/t/{slug}/time-offs/{id}` | 🔑 Kapalı dönemi kaldır |
 | GET | `/api/t/{slug}/special-hours?from=&to=` | 👤 Özel günler (tarih × kapsam başına aralık listesi) |

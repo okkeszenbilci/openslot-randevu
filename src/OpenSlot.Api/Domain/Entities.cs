@@ -437,6 +437,35 @@ public class PanelEvent
     public int BookingId { get; set; }
     public PanelEventKind Kind { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    /// <summary>Web Push görevinin olayı işlediği an; null ise henüz gönderilmedi.</summary>
+    public DateTime? PushedAt { get; set; }
+}
+
+/// <summary>
+/// Bir bilgisayarın (tarayıcının) Web Push aboneliği. Uç nokta tarayıcı üreticisinin push servisindedir; içerik
+/// P256dh + Auth ile şifrelenir. Şifre değişince (PasswordStamp uyuşmaz) ya da servis "yok" deyince silinir.
+/// </summary>
+public class PushSubscription
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public int TenantId { get; set; }
+    public string Endpoint { get; set; } = "";
+    /// <summary>Uç noktanın SHA-256 özeti (hex); benzersiz.</summary>
+    public string EndpointHash { get; set; } = "";
+    public string P256dh { get; set; } = "";
+    public string Auth { get; set; } = "";
+    /// <summary>Kayıt anındaki parola özeti (<c>TokenService.PasswordStamp</c>).</summary>
+    public string PasswordStamp { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? LastSuccessAt { get; set; }
+}
+
+/// <summary>Platform genelinde sunucunun kendi ürettiği gizli değerler (ör. "vapid": Web Push anahtar çifti).</summary>
+public class PlatformSecret
+{
+    public string Name { get; set; } = "";
+    public string Value { get; set; } = "";
 }
 
 public enum PanelEventKind

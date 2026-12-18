@@ -1,8 +1,9 @@
-// Masaüstü bildirimleri: panel açıkken (küçültülmüş ya da arka planda olabilir) müşterinin kendi işlemlerini
-// (yeni randevu, onay talebi, iptal, saat değişikliği) 30 saniyede bir sunucudan yoklar ve bilgisayarın bildirimi
-// olarak gösterir. Pencere öndeyse bildirim yerine panelin köşe mesajı çıkar. Ayar bilgisayar başınadır.
-// Pencere kapalıyken bildirim GELMEZ (Web Push yok); açılışta kaçırılanlar için tek özet gösterilir.
-import { api, tenantPath } from './api.js';
+// Masaüstü bildirimleri: müşterinin kendi işlemleri (yeni randevu, onay talebi, iptal, saat değişikliği).
+// 1) Panel açıkken (küçültülmüş ya da arka planda olabilir) 30 saniyede bir sunucudan yoklanır.
+// 2) Web Push: tarayıcı destekliyorsa bilgisayar sunucuya kaydedilir; pencere kapalıyken bildirimi service worker
+//    (sw.js) gösterir. Panel öndeyse SW bildirim göstermez, pencereye haber verir (köşe mesajı + ekran yenilenir).
+// İki yol aynı olay için aynı etiketi (openslot-<olay id>) kullanır: bildirim iki kez görünmez. Ayar bilgisayar başınadır.
+import { api, tenantPath, getSession } from './api.js';
 import { h, toast } from './dom.js';
 import { parseLocal, fmtDate, fmtTime } from './time.js';
 
@@ -18,6 +19,8 @@ const TITLES = {
 };
 
 export const isNotifySupported = () => 'Notification' in window;
+/** Pencere kapalıyken de bildirim (Web Push) bu tarayıcıda mümkün mü? */
+export const isPushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window;
 const pref = () => localStorage.getItem(PREF);
 const setPref = v => localStorage.setItem(PREF, v);
 
@@ -37,6 +40,7 @@ export async function startEventPolling(ctx, { onEvents } = {}) {
   stopEventPolling();
   const slug = ctx.session?.tenant?.slug;
   if (!slug || ctx.session.user?.role === 'PlatformAdmin') return;
+  ensurePushSubscription().catch(() => {}); // izin varsa bu bilgisayarı kaydet (anahtar değiştiyse yenile)
   const mine = state = { slug, onEvents, timer: null, ready: null };
   mine.ready = (async () => {
     // İlk kez bu bilgisayarda: başlangıç noktası alınır, geçmiş bildirilmez. Daha önce açıldıysa kaçırılanlar özetlenir.
@@ -58,7 +62,61 @@ export const pollNow = () => poll().catch(() => {});
 // Pencere yeniden öne gelince beklemeden yokla.
 addEventListener('focus', () => { if (state) pollNow(); });
 
-async function poll({ summary = false, initial = false } = {}) {
+// Service worker'dan: push geldi (shown: bildirimi kendisi gösterdi mi) ya da bildirime tıklandı.
+navigator.serviceWorker?.addEventListener('message', e => {
+  const m = e.data;
+  if (m?.type === 'openslot-push' && state) poll({ quiet: m.shown }).catch(() => {});
+  else if (m?.type === 'openslot-open') location.hash = '#/rezervasyonlar';
+});
+
+// ------------------------------------------------------------------ Web Push aboneliği
+
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const fromB64url = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+
+/** Panelin service worker kaydı (en fazla 5 sn beklenir; yoksa null). */
+async function registration() {
+  if (!isPushSupported()) return null;
+  return Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 5000))]);
+}
+
+/**
+ * Bildirim izni varsa ve ayar açıksa bu bilgisayarı Web Push için kaydeder. Sunucunun anahtarı değiştiyse eski abonelik
+ * bırakılıp yenisi alınır. Her açılışta sunucuya yeniden bildirilir (şifre değişince silinen kayıt geri gelir).
+ */
+export async function ensurePushSubscription() {
+  if (!notifyEnabled()) return;
+  const reg = await registration();
+  if (!reg || !getSession()?.tenant) return;
+  const { publicKey } = await api(tenantPath('/push/key'));
+  let sub = await reg.pushManager.getSubscription();
+  const current = sub?.options?.applicationServerKey;
+  if (sub && current && b64url(current) !== publicKey) { await sub.unsubscribe().catch(() => {}); sub = null; }
+  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64url(publicKey) });
+  await api(tenantPath('/push/subscription'), { method: 'PUT', body: sub.toJSON() });
+}
+
+/**
+ * Bu bilgisayarın kaydını siler (ayar kapatılınca, çıkışta). Oturum bilgisi çağrı anında alınır: çıkışta oturum
+ * hemen temizlense de istek eski oturumla gider.
+ */
+export async function removePushSubscription() {
+  const session = getSession();
+  const token = session?.token;
+  const path = session?.tenant ? tenantPath('/push/unsubscribe') : null;
+  const reg = await registration();
+  const sub = await reg?.pushManager.getSubscription();
+  if (!sub) return;
+  if (token && path) {
+    await fetch(path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ endpoint: sub.endpoint }), keepalive: true
+    }).catch(() => {});
+  }
+  await sub.unsubscribe().catch(() => {});
+}
+
+async function poll({ summary = false, initial = false, quiet = false } = {}) {
   const s = state;
   if (!s) return;
   if (!initial) await s.ready;
@@ -69,6 +127,7 @@ async function poll({ summary = false, initial = false } = {}) {
   const fresh = res.items.filter(e => e.id > getLast(s.slug));
   setLast(s.slug, res.lastId);
   if (!fresh.length) return;
+  if (quiet) return void s.onEvents?.(fresh); // service worker bildirimi zaten gösterdi: yalnızca ekranı yenile
   if (summary && fresh.length > 1)
     show(`Siz yokken ${fresh.length} yeni işlem`, 'Rezervasyonlar ekranından bakabilirsiniz.', `openslot-ozet-${res.lastId}`);
   else
@@ -107,7 +166,7 @@ export function notifyBanner() {
     h('button', { class: 'btn btn-primary btn-sm', type: 'button', onClick: async () => {
       const result = await askPermission();
       el.remove();
-      if (result === 'granted') toast('Masaüstü bildirimleri açıldı.', 'success');
+      if (result === 'granted') { toast('Masaüstü bildirimleri açıldı.', 'success'); ensurePushSubscription().catch(() => {}); }
       else if (result === 'denied') toast('Tarayıcı bildirim iznini engelledi. Ayarlar → Bildirimler\'den yeniden açabilirsiniz.', 'error');
     } }, 'Aç'),
     h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => { setPref('off'); el.remove(); } }, 'Şimdi değil'));
@@ -123,13 +182,16 @@ export function notifySettingsCard() {
       ? 'Bu tarayıcı masaüstü bildirimlerini desteklemiyor.'
       : Notification.permission === 'denied'
         ? 'Tarayıcı bu site için bildirimleri engellemiş. Adres çubuğundaki site ayarlarından (kilit simgesi) bildirimlere izin verin, sonra bu kutuyu işaretleyin.'
-        : 'Müşteri siteden ya da widget\'tan randevu aldığında, onay talebi gönderdiğinde, randevusunu iptal ettiğinde veya saatini değiştirdiğinde gelir. OpenSlot açık olmalıdır (küçültülmüş olabilir); kapalıyken bildirim gelmez.';
+        : 'Müşteri siteden ya da widget\'tan randevu aldığında, onay talebi gönderdiğinde, randevusunu iptal ettiğinde veya saatini değiştirdiğinde gelir. '
+          + (isPushSupported()
+            ? 'OpenSlot penceresi kapalıyken de gelir; tarayıcı arka planda çalışıyor olmalıdır. Bilgisayar kapalıyken gelenler açılınca gösterilir.'
+            : 'Bu tarayıcıda OpenSlot açık olmalıdır (küçültülmüş olabilir); kapalıyken bildirim gelmez.');
   };
   box.disabled = !isNotifySupported();
   box.addEventListener('change', async () => {
-    if (!box.checked) { setPref('off'); explain(); return; }
+    if (!box.checked) { setPref('off'); removePushSubscription().catch(() => {}); explain(); return; }
     const result = Notification.permission === 'granted' ? 'granted' : await askPermission();
-    if (result === 'granted') { setPref('on'); toast('Masaüstü bildirimleri açıldı.', 'success'); }
+    if (result === 'granted') { setPref('on'); toast('Masaüstü bildirimleri açıldı.', 'success'); ensurePushSubscription().catch(() => {}); }
     else box.checked = false;
     explain();
   });

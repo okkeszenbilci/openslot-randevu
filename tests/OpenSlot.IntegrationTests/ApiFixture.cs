@@ -81,6 +81,9 @@ public sealed class ApiFixture : IAsyncLifetime
         env["Notifications__Email__Host"] = "";
         env["RateLimit__LoginPerMinute"] = "100000";
         env["RateLimit__RefreshPerMinute"] = "100000";
+        // Web Push: testteki sahte push servisi yerel http adresinde çalışır; gönderim görevi saniyede bir.
+        env["Push__AllowInsecureEndpoints"] = "true";
+        env["Push__IntervalSeconds"] = "1";
         env["RateLimit__PublicReadPerMinute"] = "100000";
         env["RateLimit__PublicWritePerMinute"] = "100000";
         env["RateLimit__SignupPerMinute"] = "100000";

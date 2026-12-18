@@ -21,6 +21,7 @@ public sealed class DistributedLock : IAsyncDisposable
         public const string Retention = "openslot:retention";
         public const string PendingExpiry = "openslot:pending-expiry";
         public const string CalendarSync = "openslot:calendar-sync";
+        public const string Push = "openslot:push";
     }
 
     private readonly OpenSlotDbContext db;

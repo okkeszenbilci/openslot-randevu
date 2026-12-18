@@ -27,6 +27,8 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<PanelEvent> PanelEvents => Set<PanelEvent>();
+    public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
+    public DbSet<PlatformSecret> PlatformSecrets => Set<PlatformSecret>();
     public DbSet<SignupRequest> SignupRequests => Set<SignupRequest>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<CustomerPackage> CustomerPackages => Set<CustomerPackage>();
@@ -237,6 +239,29 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
         {
             e.HasIndex(x => new { x.TenantId, x.Id });
             e.HasIndex(x => x.CreatedAt);
+            e.HasIndex(x => x.PushedAt);
+        });
+
+        // Web Push: kullanıcı silinince abonelikleri de gider. İşletme yalnızca sorgu için (yabancı anahtar yok:
+        // SQL Server'da işletme → kullanıcı → abonelik ile ikinci bir silme yolu oluşur).
+        b.Entity<PushSubscription>(e =>
+        {
+            e.Property(x => x.Endpoint).HasMaxLength(2000).IsRequired();
+            e.Property(x => x.EndpointHash).HasMaxLength(64).IsRequired();
+            e.Property(x => x.P256dh).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Auth).HasMaxLength(40).IsRequired();
+            e.Property(x => x.PasswordStamp).HasMaxLength(32).IsRequired();
+            e.HasIndex(x => x.EndpointHash).IsUnique();
+            e.HasIndex(x => x.TenantId);
+            e.HasIndex(x => x.UserId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<PlatformSecret>(e =>
+        {
+            e.HasKey(x => x.Name);
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.Value).HasMaxLength(2000).IsRequired();
         });
 
         b.Entity<AuditLog>(e =>

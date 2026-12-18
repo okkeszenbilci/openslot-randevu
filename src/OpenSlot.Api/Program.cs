@@ -61,6 +61,13 @@ builder.Services.Configure<OpenSlot.Api.Integrations.CalendarSyncOptions>(builde
 builder.Services.AddSingleton<OpenSlot.Api.Integrations.ICalendarFetcher, OpenSlot.Api.Integrations.HttpCalendarFetcher>();
 builder.Services.AddScoped<OpenSlot.Api.Integrations.CalendarSyncService>();
 builder.Services.AddHostedService<OpenSlot.Api.Integrations.CalendarSyncWorker>();
+// Web Push: pencere kapalıyken masaüstü bildirimi. VAPID anahtarı ilk ihtiyaçta üretilip veritabanında saklanır.
+builder.Services.Configure<OpenSlot.Api.Push.PushOptions>(builder.Configuration.GetSection("Push"));
+builder.Services.AddSingleton<OpenSlot.Api.Push.VapidKeys>();
+builder.Services.AddScoped<OpenSlot.Api.Push.PushSender>();
+builder.Services.AddHttpClient(OpenSlot.Api.Push.PushSender.ClientName, c => c.Timeout = TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+builder.Services.AddHostedService<OpenSlot.Api.Push.PushWorker>();
 
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));

@@ -154,6 +154,7 @@ public static class Endpoints
         t.MapAuditAndPrivacy();
         t.MapNotifications();
         t.MapPanelEvents();
+        OpenSlot.Api.Push.PushEndpoints.MapPush(t);
         t.MapReports();
         t.MapCare();
         t.MapIntegrations();
