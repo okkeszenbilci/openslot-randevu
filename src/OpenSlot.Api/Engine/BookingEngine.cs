@@ -240,6 +240,11 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         // Webhook gövdesi rezervasyon numarasını içerdiği için kayıttan sonra eklenir; aynı işlem içinde kalır
         // (commit'ten önce), yani rezervasyon ve webhook ya birlikte kaydedilir ya hiç.
         await webhooks.EnqueueAsync(booking, Integrations.WebhookEvents.BookingCreated, ct);
+        // Masaüstü bildirimi yalnızca müşterinin kendi rezervasyonu için: rıza yalnızca girişsiz müşteriden gelir
+        // (personel ve API anahtarı rızasız çağırır). Webhook gibi aynı işlem içinde, commit'ten önce.
+        if (consent is not null)
+            db.PanelEvents.Add(new PanelEvent { TenantId = tenantId, BookingId = booking.Id,
+                Kind = pending ? PanelEventKind.BookingPending : PanelEventKind.BookingCreated });
         if (db.ChangeTracker.HasChanges()) await db.SaveChangesAsync(ct);
 
         if (tx is not null)
@@ -378,6 +383,8 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         booking.Resources = assignment.Select(a => new BookingResource { BookingId = booking.Id, ResourceId = a.ResourceId, Quantity = a.Quantity }).ToList();
         await notifications.EnqueueAsync(booking, NotificationKind.BookingRescheduled, ct);
         await webhooks.EnqueueAsync(booking, Integrations.WebhookEvents.BookingRescheduled, ct);
+        if (byCustomer)
+            db.PanelEvents.Add(new PanelEvent { TenantId = tenantId, BookingId = booking.Id, Kind = PanelEventKind.BookingRescheduled });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return BookingResult.Ok(booking);
@@ -454,6 +461,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
 
         booking.Status = BookingStatus.Cancelled;
         await EnqueueCancelNoticeAsync(tenantId, booking, ct);
+        db.PanelEvents.Add(new PanelEvent { TenantId = tenantId, BookingId = booking.Id, Kind = PanelEventKind.BookingCancelled });
         await db.SaveChangesAsync(ct);
         return CancelOutcome.Cancelled;
     }

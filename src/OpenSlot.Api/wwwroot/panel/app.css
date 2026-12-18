@@ -532,6 +532,7 @@ details.more summary { cursor: pointer; font-weight: 600; color: var(--primary-d
   }
   .mobile-bar .tenant-name { margin-left: auto; font-size: .85rem; font-weight: 600; color: var(--side-muted); max-width: 45vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .content { padding: 1.25rem 1rem 2.5rem; }
+  .notify-banner { width: calc(100% - 2rem); margin-top: 1rem; }
   h1 { font-size: 1.4rem; }
 }
 
@@ -742,6 +743,12 @@ details.more summary { cursor: pointer; font-weight: 600; color: var(--primary-d
 .theme-text { display: flex; flex-direction: column; gap: .15rem; font-size: .8rem; min-width: 0; }
 .theme-text strong { font-size: .95rem; }
 
+.notify-banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; max-width: calc(1480px - 5rem); margin: 1.5rem auto 0; width: calc(100% - 5rem); box-sizing: border-box;
+  padding: .6rem .9rem; border-radius: var(--radius-sm); font-size: .9rem; color: var(--text-2);
+  background: var(--primary-soft); border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
+}
+.notify-banner > span { flex: 1; min-width: 12rem; font-weight: 550; }
 .callout-info { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 25%, transparent); border-left-color: var(--primary); color: var(--text-2); }
 /* İŞL-04: askıdaki işletme uyarısı */
 .callout-success { background: #ecfdf3; border-color: #a7e3bf; border-left-color: var(--success); color: #0f4d27; }

@@ -26,6 +26,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<SpecialHour> SpecialHours => Set<SpecialHour>();
     public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<PanelEvent> PanelEvents => Set<PanelEvent>();
     public DbSet<SignupRequest> SignupRequests => Set<SignupRequest>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<CustomerPackage> CustomerPackages => Set<CustomerPackage>();
@@ -228,6 +229,14 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.HasIndex(x => new { x.TenantId, x.PhoneKey }).IsUnique();
             e.HasOne<Tenant>().WithMany()
                 .HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // Masaüstü bildirimleri: panel "şu id'den sonraki olaylar" diye sorar; eski kayıtlar tarihe göre silinir.
+        // Rezervasyona yabancı anahtar yok: olay, silinen/anonimleştirilen rezervasyonu tutmaz (okurken atlanır).
+        b.Entity<PanelEvent>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.Id });
+            e.HasIndex(x => x.CreatedAt);
         });
 
         b.Entity<AuditLog>(e =>

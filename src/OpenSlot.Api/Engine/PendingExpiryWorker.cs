@@ -35,6 +35,8 @@ public class PendingExpiryWorker(IServiceScopeFactory scopes, IConfiguration con
         // "Saati geldi mi" işletmenin saat diliminde değerlendirilir; burada yalnızca bekleyen talebi olan işletmeler seçilir.
         await using var exclusive = await Hosting.DistributedLock.TryAcquireAsync(db, Hosting.DistributedLock.Names.PendingExpiry, ct: ct);
         if (exclusive is null) return; // başka bir sunucu çalıştırıyor
+        // Masaüstü bildirim olaylarının saklama süresi (7 gün) de burada uygulanır.
+        await Api.PanelEvents.PruneAsync(db, DateTime.UtcNow, ct);
         var tenantIds = await db.Bookings.AsNoTracking()
             .Where(b => b.Status == BookingStatus.Pending)
             .Select(b => b.TenantId).Distinct().ToListAsync(ct);

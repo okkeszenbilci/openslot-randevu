@@ -8,6 +8,7 @@ import { renderNotifications } from './notifications.js';
 import { renderIntegrations } from './integrations.js';
 import { renderPrivacy } from './privacy.js';
 import { renderWebsite } from './website.js';
+import { notifySettingsCard } from './desktop-notify.js';
 
 const view = { tab: 'business' };
 
@@ -323,6 +324,8 @@ function renderAccount(body, ctx) {
   const save = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Şifreyi değiştir');
 
   body.append(
+    // Personel "Bildirimler" sekmesini görmez: masaüstü bildirimi ayarı onun için burada.
+    ctx.canEdit ? null : notifySettingsCard(),
     h('section', { class: 'card card-narrow' }, h('h2', {}, 'Hesap'),
       h('dl', { class: 'detail-list' },
         h('dt', {}, 'Ad'), h('dd', {}, u.name),

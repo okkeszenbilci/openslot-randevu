@@ -153,6 +153,7 @@ public static class Endpoints
         t.MapWaitlist();
         t.MapAuditAndPrivacy();
         t.MapNotifications();
+        t.MapPanelEvents();
         t.MapReports();
         t.MapCare();
         t.MapIntegrations();

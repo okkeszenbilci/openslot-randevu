@@ -425,6 +425,28 @@ public class NotificationTemplateOverride
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
 
+/// <summary>
+/// Masaüstü bildirimleri: müşterinin kendi işlemi (widget/site rezervasyonu, onay talebi, kendi iptali, kendi saat
+/// değişikliği). Panel bunları yoklayıp bildirim gösterir. Kişisel veri tutulmaz: ad, hizmet ve saat okunurken
+/// rezervasyondan gelir. 7 gün sonra silinir.
+/// </summary>
+public class PanelEvent
+{
+    public long Id { get; set; }
+    public int TenantId { get; set; }
+    public int BookingId { get; set; }
+    public PanelEventKind Kind { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public enum PanelEventKind
+{
+    BookingCreated = 1,
+    BookingPending = 2,
+    BookingCancelled = 3,
+    BookingRescheduled = 4
+}
+
 public enum NotificationKind
 {
     BookingCreated = 1,

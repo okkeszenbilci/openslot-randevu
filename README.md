@@ -373,6 +373,14 @@ kurulum dosyası yoktur; panel güncellendiğinde kurulu uygulama da kendiliğin
   bu bilgisayarda saklanır (localStorage) ve pencere aynı gün içinde kapatılıp açılsa da şifre sorulmaz;
   seçilmezse pencere kapanınca oturum biter. Ortak kullanılan bilgisayarlarda işaretlemeyin.
   Şifre değişince ya da kullanıcı pasife alınınca açık oturumlar en geç token süresi (60 dk) dolunca kapanır.
+- **Bildirimler (yalnızca OpenSlot açıkken):** müşteri siteden ya da widget'tan randevu aldığında, onay talebi
+  gönderdiğinde, randevusunu iptal ettiğinde veya saatini değiştirdiğinde bilgisayarın bildirimi çıkar ("Yeni randevu ·
+  Ad · Hizmet · gün saat"); tıklanınca Rezervasyonlar açılır. Panel öndeyse bildirim yerine köşe mesajı çıkar ve
+  Bugün/Takvim/Rezervasyonlar yenilenir. Panelden yapılan işlemler bildirim üretmez. Panel 30 saniyede bir yoklar;
+  pencere kapalıyken bildirim gelmez, açılışta kaçırılanlar (son 24 saat) tek özetle bildirilir. Ayar bilgisayar
+  başınadır: üstteki "Yeni randevularda bu bilgisayarda bildirim göster" şeridi ya da Ayarlar → Bildirimler
+  (personel için Ayarlar → Hesabım). İşletme sahibi ve personel alır, platform yöneticisi almaz. Olaylar sunucuda
+  kişisel veri olmadan (`PanelEvents`: rezervasyon no, tür, zaman) 7 gün tutulur.
 - **İnternet yokken:** panel açılışta "Bağlantı yok" ekranını gösterir ve bağlantı gelince kendiliğinden açılır.
   Panel çevrimdışı çalışmaz; randevu verisi bilgisayarda saklanmaz (service worker yalnızca bu ekranı önbelleğe alır).
 
@@ -913,6 +921,7 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET | `/api/t/{slug}/audit?from=&to=&q=&page=` | 🔑 Denetim kaydı (sayfa başına 50, en yeni önce) |
 | GET | `/api/t/{slug}/notifications?status=Failed&limit=100` | 🔑 Kanal durumu ve gönderim kaydı |
 | POST | `/api/t/{slug}/notifications/{id}/retry` | 🔑 Başarısız bildirimi yeniden kuyruğa al |
+| GET | `/api/t/{slug}/events?after={id}` | 👤 Masaüstü bildirimleri: müşterinin kendi işlemleri (randevu, onay talebi, iptal, saat değişikliği), son 24 saat, en fazla 50. `after` yoksa yalnızca `{ lastId }`. İşletme sahibi ve personel; platform yöneticisi 403 |
 | GET/POST | `/api/t/{slug}/time-offs` | 👤 GET, 🔑 POST — Kapalı dönemler (izin, bakım, tatil). `resourceId: null` = tüm işletme |
 | DELETE | `/api/t/{slug}/time-offs/{id}` | 🔑 Kapalı dönemi kaldır |
 | GET | `/api/t/{slug}/special-hours?from=&to=` | 👤 Özel günler (tarih × kapsam başına aralık listesi) |

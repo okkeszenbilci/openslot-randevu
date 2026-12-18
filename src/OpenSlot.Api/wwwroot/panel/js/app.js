@@ -13,6 +13,7 @@ import { renderSettings } from './settings.js';
 import { setTimeZone } from './time.js';
 import { icon, SECTOR_LABELS } from './icons.js';
 import { setupInstallButton } from './install.js';
+import { startEventPolling, stopEventPolling, notifyBanner } from './desktop-notify.js';
 
 const root = document.getElementById('app');
 
@@ -622,6 +623,7 @@ function openConsole() {
 
 /** İşletme panelinden konsola dön. */
 function backToConsole() {
+  stopEventPolling();
   const s = getSession();
   s.tenant = null;
   setSession(s);
@@ -706,9 +708,20 @@ async function enterTenant() {
   renderShell();
   route();
   maybeStartTour(ctx);
+  // Masaüstü bildirimleri (işletme sahibi ve personel; platform yöneticisinde başlamaz).
+  startEventPolling(ctx, { onEvents: refreshDailyView });
+}
+
+/** Yeni müşteri işlemi geldiğinde açık günlük ekran (Bugün, Takvim, Rezervasyonlar) yenilenir; açık pencere bozulmaz. */
+function refreshDailyView() {
+  const key = location.hash.replace(/^#\/?/, '').split('?')[0] || 'bugun';
+  if (!['bugun', 'takvim', 'rezervasyonlar'].includes(key)) return;
+  if (document.querySelector('.modal-backdrop, dialog[open]')) return;
+  route();
 }
 
 function logout() {
+  stopEventPolling();
   document.body.classList.remove('nav-open');
   setSession(null);
   location.hash = '';
@@ -789,6 +802,7 @@ function renderShell() {
         h('header', { class: 'mobile-bar' }, menuBtn,
           h('div', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'OpenSlot'),
           h('span', { class: 'tenant-name' }, s.tenant.name)),
+        s.user.role === 'PlatformAdmin' ? null : notifyBanner(),
         main)));
 
   function openDrawer() {

@@ -4,6 +4,7 @@ import { api, tenantPath, qs } from './api.js';
 import { h, replace, field, errorBox, busy, openModal, toast } from './dom.js';
 import { fmtUtc } from './time.js';
 import { openTemplateEditor } from './template-editor.js';
+import { notifySettingsCard } from './desktop-notify.js';
 
 const KIND = { BookingCreated: 'Onay', BookingCancelled: 'İptal', Reminder: 'Hatırlatma', BookingRescheduled: 'Saat değişikliği', BookingPending: 'Onay bekliyor', WaitlistSlotOpened: 'Bekleme listesi', ReviewRequest: 'Değerlendirme isteği' };
 const CHANNEL = { Email: 'E-posta', Sms: 'SMS', WhatsApp: 'WhatsApp' };
@@ -63,7 +64,10 @@ export async function renderNotifications(body, ctx) {
     h('p', { class: 'hint' }, 'Müşteriye giden metinleri kendi üslubunuzla yazabilirsiniz. Değiştirmediğiniz şablonlarda varsayılan metin kullanılır.'),
     templatesBox) : null;
 
-  body.append(form,
+  body.append(
+    // Masaüstü bildirimi bu bilgisayarın ayarıdır (işletme ayarı değil); platform yöneticisi almaz.
+    ctx.session.user.role === 'PlatformAdmin' ? null : notifySettingsCard(),
+    form,
     templatesSection,
     h('section', { class: 'card' }, h('h2', {}, 'Kanallar'), channelsBox,
       h('p', { class: 'hint' }, 'Kanallar sunucu ortam değişkenleriyle açılır: Notifications__Email__Host (SMTP) ve Notifications__Sms__Provider. ' +
