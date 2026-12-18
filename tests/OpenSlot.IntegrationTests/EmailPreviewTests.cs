@@ -65,4 +65,12 @@ public class EmailPreviewTests(ApiFixture fx)
         var staff = await fx.LoginAsync($"personel@{t.Slug}.test", ApiFixture.OwnerPassword);
         Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync(t.Path("/notification-templates/test"), Draft())).StatusCode);
     }
+
+    [Fact]
+    public void Onizleme_bellegi_sinirli_kalir()
+    {
+        var previews = new OpenSlot.Api.Notifications.EmailPreviews(capacity: 3);
+        var tokens = Enumerable.Range(0, 10).Select(i => previews.Store($"<p>{i}</p>")).ToList();
+        Assert.True(tokens.Count(t => previews.Get(t) is not null) <= 3);
+    }
 }

@@ -105,4 +105,19 @@ public class PlatformEmailTests(ApiFixture fx)
         Assert.Equal(HttpStatusCode.Accepted, test.StatusCode);
         Assert.Contains($"→ {ApiFixture.AdminEmail}: [Deneme] {subject}", fx.ServerLog);
     }
+
+    [Theory]
+    [InlineData("7")]
+    [InlineData("SignupVerify,PasswordReset")]
+    [InlineData("signupverify")]
+    public async Task Gecersiz_anahtar_404_doner(string key)
+    {
+        var admin = await fx.AdminAsync();
+        var put = await admin.PutAsJsonAsync($"/api/admin/email-templates/{Uri.EscapeDataString(key)}", new { subject = "Konu", body = "{baglanti}" });
+        Assert.Equal(HttpStatusCode.NotFound, put.StatusCode);
+        var preview = await admin.PostAsJsonAsync("/api/admin/email-templates/preview", new { key, subject = "Konu", body = "{baglanti}" });
+        Assert.Equal(HttpStatusCode.NotFound, preview.StatusCode);
+        var items = (await Json(await admin.GetAsync("/api/admin/email-templates"))).GetProperty("items");
+        Assert.False(items[1].GetProperty("custom").GetBoolean()); // PasswordReset değişmedi
+    }
 }

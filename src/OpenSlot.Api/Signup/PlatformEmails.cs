@@ -69,6 +69,9 @@ public static partial class PlatformEmails
 
     public static IReadOnlyList<PlatformEmailKind> Kinds { get; } = Enum.GetValues<PlatformEmailKind>();
 
+    /// <summary>Adından tür (birebir ad; Enum.TryParse sayıları ve "A,B" birleşimlerini de kabul ettiği için kullanılmaz).</summary>
+    public static PlatformEmailKind? Find(string? key) => Kinds.Cast<PlatformEmailKind?>().FirstOrDefault(k => k.ToString() == key);
+
     public static string Label(PlatformEmailKind kind) => Definitions[kind].Label;
     public static (string Subject, string Body) Default(PlatformEmailKind kind) => (Definitions[kind].Subject, Definitions[kind].Body);
     public static IReadOnlyList<(string Key, string Description)> Placeholders(PlatformEmailKind kind) => Definitions[kind].Placeholders;

@@ -6,10 +6,13 @@ namespace OpenSlot.Api.Notifications;
 /// <summary>
 /// Tasarımlı e-posta önizlemesi. Panelin CSP'si satır içi stile izin vermediği için HTML panelin içine (srcdoc) konamaz;
 /// sunucu ürettiği HTML'i kısa süre bellekte tutar, panel onu bu adresten betik çalıştıramayan bir çerçevede açar.
-/// Adres tahmin edilemez ve 10 dakika sonra geçersizdir.
+/// Adres tahmin edilemez ve 10 dakika sonra geçersizdir. Bellek sınırlıdır: en çok <c>capacity</c> önizleme tutulur
+/// (her biri birkaç on KB); dolduğunda yenisi eklenmez, süresi dolanlar boşaldıkça yer açılır.
 /// </summary>
-public class EmailPreviews(IMemoryCache cache)
+public class EmailPreviews(int capacity = 2000)
 {
+    private readonly MemoryCache cache = new(new MemoryCacheOptions { SizeLimit = capacity });
+
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
     public const string Csp = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'";
 
@@ -18,7 +21,7 @@ public class EmailPreviews(IMemoryCache cache)
     public string Store(string html)
     {
         var token = SignupTokens.NewToken();
-        cache.Set(Key(token), html, Lifetime);
+        cache.Set(Key(token), html, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = Lifetime, Size = 1 });
         return token;
     }
 

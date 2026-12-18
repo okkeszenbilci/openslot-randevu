@@ -37,7 +37,7 @@ public static class PlatformEmailEndpoints
 
         g.MapPut("/{key}", async (string key, PlatformEmailTemplateDto dto, OpenSlotDbContext db, TimeProvider clock) =>
         {
-            if (!Enum.TryParse<PlatformEmailKind>(key, out var kind)) return Results.NotFound(new { error = "E-posta bulunamadı." });
+            if (PlatformEmails.Find(key) is not { } kind) return Results.NotFound(new { error = "E-posta bulunamadı." });
             if (PlatformEmails.Validate(kind, dto.Subject, dto.Body) is { } error) return Results.BadRequest(new { error });
             var row = await db.PlatformEmailTemplates.FirstOrDefaultAsync(x => x.Key == kind.ToString());
             if (row is null) db.PlatformEmailTemplates.Add(row = new PlatformEmailTemplate { Key = kind.ToString() });
@@ -50,7 +50,7 @@ public static class PlatformEmailEndpoints
 
         g.MapDelete("/{key}", async (string key, OpenSlotDbContext db) =>
         {
-            if (!Enum.TryParse<PlatformEmailKind>(key, out var kind)) return Results.NotFound(new { error = "E-posta bulunamadı." });
+            if (PlatformEmails.Find(key) is not { } kind) return Results.NotFound(new { error = "E-posta bulunamadı." });
             await db.PlatformEmailTemplates.Where(x => x.Key == kind.ToString()).ExecuteDeleteAsync();
             return Results.NoContent();
         }).RequireRole(UserRole.PlatformAdmin);
@@ -83,7 +83,7 @@ public static class PlatformEmailEndpoints
     /// <summary>Taslağı örnek değerlerle doldurur; tür bilinmiyorsa null.</summary>
     private static Rendered? Draft(PlatformEmailDraftDto dto)
     {
-        if (!Enum.TryParse<PlatformEmailKind>(dto.Key, out var kind)) return null;
+        if (PlatformEmails.Find(dto.Key) is not { } kind) return null;
         if (PlatformEmails.Validate(kind, dto.Subject, dto.Body) is { } error) return new Rendered("", "", error);
         var sample = PlatformEmails.Sample(kind);
         return new Rendered(PlatformEmails.Fill(dto.Subject!, sample).Trim(), PlatformEmails.Fill(dto.Body!.Replace("\r\n", "\n"), sample).Trim(), null);
