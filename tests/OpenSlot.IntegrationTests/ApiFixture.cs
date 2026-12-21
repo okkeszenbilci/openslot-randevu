@@ -94,6 +94,9 @@ public sealed class ApiFixture : IAsyncLifetime
         env["Pricing__SiteBasicMonthly"] = "149";
         env["Pricing__SiteProfessionalMonthly"] = "499";
         env["Pricing__ContactEmail"] = "satis@openslot.test";
+        // Destek talepleri bu adrese bildirilir (SMTP yok, loga yazılır); panelde iletişim kutusunda görünür.
+        env["Support__Email"] = "destek@openslot.test";
+        env["Support__WhatsApp"] = "905551112233";
         // İşletme siteleri: gerçek DNS yerine sabit kayıtlar (sunucu 198.51.100.7 kabul edilir).
         env["Sites__BaseDomain"] = "siteler.test";
         env["Sites__ServerAddresses__0"] = "198.51.100.7";

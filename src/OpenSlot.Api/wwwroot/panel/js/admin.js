@@ -7,12 +7,14 @@ import { icon, SECTOR_LABELS } from './icons.js';
 import { fmtUtc } from './time.js';
 import { openTemplateEditor } from './template-editor.js';
 import { dnsHelp, openAddDomain } from './domains-ui.js';
+import { statusChip as supportChip, thread as supportThread } from './support.js';
 
 const ROUTES = [
   ['', 'Genel bakış', 'chart', renderOverview],
   ['isletmeler', 'İşletmeler', 'building', renderTenants],
   ['kullanicilar', 'Kullanıcılar', 'users', renderUsers],
   ['kayitlar', 'Kayıt istekleri', 'inbox', renderSignups],
+  ['destek', 'Destek talepleri', 'support', renderSupportAdmin],
   ['epostalar', 'E-postalar', 'mail', renderEmails],
   ['denetim', 'Denetim kaydı', 'shield', renderAudit]
 ];
@@ -21,7 +23,7 @@ const num = new Intl.NumberFormat('tr-TR');
 const dayFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
 const sectorOf = theme => SECTOR_LABELS[theme] ?? 'Genel';
 
-let app, main, navEl, pendingBadge, pageIcon = 'chart';
+let app, main, navEl, pendingBadge, supportBadge, pageIcon = 'chart';
 
 /** Konsolu çizer. deps: { root, logout, enterTenant(tenant), openCreateTenant() } */
 export function renderAdmin(deps) {
@@ -30,11 +32,12 @@ export function renderAdmin(deps) {
   document.documentElement.dataset.theme = 'modern';
   const initials = s.user.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toLocaleUpperCase('tr')).join('');
   pendingBadge = h('span', { class: 'nav-badge', hidden: true });
+  supportBadge = h('span', { class: 'nav-badge', hidden: true });
   navEl = h('nav', { class: 'nav', 'aria-label': 'Konsol menüsü' },
     h('div', { class: 'nav-group' },
       h('p', { class: 'nav-title' }, 'Platform'),
       ROUTES.map(([key, title, ic]) => h('a', { href: `#/admin${key ? `/${key}` : ''}`, dataset: { route: key }, onClick: closeDrawer },
-        icon(ic), h('span', {}, title), key === 'kayitlar' ? pendingBadge : null))));
+        icon(ic), h('span', {}, title), key === 'kayitlar' ? pendingBadge : key === 'destek' ? supportBadge : null))));
 
   const sidebar = h('aside', { class: 'sidebar admin-side', id: 'sidebar' },
     h('div', { class: 'side-head' },
@@ -81,7 +84,7 @@ export function adminRoute() {
   const render = page === 'isletme' && arg ? () => renderTenantDetail(Number(arg)) : (entry?.[3] ?? renderOverview);
   document.title = `${page === 'isletme' ? 'İşletme' : entry?.[1] ?? 'Genel bakış'} · Platform konsolu · OpenSlot`;
   main.replaceChildren(h('div', { class: 'admin-loading', 'aria-busy': 'true' }, 'Yükleniyor…'));
-  Promise.resolve(render(params)).catch(ex => {
+  Promise.resolve(render(params, arg)).catch(ex => {
     main.replaceChildren(h('div', { class: 'callout callout-danger', role: 'alert' }, ex.message));
   });
   main.focus({ preventScroll: true });
@@ -89,7 +92,16 @@ export function adminRoute() {
   return true;
 }
 
+async function refreshSupportBadge() {
+  try {
+    const { count } = await api('/api/admin/support/open-count');
+    supportBadge.textContent = String(count);
+    supportBadge.hidden = count === 0;
+  } catch { /* rozet isteğe bağlı */ }
+}
+
 async function refreshPendingBadge() {
+  refreshSupportBadge();
   try {
     const list = await api('/api/admin/signups');
     pendingBadge.textContent = String(list.length);
@@ -802,4 +814,70 @@ async function renderAudit(params) {
       h('thead', {}, h('tr', {}, ['Zaman', 'İşletme', 'Kim', 'Ne', 'IP'].map(c => h('th', {}, c)))), tbody)),
     h('div', { class: 'pager' }, prev, info, next));
   await load();
+}
+
+// ------------------------------------------------------------------ Destek talepleri
+
+const SUPPORT_FILTERS = [['open', 'Açık'], ['answered', 'Yanıtlandı'], ['closed', 'Kapandı'], ['all', 'Tümü']];
+
+async function renderSupportAdmin(params, arg) {
+  if (arg) return renderSupportTicket(Number(arg));
+  const status = SUPPORT_FILTERS.some(f => f[0] === params.get('durum')) ? params.get('durum') : 'open';
+  const list = await api(`/api/admin/support?status=${status}`);
+  refreshSupportBadge();
+  const segs = h('div', { class: 'segmented', role: 'group', 'aria-label': 'Durum' }, SUPPORT_FILTERS.map(([k, label]) =>
+    h('button', { class: 'seg', type: 'button', 'aria-pressed': String(k === status), onClick: () => go(`#/admin/destek?durum=${k}`) }, label)));
+  const rows = list.map(t => h('tr', { class: 'support-row', tabindex: '0', role: 'link', 'aria-label': `${t.tenantName}: ${t.subject}`,
+    onClick: () => go(`#/admin/destek/${t.id}`), onKeydown: e => { if (e.key === 'Enter') go(`#/admin/destek/${t.id}`); } },
+    h('td', {}, h('div', { class: 'stack' }, h('strong', {}, t.subject), h('small', { class: 'muted' }, `${t.categoryLabel} · #${t.id} · ${t.messageCount} mesaj`))),
+    h('td', {}, h('div', { class: 'stack' }, h('span', {}, t.tenantName), h('small', { class: 'muted mono' }, `/${t.tenantSlug}`))),
+    h('td', {}, supportChip(t.status)),
+    h('td', {}, h('span', { title: fmtUtc(t.lastMessageAt) }, rel(t.lastMessageAt)))));
+  main.replaceChildren(
+    pageHead('Destek talepleri', 'İşletmelerin panelden açtığı talepler. Yanıtınız işletmenin panelinde görünür ve talebi açana e-postayla gider.'),
+    h('div', { class: 'toolbar admin-filters' }, segs),
+    h('div', { class: 'table-wrap' }, h('table', { class: 'table admin-table' },
+      h('thead', {}, h('tr', {}, ['Talep', 'İşletme', 'Durum', 'Son hareket'].map(c => h('th', {}, c)))),
+      h('tbody', {}, rows.length ? rows : [emptyRow(4, status === 'open' ? 'Yanıt bekleyen talep yok.' : 'Bu durumda talep yok.')]))));
+}
+
+async function renderSupportTicket(id) {
+  const t = await api(`/api/admin/support/${id}`);
+  refreshSupportBadge();
+  const reload = () => adminRoute();
+  const reply = h('textarea', { required: true, maxlength: 4000, rows: 5, placeholder: 'Yanıtınızı yazın' });
+  const err = errorBox();
+  const send = h('button', { class: 'btn btn-primary', type: 'submit' }, icon('send', 'icon icon-sm'), 'Yanıtla');
+  const setStatus = (action, msg) => h('button', { class: 'btn btn-ghost', type: 'button', onClick: e => busy(e.currentTarget, async () => {
+    try { await api(`/api/admin/support/${id}/${action}`, { method: 'POST' }); toast(msg, 'success'); reload(); }
+    catch (ex) { toast(ex.message, 'error'); }
+  }) }, action === 'close' ? 'Kapat' : 'Yeniden aç');
+  const person = (label, u) => u ? h('p', {}, h('span', { class: 'muted' }, `${label}: `), u.name, ' · ',
+    h('a', { href: `mailto:${u.email}`, class: 'label-link' }, u.email), u.phone ? [' · ', telLink(u.phone)] : null) : null;
+  main.replaceChildren(
+    pageHead(t.subject, `${t.categoryLabel} · #${t.id} · ${fmtUtc(t.createdAt)} tarihinde açıldı`,
+      h('a', { href: '#/admin/destek', class: 'btn btn-ghost' }, icon('back', 'icon icon-sm'), 'Tüm talepler'),
+      t.status === 'closed' ? setStatus('reopen', 'Talep yeniden açıldı.') : setStatus('close', 'Talep kapatıldı.')),
+    h('div', { class: 'admin-grid' },
+      h('section', { class: 'card admin-span-2 support-ticket' },
+        h('div', { class: 'card-title-row' }, h('h2', { class: 'card-title' }, 'Yazışma'), supportChip(t.status)),
+        supportThread(t.messages, true),
+        h('form', { class: 'support-reply', novalidate: true, onSubmit: e => {
+          e.preventDefault();
+          err.hide();
+          if (!reply.value.trim()) { reply.focus(); return err.show('Yanıt yazın.'); }
+          busy(send, async () => {
+            try {
+              await api(`/api/admin/support/${id}/messages`, { method: 'POST', body: { body: reply.value.trim() } });
+              toast('Yanıt gönderildi.', 'success');
+              reload();
+            } catch (ex) { err.show(ex.message); }
+          });
+        } }, field('Yanıtınız', reply, 'İşletme panelinde "OpenSlot ekibi" adıyla görünür.'), err.el, h('div', { class: 'support-actions' }, send))),
+      h('section', { class: 'card' },
+        h('h2', { class: 'card-title' }, 'İşletme'),
+        h('p', {}, h('a', { href: `#/admin/isletme/${t.tenant.id}`, class: 'label-link' }, h('strong', {}, t.tenant.name)), ' ',
+          h('small', { class: 'muted mono' }, `/${t.tenant.slug}`)),
+        person('Talebi açan', t.opener),
+        t.owner && t.owner.email !== t.opener?.email ? person('Sahibi', t.owner) : null)));
 }

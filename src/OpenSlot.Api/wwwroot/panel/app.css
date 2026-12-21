@@ -335,6 +335,8 @@ details.more summary { cursor: pointer; font-weight: 600; color: var(--primary-d
   color: var(--muted); background: var(--surface-2); border: 1px solid var(--border-strong); border-right: 0; border-radius: var(--radius-sm) 0 0 var(--radius-sm);
 }
 .slug-field input { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88rem; }
+/* Kayıttaki kısa ad: addan oluşur, elle değiştirilemez. */
+#su-slug[readonly] { background: var(--surface-2); color: var(--muted); cursor: default; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .slug-state { margin: 0; min-height: 1.2rem; font-size: .82rem; font-weight: 600; display: flex; align-items: center; gap: .35rem; }
 .slug-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; flex: none; display: none; }
 .slug-state.is-ok { color: #15803d; } .slug-state.is-ok::before { display: block; background: #16a34a; }
@@ -2006,3 +2008,25 @@ tr.is-warning td { background: #fff7e0; }
 
 /* E-posta önizlemesi: sunucunun ürettiği HTML, ayrı adreste ve betik çalıştıramayan çerçevede. */
 .email-preview-frame { display: block; width: 100%; height: min(560px, 70vh); margin-top: .6rem; border: 1px solid var(--border); border-radius: var(--radius); background: #f4f3f8; }
+
+/* ---------------------------------------------------------------- Destek */
+.support-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 1.25rem; align-items: start; }
+.support-grid.no-contact { grid-template-columns: minmax(0, 860px); }
+.support-main { display: grid; gap: 1.25rem; min-width: 0; }
+@media (max-width: 960px) { .support-grid { grid-template-columns: minmax(0, 1fr); } .support-contact { order: -1; } }
+.support-new textarea, .support-reply textarea { width: 100%; resize: vertical; font: inherit; }
+.support-actions { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; margin-top: .4rem; }
+.support-links { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .55rem; }
+.support-links li { display: flex; align-items: center; gap: .5rem; overflow-wrap: anywhere; }
+.support-row { cursor: pointer; }
+.support-row:hover td, .support-row:focus-visible td { background: var(--surface-2); }
+.support-row.is-unread strong { color: var(--text); }
+.unread-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); margin-right: .45rem; vertical-align: middle; }
+.support-back { display: inline-flex; align-items: center; gap: .35rem; }
+.support-ticket .card-title-row { align-items: flex-start; gap: 1rem; }
+.thread { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8rem; }
+.msg { max-width: min(640px, 88%); padding: .7rem .9rem; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); }
+.msg.is-mine { justify-self: end; background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 22%, transparent); }
+.msg-meta { display: flex; gap: .6rem; align-items: baseline; font-size: .78rem; margin-bottom: .3rem; flex-wrap: wrap; }
+.msg-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.admin-filters { margin-bottom: 1rem; }

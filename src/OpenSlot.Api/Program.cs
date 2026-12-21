@@ -49,6 +49,7 @@ builder.Services.AddSingleton(new OpenSlot.Api.Notifications.EmailPreviews());
 // İşletme siteleri: müşterinin kendi alan adı, DNS doğrulaması (Sites bölümü).
 builder.Services.Configure<OpenSlot.Api.Sites.SiteOptions>(builder.Configuration.GetSection("Sites"));
 builder.Services.Configure<OpenSlot.Api.Sites.PricingOptions>(builder.Configuration.GetSection("Pricing"));
+builder.Services.Configure<OpenSlot.Api.Api.SupportOptions>(builder.Configuration.GetSection("Support"));
 builder.Services.Configure<OpenSlot.Api.Legal.LegalOptions>(builder.Configuration.GetSection("Legal"));
 builder.Services.AddSingleton<OpenSlot.Api.Sites.IDomainResolver, OpenSlot.Api.Sites.DnsDomainResolver>();
 builder.Services.AddSingleton<OpenSlot.Api.Sites.DomainVerifier>();
@@ -296,6 +297,7 @@ app.MapAdmin();
 app.MapPlatformEmails();
 app.MapSites();
 app.MapSitePayments();
+app.MapSupport();
 app.MapOpenSlot();
 app.MapImages();
 if (app.Configuration.GetValue<bool>("Demo:EnableNaiveEndpoint")) app.MapDemoWebhookInbox();

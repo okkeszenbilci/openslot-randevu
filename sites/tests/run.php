@@ -310,7 +310,8 @@ check(str_contains($f, 'href="/yonetim/galeri" aria-current="page"') && str_cont
     && str_contains($f, 'Kaydedildi') && str_contains($f, '<p>gövde</p>') && str_contains($f, 'Hasta rehberi') && !str_contains($f, 'onsubmit'), 'yönetim çerçevesi: menü, sayaç, kendi stili');
 $fl = View::render('admin/frame', ['title' => 'T', 'site' => ['slug' => 'a', 'name' => 'A'], 'user' => null, 'csrf' => 'c', 'flash' => null, 'active' => null, 'counts' => [],
     'sector' => null, 'panelUrl' => '/panel/', 'body' => '<p>giriş</p>']);
-check(!str_contains($fl, 'href="/yonetim/galeri"') && str_contains($fl, '<p>giriş</p>'), 'giriş ekranında menü yok');
+check(str_contains($f, 'href="/panel/#/destek"'), 'yönetim çerçevesi: panelin destek sayfasına bağlantı');
+check(!str_contains($fl, 'href="/yonetim/galeri"') && !str_contains($fl, '#/destek') && str_contains($fl, '<p>giriş</p>'), 'giriş ekranında menü yok');
 $m = $frame('metinler', ['content' => ['tagline' => '<b>', 'about' => '', 'seo_description' => '', 'instagram' => '', 'whatsapp' => '905551234567', 'updated_at' => ''], 'errors' => ['instagram' => 'Yalnızca kullanıcı adını yazın.']]);
 check(str_contains($m, '&lt;b&gt;') && str_contains($m, 'data-dirty') && str_contains($m, 'Yalnızca kullanıcı adını') && str_contains($m, '0555 123 45 67') && !str_contains($m, 'ustaberber')
     && str_contains($m, 'id="seo-preview"') && str_contains($m, 'action="/yonetim/icerik"'), 'metinler sayfası');

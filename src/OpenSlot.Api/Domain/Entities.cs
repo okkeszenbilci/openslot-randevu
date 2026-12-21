@@ -798,3 +798,37 @@ public class TenantDomain
     /// <summary>Son doğrulama başarısızsa nedeni (yöneticiye gösterilir).</summary>
     public string? LastError { get; set; }
 }
+
+/// <summary>Destek talebinin konusu.</summary>
+public enum SupportCategory { General, Booking, Website, Domain, Billing, Bug }
+
+/// <summary>Open: yanıtımızı bekliyor · Answered: işletmeyi bekliyor · Closed: kapandı.</summary>
+public enum SupportStatus { Open, Answered, Closed }
+
+/// <summary>İşletmenin panelden açtığı destek talebi; platform yöneticisi konsoldan yanıtlar.</summary>
+public class SupportTicket
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int? CreatedByUserId { get; set; }
+    public SupportCategory Category { get; set; }
+    public string Subject { get; set; } = "";
+    public SupportStatus Status { get; set; } = SupportStatus.Open;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime LastMessageAt { get; set; } = DateTime.UtcNow;
+    /// <summary>İşletmenin talebi en son açtığı an; sonrasındaki platform mesajları "okunmamış" sayılır.</summary>
+    public DateTime? TenantReadAt { get; set; }
+    public List<SupportMessage> Messages { get; set; } = [];
+}
+
+public class SupportMessage
+{
+    public int Id { get; set; }
+    public int TicketId { get; set; }
+    public int? AuthorUserId { get; set; }
+    public string AuthorName { get; set; } = "";
+    /// <summary>true: OpenSlot ekibinin yanıtı; false: işletmenin mesajı.</summary>
+    public bool FromPlatform { get; set; }
+    public string Body { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}

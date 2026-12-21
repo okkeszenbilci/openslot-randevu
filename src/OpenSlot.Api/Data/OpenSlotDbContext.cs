@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OpenSlot.Api.Api;
 using OpenSlot.Api.Domain;
 
 namespace OpenSlot.Api.Data;
@@ -30,6 +31,8 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
     public DbSet<PlatformSecret> PlatformSecrets => Set<PlatformSecret>();
     public DbSet<SignupRequest> SignupRequests => Set<SignupRequest>();
+    public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<CustomerPackage> CustomerPackages => Set<CustomerPackage>();
     public DbSet<Review> Reviews => Set<Review>();
@@ -306,6 +309,22 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
         });
         b.Entity<Tenant>().Property(x => x.TermsVersion).HasMaxLength(20).IsUnicode(false);
 
+        b.Entity<SupportTicket>(e =>
+        {
+            e.Property(x => x.Subject).HasMaxLength(SupportRules.MaxSubject).IsRequired();
+            e.Property(x => x.Category).HasConversion<byte>();
+            e.Property(x => x.Status).HasConversion<byte>();
+            e.HasIndex(x => new { x.TenantId, x.LastMessageAt });
+            e.HasIndex(x => new { x.Status, x.LastMessageAt });
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Messages).WithOne().HasForeignKey(m => m.TicketId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<SupportMessage>(e =>
+        {
+            e.Property(x => x.Body).HasMaxLength(SupportRules.MaxBody).IsRequired();
+            e.Property(x => x.AuthorName).HasMaxLength(200).IsRequired();
+            e.HasIndex(x => new { x.TicketId, x.CreatedAt });
+        });
         b.Entity<SignupRequest>(e =>
         {
             e.Property(x => x.TermsVersion).HasMaxLength(20).IsUnicode(false);

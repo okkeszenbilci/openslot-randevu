@@ -6,7 +6,7 @@ using OpenSlot.Api.Notifications;
 namespace OpenSlot.Api.Signup;
 
 /// <summary>OpenSlot'un kendi gönderdiği e-postalar (işletmelerin müşteri bildirimleri değil).</summary>
-public enum PlatformEmailKind { SignupVerify, PasswordReset, SignupApproved, AlreadyRegistered, SitePlanRequest }
+public enum PlatformEmailKind { SignupVerify, PasswordReset, SignupApproved, AlreadyRegistered, SitePlanRequest, SupportNew, SupportReply }
 
 /// <summary>
 /// Platform e-postalarının metinleri. Buradakiler varsayılandır; platform yöneticisi konsoldan konu ve metni
@@ -63,6 +63,23 @@ public static partial class PlatformEmails
             new() { ["{durum}"] = "Yeni kayıt olan", ["{isletme}"] = "Örnek Diş Kliniği", ["{kisa_ad}"] = "ornek-dis", ["{paket}"] = "Temel",
                     ["{sahip}"] = "Elif Kaya", ["{eposta}"] = "elif@ornek.com", ["{telefon}"] = "0555 123 45 67",
                     ["{alan_adi}"] = "ornekdis.com (henüz alınmamış, satın alınması gerekiyor)", ["{baglanti}"] = "https://ornek.openslot/panel/#/admin/isletme/1" }),
+        [PlatformEmailKind.SupportNew] = new("Destek talebi (destek adresine)",
+            "OpenSlot destek: {baslik}",
+            "{durum}.\n\nİşletme: {isletme} ({kisa_ad})\nKonu: {konu}\nBaşlık: {baslik}\nYazan: {yazan}\n\n{mesaj}\n\n" +
+            "Yanıtlamak için Platform konsolu → Destek talepleri:\n{baglanti}",
+            [("{durum}", "\"Yeni destek talebi\" ya da \"Destek talebine yeni mesaj\""), ("{isletme}", "İşletme adı"), ("{kisa_ad}", "İşletmenin kısa adı"),
+             ("{konu}", "Talebin konusu"), ("{baslik}", "Talebin başlığı"), ("{yazan}", "Mesajı yazan kullanıcı"), ("{mesaj}", "Mesaj"),
+             ("{baglanti}", "Konsolda talebin adresi")],
+            new() { ["{durum}"] = "Yeni destek talebi", ["{isletme}"] = "Örnek Diş Kliniği", ["{kisa_ad}"] = "ornek-dis", ["{konu}"] = "Web sitesi",
+                    ["{baslik}"] = "Galeriye fotoğraf yükleyemiyorum", ["{yazan}"] = "Elif Kaya",
+                    ["{mesaj}"] = "Merhaba, galeriye fotoğraf eklerken hata alıyorum.", ["{baglanti}"] = "https://ornek.openslot/panel/#/admin/destek/1" }),
+        [PlatformEmailKind.SupportReply] = new("Destek yanıtı (işletmeye)",
+            "Destek talebinize yanıt verdik: {baslik}",
+            "Merhaba {ad},\n\n\"{baslik}\" başlıklı destek talebinize yanıt verdik:\n\n{mesaj}\n\n" +
+            "Yazışmanın tamamını panelinizdeki Destek sayfasında görebilir, oradan yanıt yazabilirsiniz:\n{baglanti}",
+            [("{ad}", "Talebi açan kullanıcının adı"), ("{baslik}", "Talebin başlığı"), ("{mesaj}", "Yanıtımız"), ("{baglanti}", "Panelde talebin adresi")],
+            new() { ["{ad}"] = "Elif Kaya", ["{baslik}"] = "Galeriye fotoğraf yükleyemiyorum",
+                    ["{mesaj}"] = "Merhaba, sorunu giderdik; yeniden dener misiniz?", ["{baglanti}"] = "https://ornek.openslot/panel/#/destek/1" }),
     };
 
     /// <summary>Bağlantısı olmadan işe yaramayan e-postalar.</summary>

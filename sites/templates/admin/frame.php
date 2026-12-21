@@ -42,6 +42,7 @@ $brand = '<span class="brand-mark" aria-hidden="true">O</span><span class="brand
   <div class="side-foot">
     <a class="nav-link" href="/" target="_blank" rel="noopener"><?= Icons::svg('globe', 'icon') ?><span>Siteyi görüntüle</span><?= Icons::svg('external', 'icon icon-sm') ?></a>
     <a class="nav-link" href="<?= View::e($panelUrl) ?>" target="_blank" rel="noopener"><?= Icons::svg('calendar', 'icon') ?><span>OpenSlot paneli</span><?= Icons::svg('external', 'icon icon-sm') ?></a>
+    <a class="nav-link" href="<?= View::e($panelUrl . '#/destek') ?>" target="_blank" rel="noopener"><?= Icons::svg('info', 'icon') ?><span>Destek</span><?= Icons::svg('external', 'icon icon-sm') ?></a>
     <div class="side-user">
       <span class="avatar" aria-hidden="true"><?= View::e(View::initials((string) $user['name'])) ?></span>
       <span class="side-user-name"><?= View::e($user['name']) ?></span>
@@ -58,6 +59,7 @@ $brand = '<span class="brand-mark" aria-hidden="true">O</span><span class="brand
       <nav class="nav"><?= $menu() ?></nav>
       <a class="nav-link" href="/" target="_blank" rel="noopener"><?= Icons::svg('globe', 'icon') ?><span>Siteyi görüntüle</span></a>
       <a class="nav-link" href="<?= View::e($panelUrl) ?>" target="_blank" rel="noopener"><?= Icons::svg('calendar', 'icon') ?><span>OpenSlot paneli</span></a>
+      <a class="nav-link" href="<?= View::e($panelUrl . '#/destek') ?>" target="_blank" rel="noopener"><?= Icons::svg('info', 'icon') ?><span>Destek</span></a>
       <form method="post" action="/yonetim/cikis"><input type="hidden" name="csrf" value="<?= View::e($csrf) ?>"><button class="nav-link" type="submit"><?= Icons::svg('logout', 'icon') ?><span>Çıkış yap</span></button></form>
     </div>
   </details>

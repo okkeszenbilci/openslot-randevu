@@ -28,7 +28,7 @@ public class PlatformEmailTests(ApiFixture fx)
     public async Task Liste_bes_e_postayi_degiskenleriyle_doner()
     {
         var items = (await Json(await (await fx.AdminAsync()).GetAsync("/api/admin/email-templates"))).GetProperty("items");
-        Assert.Equal(["SignupVerify", "PasswordReset", "SignupApproved", "AlreadyRegistered", "SitePlanRequest"],
+        Assert.Equal(["SignupVerify", "PasswordReset", "SignupApproved", "AlreadyRegistered", "SitePlanRequest", "SupportNew", "SupportReply"],
             items.EnumerateArray().Select(i => i.GetProperty("key").GetString()));
         var verify = items[0];
         Assert.False(verify.GetProperty("custom").GetBoolean());

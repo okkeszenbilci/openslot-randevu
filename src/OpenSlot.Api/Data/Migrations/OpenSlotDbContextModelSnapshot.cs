@@ -1103,6 +1103,86 @@ namespace OpenSlot.Api.Data.Migrations
                     b.ToTable("StoredImages");
                 });
 
+            modelBuilder.Entity("OpenSlot.Api.Domain.SupportMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("AuthorUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("FromPlatform")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TicketId", "CreatedAt");
+
+                    b.ToTable("SupportMessages");
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Domain.SupportTicket", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<byte>("Category")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("LastMessageAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("TenantReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status", "LastMessageAt");
+
+                    b.HasIndex("TenantId", "LastMessageAt");
+
+                    b.ToTable("SupportTickets");
+                });
+
             modelBuilder.Entity("OpenSlot.Api.Domain.Tenant", b =>
                 {
                     b.Property<int>("Id")
@@ -1892,6 +1972,24 @@ namespace OpenSlot.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("OpenSlot.Api.Domain.SupportMessage", b =>
+                {
+                    b.HasOne("OpenSlot.Api.Domain.SupportTicket", null)
+                        .WithMany("Messages")
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Domain.SupportTicket", b =>
+                {
+                    b.HasOne("OpenSlot.Api.Domain.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OpenSlot.Api.Domain.TenantDomain", b =>
                 {
                     b.HasOne("OpenSlot.Api.Domain.Tenant", null)
@@ -2011,6 +2109,11 @@ namespace OpenSlot.Api.Data.Migrations
             modelBuilder.Entity("OpenSlot.Api.Domain.Service", b =>
                 {
                     b.Navigation("Requirements");
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Domain.SupportTicket", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("OpenSlot.Api.Domain.Tenant", b =>

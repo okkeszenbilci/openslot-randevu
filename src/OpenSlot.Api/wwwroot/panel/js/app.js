@@ -11,6 +11,7 @@ import { renderResources } from './resources.js';
 import { renderServices } from './services.js';
 import { renderSettings } from './settings.js';
 import { setTimeZone } from './time.js';
+import { renderSupport, refreshSupportBadge } from './support.js';
 import { icon, SECTOR_LABELS } from './icons.js';
 import { setupInstallButton } from './install.js';
 import { startEventPolling, stopEventPolling, notifyBanner, removePushSubscription } from './desktop-notify.js';
@@ -34,7 +35,9 @@ const ROUTES = {
   hizmetler: { title: 'Hizmetler', icon: 'tag', group: 'İşletme', render: renderServices,
     sub: 'Müşterilerin seçtiği hizmetler; süre, fiyat, gereken kaynaklar ve kurallar.' },
   ayarlar: { title: 'Ayarlar', icon: 'settings', group: 'İşletme', render: renderSettings,
-    sub: 'İşletme bilgileri, widget tasarımı, bildirimler, kullanıcılar ve entegrasyonlar.' }
+    sub: 'İşletme bilgileri, widget tasarımı, bildirimler, kullanıcılar ve entegrasyonlar.' },
+  destek: { title: 'Destek', icon: 'support', group: 'İşletme', render: renderSupport, badge: true,
+    sub: 'Sorunuzu ya da sorununuzu OpenSlot ekibine iletin; yazışmanın tamamı burada kalır.' }
 };
 
 /** Görünümlerin paylaştığı bağlam: işletme ayarları, kullanıcı, kaynak türü/kaynak/hizmet listeleri. */
@@ -308,8 +311,9 @@ async function renderSignup() {
 
   // ---------------------------------------------------------------- Alanlar
   const name = h('input', { id: 'su-name', type: 'text', required: true, maxlength: 200, autocomplete: 'organization', placeholder: 'Örn. Usta Berber' });
-  const slug = h('input', { id: 'su-slug', type: 'text', required: true, maxlength: 100, autocomplete: 'off', spellcheck: 'false',
-    pattern: '[a-z0-9]+(-[a-z0-9]+)*', placeholder: 'usta-berber', 'aria-describedby': 'su-slug-hint su-slug-state' });
+  // Kısa ad elle değiştirilemez: işletme adından türetilir (alınmışsa sonuna numara eklenir).
+  const slug = h('input', { id: 'su-slug', type: 'text', readonly: true, tabindex: '-1', maxlength: 100, autocomplete: 'off', spellcheck: 'false',
+    placeholder: 'usta-berber', 'aria-describedby': 'su-slug-hint su-slug-state' });
   const slugState = h('p', { id: 'su-slug-state', class: 'slug-state', 'aria-live': 'polite' });
   const ownerName = h('input', { type: 'text', required: true, maxlength: 200, autocomplete: 'name' });
   const phone = h('input', { id: 'su-phone', type: 'tel', required: true, maxlength: 30, autocomplete: 'tel', inputmode: 'tel', placeholder: '0555 123 45 67' });
@@ -318,29 +322,36 @@ async function renderSignup() {
   const password = pw.input;
   const accept = h('input', { type: 'checkbox', required: true });
 
-  // Kısa ad: işletme adından türetilir, elle değiştirilene kadar onu izler; uygunluk sunucuya sorulur.
-  let slugTouched = false, slugTimer, slugOk = null, slugChecked = '';
+  // Kısa ad: işletme adından türetilir; alınmışsa sırayla -2, -3 … denenir. Uygunluk sunucuya sorulur.
+  let slugTimer, slugOk = null, slugChecked = '', slugRun = 0;
   const setSlugState = (kind, text) => { slugState.className = `slug-state${kind ? ` is-${kind}` : ''}`; slugState.textContent = text; };
   const checkSlug = () => new Promise(resolve => {
     clearTimeout(slugTimer);
-    const v = slug.value.trim();
+    const run = ++slugRun;
+    const base = slugify(name.value).slice(0, 90).replace(/-+$/, '');
     slugOk = null;
-    if (!v) { setSlugState('', ''); return resolve(false); }
+    if (!base) { slug.value = ''; setSlugState('', ''); return resolve(false); }
+    slug.value = base;
     setSlugState('wait', 'Kontrol ediliyor…');
     slugTimer = setTimeout(async () => {
       try {
-        const r = await api(`/api/signup/slug?value=${encodeURIComponent(v)}`, { auth: false });
-        if (slug.value.trim() !== v) return resolve(false);
-        slugOk = r.available; slugChecked = v;
-        setSlugState(r.available ? 'ok' : 'bad', r.available ? 'Bu kısa ad uygun.' : r.error);
-        resolve(r.available);
-      } catch { setSlugState('', ''); resolve(false); }
+        for (let n = 1; n <= 20; n++) {
+          const candidate = n === 1 ? base : `${base}-${n}`;
+          const r = await api(`/api/signup/slug?value=${encodeURIComponent(candidate)}`, { auth: false });
+          if (run !== slugRun) return resolve(false);
+          if (r.available) {
+            slug.value = candidate; slugOk = true; slugChecked = candidate;
+            setSlugState('ok', n === 1 ? 'Kısa adınız hazır.' : `"${base}" kullanıldığı için kısa adınız "${candidate}" oldu.`);
+            return resolve(true);
+          }
+        }
+        slugOk = false; setSlugState('bad', 'Bu ada uygun kısa ad bulunamadı; işletme adını biraz değiştirin.'); resolve(false);
+      } catch { if (run === slugRun) setSlugState('', ''); resolve(false); }
     }, 300);
   });
-  slug.addEventListener('input', () => { slugTouched = true; checkSlug(); });
   name.addEventListener('input', () => {
     preview.name.textContent = name.value.trim() || 'İşletmeniz';
-    if (!slugTouched) { slug.value = slugify(name.value); checkSlug(); }
+    checkSlug();
   });
 
   // ---------------------------------------------------------------- Sektör seçimi
@@ -484,7 +495,7 @@ async function renderSignup() {
       h('div', { class: 'field' },
         h('label', { for: 'su-slug' }, 'Kısa ad'),
         slug,
-        h('small', { id: 'su-slug-hint', class: 'hint' }, 'Randevu formu kodunda ve hazır web sitenizin adresinde kullanılır. Küçük harf, rakam ve tire; sonradan değiştirilemez.'),
+        h('small', { id: 'su-slug-hint', class: 'hint' }, 'İşletme adınızdan otomatik oluşur; randevu formu kodunda ve hazır web sitenizin adresinde kullanılır. Sonradan değiştirilemez.'),
         slugState)] },
     { label: 'Sektör', title: 'Sektörünüzü seçin', sub: 'Hazır kaynak, hizmet ve çalışma saatleriyle başlarsınız; tasarımınız da buna göre belirlenir.', body: [
       sectorGrid, detail] },
@@ -528,9 +539,8 @@ async function renderSignup() {
   async function validate(i) {
     if (i === 0) {
       if (!name.value.trim()) { name.focus(); return 'İşletme adını yazın.'; }
-      if (!slug.value.trim()) { slug.focus(); return 'Kısa adı yazın.'; }
       const ok = slugOk !== null && slugChecked === slug.value.trim() ? slugOk : await checkSlug();
-      if (!ok) { slug.focus(); return slugState.textContent || 'Bu kısa ad kullanılamıyor.'; }
+      if (!ok) { name.focus(); return slugState.textContent || 'Bu ad için kısa ad oluşturulamadı; işletme adını değiştirin.'; }
     }
     if (i === 2 && plan.key === 'professional' && domain.value.trim()) {
       const r = domainResult && domainChecked === domain.value.trim() ? domainResult : await checkDomain();
@@ -566,7 +576,7 @@ async function renderSignup() {
         renderSignupSent(res.email, config.tokenHours, res.mailFailed, plan.key === 'none' ? null : plan.name, callAboutDomain);
       } catch (ex) {
         // Kısa ad bu arada alındıysa ilk adıma dön.
-        if (/kısa ad/i.test(ex.message)) { go(0); slugOk = null; checkSlug(); }
+        if (/kısa ad/i.test(ex.message)) { go(0); slugOk = null; checkSlug(); err.show('Kısa adınız bu arada başkası tarafından alındı; yeni kısa adınızı kontrol edip yeniden deneyin.'); return; }
         else if (/alan ad/i.test(ex.message)) go(2);
         err.show(ex.message);
       }
@@ -760,6 +770,7 @@ async function enterTenant() {
   }
   renderShell();
   route();
+  if (location.hash.split('/')[1] !== 'destek') refreshSupportBadge();
   maybeStartTour(ctx);
   // Masaüstü bildirimleri (işletme sahibi ve personel; platform yöneticisinde başlamaz).
   startEventPolling(ctx, { onEvents: refreshDailyView });
@@ -812,7 +823,7 @@ function renderShell() {
     Object.entries(groups).map(([title, items]) => h('div', { class: 'nav-group' },
       h('p', { class: 'nav-title' }, title),
       items.map(([key, r]) => h('a', { href: `#/${key}`, dataset: { route: key }, onClick: closeDrawer },
-        icon(r.icon), h('span', {}, r.title))))));
+        icon(r.icon), h('span', {}, r.title), r.badge ? h('span', { class: 'nav-badge', hidden: true }) : null)))));
 
   const initials = s.user.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toLocaleUpperCase('tr')).join('');
   const switchTenant = s.user.role === 'PlatformAdmin'
@@ -874,7 +885,7 @@ function renderShell() {
 
 function route() {
   if (!main || !ctx.session?.tenant) return;
-  const requested = location.hash.replace(/^#\/?/, '').split('?')[0];
+  const requested = location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[0];
   const key = requested in ROUTES ? requested : 'bugun';
   const r = ROUTES[key];
   for (const a of document.querySelectorAll('.nav a')) {
