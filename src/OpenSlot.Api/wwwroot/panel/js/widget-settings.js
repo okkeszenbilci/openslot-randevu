@@ -96,9 +96,9 @@ export function renderWidget(body, ctx) {
   const pickTheme = key => {
     view.theme = key === s.theme ? null : key;
     syncThemeUi();
-    mountPreview();
+    restylePreview();
   };
-  useColor.addEventListener('change', mountPreview);
+  useColor.addEventListener('change', () => restylePreview());
   themeGrid.addEventListener('keydown', e => {
     if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(e.key) || roTheme) return;
     e.preventDefault();
@@ -215,6 +215,7 @@ export function renderWidget(body, ctx) {
     h('p', { class: 'callout' }, 'Önizleme gerçek widget\'tır: burada onaylanan rezervasyonlar takvime gerçekten eklenir.'),
     stage));
 
+  /** Widget'ı baştan kurar (dil ya da kayıtlı ayar değişince): verisini sunucudan yeniden ister. */
   function mountPreview() {
     loadWidgetScript().then(() => {
       const el = document.createElement('openslot-booking');
@@ -226,6 +227,14 @@ export function renderWidget(body, ctx) {
       if (color) el.setAttribute('color', color);
       stage.replaceChildren(el);
     }).catch(ex => stage.replaceChildren(h('p', { class: 'form-error', role: 'alert' }, ex.message)));
+  }
+  /** Tasarım ya da renk seçimi: açık widget'ın görünümü yerinde değişir (beklemeden, form sıfırlanmadan). */
+  function restylePreview() {
+    const el = stage.querySelector('openslot-booking');
+    if (!el) return mountPreview();
+    const set = (k, v) => v ? el.setAttribute(k, v) : el.removeAttribute(k);
+    set('theme', view.theme);
+    set('color', pendingColor());
   }
   lang.addEventListener('change', () => { view.lang = lang.value; update(); mountPreview(); });
   mountPreview();

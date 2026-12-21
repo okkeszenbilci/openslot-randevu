@@ -1095,7 +1095,11 @@ input[type=text]:hover, input[type=tel]:hover, input[type=email]:hover, textarea
       box.dataset.theme = key;
       // Büyük harfli tasarımlarda doğru dönüşüm için (Türkçe: i → İ).
       box.setAttribute('lang', this.t === T.en ? 'en' : 'tr');
-      if (!/^#[0-9a-f]{6}$/i.test(color || '')) return;
+      if (!/^#[0-9a-f]{6}$/i.test(color || '')) {
+        // Tasarım yerinde değişince önceki seçimin rengi kalmasın.
+        for (const p of ['--os-primary', '--os-on-primary', '--os-accent']) box.style.removeProperty(p);
+        return;
+      }
       const lum = luminance(color);
       box.style.setProperty('--os-primary', color);
       // Ana renk üzerindeki yazı: beyaz okunmuyorsa koyu.
@@ -1121,11 +1125,20 @@ input[type=text]:hover, input[type=tel]:hover, input[type=email]:hover, textarea
       this.render();
     }
 
-    static get observedAttributes() { return ['service', 'resource', 'date']; }
+    static get observedAttributes() { return ['service', 'resource', 'date', 'theme', 'color']; }
 
-    /** Ön seçim öznitelikleri sonradan değişirse (sitede gün düğmesine tıklama) form o adıma geçer. */
-    attributeChangedCallback(_name, oldValue, newValue) {
-      if (oldValue === newValue || !this.cfg || this.cfg.suspended || this.state?.step === 'done') return;
+    /**
+     * Ön seçim öznitelikleri sonradan değişirse (sitede gün düğmesine tıklama) form o adıma geçer.
+     * `theme` / `color` değişirse (panelde tasarım seçimi) görünüm yerinde değişir: veri yeniden istenmez, form sıfırlanmaz.
+     */
+    attributeChangedCallback(name, oldValue, newValue) {
+      if (oldValue === newValue || !this.cfg) return;
+      if (name === 'theme' || name === 'color') {
+        const override = this.getAttribute('color');
+        this.applyBrand(/^#[0-9a-f]{6}$/i.test(override || '') ? override : this.cfg.primaryColor, this.cfg.theme);
+        return;
+      }
+      if (this.cfg.suspended || this.state?.step === 'done') return;
       this.applyPreset();
     }
 
