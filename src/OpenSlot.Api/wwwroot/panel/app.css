@@ -2030,3 +2030,23 @@ tr.is-warning td { background: #fff7e0; }
 .msg-meta { display: flex; gap: .6rem; align-items: baseline; font-size: .78rem; margin-bottom: .3rem; flex-wrap: wrap; }
 .msg-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
 .admin-filters { margin-bottom: 1rem; }
+
+/* Tasarım ve widget: seçimler solda, önizleme sağda sabit (seçince kaydırmadan görülür). */
+.widget-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 540px);
+  grid-template-areas: "design preview" "code preview" "settings preview"; grid-template-rows: auto auto 1fr; gap: 0 1.25rem; align-items: start; }
+.wl-design { grid-area: design; } .wl-code { grid-area: code; } .wl-settings { grid-area: settings; }
+.widget-layout > * { min-width: 0; }
+.wl-preview { grid-area: preview; position: sticky; top: 1rem; align-self: start; }
+.widget-preview-card { margin-bottom: 0; max-height: calc(100vh - 2rem); overflow: auto; overscroll-behavior: contain; }
+.widget-preview-head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
+.widget-preview-card .widget-stage { padding: 1rem; }
+.widget-layout .theme-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+@media (max-width: 1100px) {
+  .widget-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "design" "preview" "code" "settings"; grid-template-rows: none; }
+  .wl-preview { position: static; }
+  .widget-preview-card { max-height: none; overflow: visible; margin-bottom: 1.25rem; }
+  /* Dar ekranda tasarımlar yatay kaydırılan tek sıra olur; önizleme hemen altta kalır. */
+  .widget-layout .theme-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(200px, 72%);
+    overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: .5rem; }
+  .widget-layout .theme-card { scroll-snap-align: start; }
+}

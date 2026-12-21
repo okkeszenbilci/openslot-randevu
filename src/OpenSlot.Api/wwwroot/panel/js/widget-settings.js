@@ -23,6 +23,14 @@ function loadWidgetScript() {
 export function renderWidget(body, ctx) {
   const s = ctx.settings;
   const origin = location.origin;
+  // Seçimler solda, önizleme sağda sabit durur: tasarım seçince sayfayı kaydırmadan sonucu görürsünüz.
+  // Dar ekranda önizleme Tasarım kartının hemen altına iner.
+  const layout = h('div', { class: 'widget-layout' });
+  body.append(layout);
+  const slots = { design: h('div', { class: 'wl-design' }), preview: h('div', { class: 'wl-preview' }),
+    code: h('div', { class: 'wl-code' }), settings: h('div', { class: 'wl-settings' }) };
+  layout.append(slots.design, slots.preview, slots.code, slots.settings);
+  const previewNote = h('span', { class: 'muted' });
 
   // ---------------------------------------------------------------- Kod
   const lang = h('select', {}, h('option', { value: 'tr' }, 'Türkçe'), h('option', { value: 'en' }, 'English'));
@@ -50,10 +58,10 @@ export function renderWidget(body, ctx) {
   const copy2 = h('button', { class: 'btn btn-ghost btn-sm', type: 'button' }, 'Kopyala');
   copy2.addEventListener('click', copy(tagSnippet, copy2));
 
-  body.append(h('section', { class: 'card' },
+  slots.code.append(h('section', { class: 'card' },
     h('h2', {}, 'Sitenize ekleyin'),
     h('p', { class: 'muted' }, 'Aşağıdaki tek satırı web sitenizde widget\'ın görünmesini istediğiniz yere yapıştırın. ' +
-      'Widget, sitenizin stillerinden etkilenmez; tasarım yukarıdan, renk ve logo İşletme ayarlarından otomatik gelir.'),
+      'Widget, sitenizin stillerinden etkilenmez; tasarım bu sayfadan, renk ve logo İşletme ayarlarından otomatik gelir.'),
     h('div', { class: 'inline-form' }, field('Dil', lang)),
     field('Tek satırlık kod', snippet),
     h('div', { class: 'toolbar' }, copy1),
@@ -82,6 +90,7 @@ export function renderWidget(body, ctx) {
     }
     const t = themeList?.find(x => x.key === selected());
     colorNote.textContent = t ? `Temanın önerdiği ana rengi de kullan (${t.color})` : '';
+    previewNote.textContent = t ? (view.theme ? `${t.name} · kaydedilmedi` : t.name) : '';
     if (themeSave) themeSave.disabled = !view.theme;
   };
   const pickTheme = key => {
@@ -138,13 +147,19 @@ export function renderWidget(body, ctx) {
     themeList ??= await api('/api/widget-themes');
     themeGrid.replaceChildren(...themeList.map(themeCard));
     syncThemeUi();
+    // Dar ekranda tasarımlar yatay sıradır: seçili olan görünür olsun (sayfa dikey kaymaz).
+    requestAnimationFrame(() => {
+      const on = themeGrid.querySelector('[aria-checked="true"]');
+      if (on && themeGrid.scrollWidth > themeGrid.clientWidth)
+        themeGrid.scrollLeft += on.getBoundingClientRect().left - themeGrid.getBoundingClientRect().left;
+    });
   };
   loadThemes().catch(ex => themeErr.show(ex.message));
 
-  body.prepend(h('section', { class: 'card' },
+  slots.design.append(h('section', { class: 'card' },
     h('h2', {}, 'Tasarım'),
     h('p', { class: 'muted' }, 'Sektörünüze uygun bir tasarım seçin. Her tasarımın yazı tipi, köşeleri, başlık süslemesi ve ' +
-      'saat düğmeleri farklıdır. Seçince aşağıdaki widget önizlemesi hemen değişir; kaydedene kadar müşterileriniz eski görünümü görür.'),
+      'saat düğmeleri farklıdır. Seçtiğiniz tasarım önizlemede hemen görünür; kaydedene kadar müşterileriniz eski görünümü görür.'),
     h('p', { class: 'callout callout-info' }, h('strong', {}, 'Yönetim paneliniz de bu tasarımı giyer. '),
       'Kaydettiğinizde panelin menü rengi, yazı tipi ve amblemi ile Bugün sayfasındaki karşılama alanı da seçtiğiniz tasarıma geçer.'),
     roTheme ? h('p', { class: 'hint' }, 'Tasarımı yalnızca işletme sahibi değiştirebilir.') : null,
@@ -161,7 +176,7 @@ export function renderWidget(body, ctx) {
   const version = h('span', {}, `Güncel sürüm: ${s.privacyNoticeVersion}`);
   const err = errorBox();
   const save = ro ? null : h('button', { class: 'btn btn-primary', type: 'submit' }, 'Kaydet');
-  body.append(h('form', { class: 'card', novalidate: true, onSubmit: e => {
+  slots.settings.append(h('form', { class: 'card', novalidate: true, onSubmit: e => {
     e.preventDefault();
     err.hide();
     busy(save, async () => {
@@ -195,8 +210,8 @@ export function renderWidget(body, ctx) {
 
   // ---------------------------------------------------------------- Önizleme
   const stage = h('div', { class: 'widget-stage' });
-  body.append(h('section', { class: 'card' },
-    h('h2', {}, 'Önizleme'),
+  slots.preview.append(h('section', { class: 'card widget-preview-card' },
+    h('div', { class: 'widget-preview-head' }, h('h2', {}, 'Önizleme'), previewNote),
     h('p', { class: 'callout' }, 'Önizleme gerçek widget\'tır: burada onaylanan rezervasyonlar takvime gerçekten eklenir.'),
     stage));
 
