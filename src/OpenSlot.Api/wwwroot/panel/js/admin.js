@@ -7,7 +7,7 @@ import { icon, SECTOR_LABELS } from './icons.js';
 import { fmtUtc } from './time.js';
 import { openTemplateEditor } from './template-editor.js';
 import { dnsHelp, openAddDomain } from './domains-ui.js';
-import { statusChip as supportChip, thread as supportThread } from './support.js';
+import { statusChip as supportChip, thread as supportThread, sendOnCtrlEnter } from './support.js';
 
 const ROUTES = [
   ['', 'Genel bakış', 'chart', renderOverview],
@@ -943,4 +943,5 @@ async function renderSupportTicket(id) {
           h('small', { class: 'muted mono' }, `/${t.tenant.slug}`)),
         person('Talebi açan', t.opener),
         t.owner && t.owner.email !== t.opener?.email ? person('Sahibi', t.owner) : null)));
+  sendOnCtrlEnter(reply, reply.form);
 }
