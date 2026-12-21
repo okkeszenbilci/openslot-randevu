@@ -1,11 +1,14 @@
 namespace OpenSlot.Api.Legal;
 
 /// <summary>
-/// Yasal metinlerde görünen hizmet sağlayıcı (satıcı) bilgileri. Canlıda .env'den gelir (LEGAL_*). Boş alan
-/// metinde "girilmedi" olarak görünür ve platform konsolunda uyarı çıkar: satıştan önce doldurulmalıdır.
+/// Yasal metinlerde görünen hizmet sağlayıcı (satıcı) bilgileri. Veritabanında tek satır olarak durur ve platform
+/// konsolundaki "Yasal bilgiler" sayfasından düzenlenir. Boş alan metinde "girilmedi" olarak görünür ve konsolda uyarı
+/// çıkar: satıştan önce doldurulmalıdır.
 /// </summary>
-public sealed class LegalOptions
+public sealed class LegalInfo
 {
+    /// <summary>Tek satır: her zaman 1.</summary>
+    public int Id { get; set; } = 1;
     public string? CompanyName { get; set; }
     public string? Address { get; set; }
     public string? TaxOffice { get; set; }
@@ -16,6 +19,7 @@ public sealed class LegalOptions
     public string? Kep { get; set; }
     /// <summary>Uyuşmazlıklarda yetkili mahkeme ve icra dairelerinin bulunduğu yer (ör. "İstanbul (Çağlayan)").</summary>
     public string? Court { get; set; }
+    public DateTime? UpdatedAt { get; set; }
 
     /// <summary>Satışa başlamadan önce mutlaka dolu olması gerekenler.</summary>
     public IReadOnlyList<string> Missing()

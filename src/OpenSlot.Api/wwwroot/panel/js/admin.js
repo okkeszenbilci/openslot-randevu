@@ -16,6 +16,7 @@ const ROUTES = [
   ['kayitlar', 'Kayıt istekleri', 'inbox', renderSignups],
   ['destek', 'Destek talepleri', 'support', renderSupportAdmin],
   ['epostalar', 'E-postalar', 'mail', renderEmails],
+  ['yasal', 'Yasal bilgiler', 'list', renderLegal],
   ['denetim', 'Denetim kaydı', 'shield', renderAudit]
 ];
 const ROLE_LABELS = { Owner: 'İşletme sahibi', Staff: 'Personel', PlatformAdmin: 'Platform yöneticisi' };
@@ -317,8 +318,8 @@ async function renderOverview() {
 
   const legal = o.legalMissing?.length ? h('div', { class: 'callout', role: 'status' },
     h('strong', {}, 'Yasal metinlerde satıcı bilgisi eksik: '), o.legalMissing.join(', '), '. ',
-    'Ücretli paket satmadan önce .env dosyasındaki LEGAL_* değerlerini doldurun. ',
-    h('a', { href: '/yasal/kullanim-kosullari', target: '_blank', rel: 'noopener', class: 'label-link' }, 'Metinleri görün')) : null;
+    'Ücretli paket satmadan önce doldurun. ',
+    h('a', { href: '#/admin/yasal', class: 'label-link' }, 'Yasal bilgileri düzenle')) : null;
   main.replaceChildren(
     legal,
     hero,
@@ -773,6 +774,68 @@ function approveSignup(r, templateName, reload) {
     err.el],
     footer: [h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => m.close() }, 'Vazgeç'), save] });
   save.focus();
+}
+
+// ------------------------------------------------------------------ Yasal bilgiler
+
+/** Yasal metinlerin sonundaki "Hizmet sağlayıcı" bölümü: OpenSlot'u işleten şirketin bilgileri. */
+async function renderLegal() {
+  const info = await api('/api/admin/legal');
+  const err = errorBox();
+  const input = (name, attrs = {}) => h('input', { name, value: info[name] ?? '', ...attrs });
+  const f = {
+    companyName: input('companyName', { maxlength: 200, autocomplete: 'organization' }),
+    address: h('textarea', { name: 'address', rows: 2, maxlength: 400, autocomplete: 'street-address' }, info.address ?? ''),
+    taxOffice: input('taxOffice', { maxlength: 100 }),
+    taxNumber: input('taxNumber', { maxlength: 20, inputmode: 'numeric' }),
+    mersis: input('mersis', { maxlength: 20, inputmode: 'numeric' }),
+    email: input('email', { type: 'email', maxlength: 200, autocomplete: 'email' }),
+    phone: input('phone', { type: 'tel', maxlength: 30, autocomplete: 'tel' }),
+    kep: input('kep', { maxlength: 200 }),
+    court: input('court', { maxlength: 100 })
+  };
+  const status = h('p', { class: 'muted', role: 'status' });
+  const showStatus = (missing, updatedAt) => {
+    status.textContent = missing.length
+      ? `Eksik: ${missing.join(', ')}. Eksik alanlar metinlerde "girilmedi" olarak görünür.`
+      : `Zorunlu bilgiler tamam${updatedAt ? ` · son kayıt ${rel(updatedAt)}` : ''}.`;
+  };
+  showStatus(info.missing, info.updatedAt);
+  const save = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Kaydet');
+  const docs = [['kullanim-kosullari', 'Kullanım koşulları'], ['gizlilik', 'Gizlilik'], ['mesafeli-satis', 'Mesafeli satış']];
+
+  main.replaceChildren(
+    pageHead('Yasal bilgiler', 'Kullanım koşulları, gizlilik politikası ve mesafeli satış sözleşmesinin sonundaki "Hizmet sağlayıcı" '
+      + 'bölümü bu bilgilerle dolar. Kaydettiğiniz anda sayfalarda görünür.'),
+    h('form', { class: 'card card-narrow', novalidate: true, onSubmit: e => {
+      e.preventDefault();
+      err.hide();
+      const body = Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value.trim()]));
+      busy(save, async () => {
+        try {
+          const r = await api('/api/admin/legal', { method: 'PUT', body });
+          showStatus(r.missing, r.updatedAt);
+          toast('Yasal bilgiler kaydedildi.', 'success');
+        } catch (ex) { err.show(ex.message); }
+      });
+    } },
+      h('h2', {}, 'Hizmet sağlayıcı'),
+      field('Unvan', f.companyName, 'Şirketin tam ticari unvanı ya da şahıs işletmesinde ad soyad. Zorunlu.'),
+      field('Adres', f.address, 'Tebligat adresi. Zorunlu.'),
+      h('div', { class: 'field-row' },
+        field('Vergi dairesi', f.taxOffice),
+        field('Vergi numarası', f.taxNumber, 'Şahıs işletmesinde TC kimlik numarası. Zorunlu.')),
+      h('div', { class: 'field-row' },
+        field('E-posta', f.email, 'Metinlerde iletişim adresi olarak görünür. Zorunlu.'),
+        field('Telefon', f.phone, 'İsteğe bağlı.')),
+      h('div', { class: 'field-row' },
+        field('MERSİS numarası', f.mersis, 'Şirketlerde; yoksa boş bırakın.'),
+        field('KEP adresi', f.kep, 'İsteğe bağlı.')),
+      field('Yetkili mahkeme yeri', f.court, 'Uyuşmazlıklarda yetkili mahkeme ve icra daireleri, ör. İstanbul (Çağlayan).'),
+      status, err.el,
+      h('div', { class: 'toolbar' }, save,
+        docs.map(([slug, label]) => h('a', { class: 'btn btn-ghost', href: `/yasal/${slug}`, target: '_blank', rel: 'noopener' }, label)))),
+    h('p', { class: 'muted card-narrow' }, 'Metinlerin kendisi taslaktır; yayından önce bir hukukçuya okutun.'));
 }
 
 // ------------------------------------------------------------------ Denetim kaydı

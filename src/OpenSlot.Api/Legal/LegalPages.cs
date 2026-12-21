@@ -1,12 +1,13 @@
 using System.Net;
 using System.Text;
-using Microsoft.Extensions.Options;
+using Microsoft.EntityFrameworkCore;
+using OpenSlot.Api.Data;
 
 namespace OpenSlot.Api.Legal;
 
 /// <summary>
 /// Platformun yasal metinleri: kullanım koşulları, gizlilik politikası (KVKK aydınlatma metni), ön bilgilendirme ve
-/// mesafeli satış sözleşmesi. Sunucuda çizilir; satıcı bilgileri ayardan (<see cref="LegalOptions"/>) gelir.
+/// mesafeli satış sözleşmesi. Sunucuda çizilir; satıcı bilgileri veritabanından (<see cref="LegalInfo"/>, konsoldan düzenlenir) gelir.
 ///
 /// Metinler taslaktır ve yürürlüğe girmeden önce bir hukukçu tarafından gözden geçirilmelidir. Metin değiştiğinde
 /// <see cref="Version"/> artırılır; kayıtta hangi sürümün onaylandığı işletmeyle birlikte saklanır.
@@ -27,14 +28,18 @@ public static class LegalPages
     {
         foreach (var (slug, title) in Docs)
         {
-            app.MapGet("/yasal/" + slug, (IOptionsMonitor<LegalOptions> options) =>
-                    Results.Content(Page(slug, title, options.CurrentValue), "text/html; charset=utf-8"))
+            app.MapGet("/yasal/" + slug, async (OpenSlotDbContext db) =>
+                    Results.Content(Page(slug, title, await LoadAsync(db)), "text/html; charset=utf-8"))
                 .ExcludeFromDescription();
         }
         app.MapGet("/yasal", () => Results.Redirect("/yasal/kullanim-kosullari")).ExcludeFromDescription();
     }
 
-    private static string Page(string slug, string title, LegalOptions o)
+    /// <summary>Kayıtlı satıcı bilgileri; hiç girilmediyse boş.</summary>
+    public static async Task<LegalInfo> LoadAsync(OpenSlotDbContext db) =>
+        await db.LegalInfo.AsNoTracking().FirstOrDefaultAsync() ?? new LegalInfo();
+
+    private static string Page(string slug, string title, LegalInfo o)
     {
         var body = slug switch
         {
@@ -73,7 +78,7 @@ public static class LegalPages
     private static string F(string? v, string what) =>
         string.IsNullOrWhiteSpace(v) ? $"<span class=\"lg-missing\">[{E(what)} girilmedi]</span>" : E(v.Trim());
 
-    private static string Seller(LegalOptions o) => $"""
+    private static string Seller(LegalInfo o) => $"""
         <section class="lg-seller" aria-labelledby="satici">
           <h2 id="satici">Hizmet sağlayıcı</h2>
           <dl>
@@ -88,7 +93,7 @@ public static class LegalPages
         </section>
         """;
 
-    private static string Terms(LegalOptions o) => $"""
+    private static string Terms(LegalInfo o) => $"""
         <p>Bu koşullar, {F(o.CompanyName, "unvan")} ("OpenSlot", "biz") tarafından sunulan OpenSlot online randevu ve
           işletme sitesi hizmetinin ("Hizmet") kullanımını düzenler. Hesap açan işletme ("İşletme", "siz") bu koşulları
           kabul etmiş sayılır.</p>
@@ -155,7 +160,7 @@ public static class LegalPages
           mahkemelerine başvuru hakkı saklıdır.</p>
         """;
 
-    private static string Privacy(LegalOptions o) => $"""
+    private static string Privacy(LegalInfo o) => $"""
         <p>Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") kapsamında aydınlatma yükümlülüğümüzü
           yerine getirmek için hazırlanmıştır. Veri sorumlusu {F(o.CompanyName, "unvan")}'dır.</p>
 
@@ -212,7 +217,7 @@ public static class LegalPages
           ya da aşağıdaki adrese yazılı olarak iletebilirsiniz. Başvurular en geç 30 gün içinde ücretsiz sonuçlandırılır.</p>
         """;
 
-    private static string DistanceSale(LegalOptions o) => $"""
+    private static string DistanceSale(LegalInfo o) => $"""
         <p>Bu metin, OpenSlot web sitesi paketlerinin (Temel, Profesyonel) satın alınmasına ilişkin ön bilgilendirme
           formu ve mesafeli satış sözleşmesidir. Randevu sisteminin ücretsiz kullanımı bu sözleşmenin konusu değildir.</p>
 

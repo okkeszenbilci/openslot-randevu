@@ -24,6 +24,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
     public DbSet<NotificationTemplateOverride> NotificationTemplates => Set<NotificationTemplateOverride>();
     public DbSet<PlatformEmailTemplate> PlatformEmailTemplates => Set<PlatformEmailTemplate>();
+    public DbSet<OpenSlot.Api.Legal.LegalInfo> LegalInfo => Set<OpenSlot.Api.Legal.LegalInfo>();
     public DbSet<SpecialHour> SpecialHours => Set<SpecialHour>();
     public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
@@ -388,6 +389,20 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.ToTable(t => t.HasCheckConstraint("CK_SpecialHour_Range", "[EndTime] > [StartTime]"));
         });
 
+        b.Entity<OpenSlot.Api.Legal.LegalInfo>(e =>
+        {
+            e.ToTable("LegalInfo", t => t.HasCheckConstraint("CK_LegalInfo_Single", "[Id] = 1"));
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.CompanyName).HasMaxLength(200);
+            e.Property(x => x.Address).HasMaxLength(400);
+            e.Property(x => x.TaxOffice).HasMaxLength(100);
+            e.Property(x => x.TaxNumber).HasMaxLength(20);
+            e.Property(x => x.Mersis).HasMaxLength(20);
+            e.Property(x => x.Email).HasMaxLength(200);
+            e.Property(x => x.Phone).HasMaxLength(30);
+            e.Property(x => x.Kep).HasMaxLength(200);
+            e.Property(x => x.Court).HasMaxLength(100);
+        });
         b.Entity<PlatformEmailTemplate>(e =>
         {
             e.HasKey(x => x.Key);

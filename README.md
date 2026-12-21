@@ -652,7 +652,7 @@ kendiliğinden kapanmaz: genel bakışta gecikenlerin ve bu hafta bitenlerin say
 ve her satırda durum görünür. İşletme sahibi ödenen dönemin bitişini "Web sitem" sekmesinde görür.
 
 **Yasal metinler:** `/yasal/kullanim-kosullari`, `/yasal/gizlilik`, `/yasal/mesafeli-satis` sunucuda çizilir; hizmet
-sağlayıcı bilgileri `.env`'deki `LEGAL_*` değerlerinden gelir (boşken konsolda uyarı çıkar). Kayıtta kullanım koşulları ve
+sağlayıcı bilgileri platform konsolundaki **Yasal bilgiler** sayfasından girilir ve veritabanında saklanır (boşken konsolda uyarı çıkar). Kayıtta kullanım koşulları ve
 gizlilik politikası onaylanır; onaylanan sürüm işletmeyle saklanır (`Tenant.TermsVersion`). Metinler taslaktır, yayından
 önce bir hukukçuya okutulmalıdır.
 

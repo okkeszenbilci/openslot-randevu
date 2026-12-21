@@ -195,6 +195,7 @@ public static partial class Audit
         ["DELETE /notification-templates/{kind}/{channel}"] = "Mesaj şablonu varsayılana döndü",
         ["POST /notification-templates/test"] = "Deneme e-postası gönderildi",
         ["PUT /api/admin/email-templates/{key}"] = "Platform e-postası düzenlendi",
+        ["PUT /api/admin/legal"] = "Yasal metinlerdeki satıcı bilgileri düzenlendi",
         ["DELETE /api/admin/email-templates/{key}"] = "Platform e-postası varsayılana döndü",
         ["POST /api/admin/email-templates/test"] = "Platform e-postası denemesi gönderildi",
         ["POST /notifications/{id}/retry"] = "Bildirim yeniden gönderildi",

@@ -20,7 +20,7 @@ public static class AdminEndpoints
     {
         var g = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization();
 
-        g.MapGet("/overview", async (OpenSlotDbContext db, TimeProvider clock, IOptionsMonitor<OpenSlot.Api.Legal.LegalOptions> legal) =>
+        g.MapGet("/overview", async (OpenSlotDbContext db, TimeProvider clock) =>
         {
             var now = clock.GetUtcNow().UtcDateTime;
             var today = SitePaymentEndpoints.Today(clock);
@@ -71,7 +71,7 @@ public static class AdminEndpoints
                         && t.SitePaidUntil <= today.AddDays(SitePaymentEndpoints.SoonDays))
                 },
                 // Yasal metinlerdeki satıcı bilgilerinden eksik olanlar (satıştan önce doldurulmalı).
-                legalMissing = legal.CurrentValue.Missing(),
+                legalMissing = (await OpenSlot.Api.Legal.LegalPages.LoadAsync(db)).Missing(),
                 sectors = tenants.GroupBy(t => t.Theme).Select(x => new { theme = x.Key, count = x.Count() }).OrderByDescending(x => x.count),
                 topTenants = top.Select(x => new { id = x.TenantId, name = names.GetValueOrDefault(x.TenantId), theme = themes.GetValueOrDefault(x.TenantId), count = x.Count }),
                 newestTenants = tenants.OrderByDescending(t => t.CreatedAt).Take(5).Select(t => new { t.Id, t.Name, t.Slug, t.Theme, t.CreatedAt }),

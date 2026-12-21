@@ -59,16 +59,6 @@ services:
       Pricing__SiteBasicMonthly: "${PRICE_SITE_BASIC:-}"
       Pricing__SiteProfessionalMonthly: "${PRICE_SITE_PROFESSIONAL:-}"
       Pricing__ContactEmail: "${SALES_EMAIL:-}"
-      # Yasal metinlerdeki (/yasal/...) hizmet sağlayıcı bilgileri.
-      Legal__CompanyName: "${LEGAL_COMPANY:-}"
-      Legal__Address: "${LEGAL_ADDRESS:-}"
-      Legal__TaxOffice: "${LEGAL_TAX_OFFICE:-}"
-      Legal__TaxNumber: "${LEGAL_TAX_NUMBER:-}"
-      Legal__Mersis: "${LEGAL_MERSIS:-}"
-      Legal__Email: "${LEGAL_EMAIL:-}"
-      Legal__Phone: "${LEGAL_PHONE:-}"
-      Legal__Kep: "${LEGAL_KEP:-}"
-      Legal__Court: "${LEGAL_COURT:-}"
       Webhooks__AllowHttp: "false"
       Webhooks__AllowPrivateNetworks: "false"
       # Caddy bu ağdan bağlanır; X-Forwarded-For yalnızca buradan kabul edilir (hız sınırı gerçek IP'yi görür).
