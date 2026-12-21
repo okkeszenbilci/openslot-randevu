@@ -239,7 +239,11 @@ app.Use(async (ctx, next) =>
             + "frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
         ctx.Response.Headers.XContentTypeOptions = "nosniff";
         ctx.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-        ctx.Response.Headers.CacheControl = "no-cache";
+        // Sürümlü dosya (?v=içerik özeti, tanıtım sayfası ekler) içerik değişince adresi de değişir: bir yıl önbellekte kalır.
+        // Görseller ve video bir gün; sayfalar ve sürümsüz dosyalar her açılışta doğrulanır (ETag ile, değişmediyse 304).
+        ctx.Response.Headers.CacheControl = ctx.Request.Path.StartsWithSegments("/site") && ctx.Request.Query.ContainsKey("v")
+            ? "public, max-age=31536000, immutable"
+            : ctx.Request.Path.StartsWithSegments("/site/media") ? "public, max-age=86400" : "no-cache";
     }
     else if (ctx.Request.Path.StartsWithSegments("/widget"))
     {
@@ -257,7 +261,8 @@ app.Use(async (ctx, next) =>
     if (HttpMethods.IsGet(ctx.Request.Method) && (ctx.Request.Path == "/" || ctx.Request.Path == "/index.html"))
     {
         if (app.Environment.IsDevelopment()) landingHtml = null; // geliştirmede değişiklik hemen görünsün
-        landingHtml ??= await File.ReadAllTextAsync(Path.Combine(app.Environment.WebRootPath, "index.html"));
+        landingHtml ??= await LandingAssets.VersionAsync(app.Environment.WebRootPath,
+            await File.ReadAllTextAsync(Path.Combine(app.Environment.WebRootPath, "index.html")));
         var configured = app.Configuration["Signup:PublicBaseUrl"];
         var baseUrl = (Uri.TryCreate(configured, UriKind.Absolute, out _) ? configured! : $"{ctx.Request.Scheme}://{ctx.Request.Host}").TrimEnd('/');
         ctx.Response.ContentType = "text/html; charset=utf-8";
@@ -312,3 +317,22 @@ app.MapImages();
 if (app.Configuration.GetValue<bool>("Demo:EnableNaiveEndpoint")) app.MapDemoWebhookInbox();
 
 app.Run();
+
+/// <summary>
+/// Tanıtım sayfasının stil ve betik dosyalarına içerik özeti ekler (/site/site.css?v=ab12cd34): dosya değişince adres de
+/// değişir, böylece tarayıcı onları uzun süre önbellekte tutabilir ve her ziyarette sunucuya yeniden sormaz.
+/// </summary>
+static class LandingAssets
+{
+    public static async Task<string> VersionAsync(string webRoot, string html)
+    {
+        foreach (var path in new[] { "/site/site.css", "/site/site.js" })
+        {
+            var file = Path.Combine(webRoot, path.TrimStart('/'));
+            if (!File.Exists(file)) continue;
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(file)))[..10].ToLowerInvariant();
+            html = html.Replace($"\"{path}\"", $"\"{path}?v={hash}\"");
+        }
+        return html;
+    }
+}

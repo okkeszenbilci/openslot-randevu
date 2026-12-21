@@ -467,4 +467,21 @@ public class DomainTests(ApiFixture fx)
             Assert.False(check.GetProperty("available").GetBoolean());
         }
     }
+
+    [Fact]
+    public async Task Tanitim_sayfasi_dosyalari_surumlu_ve_onbellekte_kalir()
+    {
+        var anon = fx.Anonymous();
+        var landing = await anon.GetAsync("/");
+        Assert.Equal("no-cache", landing.Headers.CacheControl?.ToString());
+        var html = await landing.Content.ReadAsStringAsync();
+        var css = System.Text.RegularExpressions.Regex.Match(html, @"/site/site\.css\?v=[a-f0-9]{10}").Value;
+        Assert.NotEmpty(css);
+        Assert.Matches(@"/site/site\.js\?v=[a-f0-9]{10}", html);
+
+        // Sürümlü dosya bir yıl önbellekte kalır; sürümsüz adres her açılışta doğrulanır; görseller bir gün.
+        Assert.Equal("public, max-age=31536000, immutable", (await anon.GetAsync(css)).Headers.CacheControl?.ToString());
+        Assert.Equal("no-cache", (await anon.GetAsync("/site/site.css")).Headers.CacheControl?.ToString());
+        Assert.Equal("public, max-age=86400", (await anon.GetAsync("/site/media/site-onizleme-berber.jpg")).Headers.CacheControl?.ToString());
+    }
 }
