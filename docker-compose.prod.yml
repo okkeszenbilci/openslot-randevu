@@ -81,11 +81,10 @@ services:
       Notifications__Email__UserName: "${SMTP_USER:-}"
       Notifications__Email__Password: "${SMTP_PASSWORD:-}"
       Notifications__Email__From: "${SMTP_FROM:-OpenSlot <bildirim@openslot.local>}"
-      # SMS: log (sahte) | netgsm. WhatsApp: log (sahte) | cloud.
-      Notifications__Sms__Provider: "${SMS_PROVIDER:-log}"
-      Notifications__Sms__Netgsm__UserCode: "${NETGSM_USERCODE:-}"
-      Notifications__Sms__Netgsm__Password: "${NETGSM_PASSWORD:-}"
-      Notifications__Sms__Netgsm__Header: "${NETGSM_HEADER:-}"
+      # WhatsApp: log (sahte) | cloud.
+      # SMS her işletmenin panelden bağladığı kendi Netgsm hesabıyla gider. "log" yalnızca geliştirme içindir:
+      # üretimde açılırsa SMS gönderilmeden "gönderildi" görünür.
+      Notifications__Sms__Provider: "${SMS_PROVIDER:-}"
       Notifications__WhatsApp__Provider: "${WHATSAPP_PROVIDER:-log}"
       Notifications__WhatsApp__PhoneNumberId: "${WHATSAPP_PHONE_NUMBER_ID:-}"
       Notifications__WhatsApp__AccessToken: "${WHATSAPP_ACCESS_TOKEN:-}"

@@ -23,14 +23,15 @@ public static class WaitlistEndpoints
 
         // Widget (girişsiz): dolu güne bekleme kaydı. KVKK onayı zorunlu; aynı kişi aynı güne bir kez yazılır.
         t.MapPost("/waitlist", async (JoinWaitlistDto dto, HttpContext http, OpenSlotDbContext db, BookingEngine engine,
-            IEnumerable<INotificationChannel> channels) =>
+            IEnumerable<INotificationChannel> channels, SmsAccounts sms) =>
         {
             var tid = http.TenantId();
             var tenant = await db.Tenants.AsNoTracking().Where(x => x.Id == tid)
                 .Select(x => new { x.PrivacyNoticeVersion, x.NotificationsEnabled, x.SuspendedAt }).FirstAsync();
             if (tenant.SuspendedAt is not null)
                 return Results.Conflict(new { error = BookingEngine.SuspendedMessage });
-            if (!tenant.NotificationsEnabled || !channels.Any(c => c.IsConfigured))
+            if (!tenant.NotificationsEnabled
+                || !(channels.Any(c => c.IsConfigured && c.Kind != NotificationChannelKind.Sms) || await sms.SmsAvailableAsync(tid)))
                 return Results.Conflict(new { error = "Bu işletme bekleme listesi kullanmıyor.", code = "waitlist_unavailable" });
             if (Validation.ValidateCustomer(dto.CustomerName, dto.CustomerPhone, null, dto.CustomerEmail) is { } invalid)
                 return Results.BadRequest(new { error = invalid });

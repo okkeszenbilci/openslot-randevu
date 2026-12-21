@@ -5,6 +5,7 @@ import { h, replace, field, errorBox, busy, openModal, toast } from './dom.js';
 import { fmtUtc } from './time.js';
 import { openTemplateEditor } from './template-editor.js';
 import { notifySettingsCard } from './desktop-notify.js';
+import { smsCard } from './sms-settings.js';
 
 const KIND = { BookingCreated: 'Onay', BookingCancelled: 'İptal', Reminder: 'Hatırlatma', BookingRescheduled: 'Saat değişikliği', BookingPending: 'Onay bekliyor', WaitlistSlotOpened: 'Bekleme listesi', ReviewRequest: 'Değerlendirme isteği' };
 const CHANNEL = { Email: 'E-posta', Sms: 'SMS', WhatsApp: 'WhatsApp' };
@@ -68,10 +69,10 @@ export async function renderNotifications(body, ctx) {
     // Masaüstü bildirimi bu bilgisayarın ayarıdır (işletme ayarı değil); platform yöneticisi almaz.
     ctx.session.user.role === 'PlatformAdmin' ? null : notifySettingsCard(),
     form,
+    ctx.canEdit ? smsCard({ onChange: () => load() }) : null,
     templatesSection,
     h('section', { class: 'card' }, h('h2', {}, 'Kanallar'), channelsBox,
-      h('p', { class: 'hint' }, 'Kanallar sunucu ortam değişkenleriyle açılır: Notifications__Email__Host (SMTP) ve Notifications__Sms__Provider. ' +
-        'E-posta yalnızca adresini bırakan müşterilere, SMS her müşteriye gider.')),
+      h('p', { class: 'hint' }, 'E-posta, adresini bırakan müşterilere gider. SMS, Netgsm hesabınızı bağladıysanız her müşteriye gider.')),
     h('section', { class: 'card' },
       h('div', { class: 'page-head' }, h('h2', {}, 'Gönderim kaydı'), h('div', { class: 'toolbar' }, status, refresh)),
       h('p', { class: 'hint' }, 'Gönderilemeyen bildirimler 1, 5, 15 ve 60 dakika arayla en fazla 5 kez yeniden denenir.'),
@@ -87,7 +88,7 @@ export async function renderNotifications(body, ctx) {
       replace(channelsBox, res.channels.map(c => h('div', { class: 'channel' },
         h('strong', {}, CHANNEL[c.kind] ?? c.kind),
         h('span', { class: 'muted' }, c.name),
-        h('span', { class: `chip ${c.configured ? 'chip-active' : 'chip-inactive'}` }, c.configured ? 'Açık' : 'Yapılandırılmamış'),
+        h('span', { class: `chip ${c.configured ? 'chip-active' : 'chip-inactive'}` }, c.configured ? 'Açık' : 'Kapalı'),
         c.configured && /mailpit/i.test(c.name)
           ? h('a', { href: 'http://localhost:8025', target: '_blank', rel: 'noopener' }, 'Gelen kutusu (Mailpit) ↗') : null)));
       replace(logBox, res.items.length ? table(res.items) : h('p', { class: 'empty' }, 'Henüz bildirim yok.'));

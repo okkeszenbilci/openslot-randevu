@@ -51,8 +51,16 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
             await scope.ServiceProvider.GetRequiredService<WaitlistNotifier>().ExpireHoldsAsync(ct);
             await CheckWaitlistsAsync(db, scope.ServiceProvider.GetRequiredService<WaitlistNotifier>(), ct);
         }, ct);
-        await SendDueAsync(db, scope.ServiceProvider.GetServices<INotificationChannel>().ToList(), ct);
+        await SendDueAsync(scope.ServiceProvider, ct);
     }
+
+    /// <summary>
+    /// Zamanı gelen bekleyen bildirimleri gönderir. <paramref name="tenantId"/> verilirse yalnızca o işletmeninkiler
+    /// (testte diğer işletmelerin kuyruğuna dokunmamak için).
+    /// </summary>
+    public async Task SendDueAsync(IServiceProvider services, CancellationToken ct, int? tenantId = null) =>
+        await SendDueAsync(services.GetRequiredService<OpenSlotDbContext>(), services.GetServices<INotificationChannel>().ToList(),
+            services.GetRequiredService<SmsAccounts>(), services.GetRequiredService<NetgsmClient>(), ct, tenantId);
 
     /// <summary>REZ-11: bekleyen kaydı olan işletmelerde yer açıldı mı? (İptal anındaki kontrolün yedeği.)</summary>
     private static async Task CheckWaitlistsAsync(OpenSlotDbContext db, WaitlistNotifier notifier, CancellationToken ct)
@@ -110,7 +118,8 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
     private async Task EnqueueReviewRequestsAsync(OpenSlotDbContext db, NotificationOutbox outbox, IEnumerable<INotificationChannel> channels,
         SignupOptions options, CancellationToken ct)
     {
-        if (!Uri.TryCreate(options.PublicBaseUrl, UriKind.Absolute, out _) || !channels.Any(c => c.IsConfigured)) return;
+        if (!Uri.TryCreate(options.PublicBaseUrl, UriKind.Absolute, out _)
+            || !(channels.Any(c => c.IsConfigured) || await db.TenantSmsAccounts.AnyAsync(a => a.Enabled, ct))) return;
         var tenants = await db.Tenants.AsNoTracking()
             .Where(t => t.NotificationsEnabled && t.ReviewRequestsEnabled && t.SuspendedAt == null)
             .Select(t => new { t.Id, t.TimeZone })
@@ -145,11 +154,13 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
         db.ChangeTracker.Clear();
     }
 
-    private async Task SendDueAsync(OpenSlotDbContext db, List<INotificationChannel> channels, CancellationToken ct)
+    private async Task SendDueAsync(OpenSlotDbContext db, List<INotificationChannel> channels, SmsAccounts sms, NetgsmClient netgsm,
+        CancellationToken ct, int? tenantId)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var due = await db.NotificationLogs.AsNoTracking()
             .Where(l => l.Status == NotificationStatus.Pending && l.NextAttemptAt <= now)
+            .Where(l => tenantId == null || l.TenantId == tenantId)
             .OrderBy(l => l.NextAttemptAt).Take(BatchSize)
             .ToListAsync(ct);
 
@@ -167,18 +178,22 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
                 .ExecuteUpdateAsync(s => s.SetProperty(l => l.NextAttemptAt, now + Lease), ct);
             if (leased != 1) continue;
 
-            var channel = channels.FirstOrDefault(c => c.Kind == log.Channel && c.IsConfigured);
-            string? error = channel is null ? "Kanal yapılandırılmamış." : null;
-            if (channel is not null)
+            // SMS işletmenin kendi Netgsm hesabıyla gider (geliştirmede hesap yoksa sahte SMS); diğer kanallar sunucu ayarıyla.
+            Func<Task>? send = null;
+            string? error = null;
+            try
             {
-                try
-                {
-                    await channel.SendAsync(new OutgoingMessage(log.Recipient, log.Subject, log.Body, brands.GetValueOrDefault(log.TenantId)), ct);
-                }
-                catch (Exception ex) when (!ct.IsCancellationRequested)
-                {
-                    error = ex.GetBaseException().Message;
-                }
+                if (log.Channel == NotificationChannelKind.Sms && await sms.ForTenantAsync(log.TenantId, ct) is { } account)
+                    send = () => netgsm.SendAsync(account, log.Recipient, log.Body, ct);
+                else if (channels.FirstOrDefault(c => c.Kind == log.Channel && c.IsConfigured) is { } channel)
+                    send = () => channel.SendAsync(new OutgoingMessage(log.Recipient, log.Subject, log.Body, brands.GetValueOrDefault(log.TenantId)), ct);
+                else
+                    error = log.Channel == NotificationChannelKind.Sms ? "SMS hesabı bağlı değil." : "Kanal yapılandırılmamış.";
+                if (send is not null) await send();
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                error = ex.GetBaseException().Message;
             }
 
             var attempts = log.Attempts + 1;
@@ -193,7 +208,7 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
             }
             else
             {
-                var failed = channel is null || attempts >= NotificationRules.MaxAttempts;
+                var failed = send is null || attempts >= NotificationRules.MaxAttempts;
                 var next = sentAt + NotificationRules.RetryDelay(attempts);
                 var message = error.Length > 1000 ? error[..1000] : error;
                 await db.NotificationLogs.Where(l => l.Id == log.Id).ExecuteUpdateAsync(s => s

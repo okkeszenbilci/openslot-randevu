@@ -832,3 +832,26 @@ public class SupportMessage
     public string Body { get; set; } = "";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
+
+/// <summary>
+/// İşletmenin kendi Netgsm hesabı: müşteri SMS'leri bu hesaptan, işletmenin onaylı başlığıyla gider.
+/// Şifre Data Protection ile şifreli saklanır, API hiçbir zaman geri döndürmez.
+/// </summary>
+public class TenantSmsAccount
+{
+    public int TenantId { get; set; }
+    public string UserCode { get; set; } = "";
+    public string ProtectedPassword { get; set; } = "";
+    /// <summary>Netgsm'de onaylı gönderici adı (en fazla 11 karakter).</summary>
+    public string Header { get; set; } = "";
+    public bool Enabled { get; set; } = true;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>ASP.NET Data Protection anahtarları: sunucu güncellemesinde kaybolmasın diye veritabanında saklanır.</summary>
+public class DataProtectionKey
+{
+    public int Id { get; set; }
+    public string FriendlyName { get; set; } = "";
+    public string Xml { get; set; } = "";
+}

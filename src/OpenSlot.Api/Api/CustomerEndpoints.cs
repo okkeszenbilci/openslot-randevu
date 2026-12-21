@@ -189,7 +189,7 @@ public static class CustomerEndpoints
     {
         // Kanal durumu ve son bildirimler (giden kutusu / log). İçerik kişisel veri taşıdığı için yalnızca işletme sahibi.
         t.MapGet("/notifications", async (NotificationStatus? status, int? limit, HttpContext http, OpenSlotDbContext db,
-            IEnumerable<INotificationChannel> channels) =>
+            IEnumerable<INotificationChannel> channels, SmsAccounts sms) =>
         {
             var query = db.NotificationLogs.AsNoTracking().Where(l => l.TenantId == http.TenantId());
             if (status is { } st) query = query.Where(l => l.Status == st);
@@ -199,9 +199,17 @@ public static class CustomerEndpoints
                     l.Recipient, l.Subject, l.Body, l.Status.ToString(), l.Attempts, l.LastError, l.CreatedAt, l.SentAt, l.NextAttemptAt))
                 .ToListAsync();
             // Tür başına bir satır: yapılandırılmış sağlayıcı (ör. Netgsm) varsa o, yoksa ilk seçenek "kapalı" olarak.
-            var channelViews = channels.GroupBy(c => c.Kind).OrderBy(g => g.Key)
+            // SMS satırı işletmeye özeldir: kendi Netgsm hesabı (açık/kapalı) ya da geliştirmede sahte SMS.
+            var channelViews = channels.Where(c => c.Kind != NotificationChannelKind.Sms).GroupBy(c => c.Kind).OrderBy(g => g.Key)
                 .Select(g => g.FirstOrDefault(c => c.IsConfigured) ?? g.First())
                 .Select(c => new NotificationChannelView(c.Kind.ToString(), c.DisplayName, c.IsConfigured)).ToList();
+            var account = await db.TenantSmsAccounts.AsNoTracking().Where(a => a.TenantId == http.TenantId())
+                .Select(a => new { a.Header, a.Enabled }).FirstOrDefaultAsync();
+            channelViews.Add(account is not null
+                ? new NotificationChannelView("Sms", account.Enabled ? $"Netgsm ({account.Header})" : $"Netgsm ({account.Header}) · kapalı", account.Enabled)
+                : sms.LogProviderEnabled ? new NotificationChannelView("Sms", "Sahte SMS (uygulama logu)", true)
+                : new NotificationChannelView("Sms", "Netgsm hesabı bağlı değil", false));
+            channelViews = channelViews.OrderBy(v => Enum.Parse<NotificationChannelKind>(v.Kind)).ToList();
             return Results.Ok(new NotificationsView(channelViews, items));
         }).WithTags("Bildirimler").RequireTenantRole(UserRole.Owner);
 

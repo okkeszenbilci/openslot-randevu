@@ -40,41 +40,45 @@ public class ChannelTests
     [InlineData("<html>bakım</html>", "beklenmeyen")]
     public void Netgsm_yanit_kodlari(string response, string? contains)
     {
-        var error = NetgsmSmsChannel.Error(response);
+        var error = NetgsmClient.Error(response);
         if (contains is null) Assert.Null(error);
         else Assert.Contains(contains, error);
     }
 
-    private static IOptions<NotificationOptions> Netgsm() => Options.Create(new NotificationOptions
-    {
-        Sms = new SmsOptions { Provider = "netgsm", Netgsm = new NetgsmOptions { UserCode = "8501112233", Password = "gizli", Header = "BERBER" } }
-    });
+    // İşletmenin kendi Netgsm hesabı: kimlik bilgisi her gönderimde parametreyle gelir (sunucu genelinde hesap yok).
+    private static readonly NetgsmCredentials Account = new("8501112233", "gizli-sifre", "BERBER");
+
+    private static NetgsmClient Client(StubHandler stub) =>
+        new(new Factory(stub), Options.Create(new NotificationOptions()), NullLogger<NetgsmClient>.Instance);
 
     [Fact]
-    public async Task Netgsm_istegi_dogru_parametrelerle_gider()
+    public async Task Netgsm_istegi_isletmenin_hesabiyla_gider()
     {
         var stub = new StubHandler(HttpStatusCode.OK, "00 987654321");
-        var channel = new NetgsmSmsChannel(Netgsm(), new Factory(stub), NullLogger<NetgsmSmsChannel>.Instance);
-        Assert.True(channel.IsConfigured);
-        await channel.SendAsync(new OutgoingMessage("0555 111 22 33", null, "Randevunuz alındı ğüşiöç"), default);
+        await Client(stub).SendAsync(Account, "0555 111 22 33", "Randevunuz alındı ğüşiöç", default);
         var q = System.Web.HttpUtility.ParseQueryString(stub.Request!.RequestUri!.Query);
         Assert.Equal("905551112233", q["gsmno"]);
+        Assert.Equal("8501112233", q["usercode"]);
         Assert.Equal("BERBER", q["msgheader"]);
         Assert.Equal("Randevunuz alındı ğüşiöç", q["message"]);
     }
 
     [Fact]
-    public async Task Netgsm_hata_kodu_yeniden_denenecek_hata_firlatir()
+    public async Task Netgsm_hata_kodu_turkce_hata_firlatir_sifre_gecmez()
     {
-        var channel = new NetgsmSmsChannel(Netgsm(), new Factory(new StubHandler(HttpStatusCode.OK, "30")), NullLogger<NetgsmSmsChannel>.Instance);
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => channel.SendAsync(new OutgoingMessage("05551112233", null, "x"), default));
-        Assert.Contains("şifre", ex.Message);
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Client(new StubHandler(HttpStatusCode.OK, "30")).SendAsync(Account, "05551112233", "x", default));
+        Assert.Equal("Netgsm: kullanıcı adı / şifre hatalı ya da API erişimi kapalı (30)", ex.Message);
+        Assert.DoesNotContain("gizli-sifre", ex.Message);
     }
 
     [Fact]
-    public void Netgsm_eksik_ayarla_kapali() =>
-        Assert.False(new NetgsmSmsChannel(Options.Create(new NotificationOptions { Sms = new SmsOptions { Provider = "netgsm" } }),
-            new Factory(new StubHandler(HttpStatusCode.OK, "")), NullLogger<NetgsmSmsChannel>.Instance).IsConfigured);
+    public async Task Netgsm_http_hatasinda_sifre_gecmez()
+    {
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Client(new StubHandler(HttpStatusCode.InternalServerError, "gizli-sifre")).SendAsync(Account, "05551112233", "x", default));
+        Assert.DoesNotContain("gizli-sifre", ex.Message);
+    }
 
     [Fact]
     public async Task WhatsApp_metin_mesaji_bearer_ile_gider()

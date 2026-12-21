@@ -31,6 +31,9 @@ public sealed class ApiFixture : IAsyncLifetime
     private Uri _baseUri = null!;
     private int _seq;
 
+    /// <summary>Sahte Netgsm: işletmelerin kendi hesabıyla giden SMS'ler buraya gelir (gerçek Netgsm'e çıkılmaz).</summary>
+    public FakeNetgsm Netgsm { get; } = new();
+
     /// <summary>Testin API'nin yapamadığı bir durumu (ör. 14 ay önceki rezervasyon) kurması için doğrudan SQL.</summary>
     public string ConnectionString { get; private set; } = "";
 
@@ -78,6 +81,7 @@ public sealed class ApiFixture : IAsyncLifetime
         env["Privacy__RetentionWorkerEnabled"] = "false"; // KVK-04: testte elle çalıştırılır
         env["Bookings__PendingExpiryIntervalSeconds"] = "1"; // HİZ-08: saati geçen onay talepleri hızlı kapansın
         env["Notifications__Sms__Provider"] = "log";
+        env["Notifications__Sms__Netgsm__BaseUrl"] = Netgsm.BaseUrl;
         env["Notifications__Email__Host"] = "";
         env["RateLimit__LoginPerMinute"] = "100000";
         env["RateLimit__RefreshPerMinute"] = "100000";
@@ -150,6 +154,7 @@ public sealed class ApiFixture : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        Netgsm.Dispose();
         if (_api is { HasExited: false })
         {
             _api.Kill(entireProcessTree: true);
@@ -260,4 +265,49 @@ public record TestTenant(string Slug, HttpClient Owner, ApiFixture Fixture)
             serviceId, start, customerName = name, customerPhone = phone, customerEmail = email, consentVersion
         });
     }
+}
+
+/// <summary>
+/// Sahte Netgsm HTTP GET API'si (127.0.0.1, boş port). Kullanıcı kodu "hatali" ise "30" (kullanıcı adı / şifre hatalı),
+/// diğerlerinde "00 1" (kabul) döner. Gelen isteklerin sorgu parametreleri saklanır.
+/// </summary>
+public sealed class FakeNetgsm : IDisposable
+{
+    private readonly System.Net.HttpListener _listener = new();
+    private readonly List<Dictionary<string, string>> _requests = [];
+    public string BaseUrl { get; }
+
+    public FakeNetgsm()
+    {
+        var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        probe.Start();
+        var port = ((System.Net.IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        BaseUrl = $"http://127.0.0.1:{port}/sms/send/get";
+        _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+        _listener.Start();
+        _ = Task.Run(async () =>
+        {
+            while (_listener.IsListening)
+            {
+                System.Net.HttpListenerContext ctx;
+                try { ctx = await _listener.GetContextAsync(); } catch { return; }
+                var q = ctx.Request.QueryString;
+                var dict = q.AllKeys.Where(k => k is not null).ToDictionary(k => k!, k => q[k] ?? "");
+                lock (_requests) _requests.Add(dict);
+                var body = Encoding.UTF8.GetBytes(dict.GetValueOrDefault("usercode") == "hatali" ? "30" : "00 1");
+                ctx.Response.StatusCode = 200;
+                await ctx.Response.OutputStream.WriteAsync(body);
+                ctx.Response.Close();
+            }
+        });
+    }
+
+    /// <summary>Bu kullanıcı koduyla gelen istekler.</summary>
+    public List<Dictionary<string, string>> RequestsFor(string userCode)
+    {
+        lock (_requests) return _requests.Where(r => r.GetValueOrDefault("usercode") == userCode).ToList();
+    }
+
+    public void Dispose() { try { _listener.Stop(); _listener.Close(); } catch { } }
 }

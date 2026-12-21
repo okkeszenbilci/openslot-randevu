@@ -393,6 +393,28 @@ namespace OpenSlot.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("OpenSlot.Api.Domain.DataProtectionKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FriendlyName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Xml")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DataProtectionKeys");
+                });
+
             modelBuilder.Entity("OpenSlot.Api.Domain.NotificationLog", b =>
                 {
                     b.Property<int>("Id")
@@ -1378,6 +1400,38 @@ namespace OpenSlot.Api.Data.Migrations
                     b.ToTable("TenantDomains");
                 });
 
+            modelBuilder.Entity("OpenSlot.Api.Domain.TenantSmsAccount", b =>
+                {
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Header")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("nvarchar(11)");
+
+                    b.Property<string>("ProtectedPassword")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("TenantId");
+
+                    b.ToTable("TenantSmsAccounts");
+                });
+
             modelBuilder.Entity("OpenSlot.Api.Domain.TimeOff", b =>
                 {
                     b.Property<int>("Id")
@@ -1995,6 +2049,15 @@ namespace OpenSlot.Api.Data.Migrations
                     b.HasOne("OpenSlot.Api.Domain.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Domain.TenantSmsAccount", b =>
+                {
+                    b.HasOne("OpenSlot.Api.Domain.Tenant", null)
+                        .WithOne()
+                        .HasForeignKey("OpenSlot.Api.Domain.TenantSmsAccount", "TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

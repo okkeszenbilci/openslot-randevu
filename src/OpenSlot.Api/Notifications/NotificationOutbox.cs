@@ -39,8 +39,19 @@ public static class NotificationRules
 /// değişikliğiyle aynı işlemde kaydeder. Böylece rezervasyon kaydedilip bildirimi kaybolmaz (ya da tersi).
 /// Gönderimi <see cref="NotificationWorker"/> yapar.
 /// </summary>
-public class NotificationOutbox(OpenSlotDbContext db, IEnumerable<INotificationChannel> channels)
+public class NotificationOutbox(OpenSlotDbContext db, IEnumerable<INotificationChannel> channels, SmsAccounts sms)
 {
+    /// <summary>
+    /// Bu işletme için açık kanallar. SMS işletmeye özeldir: kendi Netgsm hesabı açıksa (ya da geliştirmede sahte SMS)
+    /// gider; diğer kanallar sunucu ayarıyla açılır.
+    /// </summary>
+    private async Task<List<NotificationChannelKind>> ActiveKindsAsync(int tenantId, CancellationToken ct)
+    {
+        var kinds = channels.Where(c => c.IsConfigured && c.Kind != NotificationChannelKind.Sms).Select(c => c.Kind).Distinct().ToList();
+        if (await sms.SmsAvailableAsync(tenantId, ct)) kinds.Add(NotificationChannelKind.Sms);
+        return kinds;
+    }
+
     /// <summary>
     /// REZ-11: bekleme listesindeki müşteriye "yer açıldı" mesajı ({baslangic} o günün ilk boş saatidir) ya da
     /// REZ-13: "bu saat sizin için ayrıldı" mesajı (<paramref name="kind"/> = WaitlistHoldOffered; bağlantı ve son onay anıyla).
@@ -61,21 +72,21 @@ public class NotificationOutbox(OpenSlotDbContext db, IEnumerable<INotificationC
             .ToDictionaryAsync(x => x.Channel, x => (x.Subject, x.Body), ct);
 
         var added = 0;
-        foreach (var channel in channels.Where(c => c.IsConfigured))
+        foreach (var channelKind in await ActiveKindsAsync(entry.TenantId, ct))
         {
-            var recipient = channel.Kind switch
+            var recipient = channelKind switch
             {
                 NotificationChannelKind.Email => entry.CustomerEmail,
                 NotificationChannelKind.Sms or NotificationChannelKind.WhatsApp => entry.CustomerPhone,
                 _ => null
             };
             if (string.IsNullOrWhiteSpace(recipient)) continue;
-            var (subject, body) = NotificationTemplates.Render(kind, channel.Kind, data,
-                custom.TryGetValue(channel.Kind, out var c) ? c : null);
+            var (subject, body) = NotificationTemplates.Render(kind, channelKind, data,
+                custom.TryGetValue(channelKind, out var c) ? c : null);
             db.NotificationLogs.Add(new NotificationLog
             {
                 TenantId = entry.TenantId, WaitlistEntryId = entry.Id, Kind = kind,
-                Channel = channel.Kind, Recipient = recipient.Trim(), Subject = subject, Body = body
+                Channel = channelKind, Recipient = recipient.Trim(), Subject = subject, Body = body
             });
             added++;
         }
@@ -106,9 +117,9 @@ public class NotificationOutbox(OpenSlotDbContext db, IEnumerable<INotificationC
             .Where(x => x.TenantId == booking.TenantId && x.Kind == kind)
             .ToDictionaryAsync(x => x.Channel, x => (x.Subject, x.Body), ct);
 
-        foreach (var channel in channels.Where(c => c.IsConfigured))
+        foreach (var channelKind in await ActiveKindsAsync(booking.TenantId, ct))
         {
-            var recipient = channel.Kind switch
+            var recipient = channelKind switch
             {
                 NotificationChannelKind.Email => booking.CustomerEmail,
                 NotificationChannelKind.Sms or NotificationChannelKind.WhatsApp => booking.CustomerPhone,
@@ -116,15 +127,15 @@ public class NotificationOutbox(OpenSlotDbContext db, IEnumerable<INotificationC
             };
             if (string.IsNullOrWhiteSpace(recipient)) continue;
 
-            var (subject, body) = NotificationTemplates.Render(kind, channel.Kind, data,
-                custom.TryGetValue(channel.Kind, out var c) ? c : null);
+            var (subject, body) = NotificationTemplates.Render(kind, channelKind, data,
+                custom.TryGetValue(channelKind, out var c) ? c : null);
             db.NotificationLogs.Add(new NotificationLog
             {
                 TenantId = booking.TenantId,
                 Booking = booking,
                 BookingId = booking.Id,
                 Kind = kind,
-                Channel = channel.Kind,
+                Channel = channelKind,
                 Recipient = recipient.Trim(),
                 Subject = subject,
                 Body = body

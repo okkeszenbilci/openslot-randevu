@@ -2050,3 +2050,8 @@ tr.is-warning td { background: #fff7e0; }
     overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: .5rem; }
   .widget-layout .theme-card { scroll-snap-align: start; }
 }
+
+/* Ayarlar → Bildirimler: SMS (Netgsm) kartı */
+.sms-status { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; margin: .2rem 0 1rem; }
+.sms-test { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.sms-test h3 { margin: 0 0 .25rem; font-size: 1rem; }

@@ -34,13 +34,13 @@ builder.Services.AddHostedService<OpenSlot.Api.Privacy.RetentionWorker>();
 builder.Services.Configure<OpenSlot.Api.Notifications.NotificationOptions>(builder.Configuration.GetSection("Notifications"));
 builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.SmtpEmailChannel>();
 builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.LogSmsChannel>();
-// BİL-03: gerçek SMS (Notifications__Sms__Provider=netgsm) ve WhatsApp (Notifications__WhatsApp__Provider=cloud | log).
-builder.Services.AddHttpClient(nameof(OpenSlot.Api.Notifications.NetgsmSmsChannel), c => c.Timeout = TimeSpan.FromSeconds(15));
+// BİL-03: gerçek SMS işletmenin panelden bağladığı kendi Netgsm hesabıyla gider (SmsAccounts + NetgsmClient); WhatsApp (Notifications__WhatsApp__Provider=cloud | log).
 builder.Services.AddHttpClient(nameof(OpenSlot.Api.Notifications.CloudWhatsAppChannel), c => c.Timeout = TimeSpan.FromSeconds(15));
-builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.NetgsmSmsChannel>();
 builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.LogWhatsAppChannel>();
 builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.CloudWhatsAppChannel>();
 builder.Services.AddScoped<OpenSlot.Api.Notifications.NotificationOutbox>();
+// İşletmenin kendi Netgsm hesabı: şifre Data Protection ile şifreli; anahtarlar veritabanında (güncellemede kaybolmaz).
+OpenSlot.Api.Notifications.SmsAccountsServiceCollection.AddSmsAccounts(builder.Services);
 builder.Services.AddHostedService<OpenSlot.Api.Notifications.NotificationWorker>();
 // ENT-02: webhook giden kutusu ve gönderim görevi.
 builder.Services.Configure<OpenSlot.Api.Signup.SignupOptions>(builder.Configuration.GetSection("Signup"));

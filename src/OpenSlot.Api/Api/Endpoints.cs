@@ -155,6 +155,7 @@ public static class Endpoints
         t.MapWaitlist();
         t.MapAuditAndPrivacy();
         t.MapNotifications();
+        t.MapSmsAccount();
         t.MapPanelEvents();
         OpenSlot.Api.Push.PushEndpoints.MapPush(t);
         t.MapReports();
@@ -207,7 +208,7 @@ public static class Endpoints
 
         // WİD-01..04: widget'ın açılışta aldığı herkese açık yapılandırma. Yalnızca müşteriye gösterilecek
         // bilgiler döner (kapasite, tampon, kullanıcılar gibi iç ayrıntılar yok).
-        t.MapGet("/widget", async (HttpContext http, OpenSlotDbContext db, IEnumerable<INotificationChannel> channels) =>
+        t.MapGet("/widget", async (HttpContext http, OpenSlotDbContext db, IEnumerable<INotificationChannel> channels, SmsAccounts sms) =>
         {
             var tenantId = http.TenantId();
             var tenant = await db.Tenants.AsNoTracking().FirstAsync(x => x.Id == tenantId);
@@ -233,7 +234,8 @@ public static class Endpoints
                 tenant.PrivacyNotice, tenant.PrivacyNoticeVersion,
                 Suspended = tenant.SuspendedAt is not null,
                 // REZ-11: mesaj gönderilebiliyorsa dolu günlere bekleme listesi açılır.
-                Waitlist = tenant.NotificationsEnabled && channels.Any(c => c.IsConfigured),
+                Waitlist = tenant.NotificationsEnabled
+                    && (channels.Any(c => c.IsConfigured && c.Kind != NotificationChannelKind.Sms) || await sms.SmsAvailableAsync(tenantId)),
                 // Onay e-postası gerçekten gidebiliyorsa widget isteğe bağlı e-posta alanını gösterir.
                 EmailNotifications = tenant.NotificationsEnabled
                     && channels.Any(c => c.Kind == NotificationChannelKind.Email && c.IsConfigured),

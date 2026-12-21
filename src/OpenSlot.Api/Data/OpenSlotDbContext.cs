@@ -32,6 +32,8 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<PlatformSecret> PlatformSecrets => Set<PlatformSecret>();
     public DbSet<SignupRequest> SignupRequests => Set<SignupRequest>();
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<TenantSmsAccount> TenantSmsAccounts => Set<TenantSmsAccount>();
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<CustomerPackage> CustomerPackages => Set<CustomerPackage>();
@@ -309,6 +311,19 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
         });
         b.Entity<Tenant>().Property(x => x.TermsVersion).HasMaxLength(20).IsUnicode(false);
 
+        b.Entity<TenantSmsAccount>(e =>
+        {
+            e.HasKey(x => x.TenantId);
+            e.Property(x => x.UserCode).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Header).HasMaxLength(11).IsRequired();
+            e.Property(x => x.ProtectedPassword).HasMaxLength(2000).IsUnicode(false).IsRequired();
+            e.HasOne<Tenant>().WithOne().HasForeignKey<TenantSmsAccount>(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<DataProtectionKey>(e =>
+        {
+            e.Property(x => x.FriendlyName).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Xml).IsRequired();
+        });
         b.Entity<SupportTicket>(e =>
         {
             e.Property(x => x.Subject).HasMaxLength(SupportRules.MaxSubject).IsRequired();

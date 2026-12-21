@@ -30,21 +30,19 @@ public class EmailOptions
 public class SmsOptions
 {
     /// <summary>
-    /// SMS sağlayıcısı: "log" (sahte: mesajı uygulama loguna yazar) veya "netgsm". Boşsa SMS kapalı.
-    /// Yeni sağlayıcı INotificationChannel uygulayan bir sınıfla eklenir.
+    /// "log": geliştirme ve testte tüm işletmeler için sahte SMS (uygulama loguna yazar). Gerçek SMS işletmenin
+    /// panelden bağladığı kendi Netgsm hesabıyla gider; bu ayar onun için gerekmez.
     /// </summary>
     public string? Provider { get; set; }
     public NetgsmOptions Netgsm { get; set; } = new();
 }
 
-/// <summary>BİL-03: Netgsm hesabı. Gizli değerler ortam değişkeninden gelir (Notifications__Sms__Netgsm__Password).</summary>
+/// <summary>
+/// Netgsm adresi. Kimlik bilgileri sunucuda değil, her işletmenin kendi kaydında (<see cref="Domain.TenantSmsAccount"/>).
+/// </summary>
 public class NetgsmOptions
 {
-    public string? UserCode { get; set; }
-    public string? Password { get; set; }
-    /// <summary>Netgsm panelinde onaylı gönderici adı (başlık).</summary>
-    public string? Header { get; set; }
-    /// <summary>HTTP GET gönderim adresi; hesabınızın belgesine göre değiştirilebilir.</summary>
+    /// <summary>HTTP GET gönderim adresi; testte sahte sunucuya çevrilir.</summary>
     public string BaseUrl { get; set; } = "https://api.netgsm.com.tr/sms/send/get";
 }
 
@@ -164,18 +162,12 @@ public static class PhoneFormat
 }
 
 /// <summary>
-/// BİL-03: Netgsm SMS (HTTP GET API). Yanıt "00 &lt;görev no&gt;" ise kabul edilmiştir; diğer kodlar hata sayılır ve
-/// gönderici artan aralıklarla yeniden dener (BİL-05). İstek adresi kimlik bilgisi içerdiği için loglanmaz.
+/// BİL-03: Netgsm SMS (HTTP GET API), işletmenin kendi hesabıyla. Yanıt "00 &lt;görev no&gt;" ise kabul edilmiştir;
+/// diğer kodlar hata sayılır ve gönderici artan aralıklarla yeniden dener (BİL-05). İstek adresi kimlik bilgisi
+/// içerdiği için loglanmaz; hata mesajlarında Netgsm'in yanıt gövdesi yalnızca bilinmeyen kodda kısaltılarak geçer.
 /// </summary>
-public class NetgsmSmsChannel(IOptions<NotificationOptions> options, IHttpClientFactory http, ILogger<NetgsmSmsChannel> logger) : INotificationChannel
+public class NetgsmClient(IHttpClientFactory http, IOptions<NotificationOptions> options, ILogger<NetgsmClient> logger)
 {
-    private NetgsmOptions O => options.Value.Sms.Netgsm;
-
-    public NotificationChannelKind Kind => NotificationChannelKind.Sms;
-    public string DisplayName => IsConfigured ? $"Netgsm ({O.Header})" : "Netgsm";
-    public bool IsConfigured => string.Equals(options.Value.Sms.Provider, "netgsm", StringComparison.OrdinalIgnoreCase)
-                                && !string.IsNullOrWhiteSpace(O.UserCode) && !string.IsNullOrWhiteSpace(O.Password) && !string.IsNullOrWhiteSpace(O.Header);
-
     /// <summary>Netgsm yanıt kodları (bilinenler); bilinmeyen kod ham haliyle hata mesajına girer.</summary>
     public static string? Error(string response)
     {
@@ -196,20 +188,26 @@ public class NetgsmSmsChannel(IOptions<NotificationOptions> options, IHttpClient
 
     private static string Truncate(string s) => s.Length <= 40 ? s : s[..40];
 
-    public async Task SendAsync(OutgoingMessage message, CancellationToken ct)
+    public async Task SendAsync(NetgsmCredentials account, string phone, string body, CancellationToken ct)
     {
         var query = new Dictionary<string, string?>
         {
-            ["usercode"] = O.UserCode, ["password"] = O.Password, ["msgheader"] = O.Header,
-            ["gsmno"] = PhoneFormat.ToInternational(message.Recipient), ["message"] = message.Body, ["dil"] = "TR"
+            ["usercode"] = account.UserCode, ["password"] = account.Password, ["msgheader"] = account.Header,
+            ["gsmno"] = PhoneFormat.ToInternational(phone), ["message"] = body, ["dil"] = "TR"
         };
-        var url = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(O.BaseUrl, query);
-        using var client = http.CreateClient(nameof(NetgsmSmsChannel));
-        using var res = await client.GetAsync(url, ct);
-        var body = await res.Content.ReadAsStringAsync(ct);
-        if (!res.IsSuccessStatusCode) throw new InvalidOperationException($"Netgsm HTTP {(int)res.StatusCode}");
-        if (Error(body) is { } error) throw new InvalidOperationException(error);
-        logger.LogInformation("SMS (Netgsm) → {Phone} kabul edildi", PhoneFormat.Mask(message.Recipient));
+        var url = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(options.Value.Sms.Netgsm.BaseUrl, query);
+        using var client = http.CreateClient(nameof(NetgsmClient));
+        HttpResponseMessage res;
+        try { res = await client.GetAsync(url, ct); }
+        catch (HttpRequestException) { throw new InvalidOperationException("Netgsm'e bağlanılamadı."); }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested) { throw new InvalidOperationException("Netgsm zamanında yanıt vermedi."); }
+        using (res)
+        {
+            if (!res.IsSuccessStatusCode) throw new InvalidOperationException($"Netgsm HTTP {(int)res.StatusCode}");
+            var text = await res.Content.ReadAsStringAsync(ct);
+            if (Error(text) is { } error) throw new InvalidOperationException(error);
+        }
+        logger.LogInformation("SMS (Netgsm, {Header}) → {Phone} kabul edildi", account.Header, PhoneFormat.Mask(phone));
     }
 }
 
