@@ -6,10 +6,11 @@ declare(strict_types=1);
  * Kapsam: içerik doğrulama/sadeleştirme, galeri sınırı ve işletme ayrımı, görsel meta veri temizliği, görsel doğrulama.
  */
 
-foreach (['ContentStore', 'Media', 'Icons', 'Request', 'Sectors', 'Samples', 'View', 'Pages'] as $c) {
+foreach (['ContentStore', 'Media', 'Icons', 'Request', 'Sectors', 'Samples', 'View', 'Pages', 'Admin'] as $c) {
     require dirname(__DIR__) . "/src/{$c}.php";
 }
 
+use OpenSlot\Sites\Admin;
 use OpenSlot\Sites\ContentStore;
 use OpenSlot\Sites\Media;
 use OpenSlot\Sites\Pages;
@@ -287,12 +288,46 @@ $bp = Samples::profile('berber');
 $yb = Pages::renderArticles(null, [['id' => 7] + $ka[0]], $bp, Samples::content('berber'), Sectors::for('berber'), false, '', '');
 check(str_contains($yb['body'], '/blog/') && !str_contains($yb['body'], 'hekiminize'), 'sağlık dışında not yok, adres /blog');
 
-$panel = static fn(?array $editing, array $errors = []) => View::render('admin/panel', ['site' => ['slug' => 'a', 'name' => 'A'], 'csrf' => 'c', 'flash' => null,
-    'user' => ['name' => 'U'], 'content' => $store->content('a'), 'errors' => [], 'gallery' => [['id' => 1, 'file' => str_repeat('d', 24) . '.jpg', 'caption' => '']],
-    'max' => 24, 'panelUrl' => '/', 'articles' => $store->articles('a', true), 'editing' => $editing, 'articleErrors' => $errors, 'sector' => $ks]);
-check(str_contains($panel(null), 'Yeni yazı') && str_contains($panel(null), 'Sitede gör'), 'yönetimde yazı listesi');
-$pe = $panel(['id' => null, 'title' => '<b>', 'summary' => '', 'body' => '', 'image' => null, 'published' => true], ['title' => 'Başlık gerekli.']);
-check(str_contains($pe, 'action="/yonetim/yazi"') && str_contains($pe, '&lt;b&gt;') && str_contains($pe, 'Başlık gerekli.') && str_contains($pe, 'name="image"'), 'yazı formu: eski değer kaçırılır, hata ve galeri seçimi');
+// Site yönetimi: adresler ve genel bakış
+check(Admin::route('/yonetim', []) === ['view' => 'genel', 'article' => null], 'yönetim: kök genel bakış');
+check(Admin::route('/yonetim/metinler', [])['view'] === 'metinler' && Admin::route('/yonetim/galeri', [])['view'] === 'galeri'
+    && Admin::route('/yonetim/yazilar', [])['view'] === 'yazilar', 'yönetim: bölüm sayfaları');
+check(Admin::route('/yonetim/yazilar/yeni', []) === ['view' => 'yazi', 'article' => 'yeni'] && Admin::route('/yonetim/yazilar/12', []) === ['view' => 'yazi', 'article' => 12], 'yönetim: yazı düzenleme');
+check(Admin::route('/yonetim', ['yazi' => '7']) === ['redirect' => '/yonetim/yazilar/7'] && Admin::route('/yonetim', ['yazi' => 'yeni']) === ['redirect' => '/yonetim/yazilar/yeni'], 'yönetim: eski yazı bağlantısı yönlenir');
+check(Admin::route('/yonetim/bilinmez', []) === ['redirect' => '/yonetim'] && Admin::route('/yonetim/yazilar/abc', []) === ['redirect' => '/yonetim/yazilar'], 'yönetim: bilinmeyen adres');
+$ov = Admin::overview(['tagline' => '', 'about' => 'x', 'seo_description' => '', 'instagram' => 'a', 'whatsapp' => '', 'updated_at' => ''], 0,
+    [['published' => true], ['published' => false]]);
+$ok = array_column($ov, 'ok', 'key');
+check($ok === ['tagline' => false, 'about' => true, 'seo_description' => false, 'instagram' => true, 'whatsapp' => false, 'gallery' => false, 'articles' => true], 'genel bakış durumları');
+check(str_contains(array_column($ov, 'text', 'key')['articles'], '1 yayında') && str_contains(array_column($ov, 'text', 'key')['articles'], '1 taslak')
+    && array_column($ov, 'href', 'key')['gallery'] === '/yonetim/galeri' && str_contains(array_column($ov, 'text', 'key')['tagline'], 'hazır bir cümle'), 'genel bakış metin ve bağlantı');
+check(array_column(Admin::overview(['tagline' => '', 'about' => '', 'seo_description' => '', 'instagram' => '', 'whatsapp' => '', 'updated_at' => ''], 3, []), 'ok', 'key')['articles'] === false, 'yazı yoksa eksik görünür');
+
+$frame = static fn(string $view, array $vars) => View::render('admin/' . $view, $vars + ['site' => ['slug' => 'a', 'name' => 'A <Kuaför>'], 'csrf' => 'c', 'sector' => $ks]);
+$f = View::render('admin/frame', ['title' => 'T', 'site' => ['slug' => 'a', 'name' => 'A'], 'user' => ['name' => 'U'], 'csrf' => 'c', 'flash' => ['type' => 'success', 'message' => 'Kaydedildi'],
+    'active' => 'galeri', 'counts' => ['gallery' => 24, 'max' => 24, 'articles' => 2], 'sector' => $ks, 'panelUrl' => '/panel/', 'body' => '<p>gövde</p>']);
+check(str_contains($f, 'href="/yonetim/galeri" aria-current="page"') && str_contains($f, '24/24') && str_contains($f, 'yonetim.css') && !str_contains($f, '/assets/site.css')
+    && str_contains($f, 'Kaydedildi') && str_contains($f, '<p>gövde</p>') && str_contains($f, 'Hasta rehberi') && !str_contains($f, 'onsubmit'), 'yönetim çerçevesi: menü, sayaç, kendi stili');
+$fl = View::render('admin/frame', ['title' => 'T', 'site' => ['slug' => 'a', 'name' => 'A'], 'user' => null, 'csrf' => 'c', 'flash' => null, 'active' => null, 'counts' => [],
+    'sector' => null, 'panelUrl' => '/panel/', 'body' => '<p>giriş</p>']);
+check(!str_contains($fl, 'href="/yonetim/galeri"') && str_contains($fl, '<p>giriş</p>'), 'giriş ekranında menü yok');
+$m = $frame('metinler', ['content' => ['tagline' => '<b>', 'about' => '', 'seo_description' => '', 'instagram' => '', 'whatsapp' => '905551234567', 'updated_at' => ''], 'errors' => ['instagram' => 'Yalnızca kullanıcı adını yazın.']]);
+check(str_contains($m, '&lt;b&gt;') && str_contains($m, 'data-dirty') && str_contains($m, 'Yalnızca kullanıcı adını') && str_contains($m, '0555 123 45 67') && !str_contains($m, 'ustaberber')
+    && str_contains($m, 'id="seo-preview"') && str_contains($m, 'action="/yonetim/icerik"'), 'metinler sayfası');
+check(str_contains($frame('galeri', ['gallery' => array_fill(0, 24, ['id' => 1, 'file' => str_repeat('d', 24) . '.jpg', 'caption' => '']), 'max' => 24]), 'Galeri dolu')
+    && !str_contains($frame('galeri', ['gallery' => array_fill(0, 24, ['id' => 1, 'file' => str_repeat('d', 24) . '.jpg', 'caption' => '']), 'max' => 24]), 'name="image"')
+    && str_contains($frame('galeri', ['gallery' => [], 'max' => 24]), 'dropzone'), 'galeri: dolu ve boş');
+$yl = $frame('yazilar', ['articles' => [['id' => 3, 'title' => '<i>', 'summary' => '', 'url' => 'x', 'published' => false, 'published_at' => null, 'updated_at' => '2026-12-01T10:00:00+00:00']]]);
+check(str_contains($yl, '&lt;i&gt;') && str_contains($yl, 'Taslak') && str_contains($yl, '/yonetim/yazilar/3') && str_contains($yl, 'data-confirm') && str_contains($yl, '/yonetim/yazilar/yeni'), 'yazı listesi');
+$ye = $frame('yazi', ['editing' => ['id' => null, 'title' => '<b>', 'summary' => '', 'body' => '', 'image' => null, 'published' => true], 'articleErrors' => ['title' => 'Başlık gerekli.'],
+    'gallery' => [['id' => 1, 'file' => str_repeat('d', 24) . '.jpg', 'caption' => '']]]);
+check(str_contains($ye, 'action="/yonetim/yazi"') && str_contains($ye, '&lt;b&gt;') && str_contains($ye, 'Başlık gerekli.') && str_contains($ye, 'name="image"') && str_contains($ye, 'data-md="h2"')
+    && !str_contains($ye, 'name="id"'), 'yazı düzenleme');
+$g = $frame('genel', ['rows' => $ov, 'url' => 'https://a.ornek.com/', 'suspended' => false, 'updatedAt' => '', 'panelUrl' => '/panel/']);
+check(str_contains($frame('genel', ['rows' => $ov, 'url' => 'https://a.ornek.com/', 'suspended' => true, 'updatedAt' => '', 'panelUrl' => '/panel/']), 'Geçici olarak kapalı') && str_contains($g, 'Yayında'), 'genel bakış: askıdaki site yayında görünmez');
+check(str_contains($g, 'https://a.ornek.com/') && str_contains($g, 'hazır bir cümle') && str_contains($g, 'href="/yonetim/galeri"') && str_contains($g, '1 yayında') && str_contains($g, 'Hasta rehberi'), 'genel bakış sayfası');
+$lg = $frame('login', ['email' => '"x@y.test']);
+check(str_contains($lg, 'action="/yonetim/giris"') && str_contains($lg, '&quot;x@y.test') && str_contains($lg, 'name="csrf" value="c"') && str_contains($lg, 'A &lt;Kuaför&gt;'), 'giriş ekranı');
 
 // İşletme fotoğrafı açılışa uygun mu (geniş ve yatay)
 check(View::isWide(['file' => 'x']) && View::isWide(['w' => 1600, 'h' => 1000]) && !View::isWide(['w' => 1000, 'h' => 1500])

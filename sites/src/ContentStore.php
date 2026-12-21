@@ -121,7 +121,7 @@ final class ContentStore
         $values['instagram'] = ltrim(preg_replace('{^https?://(www\.)?instagram\.com/}i', '', $values['instagram']) ?? '', '@');
         $values['instagram'] = rtrim($values['instagram'], '/');
         if ($values['instagram'] !== '' && !preg_match('{^[A-Za-z0-9._]{1,30}$}', $values['instagram'])) {
-            $errors['instagram'] = 'Yalnızca kullanıcı adını yazın (ör. ustaberber).';
+            $errors['instagram'] = 'Yalnızca kullanıcı adını yazın (ör. kullanici.adi).';
         }
         $digits = preg_replace('{\D}', '', $values['whatsapp']) ?? '';
         if ($values['whatsapp'] !== '') {
