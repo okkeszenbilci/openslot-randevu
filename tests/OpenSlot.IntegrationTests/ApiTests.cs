@@ -641,6 +641,68 @@ public class ApiTests(ApiFixture fx)
     }
 
     [Fact]
+    public async Task Kayit_telefon_ve_alan_adi_isletmeye_tasinir()
+    {
+        var anon = fx.Anonymous();
+        var slug = $"alan-{Guid.NewGuid().ToString("N")[..8]}";
+        var email = $"sahip@{slug}.test";
+        const string password = "Kayit2026ok";
+
+        // Alan adı kontrolü: www ve büyük harf temizlenir; platformun kendi alan adı kabul edilmez.
+        var free = await Body(await anon.GetAsync("/api/signup/domain?value=www.Bos-Alan.test"));
+        Assert.True(free.GetProperty("ok").GetBoolean());
+        Assert.Equal("bos-alan.test", free.GetProperty("domain").GetString());
+        Assert.Equal("available", free.GetProperty("status").GetString());
+        var taken = await Body(await anon.GetAsync("/api/signup/domain?value=alinmis-alan.test"));
+        Assert.Equal("registered", taken.GetProperty("status").GetString());
+        var own = await Body(await anon.GetAsync("/api/signup/domain?value=x.siteler.test"));
+        Assert.False(own.GetProperty("ok").GetBoolean());
+        Assert.False(string.IsNullOrEmpty(own.GetProperty("error").GetString()));
+
+        // Telefon zorunlu; alan adı yalnızca Profesyonel pakette.
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/signup", new
+        {
+            businessName = "Alan Berber", slug, ownerName = "Alan Sahibi", email, password, acceptTerms = true, sitePlan = "professional"
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/signup", new
+        {
+            businessName = "Alan Berber", slug, ownerName = "Alan Sahibi", email, password, acceptTerms = true, phone = "0555 123 45 67",
+            sitePlan = "basic", domain = "bos-alan.test"
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/signup", new
+        {
+            businessName = "Alan Berber", slug, ownerName = "Alan Sahibi", email, password, acceptTerms = true, phone = "0555 123 45 67",
+            sitePlan = "professional", domain = "x.siteler.test"
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await anon.PostAsJsonAsync("/api/signup", new
+        {
+            businessName = "Alan Berber", slug, ownerName = "Alan Sahibi", email, password, acceptTerms = true, phone = "0555 123 45 67",
+            sitePlan = "professional", domain = "https://www.bos-alan.test/"
+        })).StatusCode);
+
+        // Konsoldaki kayıt istekleri: telefon ve alan adı durumuyla.
+        var admin = await fx.AdminAsync();
+        var pending = (await Body(await admin.GetAsync("/api/admin/signups"))).EnumerateArray().First(x => x.GetProperty("slug").GetString() == slug);
+        Assert.Equal("0555 123 45 67", pending.GetProperty("phone").GetString());
+        Assert.Equal("bos-alan.test", pending.GetProperty("domain").GetString());
+        Assert.Equal("available", pending.GetProperty("domainStatus").GetString());
+
+        Assert.Equal(HttpStatusCode.Created, (await anon.PostAsJsonAsync("/api/signup/verify", new { token = await SignupTokenAsync(email) })).StatusCode);
+
+        // İşletmeye ve sahibine taşınır; satış e-postasında telefon ve alan adı durumu yer alır.
+        var row = (await Body(await admin.GetAsync("/api/admin/tenants"))).EnumerateArray().First(x => x.GetProperty("slug").GetString() == slug);
+        Assert.Equal("0555 123 45 67", row.GetProperty("owner").GetProperty("phone").GetString());
+        var detail = await Body(await admin.GetAsync($"/api/admin/tenants/{row.GetProperty("id").GetInt32()}"));
+        Assert.Equal("bos-alan.test", detail.GetProperty("requestedDomain").GetString());
+        Assert.Equal("available", detail.GetProperty("requestedDomainStatus").GetString());
+        Assert.Equal("0555 123 45 67", detail.GetProperty("users")[0].GetProperty("phone").GetString());
+        Assert.Contains("Telefon: 0555 123 45 67", fx.ServerLog);
+        Assert.Contains("Alan adı: bos-alan.test (henüz alınmamış, satın alınması gerekiyor)", fx.ServerLog);
+        // Telefon işletmenin herkese açık bilgilerinde görünmez.
+        Assert.DoesNotContain("0555 123 45 67", await (await anon.GetAsync($"/api/t/{slug}/widget")).Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task Isletme_kendi_kaydolur_eposta_dogrulaninca_isletme_ve_sahibi_olusur()
     {
         var anon = fx.Anonymous();
@@ -656,11 +718,11 @@ public class ApiTests(ApiFixture fx)
         // Kayıtta paket seçilir: Ücretsiz (none), Temel (basic) ya da Profesyonel (professional).
         Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/signup", new
         {
-            businessName = "Kayıt Berber", slug, template = "berber", ownerName = "Kayıt Sahibi", email, password, acceptTerms = true, sitePlan = "altin"
+            businessName = "Kayıt Berber", slug, template = "berber", ownerName = "Kayıt Sahibi", email, password, acceptTerms = true, phone = "0555 123 45 67", sitePlan = "altin"
         })).StatusCode);
         var res = await anon.PostAsJsonAsync("/api/signup", new
         {
-            businessName = "Kayıt Berber", slug, template = "berber", ownerName = "Kayıt Sahibi", email, password, acceptTerms = true, sitePlan = "basic"
+            businessName = "Kayıt Berber", slug, template = "berber", ownerName = "Kayıt Sahibi", email, password, acceptTerms = true, phone = "0555 123 45 67", sitePlan = "basic"
         });
         Assert.Equal(HttpStatusCode.Accepted, res.StatusCode);
 
@@ -671,14 +733,14 @@ public class ApiTests(ApiFixture fx)
         Assert.False((await Body(await anon.GetAsync($"/api/signup/slug?value={slug}"))).GetProperty("available").GetBoolean());
         var other = await anon.PostAsJsonAsync("/api/signup", new
         {
-            businessName = "Başka", slug, ownerName = "Başka", email = $"baska@{slug}.test", password, acceptTerms = true
+            businessName = "Başka", slug, ownerName = "Başka", email = $"baska@{slug}.test", password, acceptTerms = true, phone = "0555 123 45 67"
         });
         Assert.Equal(HttpStatusCode.Conflict, other.StatusCode);
 
         // Aynı adrese hemen yeniden istek: bekleme süresi.
         var again = await anon.PostAsJsonAsync("/api/signup", new
         {
-            businessName = "Kayıt Berber", slug, ownerName = "Kayıt Sahibi", email, password, acceptTerms = true
+            businessName = "Kayıt Berber", slug, ownerName = "Kayıt Sahibi", email, password, acceptTerms = true, phone = "0555 123 45 67"
         });
         Assert.Equal(HttpStatusCode.TooManyRequests, again.StatusCode);
 
@@ -721,7 +783,7 @@ public class ApiTests(ApiFixture fx)
         var slug2 = $"{slug}-iki";
         var dup = await anon.PostAsJsonAsync("/api/signup", new
         {
-            businessName = "İkinci", slug = slug2, ownerName = "Kayıt Sahibi", email, password, acceptTerms = true
+            businessName = "İkinci", slug = slug2, ownerName = "Kayıt Sahibi", email, password, acceptTerms = true, phone = "0555 123 45 67"
         });
         Assert.Equal(HttpStatusCode.Accepted, dup.StatusCode);
         Assert.True((await Body(await anon.GetAsync($"/api/signup/slug?value={slug2}"))).GetProperty("available").GetBoolean());
@@ -735,7 +797,7 @@ public class ApiTests(ApiFixture fx)
         var email = $"sahip@{slug}.test";
         var res = await anon.PostAsJsonAsync("/api/signup", new
         {
-            businessName = "Süre", slug, ownerName = "Süre Sahibi", email, password = "Kayit2026ok", acceptTerms = true
+            businessName = "Süre", slug, ownerName = "Süre Sahibi", email, password = "Kayit2026ok", acceptTerms = true, phone = "0555 123 45 67"
         });
         Assert.Equal(HttpStatusCode.Accepted, res.StatusCode);
         var token = await SignupTokenAsync(email);
@@ -760,7 +822,7 @@ public class ApiTests(ApiFixture fx)
         const string password = "Onay2026sifre";
         var res = await anon.PostAsJsonAsync("/api/signup", new
         {
-            businessName = "Onay Kuaför", slug, template = "berber", ownerName = "Onay Sahibi", email, password, acceptTerms = true
+            businessName = "Onay Kuaför", slug, template = "berber", ownerName = "Onay Sahibi", email, password, acceptTerms = true, phone = "0555 123 45 67"
         });
         Assert.Equal(HttpStatusCode.Accepted, res.StatusCode);
         Assert.False((await Body(res)).GetProperty("mailFailed").GetBoolean());
@@ -807,7 +869,7 @@ public class ApiTests(ApiFixture fx)
         var email = $"sahip@{slug}.test";
         Assert.Equal(HttpStatusCode.Accepted, (await anon.PostAsJsonAsync("/api/signup", new
         {
-            businessName = "Çakışma", slug, ownerName = "Çakışma Sahibi", email, password = "Cakis2026ok", acceptTerms = true
+            businessName = "Çakışma", slug, ownerName = "Çakışma Sahibi", email, password = "Cakis2026ok", acceptTerms = true, phone = "0555 123 45 67"
         })).StatusCode);
         var id = (await Body(await admin.GetAsync("/api/admin/signups"))).EnumerateArray()
             .Single(x => x.GetProperty("slug").GetString() == slug).GetProperty("id").GetInt32();
@@ -823,7 +885,7 @@ public class ApiTests(ApiFixture fx)
         var email2 = $"sahip@{slug2}.test";
         Assert.Equal(HttpStatusCode.Accepted, (await anon.PostAsJsonAsync("/api/signup", new
         {
-            businessName = "Çakışma 2", slug = slug2, ownerName = "Çakışma Sahibi", email = email2, password = "Cakis2026ok", acceptTerms = true
+            businessName = "Çakışma 2", slug = slug2, ownerName = "Çakışma Sahibi", email = email2, password = "Cakis2026ok", acceptTerms = true, phone = "0555 123 45 67"
         })).StatusCode);
         var id2 = (await Body(await admin.GetAsync("/api/admin/signups"))).EnumerateArray()
             .Single(x => x.GetProperty("slug").GetString() == slug2).GetProperty("id").GetInt32();
@@ -858,7 +920,7 @@ public class ApiTests(ApiFixture fx)
         const string oldPassword = "Eski2026sifre", newPassword = "Yeni2026sifre";
         Assert.Equal(HttpStatusCode.Accepted, (await anon.PostAsJsonAsync("/api/signup", new
         {
-            businessName = "Şifre Deneme", slug, ownerName = "Şifre Sahibi", email, password = oldPassword, acceptTerms = true
+            businessName = "Şifre Deneme", slug, ownerName = "Şifre Sahibi", email, password = oldPassword, acceptTerms = true, phone = "0555 123 45 67"
         })).StatusCode);
         Assert.Equal(HttpStatusCode.Created,
             (await anon.PostAsJsonAsync("/api/signup/verify", new { token = await SignupTokenAsync(email) })).StatusCode);
@@ -899,7 +961,7 @@ public class ApiTests(ApiFixture fx)
         var email = $"sahip@{slug}.test";
         Assert.Equal(HttpStatusCode.Accepted, (await anon.PostAsJsonAsync("/api/signup", new
         {
-            businessName = "Süre", slug, ownerName = "Süre Sahibi", email, password = "Eski2026sifre", acceptTerms = true
+            businessName = "Süre", slug, ownerName = "Süre Sahibi", email, password = "Eski2026sifre", acceptTerms = true, phone = "0555 123 45 67"
         })).StatusCode);
         Assert.Equal(HttpStatusCode.Created,
             (await anon.PostAsJsonAsync("/api/signup/verify", new { token = await SignupTokenAsync(email) })).StatusCode);

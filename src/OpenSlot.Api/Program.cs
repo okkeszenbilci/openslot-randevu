@@ -52,6 +52,9 @@ builder.Services.Configure<OpenSlot.Api.Sites.PricingOptions>(builder.Configurat
 builder.Services.Configure<OpenSlot.Api.Legal.LegalOptions>(builder.Configuration.GetSection("Legal"));
 builder.Services.AddSingleton<OpenSlot.Api.Sites.IDomainResolver, OpenSlot.Api.Sites.DnsDomainResolver>();
 builder.Services.AddSingleton<OpenSlot.Api.Sites.DomainVerifier>();
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient(OpenSlot.Api.Sites.LiveDomainRegistry.ClientName, c => c.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddSingleton<OpenSlot.Api.Sites.IDomainRegistry, OpenSlot.Api.Sites.LiveDomainRegistry>();
 builder.Services.Configure<OpenSlot.Api.Integrations.WebhookOptions>(builder.Configuration.GetSection("Webhooks"));
 builder.Services.AddScoped<OpenSlot.Api.Integrations.WebhookOutbox>();
 builder.Services.AddSingleton<OpenSlot.Api.Integrations.WebhookSender>();

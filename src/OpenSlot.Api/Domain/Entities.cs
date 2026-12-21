@@ -20,6 +20,9 @@ public class Tenant
     /// Platform yöneticisi paketi değiştirdiğinde talep kapanır.</summary>
     public SitePlan? RequestedSitePlan { get; set; }
     public DateTime? SitePlanRequestedAt { get; set; }
+    /// <summary>Kayıtta (Profesyonel) yazılan alan adı ve o anki durumu; satış ekibi alan adını bağlarken başvuru.</summary>
+    public string? RequestedDomain { get; set; }
+    public DomainRegistration? RequestedDomainStatus { get; set; }
     /// <summary>Site paketinin ödendiği son gün (ödeme kayıtlarından, <see cref="SitePayment"/>); null = kayıt yok.
     /// Süre geçince site kendiliğinden kapanmaz: yönetici konsolda gecikeni görür ve karar verir.</summary>
     public DateOnly? SitePaidUntil { get; set; }
@@ -200,6 +203,9 @@ public class TimeOff
     public Resource? Resource { get; set; }
 }
 
+/// <summary>Kayıtta istenen alan adının durumu: alınmış, boşta (satın alınmamış) ya da otomatik kontrol edilemedi.</summary>
+public enum DomainRegistration { Registered, Available, Unknown }
+
 public enum UserRole
 {
     /// <summary>OpenSlot kurulumunu işleten kişi. Hiçbir işletmeye bağlı değildir (TenantId = null).</summary>
@@ -220,6 +226,8 @@ public class User
     /// <summary>Küçük harfe çevrilmiş, tüm sistemde benzersiz.</summary>
     public string Email { get; set; } = "";
     public string Name { get; set; } = "";
+    /// <summary>Platformun kullanıcıya ulaşacağı telefon (kayıtta sahipten alınır). Sitede ve müşteri e-postalarında görünmez.</summary>
+    public string? Phone { get; set; }
     /// <summary>ASP.NET Core PasswordHasher (PBKDF2) çıktısı. Şifrenin kendisi hiçbir yerde saklanmaz.</summary>
     public string PasswordHash { get; set; } = "";
     public UserRole Role { get; set; }
@@ -705,6 +713,11 @@ public class SignupRequest
     public string? Template { get; set; }
     /// <summary>Kayıtta seçilen web sitesi paketi; null = Ücretsiz (yalnızca randevu sistemi).</summary>
     public SitePlan? RequestedSitePlan { get; set; }
+    /// <summary>Sahibin iletişim telefonu (zorunlu; eski istekler boş olabilir).</summary>
+    public string? OwnerPhone { get; set; }
+    /// <summary>Profesyonel pakette istenen alan adı (kayıt edilebilir ad) ve kayıt anındaki durumu.</summary>
+    public string? RequestedDomain { get; set; }
+    public DomainRegistration? RequestedDomainStatus { get; set; }
     /// <summary>Başvuruda onaylanan yasal metinlerin sürümü.</summary>
     public string? TermsVersion { get; set; }
     public string OwnerName { get; set; } = "";

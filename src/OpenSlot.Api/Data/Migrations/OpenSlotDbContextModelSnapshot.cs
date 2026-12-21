@@ -935,10 +935,22 @@ namespace OpenSlot.Api.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("OwnerPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("RequestedDomain")
+                        .HasMaxLength(253)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(253)");
+
+                    b.Property<byte?>("RequestedDomainStatus")
+                        .HasColumnType("tinyint");
 
                     b.Property<int?>("RequestedSitePlan")
                         .HasColumnType("int");
@@ -1169,6 +1181,14 @@ namespace OpenSlot.Api.Data.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(24);
 
+                    b.Property<string>("RequestedDomain")
+                        .HasMaxLength(253)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(253)");
+
+                    b.Property<byte?>("RequestedDomainStatus")
+                        .HasColumnType("tinyint");
+
                     b.Property<int?>("RequestedSitePlan")
                         .HasColumnType("int");
 
@@ -1357,6 +1377,10 @@ namespace OpenSlot.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<byte>("Role")
                         .HasColumnType("tinyint");

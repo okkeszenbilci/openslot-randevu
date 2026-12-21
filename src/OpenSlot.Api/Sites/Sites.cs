@@ -26,6 +26,11 @@ public sealed class SiteOptions
     /// </summary>
     public string PublicScheme { get; set; } = "https";
     public Dictionary<string, string> StaticDns { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// Yalnızca geliştirme ve test: alan adı → "registered" / "available" / "unknown". Kayıt formundaki alan adı
+    /// kontrolü burada bulduğunu dış servise sormadan döner (bkz. <see cref="LiveDomainRegistry"/>).
+    /// </summary>
+    public Dictionary<string, string> StaticRegistry { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public string? NormalizedBaseDomain => DomainNames.TryNormalize(BaseDomain, allowLocal: true, out var host, out _) ? host : null;
 

@@ -139,6 +139,12 @@ public static class Validation
 
     public static string NormalizeEmail(string? email) => (email ?? "").Trim().ToLowerInvariant();
 
+    public const string OwnerPhoneError = "Size ulaşabilmemiz için geçerli bir telefon numarası yazın.";
+
+    /// <summary>Kayıtta sahibin iletişim telefonu: zorunlu, en az 10 rakam.</summary>
+    public static string? ValidateOwnerPhone(string? phone) =>
+        string.IsNullOrWhiteSpace(phone) || !PhonePattern.IsMatch(phone.Trim()) || phone.Count(char.IsDigit) < 10 ? OwnerPhoneError : null;
+
     public static string? ValidateEmail(string? email)
     {
         var e = NormalizeEmail(email);

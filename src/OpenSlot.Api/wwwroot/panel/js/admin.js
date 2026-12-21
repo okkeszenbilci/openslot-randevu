@@ -157,6 +157,18 @@ function rel(s) {
 }
 
 const ownerOf = t => t.users?.find(u => u.role === 'Owner') ?? null;
+/** Kayıtta alınan sahip telefonu: aranabilir bağlantı (yalnızca konsolda görünür). */
+const telLink = (phone, cls = 'label-link') => phone ? h('a', { href: `tel:${phone.replace(/[^0-9+]/g, '')}`, class: cls }, phone) : null;
+/** Kayıtta istenen alan adının durumu (kayıt anındaki kontrol). */
+const DOMAIN_STATUS = {
+  available: ['chip-pending', 'Satın alınmamış', 'Kayıt anında alınmamıştı; işletmeyle satın almayı konuşun'],
+  registered: ['chip-active', 'Kayıtlı', 'Kayıt anında alınmış bir alan adıydı (işletmenin olduğu varsayılır)'],
+  unknown: ['chip-inactive', 'Kontrol edilemedi', 'Otomatik kontrol yapılamadı; elle kontrol edin']
+};
+function domainStatusChip(status) {
+  const [cls, label, title] = DOMAIN_STATUS[status] ?? DOMAIN_STATUS.unknown;
+  return h('span', { class: `chip ${cls}`, title }, label);
+}
 const PLAN_LABEL = { none: 'Kapalı', basic: 'Temel', professional: 'Profesyonel' };
 
 /** Web sitesi paketi; işletme başka bir paket istiyorsa talep vurgulanır (ödeme alınınca yönetici açar). */
@@ -376,7 +388,7 @@ async function renderTenants() {
     const q = tenantView.q.toLocaleLowerCase('tr');
     const match = { all: () => true, active: t => !t.suspendedAt, suspended: t => !!t.suspendedAt, request: t => !!t.siteRequest, payment: dueSoon };
     let rows = all.filter(match[tenantView.status] ?? match.all)
-      .filter(t => !q || [t.name, t.slug, t.owner?.name, t.owner?.email, sectorOf(t.theme)].some(v => v?.toLocaleLowerCase('tr').includes(q)));
+      .filter(t => !q || [t.name, t.slug, t.owner?.name, t.owner?.email, t.owner?.phone, sectorOf(t.theme)].some(v => v?.toLocaleLowerCase('tr').includes(q)));
     const by = { name: (a, b) => a.name.localeCompare(b.name, 'tr'), newest: (a, b) => b.createdAt.localeCompare(a.createdAt),
       busy: (a, b) => b.bookings30 - a.bookings30, login: (a, b) => (b.lastLoginAt ?? '').localeCompare(a.lastLoginAt ?? '') };
     rows = rows.sort(by[tenantView.sort]);
@@ -386,7 +398,8 @@ async function renderTenants() {
         onKeydown: e => { if (e.key === 'Enter' && e.target === tr) go(`#/admin/isletme/${t.id}`); } },
         h('td', {}, h('div', { class: 'tenant-cell' }, emblem(t.theme), h('div', {}, h('strong', {}, t.name), h('small', { class: 'muted mono' }, `/${t.slug}`)))),
         h('td', {}, sectorOf(t.theme)),
-        h('td', {}, t.owner ? h('div', { class: 'stack' }, h('span', {}, t.owner.name), h('small', { class: 'muted' }, t.owner.email)) : h('span', { class: 'muted' }, 'Sahip yok')),
+        h('td', {}, t.owner ? h('div', { class: 'stack' }, h('span', {}, t.owner.name), h('small', { class: 'muted' }, t.owner.email),
+          t.owner.phone ? h('small', {}, telLink(t.owner.phone)) : null) : h('span', { class: 'muted' }, 'Sahip yok')),
         h('td', { class: 'num' }, num.format(t.userCount)),
         h('td', { class: 'num' }, h('strong', {}, num.format(t.bookings30)), h('small', { class: 'muted' }, ` / ${num.format(t.bookingCount)}`)),
         h('td', {}, h('span', { title: t.lastLoginAt ? fmtUtc(t.lastLoginAt) : '' }, rel(t.lastLoginAt))),
@@ -427,7 +440,8 @@ async function renderTenantDetail(id) {
 
   const kv = (k, v) => [h('dt', {}, k), h('dd', {}, v ?? h('span', { class: 'muted' }, '—'))];
   const users = h('tbody', {}, t.users.length ? t.users.map(u => h('tr', {},
-    h('td', {}, h('div', { class: 'stack' }, h('strong', {}, u.name), h('small', { class: 'muted' }, u.email))),
+    h('td', {}, h('div', { class: 'stack' }, h('strong', {}, u.name), h('small', { class: 'muted' }, u.email),
+      u.phone ? h('small', {}, telLink(u.phone)) : null)),
     h('td', {}, ROLE_LABELS[u.role] ?? u.role),
     h('td', {}, h('span', { title: u.lastLoginAt ? fmtUtc(u.lastLoginAt) : '' }, rel(u.lastLoginAt))),
     h('td', {}, userState(u)),
@@ -518,8 +532,11 @@ function domainCard(t, { plan, requested, requestedAt, domains, setup }, reload)
         add)),
     requested ? h('div', { class: 'callout', role: 'status' },
       h('strong', {}, `İşletme ${PLAN_LABEL[requested]} paket istiyor`), requestedAt ? ` (${rel(requestedAt)}). ` : '. ',
-      ownerOf(t) ? ['Sahibi: ', h('a', { href: `mailto:${ownerOf(t).email}`, class: 'label-link' }, `${ownerOf(t).name} <${ownerOf(t).email}>`), '. '] : null,
+      ownerOf(t) ? ['Sahibi: ', h('a', { href: `mailto:${ownerOf(t).email}`, class: 'label-link' }, `${ownerOf(t).name} <${ownerOf(t).email}>`),
+        ownerOf(t).phone ? [', ', telLink(ownerOf(t).phone)] : null, '. '] : null,
       'Ödemeyi aldıktan sonra paketi aşağıdan açın; talep o anda kapanır.') : null,
+    t.requestedDomain ? h('p', { class: 'hint' }, 'Kayıtta istenen alan adı: ', h('strong', { class: 'mono' }, t.requestedDomain), ' ',
+      domainStatusChip(t.requestedDomainStatus)) : null,
     planRow(t, plan, domains.length, reload),
     setup.subdomain && plan !== 'none' ? h('p', { class: 'hint' }, 'Kendiliğinden verilen adres: ',
       h('a', { href: siteUrl(setup.subdomain), target: '_blank', rel: 'noopener', class: 'mono label-link' }, setup.subdomain),
@@ -670,13 +687,16 @@ async function renderSignups() {
     pageHead('Kayıt istekleri', 'Kendi kendine kaydolan ve e-postasını henüz doğrulamamış işletmeler. Bağlantı açılınca işletme kendiliğinden oluşur; '
       + 'e-posta ulaşmadıysa ya da başvuranı tanıyorsanız buradan onaylayabilirsiniz.'),
     h('div', { class: 'table-wrap' }, h('table', { class: 'table admin-table' },
-      h('thead', {}, h('tr', {}, ['İşletme', 'Sektör şablonu', 'Paket', 'Başvuran', 'İstendi', 'Geçerlilik', ''].map(c => h('th', {}, c)))),
+      h('thead', {}, h('tr', {}, ['İşletme', 'Sektör şablonu', 'Paket', 'Alan adı', 'Başvuran', 'İstendi', 'Geçerlilik', ''].map(c => h('th', {}, c)))),
       h('tbody', {}, list.length ? list.map(r => h('tr', {},
         h('td', {}, h('div', { class: 'tenant-cell' }, emblem(tpl[r.template]?.theme ?? 'modern'),
           h('div', {}, h('strong', {}, r.businessName), h('small', { class: 'muted mono' }, `/${r.slug}`)))),
         h('td', {}, tpl[r.template]?.name ?? 'Boş işletme'),
         h('td', {}, r.sitePlan ? h('span', { class: 'chip chip-pending' }, PLAN_LABEL[r.sitePlan]) : 'Ücretsiz'),
-        h('td', {}, h('div', { class: 'stack' }, h('span', {}, r.ownerName), h('small', { class: 'muted' }, r.email))),
+        h('td', {}, r.domain ? h('div', { class: 'stack' }, h('span', { class: 'mono' }, r.domain), h('span', {}, domainStatusChip(r.domainStatus)))
+          : h('span', { class: 'muted' }, '—')),
+        h('td', {}, h('div', { class: 'stack' }, h('span', {}, r.ownerName), h('small', { class: 'muted' }, r.email),
+          r.phone ? h('small', {}, telLink(r.phone)) : null)),
         h('td', {}, rel(r.createdAt)),
         h('td', {}, `${fmtUtc(r.expiresAt)}'e kadar`),
         h('td', { class: 'actions' },
@@ -685,7 +705,7 @@ async function renderSignups() {
           confirmButton('Sil', 'Emin misiniz?', b => busy(b, async () => {
             try { await api(`/api/admin/signups/${r.id}`, { method: 'DELETE' }); toast('Kayıt isteği silindi; bağlantı artık çalışmaz.', 'success'); reload(); }
             catch (ex) { toast(ex.message, 'error'); }
-          }), 'btn-ghost btn-sm')))) : [emptyRow(7, 'Doğrulama ya da onay bekleyen kayıt yok.')]))));
+          }), 'btn-ghost btn-sm')))) : [emptyRow(8, 'Doğrulama ya da onay bekleyen kayıt yok.')]))));
 }
 
 // ------------------------------------------------------------------ E-postalar

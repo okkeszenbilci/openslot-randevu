@@ -340,6 +340,11 @@ details.more summary { cursor: pointer; font-weight: 600; color: var(--primary-d
 .slug-state.is-ok { color: #15803d; } .slug-state.is-ok::before { display: block; background: #16a34a; }
 .slug-state.is-bad { color: var(--danger); } .slug-state.is-bad::before { display: block; background: var(--danger); }
 .slug-state.is-wait { color: var(--muted); font-weight: 500; }
+.slug-state.is-warn { color: #8a5300; } .slug-state.is-warn::before { display: block; background: #d97706; }
+/* Alan adı durum satırı: cümle uzunluğunda, okunur ağırlıkta; nokta ilk satırla hizalı. */
+.domain-state { font-weight: 500; align-items: flex-start; line-height: 1.4; }
+.domain-state::before { margin-top: .4em; }
+.domain-state:not([class*="is-"]) { color: var(--muted); }
 
 .sector-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
 .sector-tile {

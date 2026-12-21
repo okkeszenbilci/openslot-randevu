@@ -213,8 +213,8 @@ public static class SiteEndpoints
             await db.SaveChangesAsync(ct);
             if (changed && wanted is { } plan)
             {
-                var me = await db.Users.AsNoTracking().Where(u => u.Id == http.UserId()).Select(u => new { u.Name, u.Email }).FirstAsync(ct);
-                await SitePlanRequests.NotifyAsync(http.RequestServices, t, me.Name, me.Email, plan, atSignup: false, ct);
+                var me = await db.Users.AsNoTracking().Where(u => u.Id == http.UserId()).Select(u => new { u.Name, u.Email, u.Phone }).FirstAsync(ct);
+                await SitePlanRequests.NotifyAsync(http.RequestServices, t, me.Name, me.Email, me.Phone, plan, atSignup: false, ct);
             }
             return Results.Ok(new { requested = wanted is { } r ? PlanName(r) : null, requestedAt = t.SitePlanRequestedAt });
         }).WithTags("Siteler").RequireTenantRole(UserRole.Owner).RequireRateLimiting(RateLimits.PublicWrite);

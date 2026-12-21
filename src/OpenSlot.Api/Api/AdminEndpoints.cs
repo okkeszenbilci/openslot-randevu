@@ -4,6 +4,7 @@ using OpenSlot.Api.Auth;
 using OpenSlot.Api.Data;
 using OpenSlot.Api.Domain;
 using OpenSlot.Api.Signup;
+using OpenSlot.Api.Sites;
 
 namespace OpenSlot.Api.Api;
 
@@ -89,7 +90,7 @@ public static class AdminEndpoints
             var users = await db.Users.AsNoTracking().Where(u => u.TenantId != null).GroupBy(u => u.TenantId!.Value)
                 .Select(x => new { TenantId = x.Key, Count = x.Count(), LastLogin = x.Max(u => u.LastLoginAt) }).ToDictionaryAsync(x => x.TenantId);
             var owners = await db.Users.AsNoTracking().Where(u => u.TenantId != null && u.Role == UserRole.Owner)
-                .OrderBy(u => u.Id).Select(u => new { TenantId = u.TenantId!.Value, u.Name, u.Email }).ToListAsync();
+                .OrderBy(u => u.Id).Select(u => new { TenantId = u.TenantId!.Value, u.Name, u.Email, u.Phone }).ToListAsync();
             var ownerBy = owners.GroupBy(o => o.TenantId).ToDictionary(x => x.Key, x => x.First());
             var bookings = await db.Bookings.AsNoTracking().GroupBy(b => b.TenantId).Select(x => new
             {
@@ -116,7 +117,7 @@ public static class AdminEndpoints
                     siteRequestedAt = t.SitePlanRequestedAt,
                     sitePaidUntil = t.SitePaidUntil,
                     sitePayment = SitePaymentEndpoints.Status(t.SitePlan, t.SitePaidUntil, today),
-                    owner = o is null ? null : new { o.Name, o.Email },
+                    owner = o is null ? null : new { o.Name, o.Email, o.Phone },
                     userCount = u?.Count ?? 0,
                     lastLoginAt = u?.LastLogin,
                     resourceCount = resources.GetValueOrDefault(t.Id),
@@ -135,13 +136,15 @@ public static class AdminEndpoints
             var t = await db.Tenants.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
             if (t is null) return Results.NotFound(new { error = "İşletme bulunamadı." });
             var users = await db.Users.AsNoTracking().Where(u => u.TenantId == id).OrderBy(u => u.Role).ThenBy(u => u.Name)
-                .Select(u => new { u.Id, u.Name, u.Email, u.Role, u.IsActive, u.LastLoginAt, u.LockoutUntil, u.CreatedAt }).ToListAsync();
+                .Select(u => new { u.Id, u.Name, u.Email, u.Phone, u.Role, u.IsActive, u.LastLoginAt, u.LockoutUntil, u.CreatedAt }).ToListAsync();
             var audit = await db.AuditLogs.AsNoTracking().Where(a => a.TenantId == id).OrderByDescending(a => a.Id).Take(12).ToListAsync();
             var names = new Dictionary<int, string> { [id] = t.Name };
             return Results.Ok(new
             {
                 t.Id, t.Name, t.Slug, t.Theme, t.PrimaryColor, t.TimeZone, t.Currency, t.ContactPhone, t.ContactEmail, t.Address,
                 t.CreatedAt, t.SuspendedAt, t.SuspensionReason, t.NotificationsEnabled, t.DataRetentionMonths, t.TermsVersion, t.TermsAcceptedAt,
+                requestedDomain = t.RequestedDomain is null ? null : DomainNames.Display(t.RequestedDomain),
+                requestedDomainStatus = t.RequestedDomainStatus is { } ds ? DomainRegistry.Name(ds) : null,
                 stats = new
                 {
                     bookings = await db.Bookings.CountAsync(b => b.TenantId == id),
@@ -155,7 +158,7 @@ public static class AdminEndpoints
                 },
                 users = users.Select(u => new
                 {
-                    u.Id, u.Name, u.Email, role = u.Role.ToString(), u.IsActive, u.LastLoginAt, u.CreatedAt,
+                    u.Id, u.Name, u.Email, u.Phone, role = u.Role.ToString(), u.IsActive, u.LastLoginAt, u.CreatedAt,
                     lockedUntil = u.LockoutUntil > now ? u.LockoutUntil : null
                 }),
                 activity = audit.Select(a => AuditRow(a, names))
@@ -238,12 +241,16 @@ public static class AdminEndpoints
         {
             var now = clock.GetUtcNow().UtcDateTime;
             var rows = await db.SignupRequests.AsNoTracking().Where(r => r.ExpiresAt > now).OrderByDescending(r => r.CreatedAt)
-                .Select(r => new { r.Id, r.BusinessName, r.Slug, r.Template, r.OwnerName, r.Email, r.CreatedAt, r.ExpiresAt, r.RequestedSitePlan })
+                .Select(r => new { r.Id, r.BusinessName, r.Slug, r.Template, r.OwnerName, r.Email, r.CreatedAt, r.ExpiresAt, r.RequestedSitePlan,
+                    r.OwnerPhone, r.RequestedDomain, r.RequestedDomainStatus })
                 .ToListAsync();
             return Results.Ok(rows.Select(r => new
             {
                 r.Id, r.BusinessName, r.Slug, r.Template, r.OwnerName, r.Email, r.CreatedAt, r.ExpiresAt,
-                sitePlan = r.RequestedSitePlan is { } p ? SiteEndpoints.PlanName(p) : null
+                sitePlan = r.RequestedSitePlan is { } p ? SiteEndpoints.PlanName(p) : null,
+                phone = r.OwnerPhone,
+                domain = r.RequestedDomain is null ? null : DomainNames.Display(r.RequestedDomain),
+                domainStatus = r.RequestedDomainStatus is { } ds ? DomainRegistry.Name(ds) : null
             }));
         }).RequireRole(UserRole.PlatformAdmin);
 

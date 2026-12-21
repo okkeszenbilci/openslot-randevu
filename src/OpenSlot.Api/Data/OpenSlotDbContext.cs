@@ -51,6 +51,8 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.Theme).HasMaxLength(30).IsRequired().HasDefaultValue("modern");
             e.Property(x => x.ContactPhone).HasMaxLength(30);
             e.Property(x => x.ContactEmail).HasMaxLength(256);
+            e.Property(x => x.RequestedDomain).HasMaxLength(253).IsUnicode(false);
+            e.Property(x => x.RequestedDomainStatus).HasConversion<byte>();
             e.Property(x => x.Address).HasMaxLength(500);
             e.Property(x => x.PrivacyNotice).HasMaxLength(8000);
             e.Property(x => x.PrivacyNoticeVersion).HasDefaultValue(1);
@@ -129,6 +131,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.Name).HasMaxLength(200).IsRequired();
             e.Property(x => x.PasswordHash).HasMaxLength(500).IsRequired();
             e.Property(x => x.Role).HasConversion<byte>();
+            e.Property(x => x.Phone).HasMaxLength(30);
             e.HasIndex(x => x.Email).IsUnique();
             e.HasIndex(x => x.TenantId);
             // Platform yöneticisi hiçbir işletmeye bağlı olmaz; diğer roller mutlaka bir işletmeye bağlıdır.
@@ -310,6 +313,9 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.Slug).HasMaxLength(100).IsRequired();
             e.Property(x => x.Template).HasMaxLength(50);
             e.Property(x => x.OwnerName).HasMaxLength(200).IsRequired();
+            e.Property(x => x.OwnerPhone).HasMaxLength(30);
+            e.Property(x => x.RequestedDomain).HasMaxLength(253).IsUnicode(false);
+            e.Property(x => x.RequestedDomainStatus).HasConversion<byte>();
             e.Property(x => x.Email).HasMaxLength(256).IsRequired();
             e.Property(x => x.PasswordHash).HasMaxLength(500).IsRequired();
             e.Property(x => x.TokenHash).HasMaxLength(64).IsUnicode(false).IsFixedLength().IsRequired();

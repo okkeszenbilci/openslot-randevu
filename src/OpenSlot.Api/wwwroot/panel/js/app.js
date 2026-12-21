@@ -312,6 +312,7 @@ async function renderSignup() {
     pattern: '[a-z0-9]+(-[a-z0-9]+)*', placeholder: 'usta-berber', 'aria-describedby': 'su-slug-hint su-slug-state' });
   const slugState = h('p', { id: 'su-slug-state', class: 'slug-state', 'aria-live': 'polite' });
   const ownerName = h('input', { type: 'text', required: true, maxlength: 200, autocomplete: 'name' });
+  const phone = h('input', { id: 'su-phone', type: 'tel', required: true, maxlength: 30, autocomplete: 'tel', inputmode: 'tel', placeholder: '0555 123 45 67' });
   const email = h('input', { type: 'email', required: true, maxlength: 256, autocomplete: 'email', placeholder: 'ornek@isletmeniz.com' });
   const pw = newPasswordField('su-pass');
   const password = pw.input;
@@ -396,6 +397,46 @@ async function renderSignup() {
   }
   selectPlan(plan);
 
+  // ---------------------------------------------------------------- Alan adı (yalnızca Profesyonel)
+  // İsteğe bağlı. Yazılan ad alınmış mı, boşta mı sunucuya sorulur; boştaysa satın alma için ekip arar.
+  const domain = h('input', { id: 'su-domain', type: 'text', maxlength: 253, autocomplete: 'off', spellcheck: 'false', inputmode: 'url',
+    placeholder: 'isletmeniz.com', 'aria-describedby': 'su-domain-state' });
+  const domainState = h('p', { id: 'su-domain-state', class: 'slug-state domain-state', 'aria-live': 'polite' });
+  const DOMAIN_EMPTY = 'Alan adınız yok mu? Boş bırakın; ekibimiz uygun bir ad seçmenize yardım eder.';
+  let domainTimer, domainResult = null, domainChecked = '';
+  const setDomainState = (kind, text) => { domainState.className = `slug-state domain-state${kind ? ` is-${kind}` : ''}`; domainState.textContent = text; };
+  const domainMessage = r => r.status === 'registered'
+    ? ['ok', `${r.domain} kayıtlı görünüyor. Ödemeden sonra sitenizi bu adrese bağlarız; DNS ayarını size göstereceğiz.`]
+    : r.status === 'available'
+      ? ['warn', `${r.domain} henüz alınmamış. Alan adını satın almanız gerekir; ekibimiz sizi arayıp satın alma ve kurulumda yardımcı olur.`]
+      : ['warn', 'Bu alan adını otomatik kontrol edemedik; ekibimiz kontrol edip size dönecek.'];
+  const checkDomain = () => new Promise(resolve => {
+    clearTimeout(domainTimer);
+    const v = domain.value.trim();
+    domainResult = null;
+    if (!v) { setDomainState('', DOMAIN_EMPTY); return resolve({ ok: true, empty: true }); }
+    setDomainState('wait', 'Kontrol ediliyor…');
+    domainTimer = setTimeout(async () => {
+      let r;
+      try { r = await api(`/api/signup/domain?value=${encodeURIComponent(v)}`, { auth: false }); }
+      catch { r = { ok: true, domain: v, status: 'unknown' }; }
+      if (domain.value.trim() !== v) return resolve({ ok: false, stale: true });
+      domainResult = r; domainChecked = v;
+      if (r.ok) setDomainState(...domainMessage(r)); else setDomainState('bad', r.error);
+      resolve(r);
+    }, 300);
+  });
+  domain.addEventListener('input', checkDomain);
+  const domainField = h('div', { class: 'field domain-field' },
+    h('label', { for: 'su-domain' }, 'Alan adınız ', h('span', { class: 'muted' }, '(isteğe bağlı)')),
+    domain, domainState);
+  const syncDomainField = () => {
+    domainField.hidden = plan.key !== 'professional';
+    if (!domainField.hidden && !domain.value.trim()) setDomainState('', DOMAIN_EMPTY);
+  };
+  planGrid.addEventListener('change', syncDomainField);
+  syncDomainField();
+
   // ---------------------------------------------------------------- Canlı önizleme (sol panel)
   const preview = (() => {
     const el = h('div', { class: 'sp-window', dataset: { theme: 'modern' } });
@@ -448,9 +489,10 @@ async function renderSignup() {
     { label: 'Sektör', title: 'Sektörünüzü seçin', sub: 'Hazır kaynak, hizmet ve çalışma saatleriyle başlarsınız; tasarımınız da buna göre belirlenir.', body: [
       sectorGrid, detail] },
     { label: 'Paket', title: 'Paketinizi seçin', sub: 'Randevu sistemi her pakette vardır. Kendi web siteniz varsa Ücretsiz yeterlidir; yoksa Temel ve Profesyonel\'de size hazır bir site yapılır.', body: [
-      planGrid, planNote] },
+      planGrid, planNote, domainField] },
     { label: 'Hesap', title: 'Yönetici hesabınızı oluşturun', sub: 'Panele bu bilgilerle giriş yapacaksınız.', body: [
       field('Ad soyad', ownerName),
+      field('Telefon', phone, 'Size ulaşmamız için; sitenizde görünmez.'),
       field('E-posta', email, 'Doğrulama bağlantısı bu adrese gönderilir.'),
       pw.el,
       h('label', { class: 'check' }, accept,
@@ -490,8 +532,14 @@ async function renderSignup() {
       const ok = slugOk !== null && slugChecked === slug.value.trim() ? slugOk : await checkSlug();
       if (!ok) { slug.focus(); return slugState.textContent || 'Bu kısa ad kullanılamıyor.'; }
     }
+    if (i === 2 && plan.key === 'professional' && domain.value.trim()) {
+      const r = domainResult && domainChecked === domain.value.trim() ? domainResult : await checkDomain();
+      if (!r.ok) { domain.focus(); return r.error || 'Alan adını isletmem.com biçiminde yazın.'; }
+    }
     if (i === 3) {
       if (!ownerName.value.trim()) { ownerName.focus(); return 'Adınızı ve soyadınızı yazın.'; }
+      const digits = phone.value.replace(/\D/g, '');
+      if (digits.length < 10 || !/^[0-9+()\-\s]{7,30}$/.test(phone.value.trim())) { phone.focus(); return 'Size ulaşabilmemiz için geçerli bir telefon numarası yazın.'; }
       if (!email.value.trim() || !email.checkValidity()) { email.focus(); return 'Geçerli bir e-posta adresi yazın.'; }
       if (!pw.ok()) { password.focus(); return 'Şifre en az 8 karakter olmalı, en az bir harf ve bir rakam içermeli.'; }
       if (!accept.checked) { accept.focus(); return 'Devam etmek için onay kutusunu işaretleyin.'; }
@@ -506,16 +554,20 @@ async function renderSignup() {
       const problem = await validate(current);
       if (problem) return err.show(problem);
       if (current < steps.length - 1) return go(current + 1);
+      const wantsDomain = plan.key === 'professional' && !!domain.value.trim();
       try {
         const res = await api('/api/signup', { method: 'POST', auth: false, body: {
           businessName: name.value.trim(), slug: slug.value.trim(), template: sector.key || null,
-          ownerName: ownerName.value.trim(), email: email.value.trim(), password: password.value, acceptTerms: true,
-          sitePlan: plan.key
+          ownerName: ownerName.value.trim(), phone: phone.value.trim(), email: email.value.trim(), password: password.value, acceptTerms: true,
+          sitePlan: plan.key, domain: wantsDomain ? domain.value.trim() : null
         } });
-        renderSignupSent(res.email, config.tokenHours, res.mailFailed, plan.key === 'none' ? null : plan.name);
+        // Boşta ya da kontrol edilemeyen alan adı: satın alma için ekip arar.
+        const callAboutDomain = wantsDomain && domainResult?.status !== 'registered';
+        renderSignupSent(res.email, config.tokenHours, res.mailFailed, plan.key === 'none' ? null : plan.name, callAboutDomain);
       } catch (ex) {
         // Kısa ad bu arada alındıysa ilk adıma dön.
         if (/kısa ad/i.test(ex.message)) { go(0); slugOk = null; checkSlug(); }
+        else if (/alan ad/i.test(ex.message)) go(2);
         err.show(ex.message);
       }
     });
@@ -530,8 +582,9 @@ async function renderSignup() {
   go(0);
 }
 
-function renderSignupSent(email, hours, mailFailed = false, planName = null) {
-  const planLine = planName ? h('p', { class: 'muted' }, `Seçtiğiniz ${planName} paket kaydınızla birlikte bize iletildi; web siteniz için sizinle iletişime geçeceğiz.`) : null;
+function renderSignupSent(email, hours, mailFailed = false, planName = null, callAboutDomain = false) {
+  const planLine = planName ? h('p', { class: 'muted' }, `Seçtiğiniz ${planName} paket kaydınızla birlikte bize iletildi; web siteniz için sizinle iletişime geçeceğiz.`,
+    callAboutDomain ? ' Alan adınız için sizi arayacağız.' : '') : null;
   applyPanelTheme(null);
   const back = h('a', { href: '#' }, 'Giriş ekranına dön');
   back.addEventListener('click', e => { e.preventDefault(); location.hash = ''; renderLogin(); });

@@ -66,7 +66,7 @@ public class PlatformEmailTests(ApiFixture fx)
             var res = await fx.Anonymous().PostAsJsonAsync("/api/signup", new
             {
                 businessName = "Özel Metin", slug = $"ozel-{Guid.NewGuid().ToString("N")[..8]}", ownerName = "Elif Kaya", email,
-                password = "Deneme2026x", acceptTerms = true, template = "berber"
+                password = "Deneme2026x", acceptTerms = true, phone = "0555 123 45 67", template = "berber"
             });
             Assert.Equal(HttpStatusCode.Accepted, res.StatusCode);
             Assert.Contains($"→ {email}: Kaydınızı tamamlayın", fx.ServerLog);

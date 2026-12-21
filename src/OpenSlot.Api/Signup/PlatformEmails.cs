@@ -54,13 +54,15 @@ public static partial class PlatformEmails
 
         [PlatformEmailKind.SitePlanRequest] = new("Site paketi talebi (satış e-postasına)",
             "OpenSlot: {isletme} {paket} paket istiyor",
-            "{durum} bir işletme web sitesi paketi istedi.\n\nİşletme: {isletme} ({kisa_ad})\nPaket: {paket}\nSahibi: {sahip} <{eposta}>\n\n" +
+            "{durum} bir işletme web sitesi paketi istedi.\n\nİşletme: {isletme} ({kisa_ad})\nPaket: {paket}\nSahibi: {sahip} <{eposta}>\nTelefon: {telefon}\nAlan adı: {alan_adi}\n\n" +
             "Ödeme alındıktan sonra paketi Platform konsolu → İşletmeler → {isletme} → \"Site paketi\" alanından açın.\n{baglanti}",
             [("{durum}", "\"Yeni kayıt olan\" ya da \"Kayıtlı\""), ("{isletme}", "İşletme adı"), ("{kisa_ad}", "İşletmenin kısa adı"),
              ("{paket}", "İstenen paket"), ("{sahip}", "İşletme sahibinin adı"), ("{eposta}", "İşletme sahibinin e-postası"),
+             ("{telefon}", "İşletme sahibinin telefonu"), ("{alan_adi}", "Kayıtta istenen alan adı ve durumu"),
              ("{baglanti}", "Konsolda işletmenin adresi")],
             new() { ["{durum}"] = "Yeni kayıt olan", ["{isletme}"] = "Örnek Diş Kliniği", ["{kisa_ad}"] = "ornek-dis", ["{paket}"] = "Temel",
-                    ["{sahip}"] = "Elif Kaya", ["{eposta}"] = "elif@ornek.com", ["{baglanti}"] = "https://ornek.openslot/panel/#/admin/isletme/1" }),
+                    ["{sahip}"] = "Elif Kaya", ["{eposta}"] = "elif@ornek.com", ["{telefon}"] = "0555 123 45 67",
+                    ["{alan_adi}"] = "ornekdis.com (henüz alınmamış, satın alınması gerekiyor)", ["{baglanti}"] = "https://ornek.openslot/panel/#/admin/isletme/1" }),
     };
 
     /// <summary>Bağlantısı olmadan işe yaramayan e-postalar.</summary>

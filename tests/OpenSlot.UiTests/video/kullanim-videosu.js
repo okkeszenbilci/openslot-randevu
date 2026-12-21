@@ -329,6 +329,7 @@ async function deleteTenant(adminToken, slug) {
     await click(page.getByRole('button', { name: 'Devam' }), { after: 900 });
     await say('3. adım: Yönetici hesabınızı oluşturun', 'Adınızı, e-postanızı ve bir şifre girin. Şifre en az 8 karakter olmalı; harf ve rakam içermeli.');
     await type(page.getByLabel('Ad soyad'), BIZ.owner);
+    await type(page.locator('#su-phone'), '0555 123 45 67', { delay: 40 });
     await type(page.getByLabel('E-posta', { exact: true }), BIZ.email, { delay: 40 });
     await type(page.locator('#su-pass'), BIZ.password, { delay: 40 });
     await click(page.locator('form.signup-card label.check input[type=checkbox]'), { after: 500 });

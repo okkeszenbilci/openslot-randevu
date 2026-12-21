@@ -1,12 +1,14 @@
 using OpenSlot.Api.Api;
+using OpenSlot.Api.Domain;
 using OpenSlot.Api.Signup;
+using OpenSlot.Api.Sites;
 
 namespace OpenSlot.Tests;
 
 /// <summary>İşletmenin kendi kendine kaydı: doğrulama kodu, bağlantı ve form doğrulaması.</summary>
 public class SignupTests
 {
-    private static SignupDto Valid() => new("Yıldız Berber", "yildiz-berber", "berber", "Ali Yıldız", "ali@ornek.test", "Gizli2026x", true);
+    private static SignupDto Valid() => new("Yıldız Berber", "yildiz-berber", "berber", "Ali Yıldız", "ali@ornek.test", "Gizli2026x", true, Phone: "0555 123 45 67");
 
     [Fact]
     public void Kod_43_karakter_base64url_ve_her_seferinde_farkli()
@@ -63,7 +65,30 @@ public class SignupTests
         { Valid() with { Password = "kisa1" }, "8 karakter" },
         { Valid() with { Password = "sadeceharf" }, "rakam" },
         { Valid() with { AcceptTerms = false }, "onaylayın" },
+        { Valid() with { Phone = null }, "telefon" },
+        { Valid() with { Phone = "12345" }, "telefon" },
+        { Valid() with { Phone = "abc 555 123 45 67" }, "telefon" },
+        { Valid() with { Domain = "isletmem.com" }, "Profesyonel" },
+        { Valid() with { SitePlan = "basic", Domain = "isletmem.com" }, "Profesyonel" },
+        { Valid() with { SitePlan = "professional", Domain = "olmaz" }, "biçiminde" },
     };
+
+    [Fact]
+    public void Profesyonel_alan_adiyla_ya_da_alan_adsiz_gecerlidir()
+    {
+        Assert.Null(SignupEndpoints.Validate(Valid() with { SitePlan = "professional", Domain = "www.isletmem.com.tr" }));
+        Assert.Null(SignupEndpoints.Validate(Valid() with { SitePlan = "professional", Domain = " " }));
+        Assert.Null(SignupEndpoints.Validate(Valid() with { Phone = "+90 (555) 123-45-67" }));
+    }
+
+    [Fact]
+    public void Satis_epostasinda_alan_adi_satiri()
+    {
+        Assert.Equal("isletmem.com (henüz alınmamış, satın alınması gerekiyor)", SitePlanRequests.DomainLine("isletmem.com", DomainRegistration.Available));
+        Assert.Equal("isletmem.com (kayıtlı)", SitePlanRequests.DomainLine("isletmem.com", DomainRegistration.Registered));
+        Assert.Equal("isletmem.com (otomatik kontrol edilemedi)", SitePlanRequests.DomainLine("isletmem.com", DomainRegistration.Unknown));
+        Assert.Equal("belirtilmedi", SitePlanRequests.DomainLine(null, null));
+    }
 
     [Theory]
     [MemberData(nameof(Hatalar))]
@@ -77,10 +102,13 @@ public class SignupTests
     [Fact]
     public void Dogrulama_epostasi_baglanti_ve_sureyi_icerir()
     {
-        var m = SignupMessages.Verify("ali@ornek.test", "Ali", "Yıldız Berber", "https://x/panel/#/dogrula/KOD", 24);
-        Assert.Equal("ali@ornek.test", m.Recipient);
-        Assert.Contains("https://x/panel/#/dogrula/KOD", m.Body);
-        Assert.Contains("24 saat", m.Body);
-        Assert.Contains("Yıldız Berber", m.Body);
+        var (_, body) = PlatformEmails.Default(PlatformEmailKind.SignupVerify);
+        var text = PlatformEmails.Fill(body, new Dictionary<string, string>
+        {
+            ["{ad}"] = "Ali", ["{isletme}"] = "Yıldız Berber", ["{baglanti}"] = "https://x/panel/#/dogrula/KOD", ["{sure}"] = "24"
+        });
+        Assert.Contains("https://x/panel/#/dogrula/KOD", text);
+        Assert.Contains("24 saat", text);
+        Assert.Contains("Yıldız Berber", text);
     }
 }

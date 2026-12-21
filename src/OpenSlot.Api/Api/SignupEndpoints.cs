@@ -10,7 +10,7 @@ using OpenSlot.Api.Templates;
 namespace OpenSlot.Api.Api;
 
 public record SignupDto(string? BusinessName, string? Slug, string? Template, string? OwnerName, string? Email,
-    string? Password, bool AcceptTerms = false, string? SitePlan = null);
+    string? Password, bool AcceptTerms = false, string? SitePlan = null, string? Phone = null, string? Domain = null);
 public record VerifySignupDto(string? Token);
 
 /// <summary>
@@ -54,8 +54,18 @@ public static class SignupEndpoints
             return Results.Ok(new { available = !taken, error = taken ? SlugTaken : null });
         }).RequireRateLimiting(RateLimits.PublicRead);
 
+        // Profesyonel pakette istenen alan adı alınmış mı, boşta mı (formda anında geri bildirim).
+        g.MapGet("/domain", async (string? value, IDomainRegistry registry, IOptionsMonitor<SiteOptions> sites, CancellationToken ct) =>
+        {
+            if (!DomainRegistry.TryRegistrable(value, sites.CurrentValue.NormalizedBaseDomain, out var domain, out var error))
+                return Results.Ok(new { ok = false, domain = (string?)null, status = (string?)null, error = (string?)error });
+            var status = await registry.CheckAsync(domain, ct);
+            return Results.Ok(new { ok = true, domain = (string?)DomainNames.Display(domain), status = (string?)DomainRegistry.Name(status), error = (string?)null });
+        }).RequireRateLimiting(RateLimits.PublicRead);
+
         g.MapPost("/", async (SignupDto dto, HttpContext http, OpenSlotDbContext db, SignupMailer mailer,
-            IOptions<SignupOptions> options, PasswordService passwords, TimeProvider clock, ILogger<SignupMailerLog> log) =>
+            IOptions<SignupOptions> options, PasswordService passwords, TimeProvider clock, ILogger<SignupMailerLog> log,
+            IDomainRegistry registry, IOptionsMonitor<SiteOptions> sites) =>
         {
             if (!mailer.SignupOpen)
                 return Results.Json(new { error = "Kendi kendine kayıt bu kurulumda kapalı. Platform yöneticisiyle iletişime geçin.", code = "signup_disabled" },
@@ -63,6 +73,18 @@ public static class SignupEndpoints
 
             var error = Validate(dto);
             if (error is not null) return Results.BadRequest(new { error });
+
+            // Alan adı (yalnızca Profesyonel): durum sunucuda yeniden sorulur; dış servis hatası kaydı engellemez.
+            string? requestedDomain = null;
+            DomainRegistration? domainStatus = null;
+            if (!string.IsNullOrWhiteSpace(dto.Domain))
+            {
+                if (!DomainRegistry.TryRegistrable(dto.Domain, sites.CurrentValue.NormalizedBaseDomain, out var d, out var domainError))
+                    return Results.BadRequest(new { error = domainError });
+                requestedDomain = d;
+                try { domainStatus = await registry.CheckAsync(d, http.RequestAborted); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { domainStatus = DomainRegistration.Unknown; }
+            }
 
             var o = options.Value;
             var now = clock.GetUtcNow().UtcDateTime;
@@ -108,6 +130,9 @@ public static class SignupEndpoints
                 RequestedSitePlan = SitePlanRequests.TryParse(dto.SitePlan, out var sitePlan) ? sitePlan : null,
                 TermsVersion = OpenSlot.Api.Legal.LegalPages.Version,
                 OwnerName = dto.OwnerName!.Trim(),
+                OwnerPhone = dto.Phone!.Trim(),
+                RequestedDomain = requestedDomain,
+                RequestedDomainStatus = domainStatus,
                 Email = email,
                 PasswordHash = passwords.Hash(new User { Email = email }, dto.Password!),
                 TokenHash = SignupTokens.Hash(token),
@@ -214,6 +239,7 @@ public static class SignupEndpoints
             Name = req.BusinessName, Slug = req.Slug, SitePlan = SitePlan.None,
             RequestedSitePlan = req.RequestedSitePlan,
             SitePlanRequestedAt = req.RequestedSitePlan is null ? null : DateTime.UtcNow,
+            RequestedDomain = req.RequestedDomain, RequestedDomainStatus = req.RequestedDomainStatus,
             TermsVersion = req.TermsVersion, TermsAcceptedAt = req.TermsVersion is null ? null : req.CreatedAt
         };
         SectorTemplates.Find(req.Template)?.ApplyTo(tenant);
@@ -225,7 +251,7 @@ public static class SignupEndpoints
             // Aynı istek aynı anda iki kez işlendi ya da kısa ad tam o anda alındı.
             return new();
         }
-        var owner = new User { TenantId = tenant.Id, Email = req.Email, Name = req.OwnerName, Role = UserRole.Owner, PasswordHash = req.PasswordHash };
+        var owner = new User { TenantId = tenant.Id, Email = req.Email, Name = req.OwnerName, Phone = req.OwnerPhone, Role = UserRole.Owner, PasswordHash = req.PasswordHash };
         db.Users.Add(owner);
         try { await db.SaveChangesAsync(); }
         catch (DbUpdateException)
@@ -237,7 +263,7 @@ public static class SignupEndpoints
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         if (tenant.RequestedSitePlan is { } wanted)
-            await SitePlanRequests.NotifyAsync(http.RequestServices, tenant, owner.Name, owner.Email, wanted, atSignup: true, http.RequestAborted);
+            await SitePlanRequests.NotifyAsync(http.RequestServices, tenant, owner.Name, owner.Email, owner.Phone, wanted, atSignup: true, http.RequestAborted);
         return new(tenant, owner);
     }
 
@@ -251,8 +277,14 @@ public static class SignupEndpoints
         if (Validation.ValidateSlug(dto.Slug) is { } slugError) return slugError;
         if (!string.IsNullOrWhiteSpace(dto.Template) && SectorTemplates.Find(dto.Template) is null)
             return "Bilinmeyen sektör şablonu.";
-        if (!SitePlanRequests.TryParse(dto.SitePlan, out _)) return SitePlanRequests.InvalidMessage;
+        if (!SitePlanRequests.TryParse(dto.SitePlan, out var plan)) return SitePlanRequests.InvalidMessage;
+        if (!string.IsNullOrWhiteSpace(dto.Domain))
+        {
+            if (plan != SitePlan.Professional) return "Kendi alan adınız yalnızca Profesyonel pakette kullanılabilir.";
+            if (!DomainRegistry.TryRegistrable(dto.Domain, null, out _, out var domainError)) return domainError;
+        }
         return Validation.ValidateTenantUser(dto.OwnerName, UserRole.Owner)
+               ?? Validation.ValidateOwnerPhone(dto.Phone)
                ?? Validation.ValidateEmail(dto.Email)
                ?? Validation.ValidatePassword(dto.Password)
                ?? (dto.AcceptTerms ? null : "Devam etmek için kullanım koşullarını ve gizlilik politikasını onaylayın.");

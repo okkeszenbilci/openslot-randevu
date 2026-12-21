@@ -109,6 +109,9 @@ public sealed class ApiFixture : IAsyncLifetime
         env["Sites__StaticDns__websitem-bekleyen.test"] = "203.0.113.10";
         env["Sites__StaticDns__sahip-alan.test"] = "198.51.100.7";
         env["Sites__StaticDns__sahip-bekleyen.test"] = "203.0.113.10";
+        // Kayıt formundaki alan adı kontrolü: gerçek RDAP/whois yerine sabit yanıtlar.
+        env["Sites__StaticRegistry__bos-alan.test"] = "available";
+        env["Sites__StaticRegistry__alinmis-alan.test"] = "registered";
         env["Logging__LogLevel__Default"] = "Warning";
         // ENT-02: testteki webhook alıcısı yerel bir HttpListener (http, 127.0.0.1).
         env["Webhooks__AllowHttp"] = "true";

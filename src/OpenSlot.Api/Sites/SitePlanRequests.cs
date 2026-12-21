@@ -33,8 +33,21 @@ public static class SitePlanRequests
     public static string Label(SitePlan plan) => plan == SitePlan.Professional ? "Profesyonel" : "Temel";
 
     /// <summary>Talep satış e-postasına bildirilir (ayarlı değilse ya da e-posta gönderilemezse sessizce geçilir).</summary>
-    public static async Task NotifyAsync(IServiceProvider services, Tenant tenant, string ownerName, string ownerEmail, SitePlan plan,
-        bool atSignup, CancellationToken ct)
+    /// <summary>Satış e-postasındaki alan adı satırı.</summary>
+    public static string DomainLine(string? domain, DomainRegistration? status)
+    {
+        if (string.IsNullOrWhiteSpace(domain)) return "belirtilmedi";
+        var name = DomainNames.Display(domain);
+        return status switch
+        {
+            DomainRegistration.Available => $"{name} (henüz alınmamış, satın alınması gerekiyor)",
+            DomainRegistration.Registered => $"{name} (kayıtlı)",
+            _ => $"{name} (otomatik kontrol edilemedi)"
+        };
+    }
+
+    public static async Task NotifyAsync(IServiceProvider services, Tenant tenant, string ownerName, string ownerEmail, string? ownerPhone,
+        SitePlan plan, bool atSignup, CancellationToken ct)
     {
         var to = services.GetRequiredService<IOptionsMonitor<PricingOptions>>().CurrentValue.ContactEmail?.Trim();
         if (string.IsNullOrEmpty(to)) return;
@@ -47,6 +60,8 @@ public static class SitePlanRequests
             {
                 ["{durum}"] = atSignup ? "Yeni kayıt olan" : "Kayıtlı", ["{isletme}"] = tenant.Name, ["{kisa_ad}"] = tenant.Slug,
                 ["{paket}"] = Label(plan), ["{sahip}"] = ownerName, ["{eposta}"] = ownerEmail,
+                ["{telefon}"] = string.IsNullOrWhiteSpace(ownerPhone) ? "belirtilmedi" : ownerPhone,
+                ["{alan_adi}"] = DomainLine(tenant.RequestedDomain, tenant.RequestedDomainStatus),
                 ["{baglanti}"] = publicBase is null ? "" : $"{publicBase}/panel/#/admin/isletme/{tenant.Id}"
             }, ct);
             await mailer.SendAsync(message, ct);
