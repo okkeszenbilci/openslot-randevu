@@ -51,6 +51,19 @@ public static class SignupTokens
     public static bool LooksValid(string? token) =>
         token is { Length: 43 } && token.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
+    private const string ShortAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    public const int ShortLength = 12;
+
+    /// <summary>
+    /// SMS'e sığan kısa kod: 12 harf/rakam (~71 bit rastgelelik). Müşteriye giden değerlendirme ve bekleme listesi
+    /// bağlantılarında kullanılır; uçlar hız sınırlı olduğundan tahmin edilemez.
+    /// </summary>
+    public static string NewShortToken() => RandomNumberGenerator.GetString(ShortAlphabet, ShortLength);
+
+    /// <summary>Müşteri bağlantısının kodu: yeni kısa kod ya da daha önce gönderilmiş uzun kod.</summary>
+    public static bool LooksValidLink(string? token) =>
+        LooksValid(token) || token is { Length: ShortLength } && token.All(char.IsAsciiLetterOrDigit);
+
     private static string Base64Url(byte[] bytes) =>
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }

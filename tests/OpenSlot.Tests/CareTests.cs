@@ -53,7 +53,8 @@ public class CareTests
     [Fact]
     public void Baglanti_adresleri_anahtari_hash_kisminda_tasir()
     {
-        Assert.Equal("https://a.test/degerlendir.html#tok", CareEndpoints.ReviewLink("https://a.test/", "tok"));
+        Assert.Equal("https://a.test/d#tok", CareEndpoints.ReviewLink("https://a.test/", "tok"));
+        Assert.Equal("https://a.test/b#tok", OpenSlot.Api.Engine.WaitlistNotifier.HoldLink("https://a.test", "tok"));
         Assert.Equal("https://a.test/ical/tok.ics", CareEndpoints.CalendarLink("https://a.test", "tok"));
     }
 }

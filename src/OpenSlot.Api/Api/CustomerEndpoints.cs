@@ -152,7 +152,7 @@ public static class CustomerEndpoints
         if (NotificationTemplates.Validate(ch, dto.Subject, dto.Body) is { } error) return new SampleRender(ch, null, "", brand, error);
         var start = http.TenantNow().Date.AddDays(1).AddHours(14).AddMinutes(30);
         var sample = new NotificationData(tenant.Name, "Ayşe Yılmaz", "Örnek hizmet", start, start.AddMinutes(30), "AB12CD34",
-            ["Örnek kaynak"], tenant.ContactPhone, tenant.Address, Link: "https://ornek.openslot/degerlendir.html#ornek", Deadline: start.AddHours(-2));
+            ["Örnek kaynak"], tenant.ContactPhone, tenant.Address, Link: "https://ornek.openslot/d#ornek", Deadline: start.AddHours(-2));
         var (subject, body) = NotificationTemplates.Render(k, ch, sample, (dto.Subject, dto.Body!));
         return new SampleRender(ch, subject, body, brand, null);
     }

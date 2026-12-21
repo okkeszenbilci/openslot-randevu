@@ -1185,9 +1185,9 @@ public class ApiTests(ApiFixture fx)
         Assert.Equal(HttpStatusCode.NoContent, (await t.Owner.DeleteAsync(t.Path($"/waitlist/{closed[0].GetProperty("id").GetInt32()}"))).StatusCode);
     }
 
-    /// <summary>REZ-13: mesajdaki onay bağlantısının anahtarı (…/bekleme.html#ANAHTAR).</summary>
+    /// <summary>REZ-13: mesajdaki kısa onay bağlantısının anahtarı (…/b#ANAHTAR).</summary>
     public static string HoldToken(string body) =>
-        System.Text.RegularExpressions.Regex.Match(body, @"bekleme\.html#([A-Za-z0-9_-]{43})").Groups[1].Value is { Length: 43 } k
+        System.Text.RegularExpressions.Regex.Match(body, @"/b#([A-Za-z0-9]{12})\b").Groups[1].Value is { Length: 12 } k
             ? k : throw new Xunit.Sdk.XunitException($"Onay bağlantısı bulunamadı: {body}");
 
     // ------------------------------------------------------------------ ÇAL-05: özel çalışma saatleri

@@ -29,7 +29,7 @@ public class WaitlistNotifier(OpenSlotDbContext db, BookingEngine engine, Notifi
     /// <summary>Süreli yer ayırma kullanılıyor mu? (Onay bağlantısı için herkese açık adres gerekir.)</summary>
     public bool HoldsEnabled => HoldMinutes > 0 && BaseUrl is not null;
 
-    public static string HoldLink(string baseUrl, string token) => $"{baseUrl.TrimEnd('/')}/bekleme.html#{token}";
+    public static string HoldLink(string baseUrl, string token) => $"{baseUrl.TrimEnd('/')}/b#{token}";
 
     /// <summary>İşletmenin bugünden itibaren bekleyen kayıtlarını kontrol eder; haber verilen kayıt sayısını döner.</summary>
     public async Task<int> CheckTenantAsync(int tenantId, CancellationToken ct = default)

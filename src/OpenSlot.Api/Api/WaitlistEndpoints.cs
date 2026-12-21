@@ -174,7 +174,7 @@ public static class WaitlistEndpoints
 
     private static async Task<HoldInfo?> FindHoldAsync(OpenSlotDbContext db, string token)
     {
-        if (!Signup.SignupTokens.LooksValid(token)) return null;
+        if (!Signup.SignupTokens.LooksValidLink(token)) return null;
         return await db.WaitlistEntries.AsNoTracking()
             .Where(w => w.HoldToken == token)
             .Join(db.Tenants, w => w.TenantId, t => t.Id, (w, t) => new HoldInfo(w, t.Name, t.PrimaryColor, t.TimeZone, w.Service!.Name))

@@ -140,7 +140,7 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
                 .ToListAsync(ct);
             foreach (var b in due)
             {
-                b.ReviewToken ??= SignupTokens.NewToken();
+                b.ReviewToken ??= SignupTokens.NewShortToken();
                 await outbox.EnqueueAsync(b, NotificationKind.ReviewRequest, ct, CareEndpoints.ReviewLink(options.PublicBaseUrl!, b.ReviewToken));
                 added++;
             }

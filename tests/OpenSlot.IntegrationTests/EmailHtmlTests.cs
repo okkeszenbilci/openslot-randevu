@@ -32,6 +32,8 @@ public class EmailHtmlTests
     [Theory]
     [InlineData("https://x.test/panel/#/sifre-yenile/t", "Şifreyi yenile")]
     [InlineData("https://x.test/degerlendir.html#t", "Değerlendir")]
+    [InlineData("https://x.test/d#t", "Değerlendir")]
+    [InlineData("https://x.test/b#t", "Randevuyu onayla")]
     [InlineData("https://x.test/bekleme.html#t", "Randevuyu onayla")]
     [InlineData("https://x.test/panel/", "Panele giriş yap")]
     [InlineData("https://baska.test/bir-sayfa", "Bağlantıyı aç")]

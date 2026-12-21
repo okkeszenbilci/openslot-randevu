@@ -26,7 +26,7 @@ function done(icon, title, text) {
 }
 
 async function start() {
-  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return done('🔗', 'Bağlantı geçersiz', 'Lütfen size gönderilen bağlantıyı eksiksiz açın.');
+  if (!/^([A-Za-z0-9_-]{43}|[A-Za-z0-9]{12})$/.test(token)) return done('🔗', 'Bağlantı geçersiz', 'Lütfen size gönderilen bağlantıyı eksiksiz açın.');
   let info;
   try {
     const res = await fetch(`/api/reviews/${encodeURIComponent(token)}`, { headers: { Accept: 'application/json' } });

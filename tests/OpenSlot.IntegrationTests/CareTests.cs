@@ -135,8 +135,11 @@ public class CareTests(ApiFixture fx)
         var id = booking.GetProperty("id").GetInt32();
 
         var link = (await Body(await t.Owner.PostAsync(t.Path($"/bookings/{id}/review-link"), null))).GetProperty("url").GetString()!;
+        Assert.Matches(@"/d#[A-Za-z0-9]{12}$", link);   // SMS'e sığan kısa bağlantı
         var token = link[(link.IndexOf('#') + 1)..];
         var anon = fx.Anonymous();
+        // Kısa adres değerlendirme sayfasını açar.
+        Assert.Contains("review.js", await (await anon.GetAsync("/d")).Content.ReadAsStringAsync());
 
         // Randevu bitmeden değerlendirilemez.
         Assert.True((await Body(await anon.GetAsync($"/api/reviews/{token}"))).GetProperty("notYet").GetBoolean());

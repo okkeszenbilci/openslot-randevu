@@ -20,7 +20,7 @@ public static class CareEndpoints
     /// <summary>Değerlendirme bağlantısı randevunun bitişinden bu kadar gün sonra kapanır.</summary>
     public const int ReviewWindowDays = 30;
 
-    public static string ReviewLink(string baseUrl, string token) => $"{baseUrl.TrimEnd('/')}/degerlendir.html#{token}";
+    public static string ReviewLink(string baseUrl, string token) => $"{baseUrl.TrimEnd('/')}/d#{token}";
     public static string CalendarLink(string baseUrl, string token) => $"{baseUrl.TrimEnd('/')}/ical/{token}.ics";
 
     /// <summary>Gizli adresin tamamı gösterilmez: alan adı ve son birkaç karakter yeterli.</summary>
@@ -247,7 +247,7 @@ public static class CareEndpoints
             if (booking is null) return Results.NotFound(new { error = "Rezervasyon bulunamadı." });
             if (booking.Status is BookingStatus.Cancelled or BookingStatus.NoShow)
                 return Results.Conflict(new { error = "İptal edilen ya da gelinmeyen randevu değerlendirilemez." });
-            booking.ReviewToken ??= SignupTokens.NewToken();
+            booking.ReviewToken ??= SignupTokens.NewShortToken();
             await db.SaveChangesAsync();
             return Results.Ok(new { url = ReviewLink(baseUrl, booking.ReviewToken) });
         }).WithTags("Değerlendirme").RequireTenantRole(UserRole.Owner, UserRole.Staff);
@@ -329,7 +329,7 @@ public static class CareEndpoints
 
     private static async Task<Reviewable?> FindReviewableAsync(OpenSlotDbContext db, string token)
     {
-        if (!SignupTokens.LooksValid(token)) return null;
+        if (!SignupTokens.LooksValidLink(token)) return null;
         return await db.Bookings.AsNoTracking()
             .Where(b => b.ReviewToken == token && (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Completed))
             .Join(db.Tenants, b => b.TenantId, t => t.Id, (b, t) => new Reviewable(b.Id, b.TenantId, t.Name, t.PrimaryColor, t.TimeZone,

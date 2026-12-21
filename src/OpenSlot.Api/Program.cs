@@ -204,6 +204,15 @@ app.UseSwaggerUI(o =>
     o.EnablePersistAuthorization();      // sayfa yenilenince yapıştırılan token kaybolmasın
 });
 
+// Kısa müşteri bağlantıları (SMS'e sığsın): /d#kod → değerlendirme, /b#kod → bekleme listesi onayı.
+// Kod # kısmında kalır (sunucuya gelmez); yalnızca sayfa yolu eşlenir.
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path == "/d") ctx.Request.Path = "/degerlendir.html";
+    else if (ctx.Request.Path == "/b") ctx.Request.Path = "/bekleme.html";
+    await next();
+});
+
 // Yönetim paneli (wwwroot/panel): statik dosyalar. Panel yalnızca kendi kaynaklarını yükler;
 // katı CSP, kullanıcı verisinin (müşteri adı vb.) betik olarak çalıştırılmasına karşı ikinci savunma hattıdır.
 app.Use(async (ctx, next) =>

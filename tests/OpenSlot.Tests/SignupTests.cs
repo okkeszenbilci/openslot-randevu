@@ -43,6 +43,20 @@ public class SignupTests
     public void Bicimsiz_kod_reddedilir(string? token) => Assert.False(SignupTokens.LooksValid(token));
 
     [Fact]
+    public void Musteri_baglantisi_kisa_kod_12_harf_rakam_ve_eski_uzun_kod_da_gecerli()
+    {
+        var a = SignupTokens.NewShortToken();
+        Assert.Matches("^[A-Za-z0-9]{12}$", a);
+        Assert.NotEqual(a, SignupTokens.NewShortToken());
+        Assert.True(SignupTokens.LooksValidLink(a));
+        Assert.True(SignupTokens.LooksValidLink(SignupTokens.NewToken()));   // daha önce gönderilmiş bağlantılar
+        Assert.False(SignupTokens.LooksValid(a));                            // hesap doğrulama / şifre kodu yerine geçmez
+        Assert.False(SignupTokens.LooksValidLink("abc-def_ghij"));
+        Assert.False(SignupTokens.LooksValidLink("abcdefghijk"));
+        Assert.False(SignupTokens.LooksValidLink(null));
+    }
+
+    [Fact]
     public void Kod_adresin_diyez_kisminda_tasinir()
     {
         var link = SignupTokens.VerifyLink("https://randevu.ornek.com/", "abc");

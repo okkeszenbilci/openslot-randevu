@@ -110,8 +110,8 @@ public static partial class EmailHtml
     private static string ButtonLabel(string url) =>
         url.Contains("/dogrula/") ? "Kaydı tamamla"
         : url.Contains("/sifre-yenile/") ? "Şifreyi yenile"
-        : url.Contains("/degerlendir") ? "Değerlendir"
-        : url.Contains("/bekleme") ? "Randevuyu onayla"
+        : url.Contains("/degerlendir") || url.Contains("/d#") ? "Değerlendir"
+        : url.Contains("/bekleme") || url.Contains("/b#") ? "Randevuyu onayla"
         : url.Contains("/panel/#/admin") ? "Panelde aç"
         : url.Contains("/panel") ? "Panele giriş yap"
         : "Bağlantıyı aç";

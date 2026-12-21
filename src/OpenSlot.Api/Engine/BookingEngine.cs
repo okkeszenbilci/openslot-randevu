@@ -723,7 +723,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var startUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(slot.Start, DateTimeKind.Unspecified), zone);
         var until = nowUtc + holdFor < startUtc ? nowUtc + holdFor : startUtc;
-        var token = Signup.SignupTokens.NewToken();
+        var token = Signup.SignupTokens.NewShortToken();
 
         var claimed = await db.WaitlistEntries
             .Where(w => w.Id == entry.Id && w.Status == WaitlistStatus.Waiting)
