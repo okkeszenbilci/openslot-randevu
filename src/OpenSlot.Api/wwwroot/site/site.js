@@ -164,6 +164,20 @@ if (video) {
   };
   video.addEventListener('loadedmetadata', showDuration);
   if (video.readyState >= 1) showDuration(); // bilgi betikten önce yüklenmiş olabilir
+  // Kapak (138 KB) ve video bilgisi sayfanın aşağısındadır: ilk açılışta stil dosyasıyla aynı anda inip sayfanın
+  // görünmesini geciktirmesin diye video bölümüne yaklaşınca yüklenir.
+  const loadPoster = () => {
+    if (video.poster) return;
+    video.poster = video.dataset.poster;
+    video.preload = 'metadata';
+  };
+  if ('IntersectionObserver' in window) {
+    const near = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) { loadPoster(); near.disconnect(); }
+    }, { rootMargin: '800px 0px' });
+    near.observe(video);
+  } else loadPoster();
+  video.addEventListener('play', loadPoster);
 }
 
 // ── Web sitesi paketleri: fiyat ayardan (/api/pricing); girilmemişse "Bilgi alın" kalır. Paket düğmeleri kayıt formunu
