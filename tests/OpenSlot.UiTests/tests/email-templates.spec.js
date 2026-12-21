@@ -24,8 +24,12 @@ test('işletme şablonunda e-posta önizlemesi çerçevede görünür', async ({
   const t = await createTenant(request, 'berber');
   await start(page, { token: t.adminToken, tenant: { id: t.tenantId, name: `UI Test ${t.slug}`, slug: t.slug } }, 'ayarlar');
   await page.getByRole('tab', { name: 'Bildirimler' }).click();
-  const row = page.locator('tr', { hasText: 'Onay' }).filter({ hasText: 'E-posta' }).first();
-  await row.getByRole('button', { name: 'Düzenle' }).click();
+  // Şablonlar türlere bölünmüş: tür seçilince o türün kanal metinleri açılır.
+  await page.getByRole('tab', { name: 'İptal' }).click();
+  await expect(page.locator('.tpl-detail h3')).toHaveText('İptal');
+  await expect(page.locator('.tpl-channel')).toHaveCount(3);
+  await page.getByRole('tab', { name: 'Onay', exact: true }).click();
+  await page.getByRole('button', { name: 'Onay · E-posta şablonunu düzenle' }).click();
 
   const frame = page.locator('iframe.email-preview-frame');
   await expect(frame).toBeVisible();

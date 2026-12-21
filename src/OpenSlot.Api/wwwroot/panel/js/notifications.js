@@ -7,7 +7,20 @@ import { openTemplateEditor } from './template-editor.js';
 import { notifySettingsCard } from './desktop-notify.js';
 import { smsCard } from './sms-settings.js';
 
-const KIND = { BookingCreated: 'Onay', BookingCancelled: 'İptal', Reminder: 'Hatırlatma', BookingRescheduled: 'Saat değişikliği', BookingPending: 'Onay bekliyor', WaitlistSlotOpened: 'Bekleme listesi', ReviewRequest: 'Değerlendirme isteği' };
+const KIND = { BookingCreated: 'Onay', BookingCancelled: 'İptal', Reminder: 'Hatırlatma', BookingRescheduled: 'Saat değişikliği', BookingPending: 'Onay bekliyor', WaitlistSlotOpened: 'Bekleme listesi', WaitlistHoldOffered: 'Bekleme listesi · saat ayrıldı', ReviewRequest: 'Değerlendirme isteği' };
+/** Şablon bölümleri: müşterinin mesajı aldığı sıra ve ne zaman gittiği. */
+const KIND_INFO = [
+  ['BookingCreated', 'Rezervasyon alındığında ya da onaylandığında'],
+  ['BookingPending', 'Onay gerektiren hizmette talep alındığında'],
+  ['Reminder', 'Randevudan önce, yukarıdaki hatırlatma süresinde'],
+  ['BookingRescheduled', 'Rezervasyonun saati değiştiğinde'],
+  ['BookingCancelled', 'Rezervasyon iptal edildiğinde ya da talep reddedildiğinde'],
+  ['ReviewRequest', 'Randevudan yarım saat sonra (açıksa)'],
+  ['WaitlistSlotOpened', 'Bekleme listesindeki müşteriye yer açıldığında'],
+  ['WaitlistHoldOffered', 'Sıradaki müşteriye süreli olarak saat ayrıldığında']
+];
+const CHANNEL_ORDER = ['Email', 'Sms', 'WhatsApp'];
+const tplView = { kind: 'BookingCreated' };
 const CHANNEL = { Email: 'E-posta', Sms: 'SMS', WhatsApp: 'WhatsApp' };
 const STATUS = {
   Pending: { label: 'Bekliyor', cls: 'st-confirmed' },
@@ -62,7 +75,7 @@ export async function renderNotifications(body, ctx) {
   // BİL-04: mesaj şablonları (yalnızca işletme sahibi düzenler).
   const templatesBox = h('div', {});
   const templatesSection = ctx.canEdit ? h('section', { class: 'card' }, h('h2', {}, 'Mesaj şablonları'),
-    h('p', { class: 'hint' }, 'Müşteriye giden metinleri kendi üslubunuzla yazabilirsiniz. Değiştirmediğiniz şablonlarda varsayılan metin kullanılır.'),
+    h('p', { class: 'hint' }, 'Düzenlemek istediğiniz mesajı seçin; o mesajın e-posta, SMS ve WhatsApp metinleri açılır. Değiştirmediğiniz metinlerde varsayılan kullanılır.'),
     templatesBox) : null;
 
   body.append(
@@ -131,19 +144,57 @@ export async function renderNotifications(body, ctx) {
       })));
   }
 
+  // Şablonlar mesaj türüne göre bölümlere ayrılır: solda tür seçilir, sağda o türün kanal metinleri açılır.
   async function loadTemplates() {
     if (!templatesSection) return;
     try {
       const res = await api(tenantPath('/notification-templates'));
-      replace(templatesBox, h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
-        h('thead', {}, h('tr', {}, ['Mesaj', 'Kanal', 'Metin', 'Durum', ''].map(t => h('th', { scope: 'col' }, t)))),
-        h('tbody', {}, res.items.map(item => h('tr', {},
-          h('td', {}, KIND[item.kind] ?? item.kind),
-          h('td', {}, CHANNEL[item.channel] ?? item.channel),
-          h('td', { class: 'template-snippet' }, (item.subject ?? item.body).slice(0, 80)),
-          h('td', {}, h('span', { class: `chip ${item.custom ? 'chip-active' : 'chip-inactive'}` }, item.custom ? 'Özel' : 'Varsayılan')),
-          h('td', {}, h('div', { class: 'row-actions' }, h('button', { class: 'btn btn-ghost btn-sm', type: 'button',
-            onClick: () => openItemEditor(item, res.placeholders, loadTemplates) }, 'Düzenle')))))))));
+      const byKind = new Map();
+      for (const item of res.items) (byKind.get(item.kind) ?? byKind.set(item.kind, []).get(item.kind)).push(item);
+      const kinds = [...KIND_INFO.filter(([k]) => byKind.has(k)), ...[...byKind.keys()].filter(k => !KIND_INFO.some(([x]) => x === k)).map(k => [k, ''])];
+      if (!byKind.has(tplView.kind)) tplView.kind = kinds[0]?.[0];
+
+      const detail = h('div', { class: 'tpl-detail', role: 'tabpanel', id: 'tpl-panel' });
+      const nav = h('div', { class: 'tpl-nav', role: 'tablist', 'aria-label': 'Mesaj türü', 'aria-orientation': 'vertical' });
+      const select = kind => {
+        tplView.kind = kind;
+        for (const b of nav.children) {
+          const on = b.dataset.kind === kind;
+          b.setAttribute('aria-selected', String(on));
+          b.tabIndex = on ? 0 : -1;
+        }
+        const [, when] = kinds.find(([k]) => k === kind) ?? [kind, ''];
+        const items = [...byKind.get(kind)].sort((a, b) => CHANNEL_ORDER.indexOf(a.channel) - CHANNEL_ORDER.indexOf(b.channel));
+        replace(detail,
+          h('div', { class: 'tpl-detail-head' }, h('h3', {}, KIND[kind] ?? kind), when ? h('p', { class: 'muted' }, when) : null),
+          h('div', { class: 'tpl-channels' }, items.map(item => h('article', { class: 'tpl-channel' },
+            h('header', {},
+              h('strong', {}, CHANNEL[item.channel] ?? item.channel),
+              h('span', { class: `chip ${item.custom ? 'chip-active' : 'chip-inactive'}` }, item.custom ? 'Özel' : 'Varsayılan'),
+              h('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'aria-label': `${KIND[kind] ?? kind} · ${CHANNEL[item.channel] ?? item.channel} şablonunu düzenle`,
+                onClick: () => openItemEditor(item, res.placeholders, loadTemplates) }, 'Düzenle')),
+            item.subject ? h('p', { class: 'tpl-subject' }, h('span', { class: 'muted' }, 'Konu: '), item.subject) : null,
+            h('pre', { class: 'tpl-body' }, item.body)))));
+      };
+      nav.append(...kinds.map(([kind]) => {
+        const custom = byKind.get(kind).filter(i => i.custom).length;
+        return h('button', { class: 'tpl-tab', type: 'button', role: 'tab', 'data-kind': kind, 'aria-controls': 'tpl-panel',
+          onClick: () => select(kind) },
+          h('span', {}, KIND[kind] ?? kind),
+          custom ? h('span', { class: 'tpl-count', title: `${custom} özel metin` }, `${custom} özel`) : null);
+      }));
+      // Ok tuşlarıyla türler arasında gezinme.
+      nav.addEventListener('keydown', e => {
+        if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'].includes(e.key)) return;
+        e.preventDefault();
+        const list = [...nav.children];
+        const i = list.findIndex(b => b.dataset.kind === tplView.kind);
+        const next = list[(i + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length];
+        select(next.dataset.kind);
+        next.focus();
+      });
+      replace(templatesBox, h('div', { class: 'tpl-layout' }, nav, detail));
+      select(tplView.kind);
     } catch (ex) {
       replace(templatesBox, h('p', { class: 'form-error' }, ex.message));
     }
