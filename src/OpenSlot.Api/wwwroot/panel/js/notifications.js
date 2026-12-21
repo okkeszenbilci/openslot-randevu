@@ -75,7 +75,7 @@ export async function renderNotifications(body, ctx) {
   // BİL-04: mesaj şablonları (yalnızca işletme sahibi düzenler).
   const templatesBox = h('div', {});
   const templatesSection = ctx.canEdit ? h('section', { class: 'card' }, h('h2', {}, 'Mesaj şablonları'),
-    h('p', { class: 'hint' }, 'Düzenlemek istediğiniz mesajı seçin; o mesajın e-posta, SMS ve WhatsApp metinleri açılır. Değiştirmediğiniz metinlerde varsayılan kullanılır.'),
+    h('p', { class: 'hint' }, 'Düzenlemek istediğiniz mesajı seçin; o mesajın her kanaldaki metni açılır. Değiştirmediğiniz metinlerde varsayılan kullanılır.'),
     templatesBox) : null;
 
   append(body, [

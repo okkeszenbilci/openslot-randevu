@@ -99,7 +99,7 @@ public class IntegrationApiTests(ApiFixture fx)
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(other.Path("/bookings"))).StatusCode);
 
         // Bozuk anahtar ve iptal edilen anahtar: 401.
-        Assert.Equal(HttpStatusCode.Unauthorized, (await WithKey(key[..^2] + "zz").GetAsync(t.Path("/bookings"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await WithKey(key[..^1] + (key[^1] == 'z' ? "y" : "z")).GetAsync(t.Path("/bookings"))).StatusCode); // son karakter her zaman değişir
         Assert.Equal(HttpStatusCode.NoContent, (await t.Owner.PostAsync(t.Path($"/api-keys/{row.GetProperty("id").GetInt32()}/revoke"), null)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(t.Path("/bookings"))).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(t.Path("/bookings"),

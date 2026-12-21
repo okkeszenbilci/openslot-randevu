@@ -249,6 +249,7 @@ p { margin: 0; }
 .bub b { display: block; font-size: .64rem; text-transform: uppercase; letter-spacing: .08em; margin-bottom: .1rem; }
 .b-mail b { color: #4f46e5; } .b-sms b { color: #be185d; } .b-wa b { color: #15803d; }
 .tile .b-sms { margin-left: 1rem; } .tile .b-wa { margin-left: 2rem; max-width: calc(100% - 2rem); }
+.bub.b-wa.b-mail b { color: #4f46e5; } /* üçüncü balon e-posta: WhatsApp şu an kullanılmıyor */
 
 .merge { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: auto; padding-top: 1.3rem; font-size: .8rem; font-weight: 650; }
 .chip { padding: .38rem .7rem; border-radius: 10px; }

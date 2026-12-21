@@ -81,11 +81,12 @@ services:
       Notifications__Email__UserName: "${SMTP_USER:-}"
       Notifications__Email__Password: "${SMTP_PASSWORD:-}"
       Notifications__Email__From: "${SMTP_FROM:-OpenSlot <bildirim@openslot.local>}"
-      # WhatsApp: log (sahte) | cloud.
+      # WhatsApp: varsayılan kapalı. "cloud" (Meta WhatsApp Cloud API) için PhoneNumberId ve AccessToken gerekir;
+      # "log" yalnızca geliştirme içindir: üretimde açılırsa WhatsApp gönderilmeden "gönderildi" görünür.
       # SMS her işletmenin panelden bağladığı kendi Netgsm hesabıyla gider. "log" yalnızca geliştirme içindir:
       # üretimde açılırsa SMS gönderilmeden "gönderildi" görünür.
       Notifications__Sms__Provider: "${SMS_PROVIDER:-}"
-      Notifications__WhatsApp__Provider: "${WHATSAPP_PROVIDER:-log}"
+      Notifications__WhatsApp__Provider: "${WHATSAPP_PROVIDER:-}"
       Notifications__WhatsApp__PhoneNumberId: "${WHATSAPP_PHONE_NUMBER_ID:-}"
       Notifications__WhatsApp__AccessToken: "${WHATSAPP_ACCESS_TOKEN:-}"
     depends_on:

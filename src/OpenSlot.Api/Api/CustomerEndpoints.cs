@@ -202,7 +202,8 @@ public static class CustomerEndpoints
             // SMS satırı işletmeye özeldir: kendi Netgsm hesabı (açık/kapalı) ya da geliştirmede sahte SMS.
             var channelViews = channels.Where(c => c.Kind != NotificationChannelKind.Sms).GroupBy(c => c.Kind).OrderBy(g => g.Key)
                 .Select(g => g.FirstOrDefault(c => c.IsConfigured) ?? g.First())
-                .Select(c => new NotificationChannelView(c.Kind.ToString(), c.DisplayName, c.IsConfigured)).ToList();
+                .Select(c => new NotificationChannelView(c.Kind.ToString(),
+                    !c.IsConfigured && c.Kind == NotificationChannelKind.WhatsApp ? "Şu an kullanılmıyor" : c.DisplayName, c.IsConfigured)).ToList();
             var account = await db.TenantSmsAccounts.AsNoTracking().Where(a => a.TenantId == http.TenantId())
                 .Select(a => new { a.Header, a.Enabled }).FirstOrDefaultAsync();
             channelViews.Add(account is not null
@@ -214,11 +215,15 @@ public static class CustomerEndpoints
         }).WithTags("Bildirimler").RequireTenantRole(UserRole.Owner);
 
         // BİL-04: bildirim şablonları. Her tür × kanal için işletmenin metni (yoksa varsayılan).
-        t.MapGet("/notification-templates", async (HttpContext http, OpenSlotDbContext db) =>
+        t.MapGet("/notification-templates", async (HttpContext http, OpenSlotDbContext db, IEnumerable<INotificationChannel> channels) =>
         {
             var custom = await db.NotificationTemplates.AsNoTracking().Where(x => x.TenantId == http.TenantId())
                 .ToDictionaryAsync(x => (x.Kind, x.Channel));
-            var items = Enum.GetValues<NotificationKind>().SelectMany(kind => Enum.GetValues<NotificationChannelKind>().Select(channel =>
+            // WhatsApp sunucu genelinde kapalıysa metinleri de gösterilmez (kullanılmayan kanalın metni düzenletilmez).
+            // SMS her zaman listelenir: işletme Netgsm hesabını sonradan bağlayabilir.
+            var whatsApp = channels.Any(c => c.Kind == NotificationChannelKind.WhatsApp && c.IsConfigured);
+            var kinds = Enum.GetValues<NotificationChannelKind>().Where(c => c != NotificationChannelKind.WhatsApp || whatsApp).ToList();
+            var items = Enum.GetValues<NotificationKind>().SelectMany(kind => kinds.Select(channel =>
             {
                 var def = NotificationTemplates.Default(kind, channel);
                 custom.TryGetValue((kind, channel), out var c);
