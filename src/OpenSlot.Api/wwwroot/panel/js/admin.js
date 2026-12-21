@@ -2,7 +2,7 @@
 // herhangi bir işletmenin paneline tek tıkla girilir. İşletme paneline bağımlı işlevler (giriş, çıkış, işletme açma)
 // app.js'ten parametre olarak gelir (döngüsel içe aktarma olmasın).
 import { api, getSession } from './api.js';
-import { h, css, toast, busy, openModal, field, errorBox, confirmButton } from './dom.js';
+import { h, css, replace, toast, busy, openModal, field, errorBox, confirmButton } from './dom.js';
 import { icon, SECTOR_LABELS } from './icons.js';
 import { fmtUtc } from './time.js';
 import { openTemplateEditor } from './template-editor.js';
@@ -56,7 +56,7 @@ export function renderAdmin(deps) {
 
   const menuBtn = h('button', { class: 'side-action', type: 'button', 'aria-label': 'Menüyü aç', 'aria-controls': 'sidebar', onClick: () => document.body.classList.add('nav-open') }, icon('menu'));
   main = h('main', { class: 'content admin-content', id: 'main', tabindex: '-1' });
-  app.root.replaceChildren(
+  replace(app.root, 
     h('a', { class: 'skip-link', href: '#main' }, 'İçeriğe geç'),
     h('div', { class: 'shell admin-shell' }, sidebar, h('div', { class: 'scrim', onClick: closeDrawer }),
       h('div', { class: 'main-col' },
@@ -84,9 +84,9 @@ export function adminRoute() {
   pageIcon = entry?.[2] ?? 'building';
   const render = page === 'isletme' && arg ? () => renderTenantDetail(Number(arg)) : (entry?.[3] ?? renderOverview);
   document.title = `${page === 'isletme' ? 'İşletme' : entry?.[1] ?? 'Genel bakış'} · Platform konsolu · OpenSlot`;
-  main.replaceChildren(h('div', { class: 'admin-loading', 'aria-busy': 'true' }, 'Yükleniyor…'));
+  replace(main, h('div', { class: 'admin-loading', 'aria-busy': 'true' }, 'Yükleniyor…'));
   Promise.resolve(render(params, arg)).catch(ex => {
-    main.replaceChildren(h('div', { class: 'callout callout-danger', role: 'alert' }, ex.message));
+    replace(main, h('div', { class: 'callout callout-danger', role: 'alert' }, ex.message));
   });
   main.focus({ preventScroll: true });
   scrollTo(0, 0);
@@ -320,7 +320,7 @@ async function renderOverview() {
     h('strong', {}, 'Yasal metinlerde satıcı bilgisi eksik: '), o.legalMissing.join(', '), '. ',
     'Ücretli paket satmadan önce doldurun. ',
     h('a', { href: '#/admin/yasal', class: 'label-link' }, 'Yasal bilgileri düzenle')) : null;
-  main.replaceChildren(
+  replace(main, 
     legal,
     hero,
     stats,
@@ -423,7 +423,7 @@ async function renderTenants() {
     }) : [emptyRow(9, all.length ? 'Aramaya uyan işletme yok.' : 'Henüz işletme yok.')]));
   }
 
-  main.replaceChildren(
+  replace(main, 
     pageHead('İşletmeler', 'Kayıtlı tüm işletmeler. Bir satıra tıklayarak ayrıntıları açın; "Panele gir" ile işletmenin panelini yönetin.', newTenantBtn()),
     h('div', { class: 'toolbar admin-toolbar' },
       h('label', { class: 'search-box' }, icon('search'), search),
@@ -460,7 +460,7 @@ async function renderTenantDetail(id) {
     h('td', {}, userState(u)),
     h('td', { class: 'actions' }, userActions(u, reload)))) : [emptyRow(5, 'Bu işletmenin kullanıcısı yok.')]);
 
-  main.replaceChildren(
+  replace(main, 
     h('a', { class: 'back-link', href: '#/admin/isletmeler' }, icon('back', 'icon icon-sm'), 'İşletmeler'),
     h('section', { class: 'tenant-hero', dataset: { theme: t.theme } },
       h('span', { class: 'tenant-emblem tenant-hero-emblem', 'aria-hidden': 'true' }, icon(t.theme)),
@@ -679,7 +679,7 @@ async function renderUsers() {
   role.addEventListener('change', () => load());
   status.addEventListener('change', () => load());
 
-  main.replaceChildren(
+  replace(main, 
     pageHead('Kullanıcılar', 'Tüm işletmelerin panel kullanıcıları. Kilitli hesapları açabilir, şifre sıfırlama bağlantısı gönderebilir, erişimi kapatabilirsiniz.'),
     h('div', { class: 'toolbar admin-toolbar' }, h('label', { class: 'search-box' }, icon('search'), search), role, status),
     count,
@@ -696,7 +696,7 @@ async function renderSignups() {
   const [list, templates] = await Promise.all([api('/api/admin/signups'), api('/api/tenants/templates').catch(() => [])]);
   const tpl = Object.fromEntries(templates.map(t => [t.key, t]));
   const reload = () => { refreshPendingBadge(); adminRoute(); };
-  main.replaceChildren(
+  replace(main, 
     pageHead('Kayıt istekleri', 'Kendi kendine kaydolan ve e-postasını henüz doğrulamamış işletmeler. Bağlantı açılınca işletme kendiliğinden oluşur; '
       + 'e-posta ulaşmadıysa ya da başvuranı tanıyorsanız buradan onaylayabilirsiniz.'),
     h('div', { class: 'table-wrap' }, h('table', { class: 'table admin-table' },
@@ -725,7 +725,7 @@ async function renderSignups() {
 /** OpenSlot'un kendi e-postaları (kayıt doğrulama, şifre sıfırlama ...): metin, önizleme, deneme. */
 async function renderEmails() {
   const { items } = await api('/api/admin/email-templates');
-  main.replaceChildren(
+  replace(main, 
     pageHead('E-postalar', 'OpenSlot\'un kendi gönderdiği e-postalar. Konu ve metni değiştirebilir, örnek verilerle önizleyebilir ve '
       + 'kendinize deneme gönderebilirsiniz. Tasarım sabittir; işletmelerin müşterilerine giden e-postalar işletme panelinden düzenlenir.'),
     h('div', { class: 'table-wrap' }, h('table', { class: 'table admin-table' },
@@ -804,7 +804,7 @@ async function renderLegal() {
   const save = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Kaydet');
   const docs = [['kullanim-kosullari', 'Kullanım koşulları'], ['gizlilik', 'Gizlilik'], ['mesafeli-satis', 'Mesafeli satış']];
 
-  main.replaceChildren(
+  replace(main, 
     pageHead('Yasal bilgiler', 'Kullanım koşulları, gizlilik politikası ve mesafeli satış sözleşmesinin sonundaki "Hizmet sağlayıcı" '
       + 'bölümü bu bilgilerle dolar. Kaydettiğiniz anda sayfalarda görünür.'),
     h('form', { class: 'card card-narrow', novalidate: true, onSubmit: e => {
@@ -870,7 +870,7 @@ async function renderAudit(params) {
   search.addEventListener('input', debounce(() => { page = 1; load(); }, 300));
   tenant.addEventListener('change', () => { page = 1; load(); });
 
-  main.replaceChildren(
+  replace(main, 
     pageHead('Denetim kaydı', 'Tüm işletmelerdeki girişler, değişiklikler ve yetkisiz denemeler.'),
     h('div', { class: 'toolbar admin-toolbar' }, h('label', { class: 'search-box' }, icon('search'), search), tenant),
     h('div', { class: 'table-wrap' }, h('table', { class: 'table admin-table' },
@@ -896,7 +896,7 @@ async function renderSupportAdmin(params, arg) {
     h('td', {}, h('div', { class: 'stack' }, h('span', {}, t.tenantName), h('small', { class: 'muted mono' }, `/${t.tenantSlug}`))),
     h('td', {}, supportChip(t.status)),
     h('td', {}, h('span', { title: fmtUtc(t.lastMessageAt) }, rel(t.lastMessageAt)))));
-  main.replaceChildren(
+  replace(main, 
     pageHead('Destek talepleri', 'İşletmelerin panelden açtığı talepler. Yanıtınız işletmenin panelinde görünür ve talebi açana e-postayla gider.'),
     h('div', { class: 'toolbar admin-filters' }, segs),
     h('div', { class: 'table-wrap' }, h('table', { class: 'table admin-table' },
@@ -917,7 +917,7 @@ async function renderSupportTicket(id) {
   }) }, action === 'close' ? 'Kapat' : 'Yeniden aç');
   const person = (label, u) => u ? h('p', {}, h('span', { class: 'muted' }, `${label}: `), u.name, ' · ',
     h('a', { href: `mailto:${u.email}`, class: 'label-link' }, u.email), u.phone ? [' · ', telLink(u.phone)] : null) : null;
-  main.replaceChildren(
+  replace(main, 
     pageHead(t.subject, `${t.categoryLabel} · #${t.id} · ${fmtUtc(t.createdAt)} tarihinde açıldı`,
       h('a', { href: '#/admin/destek', class: 'btn btn-ghost' }, icon('back', 'icon icon-sm'), 'Tüm talepler'),
       t.status === 'closed' ? setStatus('reopen', 'Talep yeniden açıldı.') : setStatus('close', 'Talep kapatıldı.')),
