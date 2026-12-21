@@ -1,6 +1,6 @@
 // Ayarlar: işletme bilgileri (İŞL-03), kullanıcılar ve roller (PAN-07), entegrasyon (ENT-01/02), kendi şifresini değiştirme.
 import { api, tenantPath } from './api.js';
-import { h, replace, field, errorBox, busy, openModal, toast, tabs, css, avatar } from './dom.js';
+import { h, append, replace, field, errorBox, busy, openModal, toast, tabs, css, avatar } from './dom.js';
 import { icon } from './icons.js';
 import { imagePicker, isImageUrl } from './image-picker.js';
 import { renderWidget } from './widget-settings.js';
@@ -323,7 +323,7 @@ function renderAccount(body, ctx) {
   const repeat = h('input', { type: 'password', required: true, maxlength: 128, autocomplete: 'new-password' });
   const save = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Şifreyi değiştir');
 
-  body.append(
+  append(body, [
     // Personel "Bildirimler" sekmesini görmez: masaüstü bildirimi ayarı onun için burada.
     ctx.canEdit ? null : notifySettingsCard(),
     h('section', { class: 'card card-narrow' }, h('h2', {}, 'Hesap'),
@@ -347,5 +347,5 @@ function renderAccount(body, ctx) {
       field('Mevcut şifre', current),
       field('Yeni şifre', next, 'En az 8 karakter, en az bir harf ve bir rakam.'),
       field('Yeni şifre (tekrar)', repeat),
-      err.el, save));
+      err.el, save)]);
 }

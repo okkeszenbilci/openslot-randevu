@@ -1,5 +1,5 @@
 import { api, getSession, setSession, setUnauthorizedHandler, tenantPath, ApiError, sessionExpired, refreshSession, startSessionKeepAlive } from './api.js';
-import { h, replace, field, errorBox, busy, toast, openModal } from './dom.js';
+import { h, append, replace, field, errorBox, busy, toast, openModal } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
 import { renderToday, TAGLINES } from './today.js';
 import { startTour, maybeStartTour } from './tour.js';
@@ -967,7 +967,7 @@ function decorateHead(r) {
   const theme = document.documentElement.dataset.theme in SECTOR_LABELS ? document.documentElement.dataset.theme : 'modern';
   const title = h('div', { class: 'page-title' }, h('p', { class: 'page-kicker' }, `${SECTOR_LABELS[theme]} · ${r.group}`));
   h1.replaceWith(h('div', { class: 'page-lead' }, h('span', { class: 'page-icon', 'aria-hidden': 'true' }, icon(r.icon)), title));
-  title.append(h1, r.sub ? h('p', { class: 'page-sub' }, r.sub) : null);
+  append(title, [h1, r.sub ? h('p', { class: 'page-sub' }, r.sub) : null]);
   head.classList.add('page-banner');
   head.prepend(h('span', { class: 'page-emblem', 'aria-hidden': 'true' }, icon(theme)));
 }

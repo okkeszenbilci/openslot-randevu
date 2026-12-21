@@ -1,7 +1,7 @@
 // Ayarlar → Bildirimler: bildirim ve hatırlatma ayarı (BİL-01/02), kanal durumu (BİL-03), mesaj şablonları (BİL-04),
 // gönderim logu ve yeniden deneme (BİL-05).
 import { api, tenantPath, qs } from './api.js';
-import { h, replace, field, errorBox, busy, openModal, toast } from './dom.js';
+import { h, append, replace, field, errorBox, busy, openModal, toast } from './dom.js';
 import { fmtUtc } from './time.js';
 import { openTemplateEditor } from './template-editor.js';
 import { notifySettingsCard } from './desktop-notify.js';
@@ -78,7 +78,7 @@ export async function renderNotifications(body, ctx) {
     h('p', { class: 'hint' }, 'Düzenlemek istediğiniz mesajı seçin; o mesajın e-posta, SMS ve WhatsApp metinleri açılır. Değiştirmediğiniz metinlerde varsayılan kullanılır.'),
     templatesBox) : null;
 
-  body.append(
+  append(body, [
     // Masaüstü bildirimi bu bilgisayarın ayarıdır (işletme ayarı değil); platform yöneticisi almaz.
     ctx.session.user.role === 'PlatformAdmin' ? null : notifySettingsCard(),
     form,
@@ -89,7 +89,7 @@ export async function renderNotifications(body, ctx) {
     h('section', { class: 'card' },
       h('div', { class: 'page-head' }, h('h2', {}, 'Gönderim kaydı'), h('div', { class: 'toolbar' }, status, refresh)),
       h('p', { class: 'hint' }, 'Gönderilemeyen bildirimler 1, 5, 15 ve 60 dakika arayla en fazla 5 kez yeniden denenir.'),
-      logBox));
+      logBox)]);
 
   status.addEventListener('change', load);
   refresh.addEventListener('click', () => busy(refresh, load));

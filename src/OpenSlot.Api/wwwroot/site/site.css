@@ -528,7 +528,7 @@ p { margin: 0; }
   .site-previews, .plans { grid-template-columns: 1fr; }
   .live-address, .live-devices { display: none; }
   .live-bar { justify-content: space-between; }
-  .live-chips { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; margin-inline: -1.25rem; padding: 0 1.25rem .4rem; scrollbar-width: none; }
+  .live-chips { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; margin-inline: -16px; padding: 0 16px .4rem; scrollbar-width: none; }
   .live-chip { flex: none; }
 }
 

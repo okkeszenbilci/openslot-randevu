@@ -2079,3 +2079,14 @@ tr.is-warning td { background: #fff7e0; }
   .tpl-nav { flex-direction: row; overflow-x: auto; padding-bottom: .3rem; }
   .tpl-tab { flex: 0 0 auto; white-space: nowrap; border-color: var(--border); }
 }
+
+/* Sistem taraması düzeltmeleri (dar ekran):
+   - Sekme ve bölüm düğmeleri tek satırda kalır, sığmazsa yana kayar (adlar alt alta kırılmaz).
+   - Kart başlık satırı sığmazsa alt satıra geçer; çip metni kırılmaz. */
+.tab, .seg { white-space: nowrap; flex: 0 0 auto; }
+.chip { white-space: nowrap; }
+.card-title-row { flex-wrap: wrap; }
+@media (max-width: 720px) {
+  .tabs { overflow-x: auto; scrollbar-width: none; }
+  .segmented { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+}
