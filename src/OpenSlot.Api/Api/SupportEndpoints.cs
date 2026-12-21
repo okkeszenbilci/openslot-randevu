@@ -17,8 +17,8 @@ public sealed class SupportOptions
     public string? WhatsApp { get; set; }
 }
 
-public record NewSupportTicketDto(string? Category, string? Subject, string? Body);
-public record SupportMessageDto(string? Body);
+public record NewSupportTicketDto(string? Category, string? Subject, string? Body, int[]? AttachmentIds = null);
+public record SupportMessageDto(string? Body, int[]? AttachmentIds = null);
 
 /// <summary>Destek talebi kuralları (saf; birim testli).</summary>
 public static class SupportRules
@@ -112,6 +112,8 @@ public static class SupportEndpoints
                 return Results.Json(new { error = $"Bir günde en fazla {SupportRules.MaxPerDay} destek talebi açılabilir. Açık taleplerinize yazarak devam edebilirsiniz." },
                     statusCode: StatusCodes.Status429TooManyRequests);
             var me = await Me(db, http, ct);
+            var (attachError, files) = await SupportAttachments.ClaimAsync(db, dto.AttachmentIds, me.Id, tid, ct);
+            if (attachError is not null) return Results.BadRequest(new { error = attachError });
             var ticket = new SupportTicket
             {
                 TenantId = tid, CreatedByUserId = me.Id, Category = SupportRules.Categories[dto.Category!.Trim()].Value,
@@ -120,6 +122,7 @@ public static class SupportEndpoints
             ticket.Messages.Add(new SupportMessage { AuthorUserId = me.Id, AuthorName = me.Name, Body = dto.Body!.Trim(), CreatedAt = now });
             db.SupportTickets.Add(ticket);
             await db.SaveChangesAsync(ct);
+            await LinkAsync(db, files, ticket.Messages[0], ticket.TenantId, ct);
             await NotifyPlatformAsync(http.RequestServices, db, ticket, ticket.Messages[0], isNew: true, ct);
             return Results.Created($"/api/t/{http.Request.RouteValues["slug"]}/support/{ticket.Id}", new { ticket.Id });
         }).RequireTenantRole(all).RequireRateLimiting(RateLimits.PublicWrite);
@@ -131,7 +134,7 @@ public static class SupportEndpoints
             if (ticket is null) return NotFound();
             ticket.TenantReadAt = clock.GetUtcNow().UtcDateTime;
             await db.SaveChangesAsync(ct);
-            return Results.Ok(Detail(ticket, forPlatform: false));
+            return Results.Ok(Detail(ticket, forPlatform: false, await SupportAttachments.ForMessagesAsync(db, ticket.Messages.Select(m => m.Id), ct)));
         }).RequireTenantRole(all);
 
         tenant.MapPost("/{id:int}/messages", async (int id, SupportMessageDto dto, HttpContext http, OpenSlotDbContext db,
@@ -141,6 +144,8 @@ public static class SupportEndpoints
             if (ticket is null) return NotFound();
             if (SupportRules.Validate(null, null, dto.Body, isNew: false) is { } error) return Results.BadRequest(new { error });
             var me = await Me(db, http, ct);
+            var (attachError, files) = await SupportAttachments.ClaimAsync(db, dto.AttachmentIds, me.Id, ticket.TenantId, ct);
+            if (attachError is not null) return Results.BadRequest(new { error = attachError });
             var now = clock.GetUtcNow().UtcDateTime;
             var message = new SupportMessage { TicketId = ticket.Id, AuthorUserId = me.Id, AuthorName = me.Name, Body = dto.Body!.Trim(), CreatedAt = now };
             db.SupportMessages.Add(message);
@@ -148,6 +153,7 @@ public static class SupportEndpoints
             ticket.LastMessageAt = now;
             ticket.TenantReadAt = now;
             await db.SaveChangesAsync(ct);
+            await LinkAsync(db, files, message, ticket.TenantId, ct);
             await NotifyPlatformAsync(http.RequestServices, db, ticket, message, isNew: false, ct);
             return Results.Ok(new { status = SupportRules.Key(ticket.Status) });
         }).RequireTenantRole(all).RequireRateLimiting(RateLimits.PublicWrite);
@@ -192,7 +198,7 @@ public static class SupportEndpoints
             var opener = ticket.CreatedByUserId is { } uid
                 ? await db.Users.AsNoTracking().Where(u => u.Id == uid).Select(u => new { u.Name, u.Email, u.Phone }).FirstOrDefaultAsync(ct)
                 : null;
-            var d = Detail(ticket, forPlatform: true);
+            var d = Detail(ticket, forPlatform: true, await SupportAttachments.ForMessagesAsync(db, ticket.Messages.Select(m => m.Id), ct));
             return Results.Ok(new { d.Id, d.Category, d.CategoryLabel, d.Subject, d.Status, d.CreatedAt, d.LastMessageAt, d.Messages,
                 tenant, owner, opener });
         }).RequireRole(UserRole.PlatformAdmin);
@@ -204,6 +210,8 @@ public static class SupportEndpoints
             if (ticket is null) return NotFound();
             if (SupportRules.Validate(null, null, dto.Body, isNew: false) is { } error) return Results.BadRequest(new { error });
             var me = await Me(db, http, ct);
+            var (attachError, files) = await SupportAttachments.ClaimAsync(db, dto.AttachmentIds, me.Id, null, ct);
+            if (attachError is not null) return Results.BadRequest(new { error = attachError });
             var now = clock.GetUtcNow().UtcDateTime;
             var message = new SupportMessage { TicketId = ticket.Id, AuthorUserId = me.Id, AuthorName = me.Name, FromPlatform = true, Body = dto.Body!.Trim(), CreatedAt = now };
             db.SupportMessages.Add(message);
@@ -211,14 +219,25 @@ public static class SupportEndpoints
             ticket.LastMessageAt = now;
             http.Items["TenantId"] = ticket.TenantId; // denetim kaydı işletmeye bağlansın
             await db.SaveChangesAsync(ct);
+            await LinkAsync(db, files, message, ticket.TenantId, ct);
             await NotifyTenantAsync(http.RequestServices, db, ticket, message, ct);
             return Results.Ok(new { status = SupportRules.Key(ticket.Status) });
         }).RequireRole(UserRole.PlatformAdmin).RequireRateLimiting(RateLimits.PublicWrite);
+
+        tenant.MapSupportAttachments(admin);
 
         admin.MapPost("/{id:int}/close", (int id, HttpContext http, OpenSlotDbContext db, CancellationToken ct) =>
             SetStatusAsync(id, SupportStatus.Closed, http, db, ct)).RequireRole(UserRole.PlatformAdmin);
         admin.MapPost("/{id:int}/reopen", (int id, HttpContext http, OpenSlotDbContext db, CancellationToken ct) =>
             SetStatusAsync(id, SupportStatus.Open, http, db, ct)).RequireRole(UserRole.PlatformAdmin);
+    }
+
+    /// <summary>Doğrulanmış ekleri gönderilen mesaja bağlar (işletme kimliği de talepten yazılır).</summary>
+    private static async Task LinkAsync(OpenSlotDbContext db, List<SupportAttachment> files, SupportMessage message, int tenantId, CancellationToken ct)
+    {
+        if (files.Count == 0) return;
+        foreach (var f in files) { f.MessageId = message.Id; f.TenantId = tenantId; }
+        await db.SaveChangesAsync(ct);
     }
 
     private static IResult NotFound() => Results.NotFound(new { error = "Destek talebi bulunamadı." });
@@ -250,14 +269,17 @@ public static class SupportEndpoints
         return email is null && phone is null && whatsapp is null ? null : new { email, phone, whatsapp };
     }
 
-    public sealed record MessageView(int Id, string Body, bool FromPlatform, string Author, DateTime CreatedAt);
+    public sealed record MessageView(int Id, string Body, bool FromPlatform, string Author, DateTime CreatedAt,
+        IReadOnlyList<SupportAttachments.View> Attachments);
     public sealed record TicketView(int Id, string Category, string CategoryLabel, string Subject, string Status, DateTime CreatedAt,
         DateTime LastMessageAt, IReadOnlyList<MessageView> Messages);
 
-    private static TicketView Detail(SupportTicket t, bool forPlatform) => new(t.Id, SupportRules.Key(t.Category), SupportRules.Label(t.Category),
+    private static TicketView Detail(SupportTicket t, bool forPlatform, Dictionary<int, List<SupportAttachments.View>> files) =>
+        new(t.Id, SupportRules.Key(t.Category), SupportRules.Label(t.Category),
         t.Subject, SupportRules.Key(t.Status), t.CreatedAt, t.LastMessageAt,
         t.Messages.OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
-            .Select(m => new MessageView(m.Id, m.Body, m.FromPlatform, m.FromPlatform && !forPlatform ? PlatformAuthor : m.AuthorName, m.CreatedAt)).ToList());
+            .Select(m => new MessageView(m.Id, m.Body, m.FromPlatform, m.FromPlatform && !forPlatform ? PlatformAuthor : m.AuthorName, m.CreatedAt,
+                files.TryGetValue(m.Id, out var f) ? f : [])).ToList());
 
     private static string? PublicBase(IServiceProvider services) =>
         services.GetRequiredService<IOptions<SignupOptions>>().Value.PublicBaseUrl?.TrimEnd('/');

@@ -2,7 +2,7 @@
 // CSV dışa aktarım (RAP-04), ciro (RAP-05, yalnızca işletme sahibi).
 // Grafikler saf HTML/CSS: boyutlar CSSOM ile atanır (CSP satır içi stile izin vermez).
 import { api, tenantPath, qs, download } from './api.js';
-import { h, replace, css, toast } from './dom.js';
+import { h, replace, css, toast, avatar } from './dom.js';
 import { today, addDays, fmtDate, fmtDateTime, DAY_SHORT, DAY_NAMES, pad } from './time.js';
 import { stars } from './booking-modals.js';
 import { icon } from './icons.js';
@@ -59,7 +59,7 @@ export async function renderReports(main, ctx) {
 
   // RAP-04: seçili tarih aralığı için CSV (Excel'de doğrudan açılır).
   const exportSel = h('select', { 'aria-label': 'CSV olarak indir' },
-    h('option', { value: '' }, '⬇ CSV indir…'),
+    h('option', { value: '' }, 'CSV indir…'),
     EXPORTS.filter(([, , ownerOnly]) => showRevenue || !ownerOnly).map(([k, l]) => h('option', { value: k }, l)));
   exportSel.addEventListener('change', async () => {
     const kind = exportSel.value;
@@ -70,9 +70,19 @@ export async function renderReports(main, ctx) {
     finally { exportSel.value = ''; exportSel.disabled = false; }
   });
 
+  // Sık kullanılan aralıklar tek tıkla seçilir; diğerleri (ve özel aralık) açılır listede kalır.
+  const QUICK = ['last7', 'last30', 'thisMonth', 'lastMonth'];
+  const chips = QUICK.map(k => h('button', { class: 'rep-chip', type: 'button', 'aria-pressed': String(view.preset === k), dataset: { key: k },
+    onClick: () => { view.preset = k; preset.value = k; applyPreset(); syncChips(); load(); } }, PRESETS.find(([x]) => x === k)[1]));
+  const syncChips = () => chips.forEach(c => c.setAttribute('aria-pressed', String(c.dataset.key === view.preset)));
+  preset.addEventListener('change', syncChips);
+  for (const input of [from, to]) input.addEventListener('change', syncChips);
+
   main.append(
-    h('div', { class: 'page-head' }, h('h1', {}, 'Raporlar'),
-      h('div', { class: 'toolbar' }, preset, from, h('span', { class: 'muted' }, '–'), to, exportSel)),
+    h('div', { class: 'page-head' }, h('h1', {}, 'Raporlar'), h('label', { class: 'rep-export' }, icon('download', 'icon icon-sm'), exportSel)),
+    h('div', { class: 'rep-filter' },
+      h('div', { class: 'rep-chips', role: 'group', 'aria-label': 'Hazır tarih aralıkları' }, chips),
+      h('div', { class: 'rep-range' }, icon('calendar', 'icon icon-sm'), preset, from, h('span', { class: 'muted' }, '–'), to)),
     body);
 
   let req = 0;
@@ -245,14 +255,15 @@ function reviewSection(r) {
 // ---------------------------------------------------------------- RAP-01: kaynak başına yatay çubuk
 function resourceBars(rows) {
   if (!rows.length) return h('p', { class: 'empty' }, 'Kaynak yok.');
-  return h('div', { class: 'hbars', role: 'list' }, rows.map(r => {
+  return h('div', { class: 'hbars rep-bars', role: 'list' }, rows.map(r => {
     const fill = css(h('span', { class: 'hbar-fill' }), { '--v': String(Math.min(1, r.rate ?? 0)) });
     return h('div', { class: `hbar${r.isActive ? '' : ' is-inactive'}`, role: 'listitem',
       title: `${r.name}: ${fmtPct(r.rate)} · ${hours(r.bookedMinutes)} / ${hours(r.availableMinutes)} ${r.capacity > 1 ? 'birim-saat' : 'saat'} dolu` },
+      avatar(r.name),
       h('span', { class: 'hbar-label' }, h('strong', {}, r.name),
         h('small', {}, r.capacity > 1 ? `${r.typeName} · kapasite ${r.capacity}` : r.typeName)),
       h('span', { class: 'hbar-track' }, fill),
-      h('span', { class: 'hbar-value' }, fmtPct(r.rate)));
+      h('span', { class: `hbar-value${(r.rate ?? 0) >= 0.75 ? ' is-high' : ''}` }, fmtPct(r.rate)));
   }));
 }
 

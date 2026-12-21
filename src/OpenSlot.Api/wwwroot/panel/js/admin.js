@@ -7,7 +7,7 @@ import { icon, SECTOR_LABELS } from './icons.js';
 import { fmtUtc } from './time.js';
 import { openTemplateEditor } from './template-editor.js';
 import { dnsHelp, openAddDomain } from './domains-ui.js';
-import { statusChip as supportChip, thread as supportThread, sendOnCtrlEnter } from './support.js';
+import { statusChip as supportChip, thread as supportThread, sendOnCtrlEnter, attachPicker } from './support.js';
 
 const ROUTES = [
   ['', 'Genel bakış', 'chart', renderOverview],
@@ -911,6 +911,7 @@ async function renderSupportTicket(id) {
   const reply = h('textarea', { required: true, maxlength: 4000, rows: 5, placeholder: 'Yanıtınızı yazın' });
   const err = errorBox();
   const send = h('button', { class: 'btn btn-primary', type: 'submit' }, icon('send', 'icon icon-sm'), 'Yanıtla');
+  const files = attachPicker('/api/admin/support/attachments', err);
   const setStatus = (action, msg) => h('button', { class: 'btn btn-ghost', type: 'button', onClick: e => busy(e.currentTarget, async () => {
     try { await api(`/api/admin/support/${id}/${action}`, { method: 'POST' }); toast(msg, 'success'); reload(); }
     catch (ex) { toast(ex.message, 'error'); }
@@ -924,19 +925,20 @@ async function renderSupportTicket(id) {
     h('div', { class: 'admin-grid' },
       h('section', { class: 'card admin-span-2 support-ticket' },
         h('div', { class: 'card-title-row' }, h('h2', { class: 'card-title' }, 'Yazışma'), supportChip(t.status)),
-        supportThread(t.messages, true),
+        supportThread(t.messages, true, '/api/admin/support/attachments/'),
         h('form', { class: 'support-reply', novalidate: true, onSubmit: e => {
           e.preventDefault();
           err.hide();
           if (!reply.value.trim()) { reply.focus(); return err.show('Yanıt yazın.'); }
+          if (files.uploading()) return err.show('Dosyalar yükleniyor, birazdan tekrar deneyin.');
           busy(send, async () => {
             try {
-              await api(`/api/admin/support/${id}/messages`, { method: 'POST', body: { body: reply.value.trim() } });
+              await api(`/api/admin/support/${id}/messages`, { method: 'POST', body: { body: reply.value.trim(), attachmentIds: files.ids() } });
               toast('Yanıt gönderildi.', 'success');
               reload();
             } catch (ex) { err.show(ex.message); }
           });
-        } }, field('Yanıtınız', reply, 'İşletme panelinde "OpenSlot ekibi" adıyla görünür.'), err.el, h('div', { class: 'support-actions' }, send))),
+        } }, field('Yanıtınız', reply, 'İşletme panelinde "OpenSlot ekibi" adıyla görünür.'), files.el, err.el, h('div', { class: 'support-actions' }, send))),
       h('section', { class: 'card' },
         h('h2', { class: 'card-title' }, 'İşletme'),
         h('p', {}, h('a', { href: `#/admin/isletme/${t.tenant.id}`, class: 'label-link' }, h('strong', {}, t.tenant.name)), ' ',

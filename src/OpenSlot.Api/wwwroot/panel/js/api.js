@@ -153,6 +153,32 @@ export function qs(params) {
   return s ? `?${s}` : '';
 }
 
+/** Destek eki gibi dosya yükleme: ham gövde, ad X-File-Name başlığında (yüzde kodlu); sunucunun yanıtını döner. */
+export async function uploadFile(path, file) {
+  let res;
+  try {
+    res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', Accept: 'application/json', 'X-File-Name': encodeURIComponent(file.name || ''),
+        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}) },
+      body: file
+    });
+  } catch {
+    throw new ApiError(0, 'Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.');
+  }
+  if (res.status === 401 && session) { onUnauthorized(); throw new ApiError(401, 'Oturumunuzun süresi doldu.'); }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? `Yüklenemedi (${res.status}).`, data?.code);
+  return data;
+}
+
+/** Oturumla korunan bir dosyayı Blob olarak getirir (ör. destek ekinin küçük resmi). */
+export async function fetchBlob(path) {
+  const res = await fetch(path, { headers: session?.token ? { Authorization: `Bearer ${session.token}` } : {} });
+  if (!res.ok) throw new ApiError(res.status, `Dosya alınamadı (${res.status}).`);
+  return res.blob();
+}
+
 /** Görsel yükleme (logo, kaynak fotoğrafı): dosya ham gövde olarak gider; sunucu { url } döner. */
 export async function uploadImage(blob) {
   let res;

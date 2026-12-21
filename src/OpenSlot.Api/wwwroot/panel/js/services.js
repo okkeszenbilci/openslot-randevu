@@ -1,13 +1,13 @@
 // PAN-04: hizmetler ve kaynak gereksinimleri, rezervasyon/iptal kuralları (HİZ-01..06).
 import { api, tenantPath } from './api.js';
-import { h, field, errorBox, busy, openModal, toast, confirmButton } from './dom.js';
+import { h, replace, field, errorBox, busy, openModal, toast, confirmButton } from './dom.js';
 import { activeChip } from './resources.js';
 import { icon } from './icons.js';
 
 export async function renderServices(main, ctx) {
   const canEdit = ctx.canEdit;
   const noTypes = ctx.resourceTypes.length === 0;
-  const reload = async () => { await ctx.loadReferenceData(); main.replaceChildren(); renderServices(main, ctx); };
+  const reload = async () => { await ctx.loadReferenceData(); replace(main); renderServices(main, ctx); };
 
   main.append(h('div', { class: 'page-head' },
     h('h1', {}, 'Hizmetler'),
@@ -24,21 +24,36 @@ export async function renderServices(main, ctx) {
     return;
   }
 
-  main.append(h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
-    h('thead', {}, h('tr', {}, ['Hizmet', 'Süre', 'Adım', 'Fiyat', 'Gereksinimler', 'Kurallar', 'Durum', '']
-      .map(t => h('th', { scope: 'col' }, t)))),
-    h('tbody', {}, ctx.services.map(s => h('tr', { class: s.isActive ? '' : 'is-inactive' },
-      h('td', {}, h('div', { class: 'service-name' }, h('span', { class: 'service-mark', 'aria-hidden': 'true' }, icon('tag')),
-        h('div', {}, h('strong', {}, s.name), s.description ? h('span', { class: 'sub' }, s.description) : null))),
-      h('td', { class: 'nowrap' }, h('span', { class: 'time-pill' }, icon('clock'), fmtDuration(s.durationMinutes))),
-      h('td', { class: 'nowrap' }, `${s.slotStepMinutes} dk`),
-      h('td', { class: 'nowrap' }, s.price != null ? h('strong', { class: 'price' }, ctx.money(s.price)) : h('span', { class: 'muted' }, '—')),
-      h('td', {}, s.requirements.map(r => h('span', { class: 'tag' }, `${r.type} × ${r.quantity}`))),
-      h('td', {}, rulesSummary(s)),
-      h('td', {}, activeChip(s.isActive)),
-      h('td', {}, h('div', { class: 'row-actions' },
-        h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openServiceForm(ctx, s, reload),
-          'aria-label': `${s.name} ${canEdit ? 'düzenle' : 'görüntüle'}` }, canEdit ? 'Düzenle' : 'Görüntüle')))))))));
+  const active = ctx.services.filter(s => s.isActive);
+  const approval = ctx.services.filter(s => s.requiresApproval).length;
+  const avg = active.length ? Math.round(active.reduce((t, s) => t + s.durationMinutes, 0) / active.length) : 0;
+  main.append(h('div', { class: 'mini-stats' },
+    miniStat('tag', 'Hizmet', ctx.services.length),
+    miniStat('check', 'Aktif', active.length),
+    miniStat('clock', 'Ortalama süre', avg ? fmtDuration(avg) : '—'),
+    miniStat('shield', 'Onay gerektiren', approval)));
+
+  main.append(h('ul', { class: 'svc-grid', 'aria-label': 'Hizmetler' }, ctx.services.map(s => h('li', { class: `svc-card${s.isActive ? '' : ' is-inactive'}` },
+    h('div', { class: 'svc-head' },
+      h('span', { class: 'svc-mark', 'aria-hidden': 'true' }, icon('tag')),
+      h('div', { class: 'svc-title' }, h('h2', {}, s.name), s.description ? h('p', { class: 'muted' }, s.description) : null),
+      activeChip(s.isActive)),
+    h('div', { class: 'svc-facts' },
+      h('span', { class: 'time-pill' }, icon('clock'), fmtDuration(s.durationMinutes)),
+      h('span', { class: 'svc-fact', title: 'Müşterinin seçebileceği başlangıç saatleri bu aralıkla dizilir' }, `${s.slotStepMinutes} dk adım`),
+      h('span', { class: 'svc-price' }, s.price != null ? ctx.money(s.price) : h('span', { class: 'muted' }, 'Fiyat gösterilmez'))),
+    h('div', { class: 'svc-section' }, h('span', { class: 'svc-label' }, 'Gereken kaynaklar'),
+      h('div', { class: 'svc-reqs' }, s.requirements.map(r => h('span', { class: 'tag' }, `${r.type} × ${r.quantity}`)))),
+    h('div', { class: 'svc-section' }, h('span', { class: 'svc-label' }, 'Kurallar'), rulesSummary(s)),
+    h('div', { class: 'svc-foot' },
+      h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openServiceForm(ctx, s, reload),
+        'aria-label': `${s.name} ${canEdit ? 'düzenle' : 'görüntüle'}` }, icon(canEdit ? 'edit' : 'eye', 'icon icon-sm'), canEdit ? 'Düzenle' : 'Görüntüle'))))));
+}
+
+/** Sayfa başındaki küçük özet kutusu (sayı + etiket). */
+export function miniStat(ic, label, value) {
+  return h('div', { class: 'mini-stat' }, h('span', { class: 'mini-stat-ic', 'aria-hidden': 'true' }, icon(ic, 'icon icon-sm')),
+    h('div', {}, h('strong', {}, String(value)), h('small', {}, label)));
 }
 
 /** 90 → "1 sa 30 dk", 2880 → "2 gün" */
@@ -54,7 +69,7 @@ function rulesSummary(s) {
   if (s.maxAdvanceDays) parts.push(`En fazla ${s.maxAdvanceDays} gün ileri`);
   if (s.requiresApproval) parts.push('Onay gerektirir');
   if (s.cancelNoticeMinutes) parts.push(`İptal: ${fmtDuration(s.cancelNoticeMinutes)} öncesine kadar`);
-  return parts.length ? h('ul', { class: 'rules' }, parts.map(t => h('li', {}, t))) : h('span', { class: 'muted' }, '—');
+  return parts.length ? h('ul', { class: 'rules' }, parts.map(t => h('li', {}, t))) : h('span', { class: 'muted' }, 'Ek kural yok');
 }
 
 function openServiceForm(ctx, service, onSaved) {

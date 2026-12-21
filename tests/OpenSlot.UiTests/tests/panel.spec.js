@@ -117,7 +117,7 @@ test.describe('panel', () => {
 
   test('kaynağın takvim penceresinde dış takvim bağlanabilir, geçersiz adres reddedilir', async ({ page, request }) => {
     await openPanel(page, request, { route: 'kaynaklar' });
-    const row = page.locator('main tbody tr').first();
+    const row = page.locator('main .res-card').first();
     await expect(row).toBeVisible();
     await row.getByRole('button', { name: /takvim bağlantısı$/ }).click();
     const modal = page.getByRole('dialog');
@@ -140,5 +140,31 @@ test.describe('panel', () => {
     await expect(page.getByText('Rapor Müşterisi').first()).toBeVisible();
     await go(page, isMobile, 'Raporlar');
     await expect(page.locator('main')).toContainText(/Doluluk/);
+  });
+
+  test('müşteri kartı açılır, geçmişteki randevu detayı açılır', async ({ page, request }) => {
+    const t = await openPanel(page, request, { route: 'musteriler' });
+    const services = await (await request.get(t.path('/services'), { headers: t.owner })).json();
+    const date = nextWeekday();
+    const slots = await (await request.get(t.path(`/services/${services[0].id}/availability?date=${date}`), { headers: t.owner })).json();
+    expect((await request.post(t.path('/bookings'), { headers: t.owner,
+      data: { serviceId: services[0].id, start: slots[0].start, customerName: 'Kart Müşterisi', customerPhone: '0555 909 00 03' } })).status()).toBe(201);
+    await page.reload();
+    await page.getByRole('button', { name: 'Kart Müşterisi' }).first().click();
+    const card = page.getByRole('dialog', { name: 'Müşteri kartı' });
+    await expect(card.locator('.cc-hero')).toContainText('Kart Müşterisi');
+    await expect(card.getByRole('heading', { name: 'Rezervasyon geçmişi (1)' })).toBeVisible();
+    await card.locator('.cc-tl-item').first().click();
+    await expect(page.getByRole('dialog').last()).toContainText(services[0].name);
+  });
+
+  test('ayarlar menüsünde bölümler arasında geçilir', async ({ page, request }) => {
+    await openPanel(page, request, { route: 'ayarlar' });
+    await expect(page.getByRole('heading', { name: 'İşletme', exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: 'Kullanıcılar' }).click();
+    await expect(page.getByRole('heading', { name: 'Kullanıcılar', exact: true })).toBeVisible();
+    await expect(page.locator('.user-card').first()).toBeVisible();
+    await page.getByRole('tab', { name: 'Kullanıcılar' }).press('ArrowDown');
+    await expect(page.getByRole('tab', { name: 'Entegrasyon' })).toHaveAttribute('aria-selected', 'true');
   });
 });

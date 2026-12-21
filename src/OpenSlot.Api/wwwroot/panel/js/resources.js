@@ -3,6 +3,7 @@ import { api, tenantPath, qs } from './api.js';
 import { h, replace, field, errorBox, busy, openModal, toast, tabs, confirmButton, avatar } from './dom.js';
 import { copyButton } from './booking-modals.js';
 import { icon } from './icons.js';
+import { miniStat } from './services.js';
 import { imagePicker } from './image-picker.js';
 import { fmtTime, timeToMin, dayIndex, DAY_NAMES, DAY_SHORT, today, addDays, parseLocal, fmtDate, toLocal } from './time.js';
 
@@ -57,25 +58,36 @@ function renderResourceList(body, ctx, refresh) {
     return;
   }
 
-  body.append(h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
-    h('thead', {}, h('tr', {}, ['Sıra', 'Ad', 'Tür', 'Kapasite', 'Tampon', 'Çalışma saatleri', 'Durum', '']
-      .map(t => h('th', { scope: 'col' }, t)))),
-    h('tbody', {}, ctx.resources.map(r => h('tr', { class: r.isActive ? '' : 'is-inactive' },
-      h('td', {}, String(r.sortOrder)),
-      h('td', {}, h('div', { class: 'resource-name' },
-        r.photoUrl ? h('img', { class: 'resource-thumb', src: r.photoUrl, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : null,
-        r.photoUrl ? null : avatar(r.name),
-        h('div', {}, h('strong', {}, r.name), r.description ? h('span', { class: 'sub' }, r.description) : null))),
-      h('td', {}, h('span', { class: 'tag' }, r.type)),
-      h('td', {}, String(r.capacity)),
-      h('td', { class: 'nowrap' }, r.bufferMinutes ? `${r.bufferMinutes} dk` : '—'),
-      h('td', {}, hoursChips(r.workingHours)),
-      h('td', {}, activeChip(r.isActive)),
-      h('td', {}, h('div', { class: 'row-actions' },
-        h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openCalendarFeed(ctx, r),
-          title: 'Google / Apple / Outlook takvimine abone ol', 'aria-label': `${r.name} takvim bağlantısı` }, 'Takvim'),
-        h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openResourceForm(ctx, r, reload),
-          'aria-label': `${r.name} ${canEdit ? 'düzenle' : 'görüntüle'}` }, canEdit ? 'Düzenle' : 'Görüntüle')))))))));
+  const active = ctx.resources.filter(r => r.isActive);
+  body.append(h('div', { class: 'mini-stats' },
+    miniStat('layers', 'Kaynak', ctx.resources.length),
+    miniStat('check', 'Aktif', active.length),
+    miniStat('tag', 'Kaynak türü', ctx.resourceTypes.length),
+    miniStat('ban', 'Çalışma saati tanımsız', ctx.resources.filter(r => !r.workingHours?.length).length)));
+
+  body.append(h('ul', { class: 'res-grid', 'aria-label': 'Kaynaklar' }, ctx.resources.map(r => h('li', { class: `res-card${r.isActive ? '' : ' is-inactive'}` },
+    h('div', { class: 'res-head' },
+      r.photoUrl ? h('img', { class: 'res-photo', src: r.photoUrl, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : avatar(r.name),
+      h('div', { class: 'res-title' }, h('h2', {}, r.name), r.description ? h('p', { class: 'muted' }, r.description) : null),
+      activeChip(r.isActive)),
+    h('div', { class: 'res-facts' },
+      h('span', { class: 'tag' }, r.type),
+      h('span', { class: 'res-fact', title: 'Aynı anda kaç rezervasyon alabilir' }, icon('users', 'icon icon-xs'), `Kapasite ${r.capacity}`),
+      h('span', { class: 'res-fact', title: 'Her randevudan sonra bırakılan ara' }, icon('hourglass', 'icon icon-xs'), r.bufferMinutes ? `${r.bufferMinutes} dk ara` : 'Ara yok')),
+    weekStrip(r.workingHours),
+    h('div', { class: 'res-hours' }, hoursChips(r.workingHours)),
+    h('div', { class: 'res-foot' },
+      h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openCalendarFeed(ctx, r),
+        title: 'Google / Apple / Outlook takvimine abone ol', 'aria-label': `${r.name} takvim bağlantısı` }, icon('calendar', 'icon icon-sm'), 'Takvim'),
+      h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openResourceForm(ctx, r, reload),
+        'aria-label': `${r.name} ${canEdit ? 'düzenle' : 'görüntüle'}` }, icon(canEdit ? 'edit' : 'eye', 'icon icon-sm'), canEdit ? 'Düzenle' : 'Görüntüle'))))));
+}
+
+/** Pazartesiden pazara yedi kutu: çalışılan günler dolu, kapalı günler soluk. */
+function weekStrip(hours) {
+  const open = new Set((hours ?? []).map(w => dayIndex(w.dayOfWeek)));
+  return h('ol', { class: 'week-strip', 'aria-label': `Çalışma günleri: ${WEEK.filter(d => open.has(d)).map(d => DAY_NAMES[d]).join(', ') || 'yok'}` },
+    WEEK.map(d => h('li', { class: open.has(d) ? 'on' : '', 'aria-hidden': 'true' }, DAY_SHORT[d])));
 }
 
 /**

@@ -4,6 +4,7 @@ import { api, tenantPath, qs } from './api.js';
 import { h, replace, field, errorBox, busy, openModal, toast, confirmButton, css, avatar } from './dom.js';
 import { parseLocal, fmtDate, fmtTime, fmtDateTime, fmtUtc } from './time.js';
 import { statusChip, openBookingDetail } from './booking-modals.js';
+import { icon } from './icons.js';
 
 const PAGE_SIZE = 50;
 const view = { q: '', sort: 'recent', page: 1, blocked: false };
@@ -98,25 +99,27 @@ export async function openCustomerCard(ctx, id, onChanged) {
   const err = errorBox();
   const reopen = () => { modal.close(); onChanged?.(); openCustomerCard(ctx, id, onChanged); };
 
-  const tile = (label, value, cls = '') => h('div', { class: `stat ${cls}` }, h('strong', {}, String(value)), h('span', {}, label));
-  const stats = h('div', { class: 'stats' },
+  const tile = (label, value, tone = '') => h('div', { class: `cc-stat${tone ? ` is-${tone}` : ''}` }, h('strong', {}, String(value)), h('span', {}, label));
+  const stats = h('div', { class: 'cc-stats' },
     tile('Rezervasyon', c.total),
-    tile('Geldi', c.completed, 'stat-ok'),
-    tile('Gelmedi', c.noShow, c.noShow ? 'stat-warn' : ''),
+    tile('Geldi', c.completed, c.completed ? 'ok' : ''),
+    tile('Gelmedi', c.noShow, c.noShow ? 'warn' : ''),
     tile('İptal', c.cancelled),
-    tile('Yaklaşan', c.upcoming, c.upcoming ? 'stat-info' : ''),
-    c.packageLeft != null ? tile('Kalan seans', c.packageLeft, c.packageLeft <= 1 ? 'stat-warn' : 'stat-ok') : null);
+    tile('Yaklaşan', c.upcoming, c.upcoming ? 'info' : ''),
+    c.packageLeft != null ? tile('Kalan seans', c.packageLeft, c.packageLeft <= 1 ? 'warn' : 'ok') : null);
 
   const packageBox = packageSection(ctx, id, packages, c.anonymized, err, reopen);
 
-  const info = h('dl', { class: 'detail-list' },
-    dlRow('Telefon', c.phone ? h('a', { href: `tel:${c.phone.replace(/[^\d+]/g, '')}` }, c.phone) : '—'),
-    dlRow('E-posta', c.email ? h('a', { href: `mailto:${c.email}` }, c.email)
+  const infoRow = (ic, label, value) => h('div', { class: 'cc-info-row' }, h('span', { class: 'cc-info-ic', 'aria-hidden': 'true' }, icon(ic, 'icon icon-sm')),
+    h('div', {}, h('dt', {}, label), h('dd', {}, value)));
+  const info = h('dl', { class: 'cc-info' },
+    infoRow('phone', 'Telefon', c.phone ? h('a', { href: `tel:${c.phone.replace(/[^\d+]/g, '')}` }, c.phone) : '—'),
+    infoRow('mail', 'E-posta', c.email ? h('a', { href: `mailto:${c.email}` }, c.email)
       : c.anonymized ? '—' : h('span', { class: 'muted' }, 'Yok (yalnızca SMS bildirimi)')),
-    dlRow('İlk kayıt', fmtUtc(card.createdAt)),
-    dlRow('Son ziyaret', c.lastVisit ? fmtDateTime(c.lastVisit) : '—'),
-    dlRow('KVKK onayı', card.consentCount ? `${card.consentCount} rezervasyonda alındı` : 'Kayıt yok (panelden alınan rezervasyonlar)'),
-    card.anonymizedAt ? dlRow('Anonimleştirildi', fmtUtc(card.anonymizedAt)) : null);
+    infoRow('calendar', 'İlk kayıt', fmtUtc(card.createdAt)),
+    infoRow('clock', 'Son ziyaret', c.lastVisit ? fmtDateTime(c.lastVisit) : '—'),
+    infoRow('shield', 'KVKK onayı', card.consentCount ? `${card.consentCount} rezervasyonda alındı` : 'Kayıt yok (panelden alınan rezervasyonlar)'),
+    card.anonymizedAt ? infoRow('userx', 'Anonimleştirildi', fmtUtc(card.anonymizedAt)) : null);
 
   // Ad ve e-posta düzeltme (telefon, eşleştirme anahtarı olduğu için değiştirilmez).
   let editForm = null;
@@ -125,7 +128,7 @@ export async function openCustomerCard(ctx, id, onChanged) {
     const email = h('input', { type: 'email', maxlength: 256, value: c.email ?? '', placeholder: 'ornek@posta.com',
       'aria-describedby': `customer-email-hint-${id}` });
     const save = h('button', { class: 'btn btn-ghost btn-sm', type: 'submit' }, 'Kaydet');
-    editForm = h('form', { class: 'inline-form', novalidate: true, onSubmit: e => {
+    editForm = h('form', { class: 'cc-edit-form', novalidate: true, onSubmit: e => {
       e.preventDefault();
       err.hide();
       busy(save, async () => {
@@ -137,7 +140,8 @@ export async function openCustomerCard(ctx, id, onChanged) {
       });
     } }, field('Ad', name), field('E-posta', email), save,
       // Açıklama satırın altında: alanın içinde olsaydı E-posta kutusunu yukarı iter, Ad ile hizası bozulurdu.
-      h('small', { class: 'hint inline-form-hint', id: `customer-email-hint-${id}` }, 'Onay ve hatırlatma e-postaları bu adrese gider.'));
+      h('small', { class: 'hint', id: `customer-email-hint-${id}` }, 'Onay ve hatırlatma e-postaları bu adrese gider. Telefon, kayıtları eşleştirdiği için değiştirilmez.'));
+    editForm = h('details', { class: 'cc-edit' }, h('summary', {}, icon('edit', 'icon icon-sm'), 'Ad ve e-postayı düzenle'), editForm);
   }
 
   // MÜŞ-03: personel içi not (müşteri görmez).
@@ -192,23 +196,20 @@ export async function openCustomerCard(ctx, id, onChanged) {
   }
 
   const history = card.bookings.length
-    ? h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
-        h('thead', {}, h('tr', {}, ['Tarih', 'Saat', 'Hizmet', 'Kaynak', 'Durum', 'Kod'].map(t => h('th', { scope: 'col' }, t)))),
-        h('tbody', {}, card.bookings.map(b => {
-          const s = parseLocal(b.start), e = parseLocal(b.end);
-          const tr = h('tr', { class: `clickable${b.status === 'Cancelled' ? ' is-cancelled' : ''}`, tabindex: 0,
-            title: 'Rezervasyon detayını aç' },
-            h('td', { class: 'nowrap' }, fmtDate(s.date, { weekday: false })),
-            h('td', { class: 'nowrap' }, `${fmtTime(s.min)}–${fmtTime(e.min)}`),
-            h('td', {}, b.serviceName),
-            h('td', {}, b.resources.map(r => r.resourceName).join(', ')),
-            h('td', {}, statusChip(b.status)),
-            h('td', {}, h('code', {}, b.code)));
-          const open = () => openBookingDetail(b, reopen);
-          tr.addEventListener('click', open);
-          tr.addEventListener('keydown', ev => { if (ev.key === 'Enter') open(); });
-          return tr;
-        }))))
+    ? h('ol', { class: 'cc-timeline' }, card.bookings.map(b => {
+        const st = parseLocal(b.start), en = parseLocal(b.end);
+        const item = h('li', { class: `cc-tl-item cc-st-${b.status.toLowerCase()}`, tabindex: 0, role: 'button',
+          'aria-label': `${fmtDate(st.date, { weekday: false })} ${fmtTime(st.min)} ${b.serviceName}: rezervasyon detayını aç` },
+          h('span', { class: 'cc-tl-dot', 'aria-hidden': 'true' }),
+          h('div', { class: 'cc-tl-main' },
+            h('div', { class: 'cc-tl-top' }, h('strong', {}, b.serviceName), statusChip(b.status)),
+            h('span', { class: 'cc-tl-when' }, `${fmtDate(st.date, { weekday: false })} · ${fmtTime(st.min)}–${fmtTime(en.min)}`),
+            h('span', { class: 'cc-tl-sub' }, b.resources.map(r => r.resourceName).join(', '), ' · ', h('code', {}, b.code))));
+        const open = () => openBookingDetail(b, reopen);
+        item.addEventListener('click', open);
+        item.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } });
+        return item;
+      }))
     : h('p', { class: 'muted' }, 'Rezervasyon yok.');
 
   // KVK-03: geri alınamaz; iki adımlı onay. Yalnızca işletme sahibi.
@@ -223,16 +224,34 @@ export async function openCustomerCard(ctx, id, onChanged) {
       }), 'btn-ghost')
     : null;
 
+  const chips = [
+    card.blockedAt ? h('span', { class: 'chip chip-blocked' }, 'Engelli') : null,
+    isFrequentNoShow(c) ? h('span', { class: 'chip chip-locked' }, `${c.noShow} kez gelmedi`) : null,
+    c.upcoming ? h('span', { class: 'chip chip-active' }, `${c.upcoming} yaklaşan randevu`) : null,
+    c.anonymized ? h('span', { class: 'chip chip-inactive' }, 'Anonimleştirildi') : null].filter(Boolean);
+  const hero = h('div', { class: 'cc-hero' }, avatar(c.anonymized ? '?' : c.name),
+    h('div', { class: 'cc-hero-main' },
+      h('span', { class: 'cc-hero-name' }, c.anonymized ? 'Anonim müşteri' : c.name),
+      h('span', { class: 'cc-hero-sub' }, c.phone || '—', c.lastVisit ? ` · Son ziyaret ${fmtDate(parseLocal(c.lastVisit).date, { weekday: false })}` : ''),
+      chips.length ? h('div', { class: 'cc-hero-chips' }, chips) : null),
+    c.phone && !c.anonymized ? h('a', { class: 'btn btn-ghost btn-sm', href: `tel:${c.phone.replace(/[^\d+]/g, '')}` }, icon('phone', 'icon icon-sm'), 'Ara') : null);
+
   const modal = openModal({
-    title: c.anonymized ? 'Anonim müşteri' : c.name,
+    title: 'Müşteri kartı',
     wide: true,
+    cls: 'modal-customer',
     body: [
-      isFrequentNoShow(c) && !card.blockedAt ? h('p', { class: 'callout' }, `Bu müşteri ${c.noShow} kez randevusuna gelmedi.`) : null,
+      hero,
       card.blockedAt ? blockBox : null,
-      stats, info, packageBox, editForm, noteForm, err.el,
-      h('h3', { class: 'section-title' }, `Rezervasyon geçmişi (${card.bookings.length})`),
-      history,
-      card.blockedAt ? null : blockBox],
+      stats, err.el,
+      h('div', { class: 'cc-cols' },
+        h('div', { class: 'cc-col' },
+          h('section', { class: 'cc-panel' }, h('h3', { class: 'cc-panel-title' }, 'İletişim ve kayıt'), info, editForm),
+          noteForm ? h('section', { class: 'cc-panel' }, noteForm) : null,
+          card.blockedAt ? null : blockBox),
+        h('div', { class: 'cc-col' },
+          h('section', { class: 'cc-panel' }, packageBox),
+          h('section', { class: 'cc-panel' }, h('h3', { class: 'cc-panel-title' }, `Rezervasyon geçmişi (${card.bookings.length})`), history)))],
     footer: [anonymize ? h('span', { class: 'spacer' }, anonymize) : null,
       h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => modal.close() }, 'Kapat')]
   });
@@ -303,8 +322,8 @@ function packageSection(ctx, customerId, packages, anonymized, err, reopen) {
   }
 
   if (!packages.length && !form) return null;
-  return h('section', { class: 'package-section' },
-    h('h3', { class: 'section-title' }, 'Seans paketleri'),
+  return h('div', { class: 'package-section' },
+    h('h3', { class: 'cc-panel-title' }, 'Seans paketleri'),
     packages.length ? list : h('p', { class: 'muted' }, 'Paket yok. Paket tanımlanınca her rezervasyon bir seans düşer, iptal edilirse geri gelir.'),
     form);
 }

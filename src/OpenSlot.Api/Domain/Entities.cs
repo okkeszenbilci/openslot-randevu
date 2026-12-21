@@ -821,6 +821,24 @@ public class SupportTicket
     public List<SupportMessage> Messages { get; set; } = [];
 }
 
+/// <summary>
+/// Destek mesajına eklenen dosya (PDF ya da görsel). Önce yüklenir (MessageId boş), mesaj gönderilince ona bağlanır.
+/// İçerik veritabanında durur; yalnızca talebin işletmesi ve platform yöneticisi indirebilir.
+/// </summary>
+public class SupportAttachment
+{
+    public int Id { get; set; }
+    /// <summary>Platform yöneticisinin yüklediği dosyada mesaja bağlanınca talebin işletmesi yazılır; o zamana dek 0.</summary>
+    public int TenantId { get; set; }
+    public int? MessageId { get; set; }
+    public int UploadedByUserId { get; set; }
+    public string FileName { get; set; } = "";
+    public string ContentType { get; set; } = "";
+    public int Size { get; set; }
+    public byte[] Data { get; set; } = [];
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
 public class SupportMessage
 {
     public int Id { get; set; }

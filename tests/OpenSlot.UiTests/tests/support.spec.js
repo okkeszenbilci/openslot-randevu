@@ -2,9 +2,13 @@
 const { test, expect } = require('@playwright/test');
 const { createTenant } = require('./helpers');
 
+// 1×1 piksellik geçerli PNG.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
+
 test('destek talebi açılır, yazışma görünür ve yanıtlanır', async ({ page, request }) => {
   const errors = [];
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  // SVG yüklemesinin reddi (400) beklenen bir hatadır.
+  page.on('console', m => { if (m.type() === 'error' && !/status of 400/.test(m.text())) errors.push(m.text()); });
   page.on('pageerror', e => errors.push(e.message));
   const t = await createTenant(request, 'berber');
   await page.addInitScript(s => {
@@ -24,6 +28,17 @@ test('destek talebi açılır, yazışma görünür ve yanıtlanır', async ({ p
   await main.getByLabel('Başlık').fill('Galeriye fotoğraf yükleyemiyorum');
   await main.getByLabel('Mesaj').fill('Fotoğraf yükleniyor yazıyor ama görünmüyor.');
   await expect(main.locator('.sup-count')).toHaveText('43 / 4000');
+
+  // Dosya ekleme: görsel ve PDF yüklenir; SVG sunucuda reddedilir ve listeye girmez.
+  const picker = main.locator('.sup-new input[type=file]');
+  await picker.setInputFiles([
+    { name: 'ekran.png', mimeType: 'image/png', buffer: PNG },
+    { name: 'fatura.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%deneme\n') }
+  ]);
+  await expect(main.locator('.sup-file:not(.is-pending)')).toHaveCount(2);
+  await picker.setInputFiles([{ name: 'resim.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>') }]);
+  await expect(main.getByRole('alert')).toContainText('Yalnızca PDF ya da görsel');
+  await expect(main.locator('.sup-file')).toHaveCount(2);
   await main.getByRole('button', { name: 'Talebi gönder' }).click();
 
   // Talep sayfası: başlık, durum ve ilk mesaj.
@@ -32,6 +47,13 @@ test('destek talebi açılır, yazışma görünür ve yanıtlanır', async ({ p
   await expect(main.locator('.sup-state')).toContainText('Açık');
   await expect(main.locator('.thread .msg')).toHaveCount(1);
   await expect(main.locator('.thread .msg.is-mine .msg-body')).toHaveText('Fotoğraf yükleniyor yazıyor ama görünmüyor.');
+  await expect(main.locator('.msg-file')).toHaveCount(2);
+  await expect(main.locator('.msg-file-thumb img')).toHaveCount(1); // görselin küçük resmi oturumla çekilir
+  const pdf = main.locator('.msg-file', { hasText: 'fatura.pdf' });
+  await expect(pdf).toContainText('PDF');
+  const dl = page.waitForEvent('download');
+  await pdf.click();
+  expect((await dl).suggestedFilename()).toBe('fatura.pdf');
 
   // Ctrl+Enter ile yanıt gönderilir.
   const reply = main.getByLabel('Yanıtınız');

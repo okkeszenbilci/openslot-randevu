@@ -57,9 +57,9 @@ export function toast(message, kind = 'info') {
 }
 
 /** <dialog> tabanlı modal: odak tuzağı ve Esc ile kapanma tarayıcıdan gelir. */
-export function openModal({ title, body, footer, onClose, wide = false }) {
+export function openModal({ title, body, footer, onClose, wide = false, cls = '' }) {
   const titleId = `modal-title-${++toastSeq}`;
-  const dlg = h('dialog', { class: `modal${wide ? ' modal-wide' : ''}`, 'aria-labelledby': titleId },
+  const dlg = h('dialog', { class: `modal${wide ? ' modal-wide' : ''}${cls ? ` ${cls}` : ''}`, 'aria-labelledby': titleId },
     h('header', { class: 'modal-head' },
       h('h2', { id: titleId }, title),
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Kapat', onClick: () => close() }, '×')),

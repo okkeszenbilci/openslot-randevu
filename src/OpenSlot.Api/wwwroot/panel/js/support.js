@@ -1,5 +1,5 @@
 // Destek: işletme panelden talep açar, OpenSlot ekibiyle yazışır. #/destek (liste + yeni talep), #/destek/{id} (yazışma).
-import { api, tenantPath } from './api.js';
+import { api, tenantPath, uploadFile, fetchBlob, download } from './api.js';
 import { h, field, errorBox, busy, toast } from './dom.js';
 import { icon } from './icons.js';
 import { fmtUtc } from './time.js';
@@ -63,6 +63,7 @@ function newTicketForm(categories) {
   const counter = h('small', { class: 'sup-count', 'aria-live': 'polite' }, '0 / 4000');
   body.addEventListener('input', () => { counter.textContent = `${body.value.length} / 4000`; });
   const err = errorBox();
+  const files = attachPicker(tenantPath('/support/attachments'), err);
   const send = h('button', { class: 'btn btn-primary', type: 'submit' }, icon('send', 'icon icon-sm'), 'Talebi gönder');
   return h('form', { class: 'card sup-new', novalidate: true, onSubmit: e => {
     e.preventDefault();
@@ -70,9 +71,11 @@ function newTicketForm(categories) {
     if (!category) { cats.querySelector('input')?.focus(); return err.show('Konu seçin.'); }
     if (!subject.value.trim()) { subject.focus(); return err.show('Başlık yazın.'); }
     if (!body.value.trim()) { body.focus(); return err.show('Mesaj yazın.'); }
+    if (files.uploading()) return err.show('Dosyalar yükleniyor, birazdan tekrar deneyin.');
     busy(send, async () => {
       try {
-        const r = await api(tenantPath('/support'), { method: 'POST', body: { category, subject: subject.value.trim(), body: body.value.trim() } });
+        const r = await api(tenantPath('/support'), { method: 'POST',
+          body: { category, subject: subject.value.trim(), body: body.value.trim(), attachmentIds: files.ids() } });
         toast('Talebiniz bize ulaştı.', 'success');
         location.hash = `#/destek/${r.id}`;
       } catch (ex) { err.show(ex.message); }
@@ -85,6 +88,7 @@ function newTicketForm(categories) {
     h('fieldset', { class: 'sup-fieldset' }, h('legend', {}, 'Konu'), cats),
     field('Başlık', subject),
     h('div', { class: 'field' }, h('label', { for: body.id || (body.id = 'sup-body') }, 'Mesaj'), body, counter),
+    files.el,
     err.el,
     h('div', { class: 'support-actions' }, send, h('small', { class: 'muted' }, 'Yanıtımızı burada ve e-postanızda görürsünüz.')));
 }
@@ -137,21 +141,24 @@ async function renderTicket(main, id) {
   const reply = h('textarea', { required: true, maxlength: 4000, rows: 3, placeholder: t.status === 'closed' ? 'Yazarsanız talep yeniden açılır' : 'Yanıtınızı yazın',
     'aria-label': 'Yanıtınız' });
   const err = errorBox();
+  const files = attachPicker(tenantPath('/support/attachments'), err);
   const send = h('button', { class: 'btn btn-primary', type: 'submit' }, icon('send', 'icon icon-sm'), 'Gönder');
   const form = h('form', { class: 'sup-composer', novalidate: true, onSubmit: e => {
     e.preventDefault();
     err.hide();
     if (!reply.value.trim()) { reply.focus(); return err.show('Mesaj yazın.'); }
+    if (files.uploading()) return err.show('Dosyalar yükleniyor, birazdan tekrar deneyin.');
     busy(send, async () => {
       try {
-        await api(tenantPath(`/support/${id}/messages`), { method: 'POST', body: { body: reply.value.trim() } });
+        await api(tenantPath(`/support/${id}/messages`), { method: 'POST', body: { body: reply.value.trim(), attachmentIds: files.ids() } });
         toast('Mesajınız iletildi.', 'success');
         main.replaceChildren();
         await renderTicket(main, id);
       } catch (ex) { err.show(ex.message); }
     });
-  } }, reply, err.el,
+  } }, reply, files.input, files.list, err.el,
     h('div', { class: 'sup-composer-bar' },
+      files.button,
       h('small', { class: 'muted' }, 'Göndermek için Ctrl + Enter'), send));
   sendOnCtrlEnter(reply, form);
   const [, label, hint] = STATUS[t.status] ?? STATUS.open;
@@ -165,7 +172,7 @@ async function renderTicket(main, id) {
           h('h2', {}, t.subject),
           h('small', { class: 'muted' }, `${t.categoryLabel} · #${t.id} · ${fmtUtc(t.createdAt)} tarihinde açıldı`)),
         h('div', { class: `sup-state is-${t.status}` }, h('strong', {}, label), h('small', {}, hint))),
-      thread(t.messages, false),
+      thread(t.messages, false, tenantPath('/support/attachments/')),
       form));
   main.querySelector('.thread li:last-child')?.scrollIntoView({ block: 'nearest' });
 }
@@ -178,15 +185,90 @@ export function sendOnCtrlEnter(textarea, form) {
 }
 
 /** Yazışma: işletmenin mesajları sağda, OpenSlot ekibininkiler solda (konsolda tersi). */
-export function thread(messages, platformView) {
+export function thread(messages, platformView, fileBase) {
   return h('ol', { class: 'thread' }, messages.map(m => {
     const mine = m.fromPlatform === platformView;
     return h('li', { class: `msg${mine ? ' is-mine' : ''}${m.fromPlatform ? ' is-platform' : ''}` },
       h('span', { class: 'msg-avatar', 'aria-hidden': 'true' }, m.fromPlatform ? icon('support', 'icon icon-sm') : initials(m.author)),
       h('div', { class: 'msg-bubble' },
         h('div', { class: 'msg-meta' }, h('strong', {}, m.author), h('span', { title: fmtUtc(m.createdAt) }, ago(m.createdAt))),
-        h('div', { class: 'msg-body' }, m.body)));
+        h('div', { class: 'msg-body' }, m.body),
+        m.attachments?.length ? h('ul', { class: 'msg-files', 'aria-label': 'Ekler' }, m.attachments.map(f => fileTile(f, fileBase))) : null));
   }));
+}
+
+// ------------------------------------------------------------------ Ekler
+
+const MAX_FILES = 3;
+const MAX_BYTES = 5 * 1024 * 1024;
+const ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,.gif,application/pdf,image/png,image/jpeg,image/webp,image/gif';
+const fmtSize = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+
+/**
+ * Dosya ekleme: seçilen dosya hemen yüklenir (sunucu türü içerikten denetler), listede adı ve boyutuyla görünür,
+ * kaldırılabilir. Mesaj gönderilirken yüklenen dosyaların kimlikleri gider. { el, button, list, ids(), uploading() }
+ */
+export function attachPicker(uploadPath, err) {
+  const items = []; // { id?, name, size, row, pending }
+  const input = h('input', { type: 'file', accept: ACCEPT, multiple: true, hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
+  const button = h('button', { class: 'btn btn-ghost btn-sm sup-attach-btn', type: 'button', title: `PDF ya da görsel · dosya başına 5 MB · en fazla ${MAX_FILES} dosya`, onClick: () => input.click() },
+    icon('clip', 'icon icon-sm'), 'Dosya ekle');
+  const list = h('ul', { class: 'sup-files', 'aria-live': 'polite' });
+  const sync = () => { button.disabled = items.length >= MAX_FILES; list.hidden = items.length === 0; };
+
+  input.addEventListener('change', () => {
+    err?.hide();
+    for (const file of [...input.files]) {
+      if (items.length >= MAX_FILES) { err?.show(`En fazla ${MAX_FILES} dosya ekleyebilirsiniz.`); break; }
+      if (file.size > MAX_BYTES) { err?.show(`"${file.name}" 5 MB'tan büyük.`); continue; }
+      const item = { name: file.name, size: file.size, pending: true };
+      const status = h('small', { class: 'muted' }, 'yükleniyor…');
+      const remove = h('button', { class: 'sup-file-x', type: 'button', 'aria-label': `${file.name} dosyasını kaldır`, onClick: () => {
+        items.splice(items.indexOf(item), 1); item.row.remove(); sync();
+      } }, icon('close', 'icon icon-sm'));
+      item.row = h('li', { class: 'sup-file is-pending' },
+        h('span', { class: 'sup-file-ic', 'aria-hidden': 'true' }, icon(file.type === 'application/pdf' ? 'file' : 'image', 'icon icon-sm')),
+        h('span', { class: 'sup-file-name' }, file.name), status, remove);
+      items.push(item); list.append(item.row); sync();
+      uploadFile(uploadPath, file).then(r => {
+        Object.assign(item, { id: r.id, name: r.name, pending: false });
+        item.row.classList.remove('is-pending');
+        item.row.querySelector('.sup-file-name').textContent = r.name;
+        status.textContent = fmtSize(r.size);
+      }).catch(ex => {
+        if (items.includes(item)) { items.splice(items.indexOf(item), 1); item.row.remove(); sync(); }
+        err?.show(`"${file.name}" eklenemedi: ${ex.message}`);
+      });
+    }
+    input.value = '';
+  });
+  sync();
+  return {
+    button, list, input,
+    el: h('div', { class: 'sup-attach' }, input, h('div', { class: 'sup-attach-row' }, button,
+      h('small', { class: 'muted' }, `PDF ya da görsel · dosya başına 5 MB · en fazla ${MAX_FILES} dosya`)), list),
+    ids: () => items.filter(x => x.id).map(x => x.id),
+    uploading: () => items.some(x => x.pending)
+  };
+}
+
+/** Mesajdaki ek: görselde küçük resim (oturumla çekilir), PDF'te belge kartı; tıklayınca indirilir. */
+function fileTile(f, base) {
+  const isImage = f.type.startsWith('image/');
+  const open = () => download(`${base}${f.id}`).catch(ex => toast(ex.message, 'error'));
+  const thumb = h('span', { class: 'msg-file-thumb', 'aria-hidden': 'true' }, icon(isImage ? 'image' : 'file'));
+  if (isImage) {
+    fetchBlob(`${base}${f.id}`).then(blob => {
+      const url = URL.createObjectURL(blob);
+      const img = h('img', { src: url, alt: '' });
+      img.addEventListener('load', () => URL.revokeObjectURL(url), { once: true });
+      thumb.replaceChildren(img);
+      thumb.classList.add('has-img');
+    }).catch(() => {});
+  }
+  return h('li', {}, h('button', { class: 'msg-file', type: 'button', title: `${f.name} dosyasını indir`, onClick: open },
+    thumb, h('span', { class: 'msg-file-text' }, h('strong', {}, f.name), h('small', {}, `${isImage ? 'Görsel' : 'PDF'} · ${fmtSize(f.size)}`)),
+    icon('download', 'icon icon-sm')));
 }
 
 const CATEGORY_ICON = { general: 'help', booking: 'calendar', website: 'layers', domain: 'globe', billing: 'wallet', bug: 'shield' };

@@ -1,6 +1,6 @@
 // Ayarlar: işletme bilgileri (İŞL-03), kullanıcılar ve roller (PAN-07), entegrasyon (ENT-01/02), kendi şifresini değiştirme.
 import { api, tenantPath } from './api.js';
-import { h, append, replace, field, errorBox, busy, openModal, toast, tabs, css, avatar } from './dom.js';
+import { h, append, replace, field, errorBox, busy, openModal, toast, css, avatar } from './dom.js';
 import { icon } from './icons.js';
 import { imagePicker, isImageUrl } from './image-picker.js';
 import { renderWidget } from './widget-settings.js';
@@ -15,15 +15,32 @@ const view = { tab: 'business' };
 const ROLE_OPTIONS = [['Owner', 'İşletme sahibi'], ['Staff', 'Personel']];
 const roleLabel = r => ROLE_OPTIONS.find(([k]) => k === r)?.[1] ?? r;
 
+/** Ayarlar bölümleri: anahtar, ad, ikon, kısa açıklama, grup; yalnızca sahibin gördükleri işaretli. */
+const SECTIONS = [
+  ['business', 'İşletme', 'building', 'Ad, iletişim, logo ve bölge', 'İşletme'],
+  ['widget', 'Tasarım ve widget', 'layers', 'Rezervasyon ekranının görünümü', 'İşletme'],
+  ['website', 'Web sitem', 'globe', 'Siteniz, içeriği ve alan adı', 'İşletme', true],
+  ['notifications', 'Bildirimler', 'mail', 'E-posta, SMS ve mesaj metinleri', 'Müşteriyle iletişim', true],
+  ['users', 'Kullanıcılar', 'users', 'Ekip üyeleri ve roller', 'Ekip ve güvenlik', true],
+  ['integrations', 'Entegrasyon', 'swap', 'API anahtarları ve webhook', 'Ekip ve güvenlik', true],
+  ['privacy', 'KVKK ve denetim', 'shield', 'Kişisel veriler ve işlem kaydı', 'Ekip ve güvenlik', true],
+  ['account', 'Hesabım', 'login', 'Şifre ve bu bilgisayar', 'Kişisel']
+];
+
 export async function renderSettings(main, ctx) {
-  const items = [['business', 'İşletme'], ['widget', 'Tasarım ve widget'],
-    ...(ctx.canEdit ? [['website', 'Web sitem'], ['notifications', 'Bildirimler'], ['users', 'Kullanıcılar'], ['integrations', 'Entegrasyon'], ['privacy', 'KVKK ve denetim']] : []), ['account', 'Hesabım']];
+  const items = SECTIONS.filter(x => !x[5] || ctx.canEdit);
   if (!items.some(([k]) => k === view.tab)) view.tab = 'business';
-  const body = h('div');
+  const body = h('div', { class: 'set-body' });
+  const head = h('div', { class: 'set-section-head' });
+  const panel = h('section', { class: 'set-panel', role: 'tabpanel', 'aria-labelledby': `set-tab-${view.tab}` }, head, body);
   main.append(h('div', { class: 'page-head' }, h('h1', {}, 'Ayarlar')),
-    tabs(items, view.tab, key => { view.tab = key; show(); }), body);
+    h('div', { class: 'set-layout' }, settingsNav(items, view.tab, key => { view.tab = key; show(); }), panel));
 
   async function show() {
+    const [, label, ic, desc] = items.find(([k]) => k === view.tab);
+    panel.setAttribute('aria-labelledby', `set-tab-${view.tab}`);
+    replace(head, h('span', { class: 'set-section-ic', 'aria-hidden': 'true' }, icon(ic)),
+      h('div', {}, h('h2', {}, label), h('p', { class: 'muted' }, desc)));
     replace(body);
     if (view.tab === 'users') return renderUsers(body, ctx);
     if (view.tab === 'widget') return renderWidget(body, ctx);
@@ -35,6 +52,48 @@ export async function renderSettings(main, ctx) {
     return renderBusiness(body, ctx);
   }
   await show();
+}
+
+/** Soldaki gruplu ayar menüsü (dar ekranda yatay kaydırılan sıra). Sekme rolleri korunur; ok tuşlarıyla gezilir. */
+function settingsNav(items, selected, onSelect) {
+  const buttons = [];
+  const groups = [];
+  for (const [key, label, ic, desc, group] of items) {
+    const b = h('button', { class: 'set-tab', type: 'button', role: 'tab', id: `set-tab-${key}`, 'aria-selected': String(key === selected),
+      tabindex: key === selected ? 0 : -1, 'aria-label': label, title: desc, dataset: { key }, onClick: () => select(key) },
+      h('span', { class: 'set-tab-ic', 'aria-hidden': 'true' }, icon(ic, 'icon icon-sm')),
+      h('span', { class: 'set-tab-text' }, h('strong', {}, label), h('small', {}, desc)));
+    buttons.push(b);
+    let g = groups.at(-1);
+    if (!g || g.name !== group) groups.push(g = { name: group, buttons: [] });
+    g.buttons.push(b);
+  }
+  function select(key, focus = false) {
+    for (const b of buttons) {
+      const on = b.dataset.key === key;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on) { if (focus) b.focus(); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    }
+    onSelect(key);
+  }
+  const list = h('nav', { class: 'set-nav', 'aria-label': 'Ayar bölümleri' },
+    h('div', { role: 'tablist', 'aria-orientation': 'vertical', class: 'set-tablist' },
+      groups.map(g => h('div', { class: 'set-group', role: 'presentation' },
+        h('span', { class: 'set-group-label', 'aria-hidden': 'true' }, g.name), g.buttons))));
+  // Yatay şeritte sağda görünmeyen bölüm varsa kenar solar; sona kaydırılınca solma kalkar.
+  const edge = () => list.classList.toggle('can-scroll', list.scrollWidth - list.clientWidth - list.scrollLeft > 4);
+  list.addEventListener('scroll', edge, { passive: true });
+  new ResizeObserver(edge).observe(list);
+  list.addEventListener('keydown', e => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    const i = buttons.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    select(buttons[(i + step + buttons.length) % buttons.length].dataset.key, true);
+  });
+  return list;
 }
 
 // ------------------------------------------------------------------ İşletme bilgileri
@@ -199,36 +258,36 @@ function platformCard(ctx) {
 // ------------------------------------------------------------------ Kullanıcılar (PAN-07)
 
 async function renderUsers(body, ctx) {
-  const list = h('div', { class: 'table-wrap', 'aria-busy': 'true' });
-  body.append(h('div', { class: 'page-head' },
+  const list = h('ul', { class: 'user-cards', 'aria-busy': 'true', 'aria-label': 'Kullanıcılar' });
+  body.append(h('div', { class: 'set-intro' },
     h('p', { class: 'muted' }, 'İşletme sahibi her şeyi yönetir; personel takvimi ve rezervasyonları görür, rezervasyon ekler ve iptal eder.'),
-    h('button', { class: 'btn btn-primary', type: 'button', onClick: () => openUserForm(ctx, null, load) }, '+ Kullanıcı')), list);
+    h('button', { class: 'btn btn-primary', type: 'button', onClick: () => openUserForm(ctx, null, load) }, icon('plus', 'icon icon-sm'), 'Kullanıcı ekle')), list);
 
   async function load() {
     list.setAttribute('aria-busy', 'true');
     try {
       const users = await api(tenantPath('/users'));
       const now = new Date();
-      replace(list, h('table', { class: 'table' },
-        h('thead', {}, h('tr', {}, ['Ad', 'E-posta', 'Rol', 'Durum', 'Son giriş', ''].map(t => h('th', { scope: 'col' }, t)))),
-        h('tbody', {}, users.map(u => {
-          const locked = u.lockoutUntil && new Date(u.lockoutUntil.endsWith('Z') ? u.lockoutUntil : `${u.lockoutUntil}Z`) > now;
-          const self = u.id === ctx.session.user.id;
-          return h('tr', { class: u.isActive ? '' : 'is-inactive' },
-            h('td', {}, h('div', { class: 'person' }, avatar(u.name),
-              h('div', {}, h('strong', {}, u.name), self ? h('span', { class: 'sub' }, 'Siz') : null))),
-            h('td', {}, u.email),
-            h('td', {}, h('span', { class: 'tag' }, roleLabel(u.role))),
-            h('td', {}, locked ? h('span', { class: 'chip chip-locked' }, 'Kilitli')
-              : h('span', { class: `chip ${u.isActive ? 'chip-active' : 'chip-inactive'}` }, u.isActive ? 'Aktif' : 'Pasif')),
-            h('td', { class: 'nowrap' }, u.lastLoginAt ? fmtUtc(u.lastLoginAt) : h('span', { class: 'muted' }, 'Hiç')),
-            h('td', {}, h('div', { class: 'row-actions' },
-              h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openUserForm(ctx, u, load) }, 'Düzenle'),
-              h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openResetPassword(u, load) },
-                locked ? 'Şifre sıfırla / kilidi aç' : 'Şifre sıfırla'))));
-        }))));
+      replace(list, users.map(u => {
+        const locked = u.lockoutUntil && new Date(u.lockoutUntil.endsWith('Z') ? u.lockoutUntil : `${u.lockoutUntil}Z`) > now;
+        const self = u.id === ctx.session.user.id;
+        return h('li', { class: `user-card${u.isActive ? '' : ' is-inactive'}` },
+          avatar(u.name),
+          h('div', { class: 'user-card-main' },
+            h('div', { class: 'user-card-name' }, h('strong', {}, u.name), self ? h('span', { class: 'user-self' }, 'Siz') : null),
+            h('small', { class: 'muted' }, u.email),
+            h('div', { class: 'user-card-tags' },
+              h('span', { class: `tag${u.role === 'Owner' ? ' tag-owner' : ''}` }, roleLabel(u.role)),
+              locked ? h('span', { class: 'chip chip-locked' }, 'Kilitli')
+                : h('span', { class: `chip ${u.isActive ? 'chip-active' : 'chip-inactive'}` }, u.isActive ? 'Aktif' : 'Pasif'),
+              h('small', { class: 'muted' }, 'Son giriş: ', u.lastLoginAt ? fmtUtc(u.lastLoginAt) : 'hiç'))),
+          h('div', { class: 'user-card-actions' },
+            h('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'aria-label': `${u.name} kullanıcısını düzenle`, onClick: () => openUserForm(ctx, u, load) }, 'Düzenle'),
+            h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openResetPassword(u, load) },
+              locked ? 'Şifre sıfırla / kilidi aç' : 'Şifre sıfırla')));
+      }));
     } catch (ex) {
-      replace(list, h('p', { class: 'form-error', role: 'alert' }, ex.message));
+      replace(list, h('li', { class: 'form-error', role: 'alert' }, ex.message));
     } finally {
       list.setAttribute('aria-busy', 'false');
     }

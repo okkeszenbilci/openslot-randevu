@@ -36,6 +36,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<TenantSmsAccount> TenantSmsAccounts => Set<TenantSmsAccount>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
+    public DbSet<SupportAttachment> SupportAttachments => Set<SupportAttachment>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<CustomerPackage> CustomerPackages => Set<CustomerPackage>();
     public DbSet<Review> Reviews => Set<Review>();
@@ -334,6 +335,14 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.HasIndex(x => new { x.Status, x.LastMessageAt });
             e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Messages).WithOne().HasForeignKey(m => m.TicketId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<SupportAttachment>(e =>
+        {
+            e.Property(x => x.FileName).HasMaxLength(OpenSlot.Api.Api.SupportAttachments.MaxNameLength).IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(40).IsRequired();
+            e.HasOne<SupportMessage>().WithMany().HasForeignKey(x => x.MessageId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.TenantId, x.CreatedAt });
+            e.HasIndex(x => new { x.MessageId, x.CreatedAt });
         });
         b.Entity<SupportMessage>(e =>
         {
