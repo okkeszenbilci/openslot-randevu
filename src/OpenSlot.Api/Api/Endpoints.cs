@@ -115,7 +115,8 @@ public static class Endpoints
             {
                 var error = Validation.ValidateEmail(dto.OwnerEmail)
                             ?? Validation.ValidateTenantUser(dto.OwnerName, UserRole.Owner)
-                            ?? Validation.ValidatePassword(dto.OwnerPassword);
+                            ?? Validation.ValidatePassword(dto.OwnerPassword)
+                            ?? (string.IsNullOrWhiteSpace(dto.OwnerPhone) ? null : Validation.ValidateOwnerPhone(dto.OwnerPhone));
                 if (error is not null)
                     return Results.BadRequest(new { error });
                 ownerEmail = Validation.NormalizeEmail(dto.OwnerEmail);
@@ -134,7 +135,8 @@ public static class Endpoints
             User? owner = null;
             if (ownerEmail is not null)
             {
-                owner = new User { TenantId = t.Id, Email = ownerEmail, Name = dto.OwnerName!.Trim(), Role = UserRole.Owner };
+                owner = new User { TenantId = t.Id, Email = ownerEmail, Name = dto.OwnerName!.Trim(), Role = UserRole.Owner,
+                    Phone = string.IsNullOrWhiteSpace(dto.OwnerPhone) ? null : dto.OwnerPhone.Trim() };
                 owner.PasswordHash = passwords.Hash(owner, dto.OwnerPassword!);
                 db.Users.Add(owner);
                 await db.SaveChangesAsync();

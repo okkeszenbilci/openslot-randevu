@@ -133,6 +133,7 @@ public static partial class Audit
         ["POST /api/admin/users/{id}/active"] = "Platform yöneticisi kullanıcı durumunu değiştirdi",
         ["POST /api/admin/users/{id}/send-reset"] = "Platform yöneticisi şifre sıfırlama bağlantısı gönderdi",
         ["DELETE /api/admin/signups/{id}"] = "Platform yöneticisi bekleyen kaydı sildi",
+        ["PUT /api/auth/me/phone"] = "Kullanıcı telefon numarasını ekledi",
         ["POST /support"] = "Destek talebi açıldı",
         ["POST /support/{id}/messages"] = "Destek talebine mesaj yazıldı",
         ["POST /api/admin/support/{id}/messages"] = "OpenSlot ekibi destek talebini yanıtladı",

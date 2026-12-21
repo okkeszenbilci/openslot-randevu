@@ -4,7 +4,7 @@ namespace OpenSlot.Api.Api;
 
 /// <summary>Owner* alanları verilirse işletmeyle birlikte işletme sahibi kullanıcısı da oluşturulur.</summary>
 public record CreateTenantDto(string Name, string Slug, string? OwnerEmail = null, string? OwnerName = null, string? OwnerPassword = null,
-    string? Template = null);
+    string? Template = null, string? OwnerPhone = null);
 
 public record CreateResourceTypeDto(string Name);
 
@@ -193,7 +193,9 @@ public record UpdateUserDto(string Name, UserRole Role, bool IsActive);
 
 public record ResetPasswordDto(string NewPassword);
 
-public record UserView(int Id, string Email, string Name, UserRole Role, int? TenantId, bool IsActive, DateTime? LastLoginAt, DateTime? LockoutUntil, DateTime? OnboardedAt = null);
+public record UserView(int Id, string Email, string Name, UserRole Role, int? TenantId, bool IsActive, DateTime? LastLoginAt, DateTime? LockoutUntil, DateTime? OnboardedAt = null,
+    string? Phone = null);
+public record PhoneDto(string? Phone);
 
 // ------------------------------------------------------------------ Müşteri kartı (MÜŞ-01/02, KVK-03)
 

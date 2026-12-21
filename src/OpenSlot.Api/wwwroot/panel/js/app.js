@@ -709,6 +709,7 @@ async function openCreateTenant() {
   const ownerName = h('input', { type: 'text', maxlength: 200, autocomplete: 'off' });
   const ownerEmail = h('input', { type: 'email', maxlength: 256, autocomplete: 'off' });
   const ownerPassword = h('input', { type: 'password', maxlength: 128, autocomplete: 'new-password' });
+  const ownerPhone = h('input', { type: 'tel', maxlength: 30, autocomplete: 'off', inputmode: 'tel' });
   const err = errorBox();
   const save = h('button', { class: 'btn btn-primary', type: 'submit', form: 'tenant-form' }, 'İşletmeyi oluştur');
 
@@ -725,6 +726,7 @@ async function openCreateTenant() {
           ownerEmail: withOwner ? ownerEmail.value.trim() : null,
           ownerName: withOwner ? ownerName.value.trim() : null,
           ownerPassword: withOwner ? ownerPassword.value : null,
+          ownerPhone: withOwner && ownerPhone.value.trim() ? ownerPhone.value.trim() : null,
           template: templateBox.value() || null
         } });
         modal.close();
@@ -742,7 +744,8 @@ async function openCreateTenant() {
     templateBox.el,
     h('fieldset', { class: 'group' }, h('legend', {}, 'İşletme sahibi (isteğe bağlı)'),
       field('Ad soyad', ownerName), field('E-posta', ownerEmail),
-      field('Geçici şifre', ownerPassword, 'En az 8 karakter, en az bir harf ve bir rakam.')),
+      field('Geçici şifre', ownerPassword, 'En az 8 karakter, en az bir harf ve bir rakam.'),
+      field('Telefon (isteğe bağlı)', ownerPhone, 'Boş bırakılırsa işletme sahibinden ilk girişte istenir.')),
     err.el);
 
   const modal = openModal({
@@ -771,9 +774,55 @@ async function enterTenant() {
   renderShell();
   route();
   if (location.hash.split('/')[1] !== 'destek') refreshSupportBadge();
+  await askPhoneIfMissing();
   maybeStartTour(ctx);
   // Masaüstü bildirimleri (işletme sahibi ve personel; platform yöneticisinde başlamaz).
   startEventPolling(ctx, { onEvents: refreshDailyView });
+}
+
+/**
+ * Telefonu olmayan kullanıcıdan (kayıt formunda telefon istenmeden önce açılmış hesaplar) girişte telefon istenir.
+ * Pencere telefon kaydedilmeden kapanmaz; yalnızca çıkış yapılabilir. Platform yöneticisine sorulmaz.
+ */
+async function askPhoneIfMissing() {
+  if (ctx.session?.user.role === 'PlatformAdmin') return;
+  let me;
+  try { me = await api('/api/auth/me'); } catch { return; }
+  if (me.user.phone) return;
+  await new Promise(resolve => {
+    const phone = h('input', { id: 'ask-phone', type: 'tel', required: true, maxlength: 30, autocomplete: 'tel', inputmode: 'tel', placeholder: '0555 123 45 67' });
+    const err = errorBox();
+    const save = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Kaydet ve devam et');
+    const dlg = h('dialog', { class: 'modal', 'aria-labelledby': 'ask-phone-title' },
+      h('form', { novalidate: true, onSubmit: e => {
+        e.preventDefault();
+        err.hide();
+        const v = phone.value.trim();
+        if (v.replace(/\D/g, '').length < 10 || !/^[0-9+()\-\s]{7,30}$/.test(v)) { phone.focus(); return err.show('Size ulaşabilmemiz için geçerli bir telefon numarası yazın.'); }
+        busy(save, async () => {
+          try {
+            await api('/api/auth/me/phone', { method: 'PUT', body: { phone: v } });
+            dlg.close();
+            toast('Telefon numaranız kaydedildi.', 'success');
+            resolve();
+          } catch (ex) { err.show(ex.message); }
+        });
+      } },
+        h('header', { class: 'modal-head' }, h('h2', { id: 'ask-phone-title' }, 'Telefon numaranızı ekleyin')),
+        h('div', { class: 'modal-body' },
+          h('p', {}, 'Hesabınızla ilgili bir konuda ya da destek talebinizde size ulaşabilmemiz için telefon numaranızı ekleyin.'),
+          field('Telefon', phone, 'Yalnızca OpenSlot ekibi görür; sitenizde ve müşterilerinize giden mesajlarda görünmez.'),
+          err.el),
+        h('footer', { class: 'modal-foot' },
+          h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => { dlg.close(); resolve(); logout(); } }, 'Çıkış yap'),
+          save)));
+    // Telefon kaydedilmeden Esc ile kapanmasın.
+    dlg.addEventListener('cancel', e => e.preventDefault());
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+    phone.focus();
+  });
 }
 
 /** Yeni müşteri işlemi geldiğinde açık günlük ekran (Bugün, Takvim, Rezervasyonlar) yenilenir; açık pencere bozulmaz. */

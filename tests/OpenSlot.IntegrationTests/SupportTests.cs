@@ -82,4 +82,40 @@ public class SupportTests(ApiFixture fx)
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/api/tenants/{id}/suspend", new { reason = "test" })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/tenants/{id}?confirm={t.Slug}")).StatusCode);
     }
+
+    [Fact]
+    public async Task Telefonu_olmayan_kullanici_girisinde_telefonunu_ekler()
+    {
+        // Yönetici konsolundan açılan işletmenin sahibinin telefonu yoktur (kayıt formundan gelmedi).
+        var t = await fx.CreateTenantAsync("berber", "telefon");
+        var me = await Body(await t.Owner.GetAsync("/api/auth/me"));
+        Assert.Equal(JsonValueKind.Null, me.GetProperty("user").GetProperty("phone").ValueKind);
+
+        var bad = await t.Owner.PutAsJsonAsync("/api/auth/me/phone", new { phone = "0555 12" });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        Assert.Contains("telefon", (await Body(bad)).GetProperty("error").GetString());
+
+        var ok = await t.Owner.PutAsJsonAsync("/api/auth/me/phone", new { phone = " 0555 987 65 43 " });
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Equal("0555 987 65 43", (await Body(ok)).GetProperty("phone").GetString());
+
+        // Sonraki girişte telefon oturum bilgisinde gelir; panel bir daha sormaz.
+        var login = await fx.Anonymous().PostAsJsonAsync("/api/auth/login", new { email = $"sahip@{t.Slug}.test", password = ApiFixture.OwnerPassword });
+        Assert.Equal("0555 987 65 43", (await Body(login)).GetProperty("user").GetProperty("phone").GetString());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await fx.Anonymous().PutAsJsonAsync("/api/auth/me/phone", new { phone = "0555 987 65 43" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Yonetici_isletme_acarken_sahibin_telefonunu_verebilir()
+    {
+        var admin = await fx.AdminAsync();
+        var slug = $"tel-{Guid.NewGuid().ToString("N")[..8]}";
+        var bad = await admin.PostAsJsonAsync("/api/tenants", new { name = "Telefonlu", slug, ownerEmail = $"sahip@{slug}.test", ownerName = "Sahip", ownerPassword = ApiFixture.OwnerPassword, ownerPhone = "12" });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+
+        var ok = await admin.PostAsJsonAsync("/api/tenants", new { name = "Telefonlu", slug, ownerEmail = $"sahip@{slug}.test", ownerName = "Sahip", ownerPassword = ApiFixture.OwnerPassword, ownerPhone = "0555 111 22 33" });
+        Assert.Equal(HttpStatusCode.Created, ok.StatusCode);
+        var login = await fx.Anonymous().PostAsJsonAsync("/api/auth/login", new { email = $"sahip@{slug}.test", password = ApiFixture.OwnerPassword });
+        Assert.Equal("0555 111 22 33", (await Body(login)).GetProperty("user").GetProperty("phone").GetString());
+    }
 }

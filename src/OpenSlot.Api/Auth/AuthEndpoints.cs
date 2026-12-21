@@ -103,6 +103,17 @@ public static class AuthEndpoints
             return Results.NoContent();
         }).RequireRole(UserRole.PlatformAdmin, UserRole.Owner, UserRole.Staff);
 
+        // Telefonu olmayan kullanıcıdan (kayıt formunda telefon istenmeden önce açılmış hesaplar) girişte istenir.
+        // Yalnızca platformun ulaşması için; sitede ve müşterilere giden e-postalarda görünmez.
+        auth.MapPut("/me/phone", async (PhoneDto dto, HttpContext http, OpenSlotDbContext db) =>
+        {
+            if (Validation.ValidateOwnerPhone(dto.Phone) is { } error) return Error(400, error);
+            var u = await db.Users.FirstAsync(x => x.Id == http.UserId());
+            u.Phone = dto.Phone!.Trim();
+            await db.SaveChangesAsync();
+            return Results.Ok(new { phone = u.Phone });
+        }).RequireRole(UserRole.Owner, UserRole.Staff).RequireRateLimiting(RateLimits.PublicWrite);
+
         auth.MapPost("/change-password", async (ChangePasswordDto dto, HttpContext http, OpenSlotDbContext db, PasswordService passwords) =>
         {
             var u = await db.Users.FirstAsync(x => x.Id == http.UserId());
@@ -129,7 +140,7 @@ public static class AuthEndpoints
         t.MapGet("/users", async (HttpContext http, OpenSlotDbContext db) =>
             await db.Users.AsNoTracking().Where(u => u.TenantId == http.TenantId())
                 .OrderBy(u => u.Role).ThenBy(u => u.Name)
-                .Select(u => new UserView(u.Id, u.Email, u.Name, u.Role, u.TenantId, u.IsActive, u.LastLoginAt, u.LockoutUntil, u.OnboardedAt))
+                .Select(u => new UserView(u.Id, u.Email, u.Name, u.Role, u.TenantId, u.IsActive, u.LastLoginAt, u.LockoutUntil, u.OnboardedAt, u.Phone))
                 .ToListAsync())
             .WithTags("Kullanıcılar").RequireTenantRole(UserRole.Owner);
 
@@ -188,7 +199,7 @@ public static class AuthEndpoints
     }
 
     public static UserView ToView(User u) =>
-        new(u.Id, u.Email, u.Name, u.Role, u.TenantId, u.IsActive, u.LastLoginAt, u.LockoutUntil, u.OnboardedAt);
+        new(u.Id, u.Email, u.Name, u.Role, u.TenantId, u.IsActive, u.LastLoginAt, u.LockoutUntil, u.OnboardedAt, u.Phone);
 }
 
 public static class RateLimits

@@ -29,10 +29,11 @@ async function createTenant(request, template = 'berber', ownerPassword = `UiTes
   const slug = `ui-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const admin = process.env.OPENSLOT_ADMIN_TOKEN;
   const auth = { Authorization: `Bearer ${admin}` };
+  // Sahibin telefonu da verilir: telefonu olmayan kullanıcıdan panel girişte telefon ister.
   const res = await request.post('/api/tenants', {
     headers: auth,
     data: { name: `UI Test ${slug}`, slug, ownerEmail: `sahip@${slug}.test`, ownerName: 'UI Test',
-      ownerPassword, template }
+      ownerPassword, template, ownerPhone: '0555 123 45 67' }
   });
   expect(res.status(), 'işletme açılamadı').toBe(201);
   return { slug, ownerEmail: `sahip@${slug}.test`, tenantId: (await res.json()).id, adminToken: admin, auth, path: p => `/api/t/${slug}${p}` };
