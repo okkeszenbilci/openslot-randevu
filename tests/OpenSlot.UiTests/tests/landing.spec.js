@@ -7,32 +7,32 @@ const pricing = (page, body) => page.route('**/api/pricing', r => r.fulfill({ js
 test('menü bağlantıları var olan bölümlere gider', async ({ page }) => {
   await page.goto('/');
   const hrefs = await page.locator('#top-nav > a').evaluateAll(as => as.map(a => a.getAttribute('href')));
-  expect(hrefs).toEqual(['#neden', '#sektorler', '#nasil', '#web-sitesi', '#sss']);
-  for (const h of [...hrefs, '#paketler', '#video']) await expect(page.locator(h)).toHaveCount(1);
+  expect(hrefs).toEqual(['#neden', '#sektorler', '#nasil', '#web-sitesi', '#paketler', '#sss']);
+  for (const h of [...hrefs, '#video']) await expect(page.locator(h)).toHaveCount(1);
 });
 
 test('kayıt düğmeleri kayda gider', async ({ page }) => {
   await page.goto('/');
   for (const href of await page.getByRole('link', { name: /Ücretsiz başlayın/ }).evaluateAll(as => as.map(a => a.getAttribute('href'))))
     expect(href).toBe('/panel/#/kayit');
-  await expect(page.getByRole('link', { name: 'Temel ile kaydolun' })).toHaveAttribute('href', '/panel/#/kayit?paket=temel');
-  await expect(page.getByRole('link', { name: 'Profesyonel ile kaydolun' })).toHaveAttribute('href', '/panel/#/kayit?paket=profesyonel');
+  await expect(page.getByRole('link', { name: 'Pro ile başlayın' })).toHaveAttribute('href', '/panel/#/kayit?paket=pro');
+  await expect(page.getByRole('link', { name: 'Pro + Site ile başlayın' })).toHaveAttribute('href', '/panel/#/kayit?paket=pro-site');
 });
 
 test('fiyat yoksa Bilgi alın ve sabit görseller', async ({ page }) => {
-  await pricing(page, { basicMonthly: null, professionalMonthly: null, previewUrl: null });
+  await pricing(page, { proMonthly: null, proSiteMonthly: null, previewUrl: null });
   await page.goto('/');
   await page.waitForLoadState('networkidle');
-  await expect(page.locator('[data-price="basic"]')).toHaveText('Bilgi alın');
+  await expect(page.locator('[data-price="pro"]')).toHaveText('Bilgi alın');
   await expect(page.locator('[data-live-fallback]')).toBeVisible();
   await expect(page.locator('[data-live]')).toBeHidden();
 });
 
 test('fiyat varsa rakam', async ({ page }) => {
-  await pricing(page, { basicMonthly: 149, professionalMonthly: 499, previewUrl: null });
+  await pricing(page, { proMonthly: 399, proSiteMonthly: 649, previewUrl: null });
   await page.goto('/');
-  await expect(page.locator('[data-price="basic"]')).toContainText('149');
-  await expect(page.locator('[data-price="professional"]')).toContainText('499');
+  await expect(page.locator('[data-price="pro"]')).toHaveText('₺399 + KDV / ay');
+  await expect(page.locator('[data-price="proSite"]')).toHaveText('₺649 + KDV / ay');
 });
 
 test('yeni özellikler ve doğru olmayan iddia yok', async ({ page }) => {

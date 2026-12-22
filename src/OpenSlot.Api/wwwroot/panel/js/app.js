@@ -10,6 +10,7 @@ import { renderReports } from './reports.js';
 import { renderResources } from './resources.js';
 import { renderServices } from './services.js';
 import { renderSettings } from './settings.js';
+import { renderPlan, planBanner } from './plan.js';
 import { setTimeZone } from './time.js';
 import { renderSupport, refreshSupportBadge } from './support.js';
 import { icon, SECTOR_LABELS } from './icons.js';
@@ -37,6 +38,8 @@ const ROUTES = {
     sub: 'Müşterilerin seçtiği hizmetler; süre, fiyat, gereken kaynaklar ve kurallar.' },
   ayarlar: { title: 'Ayarlar', icon: 'settings', group: 'İşletme', render: renderSettings,
     sub: 'İşletme bilgileri, widget tasarımı, bildirimler, kullanıcılar ve entegrasyonlar.' },
+  paket: { title: 'Paket', icon: 'package', group: 'İşletme', render: renderPlan, owner: true,
+    sub: 'Kullandığınız paket, bu ayki randevu sayınız ve diğer paketler.' },
   destek: { title: 'Destek', icon: 'support', group: 'İşletme', render: renderSupport, badge: true,
     sub: 'Sorunuzu ya da sorununuzu OpenSlot ekibine iletin; yazışmanın tamamı burada kalır.' }
 };
@@ -48,16 +51,21 @@ const ctx = {
   resourceTypes: [],
   resources: [],
   services: [],
+  /** Randevu paketi (/plan); okunamazsa null: panel sınırsız gibi davranır, sınırı sunucu uygular. */
+  plan: null,
+  get isPro() { return ctx.plan?.isPro ?? true; },
   /** Yönetim işlemleri (ekle/düzenle/sil): işletme sahibi ve platform yöneticisi. Personel yalnızca görür. */
   get canEdit() { return ['Owner', 'PlatformAdmin'].includes(ctx.session?.user.role); },
   async loadReferenceData() {
-    const [settings, types, resources, services] = await Promise.all([
+    const [settings, types, resources, services, plan] = await Promise.all([
       api(tenantPath('/settings')),
       api(tenantPath('/resource-types')),
       api(tenantPath('/resources')),
-      api(tenantPath('/services?includeInactive=true'))
+      api(tenantPath('/services?includeInactive=true')),
+      api(tenantPath('/plan')).catch(ex => { if (ex.status === 401) throw ex; return null; })
     ]);
     ctx.settings = settings;
+    ctx.plan = plan;
     applyPanelTheme(settings.theme);
     setTimeZone(settings.timeZone);
     ctx.resourceTypes = types;
@@ -378,17 +386,17 @@ async function renderSignup() {
   }
 
   // ---------------------------------------------------------------- Paket seçimi
-  // Ücretsiz: yalnızca randevu sistemi. Temel / Profesyonel: web sitesi de istenir; ödeme kayıtta alınmaz, talep platform
-  // yöneticisine düşer, ödeme alınınca site açılır. Tanıtım sayfasındaki paket düğmeleri ?paket=temel|profesyonel ile gelir.
+  // Her kayıt Pro denemesiyle başlar. Pro / Pro + Site seçilirse talep platform yöneticisine düşer; ödeme kayıtta alınmaz.
+  // Tanıtım sayfasındaki paket düğmeleri ?paket=pro|pro-site ile gelir.
   const money = v => v == null ? 'Bilgi alın'
     : new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(v);
   const plans = [
     { key: 'none', alias: 'ucretsiz', name: 'Ücretsiz', price: money(0), per: '',
-      text: 'Online randevu sistemi ve yönetim paneli. Randevu formunu tek satır kodla kendi web sitenize eklersiniz.' },
-    { key: 'basic', alias: 'temel', name: 'Temel', price: money(config.sitePrices?.basic), per: config.sitePrices?.basic != null ? '/ ay' : '',
-      text: 'Web siteniz yoksa: randevu sistemine ek olarak sektörünüze uygun hazır web sitesi, size verilen alt alan adında.' },
-    { key: 'professional', alias: 'profesyonel', name: 'Profesyonel', price: money(config.sitePrices?.professional), per: config.sitePrices?.professional != null ? '/ ay' : '',
-      text: 'Temel paketteki her şey; site kendi alan adınızda (ör. isletmeniz.com) açılır.' }
+      text: `Tek başına çalışanlar için: her türden 1 kaynak, ayda ${config.freeBookings} randevu, online form, takvim ve müşteri listesi.` },
+    { key: 'pro', alias: 'pro', name: 'Pro', price: money(config.prices?.pro), per: config.prices?.pro != null ? '+ KDV / ay' : '',
+      text: 'Sınırsız kaynak ve randevu, e-posta ve SMS hatırlatma, raporlar, seans paketleri.' },
+    { key: 'prosite', alias: 'pro-site', name: 'Pro + Site', price: money(config.prices?.proSite), per: config.prices?.proSite != null ? '+ KDV / ay' : '',
+      text: 'Pro\'daki her şey; sektörünüze uygun hazır web sitesi, isterseniz kendi alan adınızda.' }
   ];
   const wanted = new URLSearchParams(location.hash.split('?')[1] ?? '').get('paket');
   let plan = plans.find(p => p.alias === wanted || p.key === wanted) ?? plans[0];
@@ -403,13 +411,13 @@ async function renderSignup() {
   function selectPlan(p) {
     plan = p;
     planNote.replaceChildren(...(p.key === 'none'
-      ? ['Web sitesini istediğiniz zaman panelinizdeki Ayarlar → Web sitem bölümünden isteyebilirsiniz.']
-      : ['Ödeme kayıtta alınmaz. Seçiminiz bize iletilir; sizinle iletişime geçeriz, ödemeden sonra siteniz açılır. Bu arada randevu sistemini hemen kullanabilirsiniz. ',
+      ? [`${config.trialDays} gün boyunca Pro özelliklerini de ücretsiz denersiniz; kart istenmez. Süre bitince Ücretsiz pakette devam edersiniz, kayıtlarınız silinmez.`]
+      : [`Ödeme kayıtta alınmaz: ${config.trialDays} günlük Pro denemesiyle hemen başlarsınız. Seçiminiz bize iletilir; sizinle iletişime geçeriz, ödemeden sonra paketiniz açılır. `,
         saleLink, '.']));
   }
   selectPlan(plan);
 
-  // ---------------------------------------------------------------- Alan adı (yalnızca Profesyonel)
+  // ---------------------------------------------------------------- Alan adı (yalnızca Pro + Site)
   // İsteğe bağlı. Yazılan ad alınmış mı, boşta mı sunucuya sorulur; boştaysa satın alma için ekip arar.
   const domain = h('input', { id: 'su-domain', type: 'text', maxlength: 253, autocomplete: 'off', spellcheck: 'false', inputmode: 'url',
     placeholder: 'isletmeniz.com', 'aria-describedby': 'su-domain-state' });
@@ -443,7 +451,7 @@ async function renderSignup() {
     h('label', { for: 'su-domain' }, 'Alan adınız ', h('span', { class: 'muted' }, '(isteğe bağlı)')),
     domain, domainState);
   const syncDomainField = () => {
-    domainField.hidden = plan.key !== 'professional';
+    domainField.hidden = plan.key !== 'prosite';
     if (!domainField.hidden && !domain.value.trim()) setDomainState('', DOMAIN_EMPTY);
   };
   planGrid.addEventListener('change', syncDomainField);
@@ -500,7 +508,7 @@ async function renderSignup() {
         slugState)] },
     { label: 'Sektör', title: 'Sektörünüzü seçin', sub: 'Hazır kaynak, hizmet ve çalışma saatleriyle başlarsınız; tasarımınız da buna göre belirlenir.', body: [
       sectorGrid, detail] },
-    { label: 'Paket', title: 'Paketinizi seçin', sub: 'Randevu sistemi her pakette vardır. Kendi web siteniz varsa Ücretsiz yeterlidir; yoksa Temel ve Profesyonel\'de size hazır bir site yapılır.', body: [
+    { label: 'Paket', title: 'Paketinizi seçin', sub: `Hangisini seçerseniz seçin ${config.trialDays} günlük kartsız Pro denemesiyle başlarsınız.`, body: [
       planGrid, planNote, domainField] },
     { label: 'Hesap', title: 'Yönetici hesabınızı oluşturun', sub: 'Panele bu bilgilerle giriş yapacaksınız.', body: [
       field('Ad soyad', ownerName),
@@ -543,7 +551,7 @@ async function renderSignup() {
       const ok = slugOk !== null && slugChecked === slug.value.trim() ? slugOk : await checkSlug();
       if (!ok) { name.focus(); return slugState.textContent || 'Bu ad için kısa ad oluşturulamadı; işletme adını değiştirin.'; }
     }
-    if (i === 2 && plan.key === 'professional' && domain.value.trim()) {
+    if (i === 2 && plan.key === 'prosite' && domain.value.trim()) {
       const r = domainResult && domainChecked === domain.value.trim() ? domainResult : await checkDomain();
       if (!r.ok) { domain.focus(); return r.error || 'Alan adını isletmem.com biçiminde yazın.'; }
     }
@@ -565,7 +573,7 @@ async function renderSignup() {
       const problem = await validate(current);
       if (problem) return err.show(problem);
       if (current < steps.length - 1) return go(current + 1);
-      const wantsDomain = plan.key === 'professional' && !!domain.value.trim();
+      const wantsDomain = plan.key === 'prosite' && !!domain.value.trim();
       try {
         const res = await api('/api/signup', { method: 'POST', auth: false, body: {
           businessName: name.value.trim(), slug: slug.value.trim(), template: sector.key || null,
@@ -594,7 +602,7 @@ async function renderSignup() {
 }
 
 function renderSignupSent(email, hours, mailFailed = false, planName = null, callAboutDomain = false) {
-  const planLine = planName ? h('p', { class: 'muted' }, `Seçtiğiniz ${planName} paket kaydınızla birlikte bize iletildi; web siteniz için sizinle iletişime geçeceğiz.`,
+  const planLine = planName ? h('p', { class: 'muted' }, `Seçtiğiniz ${planName} paket kaydınızla birlikte bize iletildi; paketiniz için sizinle iletişime geçeceğiz.`,
     callAboutDomain ? ' Alan adınız için sizi arayacağız.' : '') : null;
   applyPanelTheme(null);
   const back = h('a', { href: '#' }, 'Giriş ekranına dön');
@@ -871,7 +879,7 @@ function renderShell() {
   const s = ctx.session;
   const theme = document.documentElement.dataset.theme || 'modern';
   const groups = {};
-  for (const entry of Object.entries(ROUTES)) (groups[entry[1].group] ??= []).push(entry);
+  for (const entry of Object.entries(ROUTES)) if (!entry[1].owner || ctx.canEdit) (groups[entry[1].group] ??= []).push(entry);
   const nav = h('nav', { class: 'nav', 'aria-label': 'Ana menü' },
     Object.entries(groups).map(([title, items]) => h('div', { class: 'nav-group' },
       h('p', { class: 'nav-title' }, title),
@@ -953,6 +961,8 @@ function route() {
       h('strong', {}, 'İşletme askıya alındı. '),
       'Widget ve panel yeni rezervasyon kabul etmiyor; mevcut rezervasyonlar ve kayıtlar görüntülenebilir.',
       ctx.settings.suspensionReason ? h('span', { class: 'sub' }, `Gerekçe: ${ctx.settings.suspensionReason}`) : null));
+  if (key === 'bugun') { const b = planBanner(ctx); if (b) main.append(b); }
+  ctx.decorate = () => decorateHead(r);
   r.render(main, ctx).then(() => decorateHead(r)).catch(ex => {
     if (ex instanceof ApiError && ex.status === 401) return;
     toast(ex.message, 'error');

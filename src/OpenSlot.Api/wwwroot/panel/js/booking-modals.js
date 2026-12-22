@@ -67,7 +67,7 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
   function fillResources() {
     const s = selectedService();
     const typeIds = new Set(s.requirements.map(r => r.resourceTypeId));
-    const options = ctx.resources.filter(r => r.isActive && typeIds.has(r.resourceTypeId));
+    const options = ctx.resources.filter(r => r.isActive && !r.locked && typeIds.has(r.resourceTypeId));
     replace(resourceSel, h('option', { value: '' }, 'Fark etmez (otomatik ata)'),
       options.map(r => h('option', { value: r.id }, `${r.name} — ${r.type}`)));
     resourceSel.value = clicked && typeIds.has(clicked.resourceTypeId) ? String(clicked.id) : '';

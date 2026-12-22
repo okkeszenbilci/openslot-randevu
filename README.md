@@ -640,25 +640,36 @@ Google'a istek gitmez. `onizleme.SITES_BASE_DOMAIN` adresi örnek işletmelerle 
 verilmez (`onizleme` ve `www` kısa ad olarak alınamaz), arama motorlarına kapalıdır ve yalnızca OpenSlot'un kendi
 sayfasında çerçeveye alınabilir. Wildcard DNS kaydı bu adresi de kapsar; ek ayar gerekmez.
 
-**Paketler:** Yeni işletmelerin (kayıtla ya da konsoldan açılan) sitesi **kapalı** başlar: hiçbir adreste açılmaz,
-sertifika alınmaz, sahip "Web sitem" sekmesinde paketleri ve fiyatları görür. Bu durumdan önce açılmış işletmeler Temel
-pakette kalır. Temel pakette site alt alan adında açılır. Profesyonel pakette işletme sahibi kendi alan adını panelden
-(**Ayarlar → Web sitem → Alan adı ekle**) kendisi ekler, DNS talimatını orada görür ve "Denetle" ile doğrular. Paketi
-platform yöneticisi konsolda işletmenin "Web sitesi ve alan adları" kartından değiştirir; ödeme sistemde alınmaz. Temel
-pakete dönmeden ya da siteyi kapatmadan önce kendi alan adları silinmelidir. Tanıtım sayfasındaki fiyatlar `.env`'den
-gelir (`PRICE_SITE_BASIC=149`, `PRICE_SITE_PROFESSIONAL=499`, aylık TL; boşsa "Bilgi alın").
+**Paketler:** Fiyatlar `.env`'den gelir (`PRICE_PRO=399`, `PRICE_PRO_SITE=649`, aylık TL, KDV hariç).
 
-**Paket talebi:** İşletme kayıt olurken **Ücretsiz** (yalnızca randevu sistemi), **Temel** ya da **Profesyonel**'i seçer
-(tanıtım sayfasındaki paket düğmeleri kayıt formunu o paket seçili açar). Ödeme kayıtta alınmaz: seçim talep olarak
-saklanır, site kapalı başlar. Sahip sonradan da panelde **Ayarlar → Web sitem**'den paket isteyebilir ya da talebini geri
-alabilir. Talepler konsolda görünür: genel bakışta sayısı, İşletmeler listesinde "Site talebi" süzgeci ve "Web sitesi"
-sütunu, işletme sayfasında sahibin iletişim bilgisiyle birlikte; Kayıt istekleri listesinde de seçilen paket yazar.
-`SALES_EMAIL` verilmişse her talep oraya e-postayla da bildirilir. Yönetici ödemeyi alıp paketi açınca talep kapanır.
+| Paket | İçerik |
+|---|---|
+| Ücretsiz | Her türden 1 açık kaynak, ayda 30 randevu, online form, takvim, müşteri listesi, KVKK işlemleri, onay/iptal/saat değişikliği e-postaları |
+| Pro | Sınırsız kaynak ve randevu, e-posta ve SMS hatırlatma, tüm SMS'ler, raporlar, yeni seans paketi tanımlama |
+| Pro + Site | Pro ve hazır web sitesi; sahip kendi alan adını panelden ekler |
 
-**Ödeme takibi:** Online ödeme yoktur. Yönetici aldığı ödemeyi işletme sayfasındaki **Site ödemeleri** kartından kaydeder
-(süre 1/3/6/12 ay, tutar paket fiyatından önerilir); yeni dönem önceki dönemin bitişinden başlar. Süresi geçen site
+- Her yeni işletme (kayıtla ya da konsoldan) **14 günlük Pro denemesiyle** başlar; süre bitince Ücretsiz sayılır. Hiçbir
+  kayıt silinmez: fazla kaynaklar yalnızca yeni randevu almaz, hangisinin alacağını sahip Kaynaklar sayfasından seçer.
+- Ayda 30 randevu aşılınca **hiçbir şey durmaz**; sahibe panelde ve bir kez e-postayla haber verilir, konsolda işaretlenir.
+- Bu paketlerden önce kayıtlı işletmeler geçişte **1 yıl "eski koşullar"** alır: sınırsız kullanım ve eski fiyatlı site paketleri
+  (Temel, Profesyonel; `PRICE_SITE_BASIC`, `PRICE_SITE_PROFESSIONAL`). Bu süre ve ücretli Pro kendiliğinden kapanmaz.
+- Bilgi e-postaları: deneme bitmeden 3 gün önce ve bitince; eski koşullar bitmeden 30 gün önce (`SALES_EMAIL`'e de).
+- Paketi platform yöneticisi işletme sayfasındaki **Paket** kartından değiştirir; ödeme sistemde alınmaz. Siteyi kapatan bir
+  pakete geçmeden önce kendi alan adları silinmelidir. Site kapalıyken hiçbir adreste açılmaz, sertifika alınmaz.
+
+Kurallar `src/OpenSlot.Api/Plans/` altında. Pro'ya özgü uçlar Ücretsiz pakette 403 ve `code: "plan"` döner.
+
+**Paket talebi:** İşletme kayıt olurken **Ücretsiz**, **Pro** ya da **Pro + Site** seçer (tanıtım sayfasındaki paket düğmeleri
+kayıt formunu o paket seçili açar). Ödeme kayıtta alınmaz: seçim talep olarak saklanır, hesap denemeyle başlar. Sahip sonradan
+da paneldeki **Paket** sayfasından talep gönderebilir ya da geri alabilir. Talepler konsolda görünür: genel bakışta sayısı,
+İşletmeler listesinde "Paket talebi" süzgeci ve "Paket" sütunu, işletme sayfasında sahibin iletişim bilgisiyle birlikte;
+Kayıt istekleri listesinde de seçilen paket yazar. `SALES_EMAIL` verilmişse her talep oraya e-postayla da bildirilir.
+Yönetici ödemeyi alıp paketi açınca talep kapanır.
+
+**Ödeme takibi:** Online ödeme yoktur. Yönetici aldığı ödemeyi işletme sayfasındaki **Ödemeler** kartından kaydeder
+(süre 1/3/6/12 ay, tutar paket fiyatından önerilir); yeni dönem önceki dönemin bitişinden başlar. Süresi geçen paket
 kendiliğinden kapanmaz: genel bakışta gecikenlerin ve bu hafta bitenlerin sayısı, İşletmeler listesinde "Ödeme" süzgeci
-ve her satırda durum görünür. İşletme sahibi ödenen dönemin bitişini "Web sitem" sekmesinde görür.
+ve her satırda durum görünür. İşletme sahibi ödenen dönemin bitişini "Paket" sayfasında görür.
 
 **Yasal metinler:** `/yasal/kullanim-kosullari`, `/yasal/gizlilik`, `/yasal/mesafeli-satis` sunucuda çizilir; hizmet
 sağlayıcı bilgileri platform konsolundaki **Yasal bilgiler** sayfasından girilir ve veritabanında saklanır (boşken konsolda uyarı çıkar). Kayıtta kullanım koşulları ve
@@ -897,6 +908,8 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | PUT/DELETE | `/api/t/{slug}/resource-types/{id}` | 🔑 Yeniden adlandır / sil (kaynak veya hizmet kullanıyorsa 409) |
 | GET/POST | `/api/t/{slug}/resources` | 👤 GET, 🔑 POST — Kaynaklar + çalışma saatleri |
 | PUT | `/api/t/{slug}/resources/{id}` | 🔑 Kaynağı düzenle / pasife al (`isActive: false`) |
+| POST | `/api/t/{slug}/resources/{id}/keep-open` | 🔑 Ücretsiz pakette türünün yeni randevu alan kaynağı bu olsun |
+| GET | `/api/t/{slug}/plan` | 👤 Randevu paketi: durum, kalan gün, bu ayki randevu, fiyatlar |
 | DELETE | `/api/t/{slug}/resources/{id}` | 🔑 Hiç kullanılmamışsa sil, rezervasyon geçmişi varsa pasife al |
 | GET/POST | `/api/t/{slug}/services` | 🌐 GET, 🔑 POST — Hizmetler + gereksinimleri (`?includeInactive=true` pasifleri de getirir) |
 | PUT | `/api/t/{slug}/services/{id}` | 🔑 Hizmeti düzenle / pasife al |

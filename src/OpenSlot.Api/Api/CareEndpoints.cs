@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using OpenSlot.Api.Auth;
 using OpenSlot.Api.Data;
 using OpenSlot.Api.Domain;
+using OpenSlot.Api.Plans;
 using OpenSlot.Api.Engine;
 using OpenSlot.Api.Signup;
 
@@ -125,7 +126,7 @@ public static class CareEndpoints
             await db.SaveChangesAsync();
             var view = (await PackagesAsync(db, tid, id, today)).First(p => p.Id == package.Id);
             return Results.Created($"customers/{id}/packages/{package.Id}", view);
-        }).WithTags("Müşteriler").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+        }).WithTags("Müşteriler").RequireTenantRole(UserRole.Owner, UserRole.Staff).RequirePro("Yeni seans paketi tanımlama");
 
         // Kullanılmış paket silinmez (geçmiş rezervasyonlar ona bağlı); yalnızca hiç kullanılmamış ya da tümü iptal edilmişse.
         t.MapDelete("/customers/{id:int}/packages/{packageId:int}", async (int id, int packageId, HttpContext http, OpenSlotDbContext db) =>

@@ -890,6 +890,9 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
             .Where(r => r.TenantId == tenantId && r.IsActive && typeIds.Contains(r.ResourceTypeId))
             .Select(r => new { r.Id, r.ResourceTypeId })
             .ToListAsync(ct);
+        // Ücretsiz pakette her türün yalnızca ilk aktif kaynağı yeni randevu alır.
+        var locked = await Plans.PlanAccess.LockedResourcesAsync(db, clock, tenantId, ct);
+        candidates.RemoveAll(c => locked.Contains(c.Id));
 
         if (preferred is { Count: > 0 })
         {

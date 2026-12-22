@@ -58,6 +58,8 @@ export async function renderNotifications(body, ctx) {
     });
   } },
     h('h2', {}, 'Müşteri bildirimleri'),
+    ctx.isPro ? null : h('div', { class: 'callout callout-info' }, h('strong', {}, 'Hatırlatma ve SMS Pro paketinde. '),
+      'Ücretsiz pakette onay, iptal ve saat değişikliği e-postaları gider. ', ctx.canEdit ? h('a', { href: '#/paket' }, 'Paketleri görün') : null),
     h('label', { class: 'check' }, enabled, 'Rezervasyon alındığında, iptal edildiğinde ve öncesinde müşteriye bildirim gönder'),
     field('Hatırlatma', reminder, 'Rezervasyon başlangıcından bu kadar önce hatırlatma gider. Bu süre içinde alınan rezervasyonlara yalnızca onay mesajı gider.'),
     h('label', { class: 'check' }, reviews, 'Randevudan yarım saat sonra müşteriden 1–5 yıldızlık değerlendirme iste'),

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using OpenSlot.Api.Auth;
 using OpenSlot.Api.Engine;
 using OpenSlot.Api.Notifications;
+using OpenSlot.Api.Plans;
 using OpenSlot.Api.Templates;
 using OpenSlot.Api.Data;
 using OpenSlot.Api.Domain;
@@ -97,7 +98,7 @@ public static class Endpoints
             Services = x.Services.Select(s => $"{s.Name} · {s.DurationMinutes} dk")
         })).RequireRole(UserRole.PlatformAdmin);
 
-        tenants.MapPost("/", async (CreateTenantDto dto, OpenSlotDbContext db, PasswordService passwords) =>
+        tenants.MapPost("/", async (CreateTenantDto dto, OpenSlotDbContext db, PasswordService passwords, TimeProvider clock) =>
         {
             if (string.IsNullOrWhiteSpace(dto.Name) || dto.Name.Trim().Length > 200)
                 return Results.BadRequest(new { error = "İşletme adı zorunlu (en fazla 200 karakter)." });
@@ -127,8 +128,12 @@ public static class Endpoints
 
             // İşletme ve sahibi birlikte oluşur ya da hiçbiri oluşmaz.
             await using var tx = await db.Database.BeginTransactionAsync();
-            // Web sitesi kapalı başlar; yönetici paket satılınca açar (Platform konsolu → işletme → Site paketi).
-            var t = new Tenant { Name = dto.Name.Trim(), Slug = slug, SitePlan = SitePlan.None };
+            // Kendi kendine kayıttaki gibi Pro denemesiyle başlar, web sitesi kapalıdır; paket konsoldan değiştirilir.
+            var t = new Tenant
+            {
+                Name = dto.Name.Trim(), Slug = slug, SitePlan = SitePlan.None,
+                Plan = TenantPlan.Trial, PlanUntil = SitePaymentEndpoints.Today(clock).AddDays(PlanRules.TrialDays)
+            };
             template?.ApplyTo(t);
             db.Tenants.Add(t);
             await db.SaveChangesAsync();
@@ -209,7 +214,7 @@ public static class Endpoints
 
         // WİD-01..04: widget'ın açılışta aldığı herkese açık yapılandırma. Yalnızca müşteriye gösterilecek
         // bilgiler döner (kapasite, tampon, kullanıcılar gibi iç ayrıntılar yok).
-        t.MapGet("/widget", async (HttpContext http, OpenSlotDbContext db, IEnumerable<INotificationChannel> channels, SmsAccounts sms) =>
+        t.MapGet("/widget", async (HttpContext http, OpenSlotDbContext db, IEnumerable<INotificationChannel> channels, SmsAccounts sms, TimeProvider clock) =>
         {
             var tenantId = http.TenantId();
             var tenant = await db.Tenants.AsNoTracking().FirstAsync(x => x.Id == tenantId);
@@ -227,6 +232,8 @@ public static class Endpoints
                 .OrderBy(r => r.SortOrder).ThenBy(r => r.Id)
                 .Select(r => new { r.Id, r.Name, r.Description, r.PhotoUrl, r.ResourceTypeId, Type = r.ResourceType!.Name })
                 .ToListAsync();
+            var locked = await PlanAccess.LockedResourcesAsync(db, clock, tenantId);
+            resources.RemoveAll(r => locked.Contains(r.Id));
 
             return Results.Ok(new
             {
@@ -318,18 +325,22 @@ public static class Endpoints
         }).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner);
 
         // Kaynaklar
-        t.MapGet("/resources", async (HttpContext http, OpenSlotDbContext db) =>
-            await db.Resources.AsNoTracking().Where(x => x.TenantId == http.TenantId())
+        // Locked: kaynak aktif, ama işletmenin paketi (Ücretsiz) yüzünden yeni randevu almıyor.
+        t.MapGet("/resources", async (HttpContext http, OpenSlotDbContext db, TimeProvider clock) =>
+        {
+            var locked = await PlanAccess.LockedResourcesAsync(db, clock, http.TenantId());
+            return await db.Resources.AsNoTracking().Where(x => x.TenantId == http.TenantId())
                 .OrderBy(x => x.SortOrder).ThenBy(x => x.Id)
                 .Select(x => new
                 {
-                    x.Id, x.Name, x.ResourceTypeId, Type = x.ResourceType!.Name, x.Capacity, x.BufferMinutes, x.IsActive,
+                    x.Id, x.Name, x.ResourceTypeId, Type = x.ResourceType!.Name, x.Capacity, x.BufferMinutes, x.IsActive, Locked = locked.Contains(x.Id),
                     x.Description, x.PhotoUrl, x.SortOrder,
                     WorkingHours = x.WorkingHours.OrderBy(w => w.DayOfWeek).ThenBy(w => w.StartTime)
                         .Select(w => new WorkingHourDto(w.DayOfWeek, w.StartTime, w.EndTime)).ToList()
-                }).ToListAsync()).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner, UserRole.Staff).AllowApiKey(ApiScopes.CatalogRead);
+                }).ToListAsync();
+        }).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner, UserRole.Staff).AllowApiKey(ApiScopes.CatalogRead);
 
-        t.MapPost("/resources", async (CreateResourceDto dto, HttpContext http, OpenSlotDbContext db) =>
+        t.MapPost("/resources", async (CreateResourceDto dto, HttpContext http, OpenSlotDbContext db, TimeProvider clock) =>
         {
             var tenantId = http.TenantId();
             var error = Validation.ValidateResource(dto.Name, dto.Capacity, dto.BufferMinutes, dto.WorkingHours)
@@ -339,6 +350,7 @@ public static class Endpoints
                 return Results.BadRequest(new { error });
             if (!await db.ResourceTypes.AnyAsync(x => x.Id == dto.ResourceTypeId && x.TenantId == tenantId))
                 return Results.BadRequest(new { error = "Kaynak türü bulunamadı." });
+            if (await PlanAccess.CheckResourceLimitAsync(db, clock, tenantId, dto.ResourceTypeId) is { } limit) return limit;
 
             var r = new Resource
             {
@@ -360,7 +372,7 @@ public static class Endpoints
 
         // KAY-03: kaynağı düzenle / pasife al. Pasif kaynak yeni rezervasyona atanmaz
         // (BookingEngine aday kaynakları IsActive ile filtreler).
-        t.MapPut("/resources/{id:int}", async (int id, UpdateResourceDto dto, HttpContext http, OpenSlotDbContext db) =>
+        t.MapPut("/resources/{id:int}", async (int id, UpdateResourceDto dto, HttpContext http, OpenSlotDbContext db, TimeProvider clock) =>
         {
             var tenantId = http.TenantId();
             var r = await db.Resources.Include(x => x.WorkingHours)
@@ -383,6 +395,10 @@ public static class Endpoints
                     return Results.Conflict(new { error = "Rezervasyon geçmişi olan kaynağın türü değiştirilemez. Yeni bir kaynak ekleyin." });
             }
 
+            // Zaten aktif olan kaynağın adı, saatleri değişebilir; sınır yalnızca yeni bir kaynak devreye girerken bakılır.
+            if (dto.IsActive && (!r.IsActive || dto.ResourceTypeId != r.ResourceTypeId)
+                && await PlanAccess.CheckResourceLimitAsync(db, clock, tenantId, dto.ResourceTypeId, id) is { } limit) return limit;
+
             r.ResourceTypeId = dto.ResourceTypeId;
             r.Name = dto.Name.Trim();
             r.Capacity = dto.Capacity;
@@ -402,6 +418,21 @@ public static class Endpoints
             // Mevcut rezervasyonlar otomatik iptal edilmez; panel bu sayıyla kullanıcıyı uyarabilir.
             var future = await FutureResourceBookingsAsync(db, id, http.TenantNow());
             return Results.Ok(new { r.Id, r.Name, r.IsActive, futureBookings = future });
+        }).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner);
+
+        // Ücretsiz pakette aynı türden birden fazla aktif kaynak kaldıysa (deneme bitti) yeni randevuları hangisi alsın?
+        // Seçilen kaynak türünün başına geçer; diğerleri silinmez, Pro'ya geçilince hepsi yeniden randevu alır.
+        t.MapPost("/resources/{id:int}/keep-open", async (int id, HttpContext http, OpenSlotDbContext db) =>
+        {
+            var tenantId = http.TenantId();
+            var r = await db.Resources.FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenantId);
+            if (r is null) return Results.NotFound(new { error = "Kaynak bulunamadı." });
+            if (!r.IsActive) return Results.BadRequest(new { error = "Pasif kaynak seçilemez; önce aktif yapın." });
+            var first = await db.Resources.Where(x => x.TenantId == tenantId && x.ResourceTypeId == r.ResourceTypeId && x.Id != id)
+                .MinAsync(x => (int?)x.SortOrder);
+            if (first is { } f && r.SortOrder >= f) r.SortOrder = f - 1;
+            await db.SaveChangesAsync();
+            return Results.Ok(new { r.Id, r.Name });
         }).WithTags("Kaynaklar").RequireTenantRole(UserRole.Owner);
 
         // KAY-04: rezervasyon geçmişi olan kaynak silinmez, pasife alınır. Hiç kullanılmamışsa silinir.

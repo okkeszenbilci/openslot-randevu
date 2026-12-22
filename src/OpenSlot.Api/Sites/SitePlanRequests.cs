@@ -6,33 +6,52 @@ using OpenSlot.Api.Signup;
 namespace OpenSlot.Api.Sites;
 
 /// <summary>
-/// İşletmenin web sitesi paketi talebi: kayıtta (Ücretsiz / Temel / Profesyonel) ya da sonradan panelin "Web sitem"
-/// sekmesinden seçilir. Ödeme sistemde alınmaz; platform yöneticisi talebi konsolda görür, işletmeyle iletişime geçer ve
+/// İşletmenin paket talebi: kayıtta (Ücretsiz / Pro / Pro + Site) ya da sonradan panelden seçilir. Temel ve Profesyonel
+/// site paketlerini yalnızca eski koşullardaki işletmeler isteyebilir. Ödeme sistemde alınmaz; platform yöneticisi talebi konsolda görür, işletmeyle iletişime geçer ve
 /// ödeme alınınca paketi açar (talep o anda kapanır). Satış e-postası ayarlıysa her talep oraya da bildirilir.
 /// </summary>
 public static class SitePlanRequests
 {
     /// <summary>
-    /// "none" / "free" / boş → talep yok (yalnızca randevu sistemi); "basic" / "professional" → o paket.
-    /// Geçersiz değerde false.
+    /// "none" / "free" / boş → talep yok; "pro" / "prosite" → o paket. "basic" / "professional" yalnızca
+    /// <paramref name="legacy"/> işletmede geçerlidir. Geçersiz değerde false.
     /// </summary>
-    public static bool TryParse(string? value, out SitePlan? plan)
+    public static bool TryParse(string? value, bool legacy, out PlanRequest? plan)
     {
         plan = null;
         switch ((value ?? "").Trim().ToLowerInvariant())
         {
             case "" or "none" or "free": return true;
-            case "basic": plan = SitePlan.Basic; return true;
-            case "professional": plan = SitePlan.Professional; return true;
+            case "pro": plan = PlanRequest.Pro; return true;
+            case "prosite": plan = PlanRequest.ProSite; return true;
+            case "basic" when legacy: plan = PlanRequest.Basic; return true;
+            case "professional" when legacy: plan = PlanRequest.Professional; return true;
             default: return false;
         }
     }
 
-    public const string InvalidMessage = "Paket none, basic ya da professional olmalı.";
+    public const string InvalidMessage = "Bilinmeyen paket. Pro ya da Pro + Site seçin.";
 
-    public static string Label(SitePlan plan) => plan == SitePlan.Professional ? "Profesyonel" : "Temel";
+    public static string Label(PlanRequest plan) => plan switch
+    {
+        PlanRequest.Pro => "Pro",
+        PlanRequest.ProSite => "Pro + Site",
+        PlanRequest.Professional => "Profesyonel",
+        _ => "Temel"
+    };
 
-    /// <summary>Talep satış e-postasına bildirilir (ayarlı değilse ya da e-posta gönderilemezse sessizce geçilir).</summary>
+    /// <summary>API'deki talep adı.</summary>
+    public static string Name(PlanRequest plan) => plan.ToString().ToLowerInvariant();
+
+    /// <summary>İşletme istediği pakette mi zaten?</summary>
+    public static bool IsCurrent(PlanRequest wanted, TenantPlan plan, SitePlan site) => wanted switch
+    {
+        PlanRequest.Pro => plan == TenantPlan.Pro && site == SitePlan.None,
+        PlanRequest.ProSite => plan == TenantPlan.Pro && site == SitePlan.Professional,
+        PlanRequest.Professional => site == SitePlan.Professional,
+        _ => site == SitePlan.Basic
+    };
+
     /// <summary>Satış e-postasındaki alan adı satırı.</summary>
     public static string DomainLine(string? domain, DomainRegistration? status)
     {
@@ -46,8 +65,9 @@ public static class SitePlanRequests
         };
     }
 
+    /// <summary>Talep satış e-postasına bildirilir (ayarlı değilse ya da e-posta gönderilemezse sessizce geçilir).</summary>
     public static async Task NotifyAsync(IServiceProvider services, Tenant tenant, string ownerName, string ownerEmail, string? ownerPhone,
-        SitePlan plan, bool atSignup, CancellationToken ct)
+        PlanRequest plan, bool atSignup, CancellationToken ct)
     {
         var to = services.GetRequiredService<IOptionsMonitor<PricingOptions>>().CurrentValue.ContactEmail?.Trim();
         if (string.IsNullOrEmpty(to)) return;
@@ -69,7 +89,7 @@ public static class SitePlanRequests
         catch (Exception ex)
         {
             services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(SitePlanRequests))
-                .LogWarning(ex, "Site paketi talebi satış e-postasına bildirilemedi.");
+                .LogWarning(ex, "Paket talebi satış e-postasına bildirilemedi.");
         }
     }
 }

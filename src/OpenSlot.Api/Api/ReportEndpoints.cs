@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using OpenSlot.Api.Auth;
 using OpenSlot.Api.Data;
 using OpenSlot.Api.Domain;
+using OpenSlot.Api.Plans;
 using OpenSlot.Api.Reports;
 
 namespace OpenSlot.Api.Api;
@@ -18,7 +19,7 @@ public static class ReportEndpoints
         {
             if (Range(http, from, to) is not { } range) return RangeError();
             return Results.Ok(await OccupancyAsync(db, http.TenantId(), range.From, range.To));
-        }).WithTags("Raporlar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+        }).WithTags("Raporlar").RequireTenantRole(UserRole.Owner, UserRole.Staff).RequirePro("Raporlar");
 
         // PAN: "Bugün" ana sayfası — günün rezervasyon sayısı, doluluk oranı, sıradaki 5 randevu, iptaller.
         // "Bugün" ve "şu an" işletmenin saat diliminde.
@@ -104,18 +105,21 @@ public static class ReportEndpoints
         {
             if (Range(http, from, to) is not { } range) return RangeError();
             return Results.Ok(await ActivityAsync(db, http.TenantId(), range.From, range.To));
-        }).WithTags("Raporlar").RequireTenantRole(UserRole.Owner, UserRole.Staff);
+        }).WithTags("Raporlar").RequireTenantRole(UserRole.Owner, UserRole.Staff).RequirePro("Raporlar");
 
         // RAP-05: ciro. Yalnızca işletme sahibi (personel doluluk ve oranları görür, parayı değil).
         t.MapGet("/reports/revenue", async (DateOnly? from, DateOnly? to, HttpContext http, OpenSlotDbContext db) =>
         {
             if (Range(http, from, to) is not { } range) return RangeError();
             return Results.Ok(await RevenueAsync(db, http.TenantId(), range.From, range.To));
-        }).WithTags("Raporlar").RequireTenantRole(UserRole.Owner);
+        }).WithTags("Raporlar").RequireTenantRole(UserRole.Owner).RequirePro("Raporlar");
 
         // RAP-04: raporların ve rezervasyon listesinin CSV olarak dışa aktarılması (Excel ile açılır).
-        t.MapGet("/reports/export", async (string kind, DateOnly? from, DateOnly? to, HttpContext http, OpenSlotDbContext db) =>
+        t.MapGet("/reports/export", async (string kind, DateOnly? from, DateOnly? to, HttpContext http, OpenSlotDbContext db, TimeProvider clock) =>
         {
+            // Rezervasyon listesi işletmenin kendi verisidir: her pakette dışa aktarılır. Raporlar Pro'dadır.
+            if (kind != "bookings" && !await PlanAccess.IsProAsync(db, clock, http.TenantId()))
+                return PlanAccess.Refuse("Raporlar Pro paketinde kullanılabilir.");
             if (Range(http, from, to) is not { } range) return RangeError();
             var (start, end, _) = range;
             var tid = http.TenantId();

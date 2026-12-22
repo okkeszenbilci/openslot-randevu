@@ -54,7 +54,9 @@ services:
       Sites__StaticDns__berberali.test: "127.0.0.1"
       Sites__StaticDns__www.berberali.test: "127.0.0.1"
       Sites__StaticDns__eski-sunucu.test: "203.0.113.10"
-      # Tanıtım sayfasındaki site paketlerinin aylık fiyatı (canlıda .env: PRICE_SITE_BASIC, PRICE_SITE_PROFESSIONAL).
+      # Paketlerin aylık fiyatı (canlıda .env: PRICE_PRO, PRICE_PRO_SITE; eski site paketleri: PRICE_SITE_*).
+      Pricing__ProMonthly: "399"
+      Pricing__ProSiteMonthly: "649"
       Pricing__SiteBasicMonthly: "149"
       Pricing__SiteProfessionalMonthly: "499"
       # ENT-02: yerel demo için webhook'lar http ve yerel adreslere de gönderilebilir (örnek alıcı:

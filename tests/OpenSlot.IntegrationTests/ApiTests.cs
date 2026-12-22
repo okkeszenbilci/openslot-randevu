@@ -660,25 +660,25 @@ public class ApiTests(ApiFixture fx)
         Assert.False(own.GetProperty("ok").GetBoolean());
         Assert.False(string.IsNullOrEmpty(own.GetProperty("error").GetString()));
 
-        // Telefon zorunlu; alan adı yalnızca Profesyonel pakette.
+        // Telefon zorunlu; alan adı yalnızca Pro + Site pakette.
         Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/signup", new
         {
-            businessName = "Alan Berber", slug, ownerName = "Alan Sahibi", email, password, acceptTerms = true, sitePlan = "professional"
+            businessName = "Alan Berber", slug, ownerName = "Alan Sahibi", email, password, acceptTerms = true, sitePlan = "prosite"
         })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/signup", new
         {
             businessName = "Alan Berber", slug, ownerName = "Alan Sahibi", email, password, acceptTerms = true, phone = "0555 123 45 67",
-            sitePlan = "basic", domain = "bos-alan.test"
+            sitePlan = "pro", domain = "bos-alan.test"
         })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/signup", new
         {
             businessName = "Alan Berber", slug, ownerName = "Alan Sahibi", email, password, acceptTerms = true, phone = "0555 123 45 67",
-            sitePlan = "professional", domain = "x.siteler.test"
+            sitePlan = "prosite", domain = "x.siteler.test"
         })).StatusCode);
         Assert.Equal(HttpStatusCode.Accepted, (await anon.PostAsJsonAsync("/api/signup", new
         {
             businessName = "Alan Berber", slug, ownerName = "Alan Sahibi", email, password, acceptTerms = true, phone = "0555 123 45 67",
-            sitePlan = "professional", domain = "https://www.bos-alan.test/"
+            sitePlan = "prosite", domain = "https://www.bos-alan.test/"
         })).StatusCode);
 
         // Konsoldaki kayıt istekleri: telefon ve alan adı durumuyla.
@@ -713,17 +713,18 @@ public class ApiTests(ApiFixture fx)
 
         var config = await Body(await anon.GetAsync("/api/signup/config"));
         Assert.True(config.GetProperty("enabled").GetBoolean());
-        Assert.Equal(149, config.GetProperty("sitePrices").GetProperty("basic").GetDecimal());
+        Assert.Equal(399, config.GetProperty("prices").GetProperty("pro").GetDecimal());
+        Assert.Equal(649, config.GetProperty("prices").GetProperty("proSite").GetDecimal());
         Assert.True((await Body(await anon.GetAsync($"/api/signup/slug?value={slug}"))).GetProperty("available").GetBoolean());
 
-        // Kayıtta paket seçilir: Ücretsiz (none), Temel (basic) ya da Profesyonel (professional).
+        // Kayıtta paket seçilir: Ücretsiz (none), Pro (pro) ya da Pro + Site (prosite).
         Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/signup", new
         {
             businessName = "Kayıt Berber", slug, template = "berber", ownerName = "Kayıt Sahibi", email, password, acceptTerms = true, phone = "0555 123 45 67", sitePlan = "altin"
         })).StatusCode);
         var res = await anon.PostAsJsonAsync("/api/signup", new
         {
-            businessName = "Kayıt Berber", slug, template = "berber", ownerName = "Kayıt Sahibi", email, password, acceptTerms = true, phone = "0555 123 45 67", sitePlan = "basic"
+            businessName = "Kayıt Berber", slug, template = "berber", ownerName = "Kayıt Sahibi", email, password, acceptTerms = true, phone = "0555 123 45 67", sitePlan = "pro"
         });
         Assert.Equal(HttpStatusCode.Accepted, res.StatusCode);
 
@@ -765,12 +766,16 @@ public class ApiTests(ApiFixture fx)
         // satış e-postasına bildirilir ve konsolda görünür.
         var site = await Body(await owner.GetAsync($"/api/t/{slug}/site/addresses"));
         Assert.Equal("none", site.GetProperty("plan").GetString());
-        Assert.Equal("basic", site.GetProperty("requested").GetString());
-        Assert.Contains($"→ satis@openslot.test: OpenSlot: Kayıt Berber Temel paket istiyor", fx.ServerLog);
+        Assert.Equal("pro", site.GetProperty("requested").GetString());
+        Assert.Contains($"→ satis@openslot.test: OpenSlot: Kayıt Berber Pro paket istiyor", fx.ServerLog);
         var adminList = await Body(await (await fx.AdminAsync()).GetAsync("/api/admin/tenants"));
         var row = adminList.EnumerateArray().First(x => x.GetProperty("slug").GetString() == slug);
         Assert.Equal("none", row.GetProperty("sitePlan").GetString());
-        Assert.Equal("basic", row.GetProperty("siteRequest").GetString());
+        Assert.Equal("pro", row.GetProperty("siteRequest").GetString());
+        // Her kayıt kartsız 14 günlük Pro denemesiyle başlar.
+        Assert.Equal("trial", row.GetProperty("plan").GetString());
+        Assert.True(row.GetProperty("isPro").GetBoolean());
+        Assert.Equal(14, (await Body(await owner.GetAsync($"/api/t/{slug}/plan"))).GetProperty("daysLeft").GetInt32());
         // Kayıtta onaylanan yasal metin sürümü işletmeyle saklanır.
         var detail = await Body(await (await fx.AdminAsync()).GetAsync($"/api/admin/tenants/{row.GetProperty("id").GetInt32()}"));
         Assert.Equal(OpenSlot.Api.Legal.LegalPages.Version, detail.GetProperty("termsVersion").GetString());

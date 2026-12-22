@@ -87,6 +87,9 @@ public class DomainTests(ApiFixture fx)
         var t = await fx.CreateTenantAsync("berber", "talep", openSite: false);
         var admin = await fx.AdminAsync();
         var id = await TenantIdAsync(admin, t.Slug);
+        // Temel ve Profesyonel yalnızca eski koşullardaki işletmeye satılır.
+        Assert.Equal(HttpStatusCode.BadRequest, (await t.Owner.PutAsJsonAsync(t.Path("/site/request"), new { plan = "basic" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/tenants/{id}/plan", new { plan = "legacy" })).StatusCode);
         async Task<JsonElement> Mine() => await Body(await t.Owner.GetAsync(t.Path("/site/addresses")));
 
         Assert.Equal(JsonValueKind.Null, (await Mine()).GetProperty("requested").ValueKind);

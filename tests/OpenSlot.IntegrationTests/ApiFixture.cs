@@ -46,6 +46,13 @@ public sealed class ApiFixture : IAsyncLifetime
         await cmd.ExecuteNonQueryAsync();
     }
 
+    /// <summary>İşletmenin ilk rezervasyonunu <paramref name="count"/> kez çoğaltır (kaynak ataması olmadan; yalnızca sayım testi için).</summary>
+    public Task CopyBookingAsync(int tenantId, int count) => ExecuteSqlAsync(
+        "INSERT INTO Bookings (TenantId, ServiceId, [Start], [End], CustomerName, CustomerPhone, Code, Status, CreatedAt) " +
+        "SELECT b.TenantId, b.ServiceId, b.[Start], b.[End], b.CustomerName, b.CustomerPhone, LEFT(REPLACE(CAST(NEWID() AS varchar(36)), '-', ''), 12), b.Status, b.CreatedAt " +
+        "FROM (SELECT TOP 1 * FROM Bookings WHERE TenantId = @t) b CROSS JOIN (SELECT TOP (@n) 1 AS x FROM sys.all_objects) n",
+        ("@t", tenantId), ("@n", count));
+
     public static readonly TimeZoneInfo Istanbul = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
 
     public async Task InitializeAsync()
@@ -95,6 +102,7 @@ public sealed class ApiFixture : IAsyncLifetime
         env["Signup__PublicBaseUrl"] = _baseUri.ToString();
         env["Signup__LogLinks"] = "true";
         // Site paketi fiyatı ve satış e-postası: paket talepleri bu adrese bildirilir (SMTP yok, loga yazılır).
+        env["Plans__WorkerIntervalSeconds"] = "2"; // paket bilgi e-postaları testte saniyeler içinde
         env["Pricing__SiteBasicMonthly"] = "149";
         env["Pricing__SiteProfessionalMonthly"] = "499";
         env["Pricing__ContactEmail"] = "satis@openslot.test";

@@ -6,6 +6,7 @@ import { h, replace, css, toast, avatar } from './dom.js';
 import { today, addDays, fmtDate, fmtDateTime, DAY_SHORT, DAY_NAMES, pad } from './time.js';
 import { stars } from './booking-modals.js';
 import { icon } from './icons.js';
+import { proNotice } from './plan.js';
 
 const pct = new Intl.NumberFormat('tr-TR', { style: 'percent', maximumFractionDigits: 0 });
 const num = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
@@ -33,7 +34,19 @@ const EXPORTS = [
 
 const view = { preset: 'last30', from: null, to: null, typeId: null };
 
+/** Ücretsiz pakette: raporların yerine Pro kutusu; müşteri puanları ve kendi rezervasyon listesini indirme açık kalır. */
+async function renderLocked(main, ctx) {
+  const list = h('button', { class: 'btn btn-ghost', type: 'button', onClick: async () => {
+    try { await download(tenantPath(`/reports/export${qs({ kind: 'bookings', from: addDays(today(), -89), to: today() })}`)); }
+    catch (ex) { toast(ex.message, 'error'); }
+  } }, icon('download', 'icon icon-sm'), 'Son 90 günün rezervasyonlarını indir (CSV)');
+  main.append(h('div', { class: 'page-head' }, h('h1', {}, 'Raporlar'), list),
+    proNotice(ctx, 'Raporlar Pro paketinde', 'Doluluk, iptal ve gelmeme oranları, yoğun saatler ve ciro Pro\'da açılır. Veriniz birikmeye devam ediyor; geçtiğinizde geçmiş dönemleri de görürsünüz.'),
+    reviewSection(await api(tenantPath('/reviews?limit=30'))));
+}
+
 export async function renderReports(main, ctx) {
+  if (!ctx.isPro) return renderLocked(main, ctx);
   // Ciro yalnızca işletme sahibine (ve platform yöneticisine); personel doluluk ve oranları görür.
   const showRevenue = ctx.canEdit;
   const preset = h('select', { 'aria-label': 'Tarih aralığı' }, PRESETS.map(([k, l]) => h('option', { value: k }, l)));

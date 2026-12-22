@@ -10,17 +10,24 @@ namespace OpenSlot.Api.Api;
 public record SitePaymentDto(decimal? Amount, int? Months, DateOnly? PaidOn, string? Note);
 
 /// <summary>
-/// Web sitesi paketlerinin ödeme takibi. Online ödeme yok: platform yöneticisi aldığı ödemeyi (havale, nakit) elle
-/// kaydeder; her kayıt bir dönemi uzatır. Süresi geçen site kendiliğinden kapanmaz, konsolda "gecikti" olarak görünür.
+/// Paketlerin (Pro, Pro + Site, eski site paketleri) ödeme takibi. Online ödeme yok: platform yöneticisi aldığı ödemeyi (havale, nakit) elle
+/// kaydeder; her kayıt bir dönemi uzatır. Süresi geçen paket kendiliğinden kapanmaz, konsolda "gecikti" olarak görünür.
 /// </summary>
 public static class SitePaymentEndpoints
 {
     /// <summary>Bitişe bu kadar gün kala "yaklaşıyor" sayılır.</summary>
     public const int SoonDays = 7;
 
-    /// <summary>Ödeme durumu: none (site kapalı), unrecorded (ödeme kaydı yok), paid, expiring, overdue.</summary>
-    public static string Status(SitePlan plan, DateOnly? paidUntil, DateOnly today) =>
-        plan == SitePlan.None ? "none"
+    /// <summary>Ücretli bir paket açık mı: Pro (site olsun olmasın) ya da eski koşullarda site paketi.</summary>
+    public static bool Billable(TenantPlan plan, SitePlan site) => plan == TenantPlan.Pro || site != SitePlan.None;
+
+    /// <summary>Ödeme kaydındaki paket: pro, prosite ya da eski site paketleri basic / professional.</summary>
+    public static string PackageName(TenantPlan plan, SitePlan site) =>
+        plan != TenantPlan.Pro ? SiteEndpoints.PlanName(site) : site == SitePlan.None ? "pro" : "prosite";
+
+    /// <summary>Ödeme durumu: none (ücretli paket yok), unrecorded (ödeme kaydı yok), paid, expiring, overdue.</summary>
+    public static string Status(TenantPlan plan, SitePlan site, DateOnly? paidUntil, DateOnly today) =>
+        !Billable(plan, site) ? "none"
         : paidUntil is not { } until ? "unrecorded"
         : until < today ? "overdue"
         : until <= today.AddDays(SoonDays) ? "expiring"
@@ -40,7 +47,7 @@ public static class SitePaymentEndpoints
             IOptionsMonitor<PricingOptions> pricing, CancellationToken ct) =>
         {
             var t = await db.Tenants.AsNoTracking().Where(x => x.Id == id)
-                .Select(x => new { x.SitePlan, x.SitePaidUntil }).FirstOrDefaultAsync(ct);
+                .Select(x => new { x.Plan, x.SitePlan, x.SitePaidUntil }).FirstOrDefaultAsync(ct);
             if (t is null) return Results.NotFound(new { error = "İşletme bulunamadı." });
             var payments = await db.SitePayments.AsNoTracking().Where(p => p.TenantId == id)
                 .OrderByDescending(p => p.ValidUntil).ThenByDescending(p => p.Id).ToListAsync(ct);
@@ -48,14 +55,16 @@ public static class SitePaymentEndpoints
             var p = pricing.CurrentValue;
             return Results.Ok(new
             {
-                plan = SiteEndpoints.PlanName(t.SitePlan),
+                plan = PackageName(t.Plan, t.SitePlan),
                 paidUntil = t.SitePaidUntil,
-                status = Status(t.SitePlan, t.SitePaidUntil, today),
+                status = Status(t.Plan, t.SitePlan, t.SitePaidUntil, today),
                 // Yeni kaydın önerilen tutarı ve başlangıcı (yönetici değiştirebilir).
-                monthlyPrice = t.SitePlan switch
+                monthlyPrice = PackageName(t.Plan, t.SitePlan) switch
                 {
-                    SitePlan.Basic => p.SiteBasicMonthly,
-                    SitePlan.Professional => p.SiteProfessionalMonthly,
+                    "pro" => p.Pro,
+                    "prosite" => p.ProSite,
+                    "basic" => p.SiteBasicMonthly,
+                    "professional" => p.SiteProfessionalMonthly,
                     _ => null
                 },
                 nextFrom = NextFrom(t.SitePaidUntil, today),
@@ -68,8 +77,8 @@ public static class SitePaymentEndpoints
         {
             var tenant = await db.Tenants.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (tenant is null) return Results.NotFound(new { error = "İşletme bulunamadı." });
-            if (tenant.SitePlan == SitePlan.None)
-                return Results.BadRequest(new { error = "Önce işletmenin site paketini açın; ödeme açık pakete kaydedilir.", code = "plan" });
+            if (!Billable(tenant.Plan, tenant.SitePlan))
+                return Results.BadRequest(new { error = "Önce işletmenin ücretli paketini açın; ödeme açık pakete kaydedilir.", code = "plan" });
             if (dto.Amount is not { } amount || amount < 0 || amount > 1_000_000)
                 return Results.BadRequest(new { error = "Tutar 0 ile 1.000.000 arasında olmalı." });
             if (dto.Months is not { } months || months is < 1 or > 24)
@@ -84,7 +93,7 @@ public static class SitePaymentEndpoints
             var from = NextFrom(tenant.SitePaidUntil, today);
             var payment = new SitePayment
             {
-                TenantId = id, Plan = tenant.SitePlan, Amount = decimal.Round(amount, 2), PaidOn = paidOn,
+                TenantId = id, Plan = tenant.SitePlan, TenantPlan = tenant.Plan, Amount = decimal.Round(amount, 2), PaidOn = paidOn,
                 ValidFrom = from, ValidUntil = from.AddMonths(months).AddDays(-1),
                 Note = string.IsNullOrEmpty(note) ? null : note, RecordedByUserId = http.UserId()
             };
@@ -95,7 +104,7 @@ public static class SitePaymentEndpoints
             return Results.Created($"/api/admin/site-payments/{payment.Id}", new
             {
                 payment = Row(payment), paidUntil = tenant.SitePaidUntil,
-                status = Status(tenant.SitePlan, tenant.SitePaidUntil, today)
+                status = Status(tenant.Plan, tenant.SitePlan, tenant.SitePaidUntil, today)
             });
         }).RequireRole(UserRole.PlatformAdmin);
 
@@ -120,6 +129,6 @@ public static class SitePaymentEndpoints
 
     private static object Row(SitePayment p) => new
     {
-        p.Id, plan = SiteEndpoints.PlanName(p.Plan), p.Amount, p.PaidOn, p.ValidFrom, p.ValidUntil, p.Note, p.CreatedAt
+        p.Id, plan = PackageName(p.TenantPlan, p.Plan), p.Amount, p.PaidOn, p.ValidFrom, p.ValidUntil, p.Note, p.CreatedAt
     };
 }

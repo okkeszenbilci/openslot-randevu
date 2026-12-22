@@ -48,7 +48,8 @@ public static class SmsAccountsServiceCollection
 public record NetgsmCredentials(string UserCode, string Password, string Header);
 
 /// <summary>İşletmelerin SMS hesapları: şifreyi şifreler/çözer, gönderim için kimlik bilgisini verir.</summary>
-public class SmsAccounts(OpenSlotDbContext db, IDataProtectionProvider protection, Microsoft.Extensions.Options.IOptions<NotificationOptions> options)
+public class SmsAccounts(OpenSlotDbContext db, IDataProtectionProvider protection, Microsoft.Extensions.Options.IOptions<NotificationOptions> options,
+    TimeProvider clock)
 {
     private IDataProtector Protector => protection.CreateProtector("OpenSlot.SmsPassword.v1");
 
@@ -64,7 +65,8 @@ public class SmsAccounts(OpenSlotDbContext db, IDataProtectionProvider protectio
         return a is null ? null : new NetgsmCredentials(a.UserCode, Protector.Unprotect(a.ProtectedPassword), a.Header);
     }
 
-    /// <summary>Bu işletmenin müşterilerine SMS gidebilir mi (kendi hesabı açık ya da sahte sağlayıcı açık).</summary>
+    /// <summary>Bu işletmenin müşterilerine SMS gidebilir mi (paketi Pro ve kendi hesabı ya da sahte sağlayıcı açık).</summary>
     public async Task<bool> SmsAvailableAsync(int tenantId, CancellationToken ct = default) =>
-        LogProviderEnabled || await db.TenantSmsAccounts.AnyAsync(x => x.TenantId == tenantId && x.Enabled, ct);
+        (LogProviderEnabled || await db.TenantSmsAccounts.AnyAsync(x => x.TenantId == tenantId && x.Enabled, ct))
+        && await Plans.PlanAccess.IsProAsync(db, clock, tenantId, ct);
 }

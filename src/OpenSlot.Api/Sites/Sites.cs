@@ -57,14 +57,18 @@ public sealed class SiteOptions
 }
 
 /// <summary>
-/// Tanıtım sayfasındaki site paketleri fiyatı (aylık, işletmenin para birimi değil TL). Boşsa sayfada fiyat yerine
-/// "Bilgi alın" görünür. Ödeme sistemde alınmaz.
+/// Paketlerin aylık fiyatı (TL, KDV hariç). Site* alanları yalnızca eski koşullardaki işletmelere gösterilir; boşsa
+/// fiyat yerine "Bilgi alın" yazar. Ödeme sistemde alınmaz.
 /// </summary>
 public sealed class PricingOptions
 {
+    public decimal? ProMonthly { get; set; } = 399;
+    public decimal? ProSiteMonthly { get; set; } = 649;
+    public decimal? Pro => ProMonthly is > 0 ? ProMonthly : null;
+    public decimal? ProSite => ProSiteMonthly is > 0 ? ProSiteMonthly : null;
     public decimal? SiteBasicMonthly { get; set; }
     public decimal? SiteProfessionalMonthly { get; set; }
-    /// <summary>Satış e-postası: site paketi talepleri buraya bildirilir; sahibin "Web sitem" sekmesinde "Soru sorun" bağlantısı.</summary>
+    /// <summary>Satış e-postası: paket talepleri buraya bildirilir; panelde "Soru sorun" bağlantısı.</summary>
     public string? ContactEmail { get; set; }
 }
 

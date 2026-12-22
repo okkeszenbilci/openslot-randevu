@@ -332,6 +332,9 @@ function packageSection(ctx, customerId, packages, anonymized, err, reopen) {
         h('div', {}, save)));
   }
 
+  // Yeni paket tanımlamak Pro'dadır; tanımlı paketler kullanılmaya devam eder.
+  if (form && !ctx.isPro) form = h('p', { class: 'hint' }, 'Yeni seans paketi tanımlama Pro paketinde kullanılabilir. ',
+    ctx.canEdit ? h('a', { href: '#/paket' }, 'Paketleri görün') : null);
   if (!packages.length && !form) return null;
   return h('div', { class: 'package-section' },
     h('h3', { class: 'cc-panel-title' }, 'Seans paketleri'),

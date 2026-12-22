@@ -41,7 +41,7 @@ public static class SiteEndpoints
             return Results.Ok(new
             {
                 plan = PlanName(t.SitePlan),
-                requested = t.RequestedSitePlan is { } r ? PlanName(r) : null,
+                requested = t.RequestedSitePlan is { } r ? SitePlanRequests.Name(r) : null,
                 requestedAt = t.SitePlanRequestedAt,
                 domains = domains.Select(Row),
                 setup = new
@@ -64,13 +64,13 @@ public static class SiteEndpoints
             var plan = await db.Tenants.AsNoTracking().Where(x => x.Id == id).Select(x => (SitePlan?)x.SitePlan).FirstOrDefaultAsync(ct);
             if (plan is null) return Results.NotFound(new { error = "İşletme bulunamadı." });
             if (plan != SitePlan.Professional)
-                return Results.BadRequest(new { error = "Kendi alan adı Profesyonel pakette kullanılabilir. Önce işletmenin paketini değiştirin.", code = "plan" });
+                return Results.BadRequest(new { error = "Kendi alan adı Pro + Site (eski koşullarda Profesyonel) pakette kullanılabilir. Önce işletmenin paketini değiştirin.", code = "plan" });
             http.Items["TenantId"] = id;
             return await AddDomainAsync(id, dto.Host, db, verifier, options.CurrentValue, clock,
                 d => $"/api/admin/domains/{d.Id}", ct);
         }).RequireRole(UserRole.PlatformAdmin);
 
-        // Site paketi: Profesyonel pakette işletme sahibi kendi alan adını ekleyebilir. Ödeme sistem dışında alınır.
+        // Site paketi (eski koşullardaki işletmeler; yeni paketler PUT .../plan ile açılır): Profesyonel pakette işletme sahibi kendi alan adını ekleyebilir. Ödeme sistem dışında alınır.
         admin.MapPut("/tenants/{id:int}/site-plan", async (int id, SitePlanDto dto, HttpContext http, OpenSlotDbContext db, CancellationToken ct) =>
         {
             if (!Enum.TryParse<SitePlan>(dto.Plan, ignoreCase: true, out var plan) || !Enum.IsDefined(plan) || int.TryParse(dto.Plan, out _))
@@ -128,15 +128,17 @@ public static class SiteEndpoints
 
         // İşletme sitesinin içeriği tek seferde: işletme bilgileri, hizmetler ve fiyatlar, ekip, çalışma saatleri, puan.
         // Hepsi zaten widget'ta ya da işletmenin kendi yayınladığı bilgiler; müşteri verisi (ad, yorum metni) içermez.
-        // Tanıtım sayfası: site paketlerinin fiyatı (ayardan; boşsa null) ve canlı önizlemenin adresi.
+        // Tanıtım sayfası: paketlerin fiyatı (ayardan; boşsa null), sınırlar ve canlı önizlemenin adresi.
         app.MapGet("/api/pricing", (IOptionsMonitor<PricingOptions> pricing, IOptionsMonitor<SiteOptions> sites) =>
         {
             var p = pricing.CurrentValue;
             return Results.Ok(new
             {
                 currency = "TRY",
-                basicMonthly = p.SiteBasicMonthly is > 0 ? p.SiteBasicMonthly : null,
-                professionalMonthly = p.SiteProfessionalMonthly is > 0 ? p.SiteProfessionalMonthly : null,
+                proMonthly = p.Pro,
+                proSiteMonthly = p.ProSite,
+                trialDays = OpenSlot.Api.Plans.PlanRules.TrialDays,
+                freeBookings = OpenSlot.Api.Plans.PlanRules.FreeMonthlyBookings,
                 contactEmail = string.IsNullOrWhiteSpace(p.ContactEmail) ? null : p.ContactEmail.Trim(),
                 maxDomains = sites.CurrentValue.MaxDomainsPerTenant,
                 previewUrl = sites.CurrentValue.PreviewOrigin
@@ -144,8 +146,8 @@ public static class SiteEndpoints
         }).WithTags("Siteler").RequireRateLimiting(RateLimits.PublicRead);
 
         var tenant = app.MapGroup("/api/t/{slug}").AddEndpointFilter<TenantFilter>();
-        tenant.MapGet("/site", async (HttpContext http, OpenSlotDbContext db, CancellationToken ct) =>
-                Results.Ok(await SiteProfileAsync(http.TenantId(), db, ct)))
+        tenant.MapGet("/site", async (HttpContext http, OpenSlotDbContext db, TimeProvider clock, CancellationToken ct) =>
+                Results.Ok(await SiteProfileAsync(http.TenantId(), db, clock, ct)))
             .WithTags("Siteler").RequireRateLimiting(RateLimits.PublicRead);
 
         // İşletme sahibinin panelinde "Web sitem": sitenin açıldığı adresler ve site yönetimi bağlantısı.
@@ -154,7 +156,7 @@ public static class SiteEndpoints
         {
             var tid = http.TenantId();
             var info = await db.Tenants.AsNoTracking().Where(t => t.Id == tid)
-                .Select(t => new { t.Slug, t.SitePlan, t.RequestedSitePlan, t.SitePlanRequestedAt, t.SitePaidUntil }).FirstAsync(ct);
+                .Select(t => new { t.Slug, t.Plan, t.SitePlan, t.RequestedSitePlan, t.SitePlanRequestedAt, t.SitePaidUntil }).FirstAsync(ct);
             var slug = info.Slug;
             var domains = await db.TenantDomains.AsNoTracking().Where(d => d.TenantId == tid)
                 .OrderBy(d => d.CreatedAt).ThenBy(d => d.Id).ToListAsync(ct);
@@ -170,7 +172,9 @@ public static class SiteEndpoints
                 adminUrl = primary is null ? null : o.SiteUrl(primary) + "/yonetim",
                 subdomain = subdomain is null || !open ? null : new { host = subdomain, url = o.SiteUrl(subdomain) },
                 plan = PlanName(info.SitePlan),
-                requested = info.RequestedSitePlan is { } r ? PlanName(r) : null,
+                // Eski koşullar: site paketleri Temel / Profesyonel, bugünkü fiyatıyla. Diğerlerinde site Pro + Site ile gelir.
+                legacy = info.Plan == TenantPlan.Legacy,
+                requested = info.RequestedSitePlan is { } r ? SitePlanRequests.Name(r) : null,
                 requestedAt = info.SitePlanRequestedAt,
                 // Paketin ödendiği son gün (yönetici ödemeyi kaydettiyse).
                 paidUntil = open ? info.SitePaidUntil : null,
@@ -180,6 +184,7 @@ public static class SiteEndpoints
                 {
                     basic = pricing.SiteBasicMonthly is > 0 ? pricing.SiteBasicMonthly : null,
                     professional = pricing.SiteProfessionalMonthly is > 0 ? pricing.SiteProfessionalMonthly : null,
+                    proSite = pricing.ProSite,
                     contactEmail = string.IsNullOrWhiteSpace(pricing.ContactEmail) ? null : pricing.ContactEmail.Trim()
                 },
                 domains = domains.Select(d => new
@@ -197,16 +202,16 @@ public static class SiteEndpoints
             });
         }).WithTags("Siteler").RequireTenantRole(UserRole.Owner);
 
-        // İşletme sahibi site paketi ister ya da talebini geri alır ("none"). Ödeme sistemde alınmaz: talep konsolda görünür,
+        // İşletme sahibi paket (Pro, Pro + Site; eski koşullarda site paketi) ister ya da talebini geri alır ("none"). Ödeme sistemde alınmaz: talep konsolda görünür,
         // satış e-postası ayarlıysa oraya da bildirilir; yönetici paketi açınca talep kapanır.
         tenant.MapPut("/site/request", async (SitePlanRequestDto dto, HttpContext http, OpenSlotDbContext db, CancellationToken ct) =>
         {
-            if (!SitePlanRequests.TryParse(dto.Plan, out var wanted))
-                return Results.BadRequest(new { error = SitePlanRequests.InvalidMessage });
             var tid = http.TenantId();
             var t = await db.Tenants.FirstAsync(x => x.Id == tid, ct);
-            if (wanted is { } w && w == t.SitePlan)
-                return Results.BadRequest(new { error = $"Siteniz zaten {SitePlanRequests.Label(w)} pakette.", code = "same" });
+            if (!SitePlanRequests.TryParse(dto.Plan, t.Plan == TenantPlan.Legacy, out var wanted))
+                return Results.BadRequest(new { error = SitePlanRequests.InvalidMessage });
+            if (wanted is { } w && SitePlanRequests.IsCurrent(w, t.Plan, t.SitePlan))
+                return Results.BadRequest(new { error = $"İşletmeniz zaten {SitePlanRequests.Label(w)} pakette.", code = "same" });
             var changed = t.RequestedSitePlan != wanted;
             t.RequestedSitePlan = wanted;
             t.SitePlanRequestedAt = wanted is null ? null : changed ? DateTime.UtcNow : t.SitePlanRequestedAt;
@@ -216,7 +221,7 @@ public static class SiteEndpoints
                 var me = await db.Users.AsNoTracking().Where(u => u.Id == http.UserId()).Select(u => new { u.Name, u.Email, u.Phone }).FirstAsync(ct);
                 await SitePlanRequests.NotifyAsync(http.RequestServices, t, me.Name, me.Email, me.Phone, plan, atSignup: false, ct);
             }
-            return Results.Ok(new { requested = wanted is { } r ? PlanName(r) : null, requestedAt = t.SitePlanRequestedAt });
+            return Results.Ok(new { requested = wanted is { } r ? SitePlanRequests.Name(r) : null, requestedAt = t.SitePlanRequestedAt });
         }).WithTags("Siteler").RequireTenantRole(UserRole.Owner).RequireRateLimiting(RateLimits.PublicWrite);
 
         // İşletme sahibi kendi alan adını ekler, DNS'ini denetler, siler (yalnızca Profesyonel paket; silmek her pakette).
@@ -227,7 +232,7 @@ public static class SiteEndpoints
             var tid = http.TenantId();
             var plan = await db.Tenants.AsNoTracking().Where(t => t.Id == tid).Select(t => t.SitePlan).FirstAsync(ct);
             if (plan != SitePlan.Professional)
-                return Results.Json(new { error = "Kendi alan adınızı kullanmak için Profesyonel pakete geçmeniz gerekir.", code = "plan" },
+                return Results.Json(new { error = "Kendi alan adınızı kullanmak için Pro + Site (eski koşullarda Profesyonel) pakete geçmeniz gerekir.", code = "plan" },
                     statusCode: StatusCodes.Status403Forbidden);
             return await AddDomainAsync(tid, dto.Host, db, verifier, options.CurrentValue, clock, d => $"{http.Request.Path}/{d.Id}", ct);
         }).WithTags("Siteler").RequireTenantRole(UserRole.Owner).RequireRateLimiting(RateLimits.PublicWrite);
@@ -253,7 +258,7 @@ public static class SiteEndpoints
     }
 
     /// <summary>Site şablonlarının kullandığı herkese açık işletme profili.</summary>
-    public static async Task<object> SiteProfileAsync(int tenantId, OpenSlotDbContext db, CancellationToken ct)
+    public static async Task<object> SiteProfileAsync(int tenantId, OpenSlotDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var t = await db.Tenants.AsNoTracking().FirstAsync(x => x.Id == tenantId, ct);
         var services = await db.Services.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
@@ -266,6 +271,9 @@ public static class SiteEndpoints
             .OrderBy(r => r.SortOrder).ThenBy(r => r.Id)
             .Select(r => new { r.Id, r.Name, r.Description, r.PhotoUrl, r.ResourceTypeId, Type = r.ResourceType!.Name })
             .ToListAsync(ct);
+        // Ücretsiz pakette yeni randevu almayan kişi sitede de gösterilmez.
+        var locked = await OpenSlot.Api.Plans.PlanAccess.LockedResourcesAsync(db, clock, tenantId, ct);
+        resources.RemoveAll(r => locked.Contains(r.Id));
 
         // Ekip: hizmetlerin gerektirdiği türlerden en kalabalığı (berberde "Usta", klinikte "Doktor").
         // Tek kişilik işletmede de o kişi gösterilir. Oda, koltuk gibi türler ekipte yer almaz.

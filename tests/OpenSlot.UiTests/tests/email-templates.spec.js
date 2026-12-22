@@ -45,7 +45,7 @@ test('platform konsolunda e-postalar listelenir ve önizlenir', async ({ page })
   const errors = watchErrors(page);
   await start(page, { token: process.env.OPENSLOT_ADMIN_TOKEN }, 'admin/epostalar');
   await expect(page.locator('main h1')).toHaveText('E-postalar');
-  await expect(page.locator('main tbody tr')).toHaveCount(7); // destek talebi e-postaları dahil
+  await expect(page.locator('main tbody tr')).toHaveCount(11); // destek ve paket e-postaları dahil
   await page.getByRole('button', { name: 'Kayıt doğrulama e-postasını düzenle' }).click();
 
   const frame = page.frameLocator('iframe.email-preview-frame');

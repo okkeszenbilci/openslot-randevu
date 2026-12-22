@@ -183,7 +183,7 @@ if (video) {
   video.addEventListener('play', loadPoster);
 }
 
-// ── Web sitesi paketleri: fiyat ayardan (/api/pricing); girilmemişse "Bilgi alın" kalır. Paket düğmeleri kayıt formunu
+// ── Paketler: fiyat ayardan (/api/pricing); girilmemişse "Bilgi alın" kalır. Paket düğmeleri kayıt formunu
 // o paket seçili açar (paket kayıt sırasında seçilir, talep platform yöneticisine düşer).
 // Aynı cevapta canlı önizlemenin adresi gelir; yoksa (site alan adı ayarlanmamış) sabit görseller kalır.
 const plans = document.querySelector('[data-plans]');
@@ -192,9 +192,9 @@ if (plans) {
     if (!p) return;
     if (p.previewUrl) livePreview(p.previewUrl);
     const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: p.currency, maximumFractionDigits: 0 });
-    for (const [key, value] of [['basic', p.basicMonthly], ['professional', p.professionalMonthly]]) {
+    for (const [key, value] of [['pro', p.proMonthly], ['proSite', p.proSiteMonthly]]) {
       const el = plans.querySelector(`[data-price="${key}"]`);
-      if (el && value != null) el.replaceChildren(money.format(value), ' ', Object.assign(document.createElement('small'), { textContent: '/ ay' }));
+      if (el && value != null) el.replaceChildren(money.format(value), ' ', Object.assign(document.createElement('small'), { textContent: '+ KDV / ay' }));
     }
   }).catch(() => {});
 }

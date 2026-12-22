@@ -1045,6 +1045,9 @@ namespace OpenSlot.Api.Data.Migrations
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
+                    b.Property<int>("TenantPlan")
+                        .HasColumnType("int");
+
                     b.Property<DateOnly>("ValidFrom")
                         .HasColumnType("date");
 
@@ -1289,6 +1292,9 @@ namespace OpenSlot.Api.Data.Migrations
                     b.Property<int>("DataRetentionMonths")
                         .HasColumnType("int");
 
+                    b.Property<DateOnly?>("FreeLimitNoticeMonth")
+                        .HasColumnType("date");
+
                     b.Property<string>("LogoUrl")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -1307,6 +1313,15 @@ namespace OpenSlot.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
+
+                    b.Property<int>("Plan")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PlanNoticesSent")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("PlanUntil")
+                        .HasColumnType("date");
 
                     b.Property<string>("PrimaryColor")
                         .IsRequired()

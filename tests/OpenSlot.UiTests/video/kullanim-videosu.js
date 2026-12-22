@@ -359,7 +359,7 @@ async function deleteTenant(adminToken, slug) {
     await click(page.locator('label.sector-tile').filter({ hasText: 'Kadın kuaförü' }), { after: 1300 });
     await point(page.locator('.sector-detail'), { wait: 2600 });
     await click(page.getByRole('button', { name: 'Devam' }), { after: 900 });
-    await say('3. adım: Paketinizi seçin', 'Randevu sistemi ücretsizdir. Web siteniz yoksa Temel ya da Profesyonel paketle hazır site isteyebilirsiniz; biz Ücretsiz ile devam ediyoruz.');
+    await say('3. adım: Paketinizi seçin', 'Her hesap 14 günlük kartsız Pro denemesiyle başlar. Web sitesi isterseniz Pro + Site paketini seçin; biz Ücretsiz ile devam ediyoruz.');
     await click(page.getByRole('button', { name: 'Devam' }), { after: 900 });
     await say('4. adım: Yönetici hesabınızı oluşturun', 'Adınızı, e-postanızı ve bir şifre girin. Şifre en az 8 karakter olmalı; harf ve rakam içermeli.');
     await type(page.getByLabel('Ad soyad'), BIZ.owner);

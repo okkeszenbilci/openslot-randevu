@@ -2424,7 +2424,7 @@ tr.is-warning td { background: #fff7e0; }
 .week-strip li.on { color: var(--primary-dark); background: var(--primary-soft); border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent); }
 .res-hours { padding: .55rem .7rem; border-radius: var(--radius); background: var(--surface-2); font-size: .83rem; }
 .res-hours .hours { margin: 0; }
-.res-foot { display: flex; justify-content: flex-end; gap: .4rem; margin-top: auto; padding-top: .7rem; border-top: 1px solid var(--border); }
+.res-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; margin-top: auto; padding-top: .7rem; border-top: 1px solid var(--border); }
 .res-foot .btn { gap: .35rem; }
 @media (max-width: 520px) { .res-grid { grid-template-columns: minmax(0, 1fr); } }
 
@@ -2715,3 +2715,28 @@ tr.is-warning td { background: #fff7e0; }
   .attend-actions { width: 100%; }
   .attend-actions .btn { flex: 1; justify-content: center; min-height: 40px; }
 }
+
+/* ------------------------------------------------------------------ Paket sayfası ve Pro kutusu */
+.plan-now { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.1rem; }
+.plan-now h2 { margin: .1rem 0 .25rem; }
+.plan-now > div { flex: 1 1 22rem; }
+.plan-now-kicker { margin: 0; font-size: .8rem; font-weight: 600; color: var(--muted); }
+.plan-cards { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.plan-card { display: flex; flex-direction: column; gap: .5rem; padding: 1.2rem; background: #fff; border: 1px solid #e8e7ef; border-radius: var(--radius); }
+.plan-card.is-current { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.plan-card h3, .plan-card p { margin: 0; }
+.plan-card-price { font-size: 1.6rem; font-weight: 750; line-height: 1.2; }
+.plan-card-price small { font-size: .82rem; font-weight: 500; color: var(--muted); }
+.plan-card-list { list-style: none; margin: .3rem 0 .6rem; padding: 0; display: grid; gap: .4rem; font-size: .9rem; }
+.plan-card-list li { display: flex; gap: .5rem; align-items: baseline; }
+.plan-card-list .icon { flex: none; color: var(--primary); }
+.plan-card > .btn, .plan-card > .chip { margin-top: auto; align-self: flex-start; }
+.pro-notice { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.1rem; }
+.pro-notice > div { flex: 1 1 18rem; }
+.pro-notice h2, .pro-notice p { margin: 0; }
+.pro-notice h2 { margin-bottom: .2rem; }
+.pro-notice-ic { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 12px; background: var(--primary-soft); color: var(--primary); }
+.plan-form [hidden] { display: none; }
+@media (max-width: 860px) { .plan-cards { grid-template-columns: 1fr; } }
+.admin-table .plan-cell { white-space: normal; min-width: 8.2rem; justify-items: start; align-items: flex-start; }
+.res-foot .res-keep { flex: 1 1 100%; justify-content: center; }

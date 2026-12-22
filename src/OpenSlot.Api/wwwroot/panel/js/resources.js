@@ -65,11 +65,16 @@ function renderResourceList(body, ctx, refresh) {
     miniStat('tag', 'Kaynak türü', ctx.resourceTypes.length),
     miniStat('ban', 'Çalışma saati tanımsız', ctx.resources.filter(r => !r.workingHours?.length).length)));
 
+  if (ctx.resources.some(r => r.locked)) body.append(h('div', { class: 'callout', role: 'status' },
+    h('strong', {}, 'Ücretsiz pakette her türden bir kaynak yeni randevu alır. '),
+    'Hangisinin alacağını kartındaki "Randevuları bu alsın" düğmesiyle seçin. Diğerleri silinmez, alınmış randevuları geçerlidir; Pro\'da hepsi açılır. ',
+    canEdit ? h('a', { href: '#/paket' }, 'Paketleri görün') : null));
+
   body.append(h('ul', { class: 'res-grid', 'aria-label': 'Kaynaklar' }, ctx.resources.map(r => h('li', { class: `res-card${r.isActive ? '' : ' is-inactive'}` },
     h('div', { class: 'res-head' },
       r.photoUrl ? h('img', { class: 'res-photo', src: r.photoUrl, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : avatar(r.name),
       h('div', { class: 'res-title' }, h('h2', {}, r.name), r.description ? h('p', { class: 'muted' }, r.description) : null),
-      activeChip(r.isActive)),
+      r.locked ? h('span', { class: 'chip chip-pending', title: 'Ücretsiz pakette her türden bir kaynak yeni randevu alır' }, 'Yeni randevu almıyor') : activeChip(r.isActive)),
     h('div', { class: 'res-facts' },
       h('span', { class: 'tag' }, r.type),
       h('span', { class: 'res-fact', title: 'Aynı anda kaç rezervasyon alabilir' }, icon('users', 'icon icon-xs'), `Kapasite ${r.capacity}`),
@@ -77,6 +82,11 @@ function renderResourceList(body, ctx, refresh) {
     weekStrip(r.workingHours),
     h('div', { class: 'res-hours' }, hoursChips(r.workingHours)),
     h('div', { class: 'res-foot' },
+      r.locked && canEdit ? h('button', { class: 'btn btn-ghost btn-sm res-keep', type: 'button', 'aria-label': `Yeni randevuları ${r.name} alsın`,
+        onClick: e => busy(e.currentTarget, async () => {
+          try { await api(tenantPath(`/resources/${r.id}/keep-open`), { method: 'POST' }); toast(`Yeni randevuları artık ${r.name} alacak.`, 'success'); await reload(); }
+          catch (ex) { toast(ex.message, 'error'); }
+        }) }, 'Randevuları bu alsın') : null,
       h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openCalendarFeed(ctx, r),
         title: 'Google / Apple / Outlook takvimine abone ol', 'aria-label': `${r.name} takvim bağlantısı` }, icon('calendar', 'icon icon-sm'), 'Takvim'),
       h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => openResourceForm(ctx, r, reload),

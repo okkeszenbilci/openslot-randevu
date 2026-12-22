@@ -16,11 +16,19 @@ public class Tenant
     public string PrimaryColor { get; set; } = "#2563EB";
     /// <summary>İşletme sitesinin paketi. Kendi alan adı yalnızca Profesyonel pakette eklenebilir.</summary>
     public SitePlan SitePlan { get; set; } = SitePlan.Basic;
-    /// <summary>İşletmenin istediği site paketi (kayıtta ya da "Web sitem" sekmesinde seçilir); null = talep yok.
+    /// <summary>Randevu sisteminin paketi; kuralları Plans/PlanRules. Denemenin bitişi <see cref="PlanUntil"/>'den hesaplanır.</summary>
+    public TenantPlan Plan { get; set; }
+    /// <summary>Denemenin ya da eski koşulların son günü (dahil); diğer paketlerde null.</summary>
+    public DateOnly? PlanUntil { get; set; }
+    /// <summary>Bu paket dönemi için gönderilmiş bilgi e-postaları; paket değişince sıfırlanır.</summary>
+    public PlanNotices PlanNoticesSent { get; set; }
+    /// <summary>"Aylık randevu sayısı aşıldı" e-postasının en son gönderildiği ay (ayın ilk günü).</summary>
+    public DateOnly? FreeLimitNoticeMonth { get; set; }
+    /// <summary>İşletmenin istediği paket (kayıtta ya da panelin Paket sayfasında seçilir); null = talep yok.
     /// Platform yöneticisi paketi değiştirdiğinde talep kapanır.</summary>
-    public SitePlan? RequestedSitePlan { get; set; }
+    public PlanRequest? RequestedSitePlan { get; set; }
     public DateTime? SitePlanRequestedAt { get; set; }
-    /// <summary>Kayıtta (Profesyonel) yazılan alan adı ve o anki durumu; satış ekibi alan adını bağlarken başvuru.</summary>
+    /// <summary>Kayıtta (site isteyenin) yazdığı alan adı ve o anki durumu; satış ekibi alan adını bağlarken başvuru.</summary>
     public string? RequestedDomain { get; set; }
     public DomainRegistration? RequestedDomainStatus { get; set; }
     /// <summary>Site paketinin ödendiği son gün (ödeme kayıtlarından, <see cref="SitePayment"/>); null = kayıt yok.
@@ -688,7 +696,7 @@ public class AuditLog
 /// Süresi dolan istekler (varsayılan 24 saat) silinir ve kısa adı serbest bırakır.
 /// </summary>
 /// <summary>
-/// Web sitesi paketinin elle kaydedilen ödemesi (havale, nakit...; online ödeme yok). Her kayıt bir dönemi kapsar;
+/// Paketin (Pro, Pro + Site ya da eski site paketleri) elle kaydedilen ödemesi (havale, nakit...; online ödeme yok). Her kayıt bir dönemi kapsar;
 /// işletmenin <see cref="Tenant.SitePaidUntil"/> değeri kayıtların en geç bitişidir.
 /// </summary>
 public class SitePayment
@@ -696,6 +704,8 @@ public class SitePayment
     public int Id { get; set; }
     public int TenantId { get; set; }
     public SitePlan Plan { get; set; }
+    /// <summary>Ödeme anındaki randevu paketi; Pro ile Pro + Site ödemesini eski site paketlerinden ayırır.</summary>
+    public TenantPlan TenantPlan { get; set; }
     public decimal Amount { get; set; }
     public DateOnly PaidOn { get; set; }
     public DateOnly ValidFrom { get; set; }
@@ -711,8 +721,8 @@ public class SignupRequest
     public string BusinessName { get; set; } = "";
     public string Slug { get; set; } = "";
     public string? Template { get; set; }
-    /// <summary>Kayıtta seçilen web sitesi paketi; null = Ücretsiz (yalnızca randevu sistemi).</summary>
-    public SitePlan? RequestedSitePlan { get; set; }
+    /// <summary>Kayıtta seçilen paket; null = Ücretsiz.</summary>
+    public PlanRequest? RequestedSitePlan { get; set; }
     /// <summary>Sahibin iletişim telefonu (zorunlu; eski istekler boş olabilir).</summary>
     public string? OwnerPhone { get; set; }
     /// <summary>Profesyonel pakette istenen alan adı (kayıt edilebilir ad) ve kayıt anındaki durumu.</summary>
@@ -757,6 +767,28 @@ public class StoredImage
     public byte[] Data { get; set; } = [];
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
+
+/// <summary>
+/// Randevu sisteminin paketi. Ücretsiz ile süresi dolan deneme sınırlıdır; Pro ve eski koşullar sınırsızdır
+/// (Plans/PlanRules). Ücretli paketi platform yöneticisi açar.
+/// </summary>
+public enum TenantPlan
+{
+    Free = 0,
+    /// <summary>Yeni kaydın kartsız Pro denemesi; <see cref="Tenant.PlanUntil"/> geçince Ücretsiz gibi davranır.</summary>
+    Trial = 1,
+    /// <summary>Ücretli. Site de varsa (SitePlan.Professional) "Pro + Site"tır. Ödeme gecikse de kendiliğinden kapanmaz.</summary>
+    Pro = 2,
+    /// <summary>Paketlerden önce kayıtlı işletme: 1 yıl sınırsız kullanım ve eski site paketi fiyatları. Kendiliğinden kapanmaz.</summary>
+    Legacy = 3
+}
+
+/// <summary>Gönderilmiş paket bilgi e-postaları.</summary>
+[Flags]
+public enum PlanNotices { None = 0, TrialEnding = 1, TrialEnded = 2, LegacyEnding = 4 }
+
+/// <summary>İşletmenin istediği paket. Basic ve Professional yalnızca eski koşullardaki işletmelerin site paketleridir.</summary>
+public enum PlanRequest { Basic = 0, Professional = 1, Pro = 2, ProSite = 3 }
 
 /// <summary>İşletme sitesi paketi. Ödeme sistemde alınmaz; paketi platform yöneticisi konsoldan değiştirir.</summary>
 public enum SitePlan

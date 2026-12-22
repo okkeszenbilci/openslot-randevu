@@ -76,8 +76,11 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
     {
         var tenants = await db.Tenants.AsNoTracking()
             .Where(t => t.NotificationsEnabled && t.ReminderHours > 0)
-            .Select(t => new { t.Id, t.TimeZone, t.ReminderHours })
+            .Select(t => new { t.Id, t.TimeZone, t.ReminderHours, t.Plan, t.PlanUntil })
             .ToListAsync(ct);
+        // Hatırlatma Pro özelliğidir.
+        var today = SitePaymentEndpoints.Today(clock);
+        tenants.RemoveAll(t => !Plans.PlanRules.IsPro(t.Plan, t.PlanUntil, today));
 
         var added = 0;
         foreach (var t in tenants)

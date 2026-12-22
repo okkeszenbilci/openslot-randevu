@@ -182,15 +182,25 @@ function domainStatusChip(status) {
   const [cls, label, title] = DOMAIN_STATUS[status] ?? DOMAIN_STATUS.unknown;
   return h('span', { class: `chip ${cls}`, title }, label);
 }
-const PLAN_LABEL = { none: 'Kapalı', basic: 'Temel', professional: 'Profesyonel' };
+const PLAN_LABEL = { none: 'Kapalı', basic: 'Temel', professional: 'Profesyonel', pro: 'Pro', prosite: 'Pro + Site' };
 
-/** Web sitesi paketi; işletme başka bir paket istiyorsa talep vurgulanır (ödeme alınınca yönetici açar). */
-function siteChip(t) {
-  return h('div', { class: 'stack' },
-    h('span', {}, PLAN_LABEL[t.sitePlan] ?? '—'),
+/** İşletmenin paketi, okunur adıyla (liste ve ayrıntı). */
+function planLabel(t) {
+  if (t.plan === 'pro') return t.sitePlan === 'none' ? 'Pro' : 'Pro + Site';
+  if (t.plan === 'legacy') return t.sitePlan === 'none' ? 'Eski koşullar' : `Eski koşullar · ${PLAN_LABEL[t.sitePlan]} site`;
+  if (t.plan === 'trial') return t.isPro ? 'Pro denemesi' : 'Ücretsiz (deneme bitti)';
+  return 'Ücretsiz';
+}
+
+/** Paket; işletme başka bir paket istiyorsa talep vurgulanır (ödeme alınınca yönetici açar). */
+function planCell(t) {
+  return h('div', { class: 'stack plan-cell' },
+    h('span', {}, planLabel(t)),
+    t.planUntil && (t.plan === 'legacy' || t.isPro) ? h('small', { class: 'muted' }, `Son gün ${fmtDay(t.planUntil)}`) : null,
+    t.overFreeLimit ? h('span', { class: 'chip chip-pending', title: 'Ücretsiz paket ayda 30 randevu içindir' }, `Bu ay ${num.format(t.bookingsThisMonth)} randevu`) : null,
     t.siteRequest ? h('span', { class: 'chip chip-pending', title: t.siteRequestedAt ? `${fmtUtc(t.siteRequestedAt)} tarihinde istendi` : '' },
       `${PLAN_LABEL[t.siteRequest]} istiyor`) : null,
-    t.sitePlan !== 'none' ? paymentChip(t.sitePayment, t.sitePaidUntil) : null);
+    t.sitePayment !== 'none' ? paymentChip(t.sitePayment, t.sitePaidUntil) : null);
 }
 
 const payDayFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -198,7 +208,7 @@ const payDayFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'lon
 const fmtDay = d => d ? payDayFmt.format(new Date(`${d}T00:00:00Z`)) : '';
 const tl = v => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 2 }).format(v);
 
-/** Site paketinin ödeme durumu (listede ve işletme sayfasında). */
+/** Ücretli paketin ödeme durumu (listede ve işletme sayfasında). */
 function paymentChip(status, until) {
   const map = {
     overdue: ['chip-locked', `Ödeme gecikti · ${fmtDay(until)}`],
@@ -294,11 +304,11 @@ async function renderOverview() {
       h('p', {}, `${num.format(active)} aktif işletme son 30 günde ${num.format(o.bookings.last30)} rezervasyon aldı.`,
         o.pendingSignups ? ` ${num.format(o.pendingSignups)} kayıt doğrulama ya da onayınızı bekliyor.` : '',
         o.pendingSiteRequests ? [' ', h('a', { href: '#/admin/isletmeler', class: 'console-hero-link',
-          onClick: () => { tenantView.status = 'request'; } }, `${num.format(o.pendingSiteRequests)} işletme web sitesi paketi istiyor.`)] : null,
+          onClick: () => { tenantView.status = 'request'; } }, `${num.format(o.pendingSiteRequests)} işletme paket istiyor.`)] : null,
         o.sitePayments && (o.sitePayments.overdue + o.sitePayments.expiring) ? [' ', h('a', { href: '#/admin/isletmeler', class: 'console-hero-link',
           onClick: () => { tenantView.status = 'payment'; } },
-          [o.sitePayments.overdue ? `${num.format(o.sitePayments.overdue)} sitenin ödemesi gecikti` : null,
-           o.sitePayments.expiring ? `${num.format(o.sitePayments.expiring)} sitenin süresi bu hafta bitiyor` : null].filter(Boolean).join(', ') + '.')] : null)),
+          [o.sitePayments.overdue ? `${num.format(o.sitePayments.overdue)} işletmenin ödemesi gecikti` : null,
+           o.sitePayments.expiring ? `${num.format(o.sitePayments.expiring)} işletmenin ödenen süresi bu hafta bitiyor` : null].filter(Boolean).join(', ') + '.')] : null)),
     h('div', { class: 'console-hero-actions' },
       h('button', { class: 'btn btn-white', type: 'button', onClick: () => app.openCreateTenant() }, icon('plus', 'icon icon-sm'), 'Yeni işletme'),
       h('a', { class: 'btn btn-glass', href: '#/admin/isletmeler' }, icon('building', 'icon icon-sm'), 'İşletmeler')));
@@ -377,7 +387,7 @@ function barChart(days) {
 
 // ------------------------------------------------------------------ İşletmeler
 
-/** Ödemesi gecikmiş ya da bir hafta içinde bitecek açık site. */
+/** Ödemesi gecikmiş ya da ödenen süresi bir hafta içinde bitecek işletme. */
 const dueSoon = t => t.sitePayment === 'overdue' || t.sitePayment === 'expiring';
 
 const tenantView = { q: '', status: 'all', sort: 'name' };
@@ -385,7 +395,7 @@ const tenantView = { q: '', status: 'all', sort: 'name' };
 async function renderTenants() {
   const all = await api('/api/admin/tenants');
   const search = h('input', { type: 'search', placeholder: 'İşletme, kısa ad ya da sahip ara', value: tenantView.q, 'aria-label': 'İşletme ara' });
-  const segs = [['all', 'Tümü'], ['active', 'Aktif'], ['suspended', 'Askıda'], ['request', 'Site talebi'], ['payment', 'Ödeme']].map(([k, label]) =>
+  const segs = [['all', 'Tümü'], ['active', 'Aktif'], ['suspended', 'Askıda'], ['request', 'Paket talebi'], ['payment', 'Ödeme']].map(([k, label]) =>
     h('button', { class: 'seg', type: 'button', 'aria-pressed': String(tenantView.status === k), onClick: () => { tenantView.status = k; segs.forEach(b => b.setAttribute('aria-pressed', String(b === segs.find(x => x.dataset.k === k)))); draw(); }, dataset: { k } }, label));
   const sort = h('select', { 'aria-label': 'Sırala', onChange: () => { tenantView.sort = sort.value; draw(); } },
     [['name', 'Ada göre'], ['newest', 'En yeni'], ['busy', 'En hareketli'], ['login', 'Son giriş']].map(([v, l]) => h('option', { value: v, selected: tenantView.sort === v }, l)));
@@ -416,7 +426,7 @@ async function renderTenants() {
         h('td', { class: 'num' }, num.format(t.userCount)),
         h('td', { class: 'num' }, h('strong', {}, num.format(t.bookings30)), h('small', { class: 'muted' }, ` / ${num.format(t.bookingCount)}`)),
         h('td', {}, h('span', { title: t.lastLoginAt ? fmtUtc(t.lastLoginAt) : '' }, rel(t.lastLoginAt))),
-        h('td', {}, siteChip(t)),
+        h('td', {}, planCell(t)),
         h('td', {}, statusChip(t)),
         h('td', { class: 'actions' }, enterBtn(t)));
       return tr;
@@ -430,7 +440,7 @@ async function renderTenants() {
       h('div', { class: 'segmented', role: 'group', 'aria-label': 'Durum' }, segs), sort),
     count,
     h('div', { class: 'table-wrap' }, h('table', { class: 'table admin-table' },
-      h('thead', {}, h('tr', {}, ['İşletme', 'Sektör', 'Sahip', 'Kullanıcı', 'Rez. 30 gün / toplam', 'Son giriş', 'Web sitesi', 'Durum', ''].map(c => h('th', {}, c)))),
+      h('thead', {}, h('tr', {}, ['İşletme', 'Sektör', 'Sahip', 'Kullanıcı', 'Rez. 30 gün / toplam', 'Son giriş', 'Paket', 'Durum', ''].map(c => h('th', {}, c)))),
       tbody)));
   draw();
   if (tenantView.q) search.focus();
@@ -491,6 +501,7 @@ async function renderTenantDetail(id) {
       h('section', { class: 'card admin-span-2' }, h('h2', { class: 'card-title' }, 'Kullanıcılar'),
         h('div', { class: 'table-wrap table-flat' }, h('table', { class: 'table admin-table' },
           h('thead', {}, h('tr', {}, ['Kullanıcı', 'Rol', 'Son giriş', 'Durum', ''].map(c => h('th', {}, c)))), users))),
+      planCard(t, domains, reload),
       domainCard(t, domains, reload),
       paymentCard(t, payments, reload),
       h('section', { class: 'card admin-span-3' },
@@ -502,7 +513,7 @@ async function renderTenantDetail(id) {
 // ------------------------------------------------------------------ Alan adları (işletme sitesi)
 
 /** İşletme sitesinin alan adları: ekle, DNS'i denetle, sil. Müşteriye verilecek DNS talimatı da burada. */
-function domainCard(t, { plan, requested, requestedAt, domains, setup }, reload) {
+function domainCard(t, { plan, domains, setup }, reload) {
   const siteUrl = host => setup.urlTemplate.replace('{host}', host);
   const rows = domains.length ? domains.map(d => h('tr', {},
     h('td', {}, h('div', { class: 'stack' },
@@ -534,7 +545,7 @@ function domainCard(t, { plan, requested, requestedAt, domains, setup }, reload)
 
   const basic = plan !== 'professional';
   const add = h('button', { class: 'btn btn-primary btn-sm', type: 'button', disabled: basic || domains.length >= setup.maxDomains,
-    title: basic ? 'Kendi alan adı Profesyonel pakette kullanılabilir' : domains.length >= setup.maxDomains ? `En fazla ${setup.maxDomains} alan adı eklenebilir` : '',
+    title: basic ? 'Kendi alan adı Pro + Site (eski koşullarda Profesyonel) pakette kullanılabilir' : domains.length >= setup.maxDomains ? `En fazla ${setup.maxDomains} alan adı eklenebilir` : '',
     onClick: () => openAddDomain({ title: `"${t.name}" için alan adı ekle`, postUrl: `/api/admin/tenants/${t.id}/domains`, setup, reload }) }, icon('plus', 'icon icon-sm'), 'Alan adı ekle');
 
   return h('section', { class: 'card admin-span-3' },
@@ -543,14 +554,11 @@ function domainCard(t, { plan, requested, requestedAt, domains, setup }, reload)
         setup.siteUrl ? h('a', { href: setup.siteUrl, target: '_blank', rel: 'noopener', class: 'btn btn-ghost btn-sm' }, 'Siteyi aç ↗') : null,
         setup.adminUrl ? h('a', { href: setup.adminUrl, target: '_blank', rel: 'noopener', class: 'btn btn-ghost btn-sm' }, 'Site yönetimi ↗') : null,
         add)),
-    requested ? h('div', { class: 'callout', role: 'status' },
-      h('strong', {}, `İşletme ${PLAN_LABEL[requested]} paket istiyor`), requestedAt ? ` (${rel(requestedAt)}). ` : '. ',
-      ownerOf(t) ? ['Sahibi: ', h('a', { href: `mailto:${ownerOf(t).email}`, class: 'label-link' }, `${ownerOf(t).name} <${ownerOf(t).email}>`),
-        ownerOf(t).phone ? [', ', telLink(ownerOf(t).phone)] : null, '. '] : null,
-      'Ödemeyi aldıktan sonra paketi aşağıdan açın; talep o anda kapanır.') : null,
     t.requestedDomain ? h('p', { class: 'hint' }, 'Kayıtta istenen alan adı: ', h('strong', { class: 'mono' }, t.requestedDomain), ' ',
       domainStatusChip(t.requestedDomainStatus)) : null,
-    planRow(t, plan, domains.length, reload),
+    // Yeni paketlerde siteyi Pro + Site açar; ayrı site paketi yalnızca eski koşullarda (ya da açık kalmış sitede) görünür.
+    t.plan === 'legacy' || (t.plan !== 'pro' && plan !== 'none') ? planRow(t, plan, domains.length, reload)
+      : plan === 'none' ? h('p', { class: 'muted' }, 'Site kapalı. "Pro + Site" paketiyle açılır.') : null,
     setup.subdomain && plan !== 'none' ? h('p', { class: 'hint' }, 'Kendiliğinden verilen adres: ',
       h('a', { href: siteUrl(setup.subdomain), target: '_blank', rel: 'noopener', class: 'mono label-link' }, setup.subdomain),
       '. Kendi alan adı eklenip doğrulanınca site o adreste yayınlanır.') : null,
@@ -561,15 +569,58 @@ function domainCard(t, { plan, requested, requestedAt, domains, setup }, reload)
     dnsHelp(setup));
 }
 
-/** Site paketi: Kapalı (yeni işletmeler) / Temel (alt alan adı) / Profesyonel (kendi alan adı). Ödeme sistem dışında alınır. */
+/** Randevu paketi: Ücretsiz / deneme / Pro / Pro + Site / eski koşullar. Ödeme sistem dışında alınır, ayrıca kaydedilir. */
+function planCard(t, { requested, requestedAt }, reload) {
+  const current = t.plan === 'pro' && t.sitePlan !== 'none' ? 'prosite' : t.plan;
+  const select = h('select', { 'aria-label': 'Paket' }, [['free', 'Ücretsiz'], ['trial', 'Pro denemesi'], ['pro', 'Pro'], ['prosite', 'Pro + Site'], ['legacy', 'Eski koşullar (sınırsız)']]
+    .map(([v, l]) => h('option', { value: v }, l)));
+  select.value = current;
+  const until = h('input', { type: 'date', value: t.planUntil ?? '' });
+  const untilField = field('Son gün', until, 'Boş bırakılırsa deneme 14 gün, eski koşullar 1 yıl sayılır.');
+  const note = h('p', { class: 'hint', 'aria-live': 'polite' });
+  const NOTES = {
+    free: 'Her türden bir kaynak yeni randevu alır; hatırlatma, SMS ve raporlar kapanır, web sitesi yayından kalkar. Kayıt silinmez.',
+    trial: 'Son günden sonra kendiliğinden Ücretsiz olur.',
+    pro: 'Sınırsız randevu sistemi; web sitesi kapalıdır. Süresi geçse de kendiliğinden kapanmaz.',
+    prosite: 'Pro ve web sitesi; işletme kendi alan adını ekleyebilir. Site en geç bir dakika içinde açılır.',
+    legacy: 'Sınırsız kullanım; site paketi eski fiyatlarla aşağıdan ayrıca seçilir. Kendiliğinden kapanmaz.'
+  };
+  const sync = () => { untilField.hidden = !['trial', 'legacy'].includes(select.value); note.textContent = NOTES[select.value]; };
+  select.addEventListener('change', () => { until.value = select.value === t.plan ? t.planUntil ?? '' : ''; sync(); });
+  sync();
+  const err = errorBox();
+  const owner = ownerOf(t);
+  return h('section', { class: 'card admin-span-3' },
+    h('div', { class: 'card-title-row' }, h('h2', { class: 'card-title' }, 'Paket'),
+      h('span', { class: `chip ${t.isPro ? 'chip-active' : 'chip-inactive'}` }, planLabel(t), t.planUntil ? ` · ${fmtDay(t.planUntil)}` : '')),
+    requested ? h('div', { class: 'callout', role: 'status' },
+      h('strong', {}, `İşletme ${PLAN_LABEL[requested]} paket istiyor`), requestedAt ? ` (${rel(requestedAt)}). ` : '. ',
+      owner ? ['Sahibi: ', h('a', { href: `mailto:${owner.email}`, class: 'label-link' }, `${owner.name} <${owner.email}>`),
+        owner.phone ? [', ', telLink(owner.phone)] : null, '. '] : null,
+      'Ödemeyi aldıktan sonra paketi buradan açın; talep o anda kapanır.') : null,
+    h('form', { class: 'plan-form', onSubmit: e => {
+      e.preventDefault();
+      busy(e.submitter, async () => {
+        err.hide();
+        try {
+          await api(`/api/admin/tenants/${t.id}/plan`, { method: 'PUT', body: { plan: select.value, until: untilField.hidden ? null : until.value || null } });
+          toast(`${t.name}: paket ${select.selectedOptions[0].textContent} olarak kaydedildi.`, 'success');
+          reload();
+        } catch (ex) { err.show(ex.message); }
+      });
+    } }, h('div', { class: 'payment-fields' }, field('Paket', select), untilField), note, err.el,
+      h('button', { class: 'btn btn-primary', type: 'submit' }, icon('check', 'icon icon-sm'), 'Paketi kaydet')));
+}
+
+/** Eski koşullardaki işletmenin site paketi: Kapalı / Temel (alt alan adı) / Profesyonel (kendi alan adı). Ödeme sistem dışında alınır. */
 const PLAN_VALUE = { none: 'None', basic: 'Basic', professional: 'Professional' };
-/** Site paketinin elle kaydedilen ödemeleri: durum, yeni ödeme, geçmiş. Süre geçince site kendiliğinden kapanmaz. */
+/** Paketin elle kaydedilen ödemeleri: durum, yeni ödeme, geçmiş. Süre geçince paket kendiliğinden kapanmaz. */
 function paymentCard(t, pay, reload) {
-  const head = h('div', { class: 'card-title-row' }, h('h2', { class: 'card-title' }, 'Site ödemeleri'),
+  const head = h('div', { class: 'card-title-row' }, h('h2', { class: 'card-title' }, 'Ödemeler'),
     pay.plan !== 'none' ? paymentChip(pay.status, pay.paidUntil) : null);
   if (pay.plan === 'none' && !pay.payments.length) {
     return h('section', { class: 'card admin-span-3' }, head,
-      h('p', { class: 'muted' }, 'Site kapalı. Paketi yukarıdan açtıktan sonra aldığınız ödemeyi buraya kaydedin; geçerlilik tarihi buradan izlenir.'));
+      h('p', { class: 'muted' }, 'Ücretli paket yok. Paketi yukarıdan açtıktan sonra aldığınız ödemeyi buraya kaydedin; geçerlilik tarihi buradan izlenir.'));
   }
   const months = h('select', { 'aria-label': 'Süre' }, [1, 3, 6, 12].map(m => h('option', { value: m }, `${m} ay`)));
   const amount = h('input', { type: 'number', min: '0', step: '0.01', inputmode: 'decimal', required: true, 'aria-label': 'Tutar' });
@@ -594,7 +645,7 @@ function paymentCard(t, pay, reload) {
       try {
         const res = await api(`/api/admin/tenants/${t.id}/site-payments`, { method: 'POST',
           body: { amount: Number(amount.value), months: Number(months.value), paidOn: paidOn.value || null, note: note.value.trim() || null } });
-        toast(`Ödeme kaydedildi; site ${fmtDay(res.paidUntil)} tarihine kadar ödenmiş.`, 'success');
+        toast(`Ödeme kaydedildi; paket ${fmtDay(res.paidUntil)} tarihine kadar ödenmiş.`, 'success');
         reload();
       } catch (ex) { err.show(ex.message); }
     });
@@ -614,8 +665,9 @@ function paymentCard(t, pay, reload) {
     }), 'btn-ghost btn-sm')))) : [emptyRow(6, 'Henüz ödeme kaydı yok.')];
   return h('section', { class: 'card admin-span-3' }, head,
     h('p', { class: 'muted' }, 'Online ödeme yok: aldığınız ödemeyi buraya kaydedin. Yeni dönem, önceki dönemin bitişinden başlar. ',
-      'Süresi geçen site kendiliğinden kapanmaz; İşletmeler listesindeki "Ödeme" süzgecinden takip edin.'),
-    pay.plan === 'none' ? h('div', { class: 'callout' }, 'Site şu an kapalı; yeni ödeme kaydetmek için önce paketi açın.') : form,
+      ['pro', 'prosite'].includes(pay.plan) ? 'Önerilen tutar KDV hariçtir. ' : null,
+      'Süresi geçen paket kendiliğinden kapanmaz; İşletmeler listesindeki "Ödeme" süzgecinden takip edin.'),
+    pay.plan === 'none' ? h('div', { class: 'callout' }, 'Şu an ücretli paket yok; yeni ödeme kaydetmek için önce paketi açın.') : form,
     h('div', { class: 'table-wrap table-flat' }, h('table', { class: 'table admin-table' },
       h('thead', {}, h('tr', {}, ['Ödeme tarihi', 'Paket', 'Tutar', 'Dönem', 'Not', ''].map(c => h('th', {}, c)))),
       h('tbody', {}, rows))));
@@ -645,7 +697,7 @@ function planRow(t, plan, domainCount, reload) {
   });
   return h('div', { class: 'inline-form plan-row' }, field('Site paketi', select),
     plan === 'professional' && domainCount ? h('small', { class: 'hint' }, 'Temel pakete geçmek ya da siteyi kapatmak için önce kendi alan adlarını silin.') : null,
-    plan === 'none' ? h('small', { class: 'hint' }, 'Yeni işletmelerin sitesi kapalı başlar. Paket satıldığında buradan açın.') : null);
+    plan === 'none' ? h('small', { class: 'hint' }, 'Site kapalı. Paket satıldığında buradan açın.') : null);
 }
 
 // ------------------------------------------------------------------ Kullanıcılar

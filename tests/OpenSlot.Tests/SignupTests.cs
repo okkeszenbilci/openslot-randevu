@@ -82,16 +82,17 @@ public class SignupTests
         { Valid() with { Phone = null }, "telefon" },
         { Valid() with { Phone = "12345" }, "telefon" },
         { Valid() with { Phone = "abc 555 123 45 67" }, "telefon" },
-        { Valid() with { Domain = "isletmem.com" }, "Profesyonel" },
-        { Valid() with { SitePlan = "basic", Domain = "isletmem.com" }, "Profesyonel" },
-        { Valid() with { SitePlan = "professional", Domain = "olmaz" }, "biçiminde" },
+        { Valid() with { Domain = "isletmem.com" }, "Pro + Site" },
+        { Valid() with { SitePlan = "pro", Domain = "isletmem.com" }, "Pro + Site" },
+        { Valid() with { SitePlan = "basic" }, "Bilinmeyen paket" },
+        { Valid() with { SitePlan = "prosite", Domain = "olmaz" }, "biçiminde" },
     };
 
     [Fact]
-    public void Profesyonel_alan_adiyla_ya_da_alan_adsiz_gecerlidir()
+    public void ProSite_alan_adiyla_ya_da_alan_adsiz_gecerlidir()
     {
-        Assert.Null(SignupEndpoints.Validate(Valid() with { SitePlan = "professional", Domain = "www.isletmem.com.tr" }));
-        Assert.Null(SignupEndpoints.Validate(Valid() with { SitePlan = "professional", Domain = " " }));
+        Assert.Null(SignupEndpoints.Validate(Valid() with { SitePlan = "prosite", Domain = "www.isletmem.com.tr" }));
+        Assert.Null(SignupEndpoints.Validate(Valid() with { SitePlan = "prosite", Domain = " " }));
         Assert.Null(SignupEndpoints.Validate(Valid() with { Phone = "+90 (555) 123-45-67" }));
     }
 

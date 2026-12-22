@@ -72,7 +72,7 @@ public static class DemoSeeder
         {
             Name = "Şehir Polikliniği", Slug = "sehir-poliklinigi", Theme = "klinik", PrimaryColor = "#0F766E",
             ContactPhone = "0212 555 00 00", ContactEmail = "randevu@sehirpoliklinigi.test", Address = "Örnek Mah. Sağlık Cad. No: 1, İstanbul",
-            ReminderHours = 24
+            ReminderHours = 24, Plan = TenantPlan.Pro
         };
         var doktor = new ResourceType { Tenant = hastane, Name = "Doktor" };
         var oda = new ResourceType { Tenant = hastane, Name = "Muayene Odası" };
@@ -95,7 +95,7 @@ public static class DemoSeeder
         {
             Name = "Yıldız Halı Saha", Slug = "yildiz-halisaha", Theme = "halisaha", PrimaryColor = "#15803D",
             ContactPhone = "0216 444 12 34", ContactEmail = "rezervasyon@yildizhalisaha.test", Address = "Yıldız Mah. Spor Sok. No: 7, Kadıköy / İstanbul",
-            ReminderHours = 3
+            ReminderHours = 3, Plan = TenantPlan.Pro
         };
         var saha = new ResourceType { Tenant = halisaha, Name = "Saha" };
         var krampon = new ResourceType { Tenant = halisaha, Name = "Krampon (çift)" };
@@ -123,7 +123,7 @@ public static class DemoSeeder
         {
             Name = "FitLife Spor Salonu", Slug = "fitlife", Theme = "spor", PrimaryColor = "#84CC16",
             ContactPhone = "0232 333 45 67", ContactEmail = "merhaba@fitlife.test", Address = "Alsancak Mah. Kordon Cad. No: 21, İzmir",
-            ReminderHours = 12
+            ReminderHours = 12, Plan = TenantPlan.Pro
         };
         var studyo = new ResourceType { Tenant = salon, Name = "Stüdyo" };
         var yogaStudyo = new Resource { Tenant = salon, ResourceType = studyo, Name = "Yoga Stüdyosu", Description = "20 kişilik, mat salonda", Capacity = 20, WorkingHours = Hours(everyDay, (7, 0, 22, 0)) };
@@ -217,7 +217,7 @@ public static class DemoSeeder
         // ================================================================ Tasarım vitrini (rezervasyonsuz)
         var showcase = Showcase.Select(x =>
         {
-            var tenant = new Tenant { Name = x.Name, Slug = x.Slug };
+            var tenant = new Tenant { Name = x.Name, Slug = x.Slug, Plan = TenantPlan.Pro };
             (Templates.SectorTemplates.Find(x.Template) ?? throw new InvalidOperationException(x.Template)).ApplyTo(tenant);
             return tenant;
         }).ToList();

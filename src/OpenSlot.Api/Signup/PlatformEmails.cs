@@ -6,7 +6,8 @@ using OpenSlot.Api.Notifications;
 namespace OpenSlot.Api.Signup;
 
 /// <summary>OpenSlot'un kendi gönderdiği e-postalar (işletmelerin müşteri bildirimleri değil).</summary>
-public enum PlatformEmailKind { SignupVerify, PasswordReset, SignupApproved, AlreadyRegistered, SitePlanRequest, SupportNew, SupportReply }
+public enum PlatformEmailKind { SignupVerify, PasswordReset, SignupApproved, AlreadyRegistered, SitePlanRequest, SupportNew, SupportReply,
+    TrialEnding, TrialEnded, LegacyEnding, FreeLimit }
 
 /// <summary>
 /// Platform e-postalarının metinleri. Buradakiler varsayılandır; platform yöneticisi konsoldan konu ve metni
@@ -52,15 +53,15 @@ public static partial class PlatformEmails
             [("{baglanti}", "Panel giriş adresi")],
             new() { ["{baglanti}"] = "https://ornek.openslot/panel/" }),
 
-        [PlatformEmailKind.SitePlanRequest] = new("Site paketi talebi (satış e-postasına)",
+        [PlatformEmailKind.SitePlanRequest] = new("Paket talebi (satış e-postasına)",
             "OpenSlot: {isletme} {paket} paket istiyor",
-            "{durum} bir işletme web sitesi paketi istedi.\n\nİşletme: {isletme} ({kisa_ad})\nPaket: {paket}\nSahibi: {sahip} <{eposta}>\nTelefon: {telefon}\nAlan adı: {alan_adi}\n\n" +
-            "Ödeme alındıktan sonra paketi Platform konsolu → İşletmeler → {isletme} → \"Site paketi\" alanından açın.\n{baglanti}",
+            "{durum} bir işletme paket istedi.\n\nİşletme: {isletme} ({kisa_ad})\nPaket: {paket}\nSahibi: {sahip} <{eposta}>\nTelefon: {telefon}\nAlan adı: {alan_adi}\n\n" +
+            "Ödeme alındıktan sonra paketi Platform konsolu → İşletmeler → {isletme} → \"Paket\" alanından açın.\n{baglanti}",
             [("{durum}", "\"Yeni kayıt olan\" ya da \"Kayıtlı\""), ("{isletme}", "İşletme adı"), ("{kisa_ad}", "İşletmenin kısa adı"),
              ("{paket}", "İstenen paket"), ("{sahip}", "İşletme sahibinin adı"), ("{eposta}", "İşletme sahibinin e-postası"),
              ("{telefon}", "İşletme sahibinin telefonu"), ("{alan_adi}", "Kayıtta istenen alan adı ve durumu"),
              ("{baglanti}", "Konsolda işletmenin adresi")],
-            new() { ["{durum}"] = "Yeni kayıt olan", ["{isletme}"] = "Örnek Diş Kliniği", ["{kisa_ad}"] = "ornek-dis", ["{paket}"] = "Temel",
+            new() { ["{durum}"] = "Yeni kayıt olan", ["{isletme}"] = "Örnek Diş Kliniği", ["{kisa_ad}"] = "ornek-dis", ["{paket}"] = "Pro + Site",
                     ["{sahip}"] = "Elif Kaya", ["{eposta}"] = "elif@ornek.com", ["{telefon}"] = "0555 123 45 67",
                     ["{alan_adi}"] = "ornekdis.com (henüz alınmamış, satın alınması gerekiyor)", ["{baglanti}"] = "https://ornek.openslot/panel/#/admin/isletme/1" }),
         [PlatformEmailKind.SupportNew] = new("Destek talebi (destek adresine)",
@@ -80,6 +81,32 @@ public static partial class PlatformEmails
             [("{ad}", "Talebi açan kullanıcının adı"), ("{baslik}", "Talebin başlığı"), ("{mesaj}", "Yanıtımız"), ("{baglanti}", "Panelde talebin adresi")],
             new() { ["{ad}"] = "Elif Kaya", ["{baslik}"] = "Galeriye fotoğraf yükleyemiyorum",
                     ["{mesaj}"] = "Merhaba, sorunu giderdik; yeniden dener misiniz?", ["{baglanti}"] = "https://ornek.openslot/panel/#/destek/1" }),
+        [PlatformEmailKind.TrialEnding] = new("Pro denemesi bitiyor",
+            "OpenSlot: Pro denemeniz {tarih} günü bitiyor",
+            "Merhaba {ad},\n\n\"{isletme}\" için Pro denemeniz {tarih} günü sonunda bitiyor. Sonrasında işletmeniz Ücretsiz pakette çalışmaya devam eder: " +
+            "kayıtlarınız silinmez, alınmış randevular geçerli kalır. Ücretsiz pakette her türden bir kaynak yeni randevu alır; hatırlatmalar, SMS ve raporlar kapanır.\n\n" +
+            "Pro'ya geçmek ya da paketleri karşılaştırmak için:\n{baglanti}",
+            [("{ad}", "İşletme sahibinin adı"), ("{isletme}", "İşletme adı"), ("{tarih}", "Denemenin son günü"), ("{baglanti}", "Paneldeki Paket sayfası")],
+            new() { ["{ad}"] = "Elif Kaya", ["{isletme}"] = "Örnek Diş Kliniği", ["{baglanti}"] = "https://ornek.openslot/panel/#/paket", ["{tarih}"] = "5 Ocak 2027" }),
+        [PlatformEmailKind.TrialEnded] = new("Pro denemesi bitti",
+            "OpenSlot: Pro denemeniz bitti",
+            "Merhaba {ad},\n\n\"{isletme}\" için Pro denemeniz bitti; işletmeniz Ücretsiz pakette çalışmaya devam ediyor. Kayıtlarınız duruyor, alınmış randevular geçerli.\n\n" +
+            "Aynı türden birden fazla kaynağınız varsa yeni randevuları hangisinin alacağını panelde Kaynaklar sayfasından seçebilirsiniz. " +
+            "Tüm kaynaklar, hatırlatmalar, SMS ve raporlar Pro'da açıktır:\n{baglanti}",
+            [("{ad}", "İşletme sahibinin adı"), ("{isletme}", "İşletme adı"), ("{tarih}", "Denemenin son günü"), ("{baglanti}", "Paneldeki Paket sayfası")],
+            new() { ["{ad}"] = "Elif Kaya", ["{isletme}"] = "Örnek Diş Kliniği", ["{baglanti}"] = "https://ornek.openslot/panel/#/paket", ["{tarih}"] = "5 Ocak 2027" }),
+        [PlatformEmailKind.LegacyEnding] = new("Eski koşullar bitiyor (işletmeye ve satış e-postasına)",
+            "OpenSlot: {isletme} için bugünkü koşullar {tarih} günü bitiyor",
+            "Merhaba {ad},\n\n\"{isletme}\" paketlerden önce kaydolduğu için OpenSlot'u bir yıl boyunca sınırsız ve aynı fiyatla kullanıyor. Bu süre {tarih} günü bitiyor. " +
+            "O gün hiçbir özellik kendiliğinden kapanmaz; nasıl devam edeceğinizi birlikte belirleyeceğiz.\n\nPaketler:\n{baglanti}",
+            [("{ad}", "İşletme sahibinin adı"), ("{isletme}", "İşletme adı"), ("{tarih}", "Eski koşulların son günü"), ("{baglanti}", "Paneldeki Paket sayfası")],
+            new() { ["{ad}"] = "Elif Kaya", ["{isletme}"] = "Örnek Diş Kliniği", ["{baglanti}"] = "https://ornek.openslot/panel/#/paket", ["{tarih}"] = "22 Aralık 2027" }),
+        [PlatformEmailKind.FreeLimit] = new("Ücretsiz paketin randevu sayısı aşıldı",
+            "OpenSlot: bu ay {sinir} randevuyu geçtiniz",
+            "Merhaba {ad},\n\n\"{isletme}\" bu ay {sayi} randevu aldı; Ücretsiz paket ayda {sinir} randevu içindir. Müşterileriniz randevu almaya devam edebilir, hiçbir şey durdurulmadı.\n\n" +
+            "Randevu sayınız düzenli olarak bu düzeydeyse Pro size daha uygun:\n{baglanti}",
+            [("{ad}", "İşletme sahibinin adı"), ("{isletme}", "İşletme adı"), ("{sayi}", "Bu ayki randevu sayısı"), ("{sinir}", "Ücretsiz paketin aylık randevu sayısı"), ("{baglanti}", "Paneldeki Paket sayfası")],
+            new() { ["{ad}"] = "Elif Kaya", ["{isletme}"] = "Örnek Diş Kliniği", ["{baglanti}"] = "https://ornek.openslot/panel/#/paket", ["{sayi}"] = "31", ["{sinir}"] = "30" }),
     };
 
     /// <summary>Bağlantısı olmadan işe yaramayan e-postalar.</summary>

@@ -36,6 +36,7 @@
       <a href="#sektorler">Sektörler</a>
       <a href="#nasil">Nasıl çalışır</a>
       <a href="#web-sitesi">Web sitesi</a>
+      <a href="#paketler">Fiyatlar</a>
       <a href="#sss">SSS</a>
       <span class="top-nav-cta">
         <a class="btn btn-ghost" href="/panel/">Giriş yap</a>
@@ -303,7 +304,7 @@
         <li class="step">
           <span class="step-no">2</span>
           <h3>Sitenize tek satır ekleyin</h3>
-          <p>Panelden aldığınız kodu web sitenize yapıştırın. Siteniz yoksa <a href="#paketler">hazır web sitesi</a> alabilirsiniz; form içinde gelir.</p>
+          <p>Panelden aldığınız kodu web sitenize yapıştırın. Siteniz yoksa <a href="#web-sitesi">hazır web sitesi</a> alabilirsiniz; form içinde gelir.</p>
           <pre class="snippet"><code><span class="t">&lt;script</span> <span class="a">src</span>=<span class="s">"…/widget/openslot.js"</span>
         <span class="a">data-tenant</span>=<span class="s">"usta-berber"</span> <span class="a">async</span><span class="t">&gt;&lt;/script&gt;</span></code></pre>
         </li>
@@ -317,7 +318,7 @@
     </div>
   </section>
 
-  <!-- ───────────── Hazır web sitesi ve paketler ───────────── -->
+  <!-- ───────────── Hazır web sitesi ───────────── -->
   <section class="section section-tint" id="web-sitesi" aria-labelledby="site-baslik">
     <div class="wrap">
       <header class="section-head">
@@ -423,36 +424,63 @@
         </div>
       </div>
 
-      <div class="plans" id="paketler" data-plans>
+      <p class="site-previews-note">Hazır web sitesi <a href="#paketler">Pro + Site</a> paketindedir. Ödemeden sonra yayına girer; kendi alan
+        adınızı panelinizde Ayarlar → Web sitem bölümünden eklersiniz.</p>
+    </div>
+  </section>
+
+  <!-- ───────────── Fiyatlar ───────────── -->
+  <section class="section" id="paketler" aria-labelledby="fiyat-baslik">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="kicker">Fiyatlar</p>
+        <h2 id="fiyat-baslik">Küçük başlayın, büyüdükçe geçin.</h2>
+        <p>İlk 14 gün Pro'nun tüm özellikleri açık. Kredi kartı istemiyoruz.</p>
+      </header>
+      <div class="plans" data-plans>
         <article class="plan">
-          <h3>Temel</h3>
-          <p class="plan-price" data-price="basic">Bilgi alın</p>
+          <h3>Ücretsiz</h3>
+          <p class="plan-who">Tek başına çalışanlar ve denemek isteyenler</p>
+          <p class="plan-price">₺0</p>
           <ul class="ticks">
-            <li>Sektörünüze uygun hazır site, size verilen alt alan adında</li>
-            <li>Hizmetler, fiyatlar, ekip ve saatler panelden kendiliğinden</li>
-            <li>Sayfa içinde online randevu, KVKK sayfası</li>
-            <li>Hizmet ve ekip sayfaları, blog ve galeri</li>
-            <li>Slogan, "Hakkımızda", Instagram ve WhatsApp</li>
-            <li>Google için işletme bilgisi, https kendiliğinden</li>
+            <li>1 personel; gerekiyorsa 1 oda ya da 1 saha</li>
+            <li>Ayda 30 randevu</li>
+            <li>Online randevu formu ve takvim</li>
+            <li>Müşteri listesi ve KVKK işlemleri</li>
+            <li>E-posta ile onay, iptal ve saat değişikliği</li>
           </ul>
-          <a class="btn btn-plain plan-cta" href="/panel/#/kayit?paket=temel">Temel ile kaydolun</a>
+          <a class="btn btn-plain plan-cta" href="/panel/#/kayit">Ücretsiz başlayın</a>
         </article>
         <article class="plan plan-featured">
-          <p class="plan-badge">Kendi alan adınızla</p>
-          <h3>Profesyonel</h3>
-          <p class="plan-price" data-price="professional">Bilgi alın</p>
+          <p class="plan-badge">Önerilen</p>
+          <h3>Pro</h3>
+          <p class="plan-who">Ekibi ya da birden çok sahası olan işletmeler</p>
+          <p class="plan-price" data-price="pro">Bilgi alın</p>
           <ul class="ticks">
-            <li>Temel paketteki her şey</li>
-            <li>Kendi alan adınız: isletmeniz.com ve www.isletmeniz.com</li>
-            <li>Sertifika (https) alan adınız için kendiliğinden alınır ve yenilenir</li>
-            <li>Alan adını panelden kendiniz bağlarsınız; DNS adımları yazılı</li>
+            <li>Sınırsız personel, oda ve saha</li>
+            <li>Sınırsız randevu</li>
+            <li>E-posta ile hatırlatma</li>
+            <li>Kendi Netgsm hesabınızla SMS</li>
+            <li>Raporlar ve seans paketleri</li>
           </ul>
-          <a class="btn btn-primary plan-cta" href="/panel/#/kayit?paket=profesyonel">Profesyonel ile kaydolun</a>
+          <a class="btn btn-primary plan-cta" href="/panel/#/kayit?paket=pro">Pro ile başlayın</a>
+        </article>
+        <article class="plan">
+          <h3>Pro + Site</h3>
+          <p class="plan-who">Web sitesini de yenilemek isteyen işletmeler</p>
+          <p class="plan-price" data-price="proSite">Bilgi alın</p>
+          <ul class="ticks">
+            <li>Pro paketteki her şey</li>
+            <li>Sektörünüze uygun hazır web sitesi</li>
+            <li>Kendi alan adınız: isletmeniz.com</li>
+            <li>Barındırma ve https dahil</li>
+          </ul>
+          <a class="btn btn-plain plan-cta" href="/panel/#/kayit?paket=pro-site">Pro + Site ile başlayın</a>
         </article>
       </div>
-      <p class="site-previews-note">Kaydolmak ücretsizdir; web sitesi isteğe bağlı bir pakettir. Paketi kayıt sırasında
-        seçersiniz; ödeme bu sayfadan alınmaz (<a href="/yasal/mesafeli-satis">ön bilgilendirme ve mesafeli satış sözleşmesi</a>). Seçiminiz bize iletilir, sizinle iletişime geçeriz; ödemeden sonra siteniz yayına
-        girer ve panelinizde Ayarlar → Web sitem bölümünde görünür. Profesyonel pakette alan adı ekleme de oradan açılır.</p>
+      <p class="site-previews-note">Ücretsiz pakette ay içinde 30 randevuyu aşarsanız müşterileriniz randevu almaya devam eder; size haber veririz.
+        SMS ücretini kendi Netgsm hesabınızdan ödersiniz, alan adını kendiniz alırsınız. Ödeme bu sayfadan alınmaz: paketinizi seçtiğinizde
+        sizinle iletişime geçeriz (<a href="/yasal/mesafeli-satis">ön bilgilendirme ve mesafeli satış sözleşmesi</a>).</p>
     </div>
   </section>
 
@@ -469,11 +497,16 @@
           <summary>Web sitem yoksa kullanabilir miyim?</summary>
           <p>Evet. Telefonla gelen randevuları panelden ekleyip takviminizi ve hatırlatmaları OpenSlot'la yönetebilirsiniz.
             Müşterilerinizin kendisinin online randevu alması için formun bir web sitesinde olması gerekir: sektörünüze uygun
-            <a href="#paketler">hazır bir web sitesi</a> alabilirsiniz (Temel paket).</p>
+            <a href="#paketler">hazır bir web sitesi</a> alabilirsiniz (Pro + Site paketi).</p>
+        </details>
+        <details>
+          <summary>14 günlük deneme bitince ne olur?</summary>
+          <p>Ücretsiz pakette devam edersiniz; hiçbir kayıt silinmez, alınmış randevular geçerli kalır. Birden fazla personeliniz
+            ya da sahanız varsa yeni randevuları hangisinin alacağını siz seçersiniz. Bitmeden 3 gün önce ve bittiğinde e-posta göndeririz.</p>
         </details>
         <details>
           <summary>Sitem kendi alan adımda (isletmem.com) açılabilir mi?</summary>
-          <p>Evet, Profesyonel pakette. Alan adınızı panelden eklersiniz; alan adını aldığınız firmada yapmanız gereken
+          <p>Evet, Pro + Site paketinde. Alan adınızı panelden eklersiniz; alan adını aldığınız firmada yapmanız gereken
             iki DNS kaydı panelde yazar. Kayıt doğrulanınca site o adreste https ile açılır, sertifika kendiliğinden yenilenir.</p>
         </details>
         <details>
@@ -484,12 +517,12 @@
         <details>
           <summary>Birden fazla çalışanım ya da odam var, olur mu?</summary>
           <p>Olur. Her çalışan, oda, saha veya cihaz ayrı bir kaynaktır; kendi çalışma saatleri ve izin günleri olur.
-            Bir hizmet birkaç kaynağı birlikte gerektirebilir.</p>
+            Bir hizmet birkaç kaynağı birlikte gerektirebilir. Ücretsiz pakette her türden bir kaynak, Pro'da sınırsız kaynak kullanılır.</p>
         </details>
         <details>
           <summary>Müşterilerime SMS gidiyor mu?</summary>
-          <p>Evet. Onay, iptal ve hatırlatma mesajları e-postayla gider; kendi Netgsm hesabınızı panelden bağlarsanız
-            SMS olarak da gider (SMS ücreti Netgsm hesabınızdan düşer). Mesaj metinlerini panelden kendiniz düzenlersiniz.</p>
+          <p>Pro paketinde evet: kendi Netgsm hesabınızı panelden bağlarsınız, onay, iptal ve hatırlatma mesajları SMS olarak da
+            gider (SMS ücreti Netgsm hesabınızdan düşer). Onay ve iptal e-postaları her pakette, hatırlatmalar Pro'da gider. Mesaj metinlerini panelden kendiniz düzenlersiniz.</p>
         </details>
         <details>
           <summary>Müşteri verilerim güvende mi? KVKK'ya uygun mu?</summary>
@@ -520,7 +553,7 @@
   <section class="cta" aria-labelledby="cta-baslik">
     <div class="wrap cta-inner">
       <h2 id="cta-baslik">Bugün kurun, yarın ilk online randevunuzu alın.</h2>
-      <p>Kaydolmak ücretsiz ve birkaç dakika sürer. Kredi kartı istemiyoruz.</p>
+      <p>Kaydolmak birkaç dakika sürer. 14 gün Pro'yu deneyin; kredi kartı istemiyoruz.</p>
       <div class="hero-cta">
         <a class="btn btn-white btn-lg" href="/panel/#/kayit">Ücretsiz başlayın <span data-icon="arrow"></span></a>
         <a class="btn btn-outline-light btn-lg" href="/panel/">Panele giriş</a>

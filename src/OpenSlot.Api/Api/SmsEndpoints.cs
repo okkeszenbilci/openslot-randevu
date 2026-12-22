@@ -3,6 +3,7 @@ using OpenSlot.Api.Auth;
 using OpenSlot.Api.Data;
 using OpenSlot.Api.Domain;
 using OpenSlot.Api.Notifications;
+using OpenSlot.Api.Plans;
 
 namespace OpenSlot.Api.Api;
 
@@ -85,6 +86,6 @@ public static class SmsEndpoints
                 return Results.BadRequest(new { error = ex.Message });
             }
             return Results.Ok(new { ok = true });
-        }).WithTags("Bildirimler").RequireTenantRole(UserRole.Owner).RequireRateLimiting(RateLimits.PublicWrite);
+        }).WithTags("Bildirimler").RequireTenantRole(UserRole.Owner).RequirePro("SMS").RequireRateLimiting(RateLimits.PublicWrite);
     }
 }

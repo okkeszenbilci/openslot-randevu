@@ -14,7 +14,7 @@ namespace OpenSlot.Api.Legal;
 /// </summary>
 public static class LegalPages
 {
-    public const string Version = "2026-12-15";
+    public const string Version = "2026-12-22";
     private const string Updated = "15 Aralık 2026";
 
     private static readonly (string Slug, string Title)[] Docs =
@@ -100,8 +100,9 @@ public static class LegalPages
 
         <h2>1. Hizmetin kapsamı</h2>
         <p>OpenSlot; online randevu formu (widget), yönetim paneli, randevu bildirimleri ve isteğe bağlı olarak işletmeye
-          özel web sitesi sunar. Randevu sistemi ücretsiz kullanılabilir. Web sitesi, aylık ücretli paketlerle (Temel,
-          Profesyonel) sunulur; paketlerin içeriği ve güncel fiyatı tanıtım sayfasında yazar.</p>
+          özel web sitesi sunar. Randevu sistemi, sınırları tanıtım sayfasında yazan Ücretsiz paketle ücretsiz,
+          aylık ücretli paketlerle (Pro, Pro + Site) sınırsız kullanılabilir. Paketlerin içeriği ve güncel fiyatı tanıtım
+          sayfasında yazar.</p>
 
         <h2>2. Hesap</h2>
         <ul>
@@ -118,10 +119,16 @@ public static class LegalPages
 
         <h2>4. Ücretli paketler ve ödeme</h2>
         <ul>
-          <li>Web sitesi paketi, ödeme alındıktan sonra açılır. Ödeme şu an online alınmaz; size iletilen yöntemle
+          <li>Her yeni hesap, ödeme bilgisi istenmeden 14 günlük Pro denemesiyle başlar. Süre bitince hesap Ücretsiz
+            pakette devam eder; kayıtlarınız silinmez, alınmış randevular geçerli kalır, Pro özellikleri kapanır.</li>
+          <li>22 Aralık 2026'da yayımlanan paketlerden önce açılmış hesaplar, paketlerin yayına girdiği günden itibaren
+            1 yıl boyunca randevu sistemini sınırsız kullanır ve web sitesi paketlerini (Temel, Profesyonel) aynı fiyatla
+            almaya devam eder.</li>
+          <li>Ücretli paket, ödeme alındıktan sonra açılır. Ödeme şu an online alınmaz; size iletilen yöntemle
             (ör. banka havalesi) yapılır.</li>
-          <li>Ücretler, ödediğiniz dönem için peşindir. Dönem bitmeden yenilenmezse web siteniz kapatılabilir;
-            randevu sisteminiz ve verileriniz bundan etkilenmez.</li>
+          <li>Ücretler, ödediğiniz dönem için peşindir. Dönem bitmeden yenilenmezse hesabınız Ücretsiz
+            pakete alınabilir ve web siteniz kapatılabilir; verileriniz silinmez.</li>
+          <li>SMS'ler sizin Netgsm hesabınızdan gönderilir ve ücreti o hesaptan ödenir; paket fiyatına dahil değildir.</li>
           <li>Fiyat değişiklikleri, ödenmiş dönemi etkilemez; yeni fiyat bir sonraki dönemde uygulanır ve önceden
             bildirilir.</li>
           <li>Kendi alan adınızın kaydı ve yenilenmesi size aittir; alan adı ücretleri pakete dahil değildir.</li>
@@ -218,8 +225,10 @@ public static class LegalPages
         """;
 
     private static string DistanceSale(LegalInfo o) => $"""
-        <p>Bu metin, OpenSlot web sitesi paketlerinin (Temel, Profesyonel) satın alınmasına ilişkin ön bilgilendirme
-          formu ve mesafeli satış sözleşmesidir. Randevu sisteminin ücretsiz kullanımı bu sözleşmenin konusu değildir.</p>
+        <p>Bu metin, OpenSlot'un ücretli paketlerinin (Pro, Pro + Site) satın alınmasına ilişkin ön bilgilendirme
+          formu ve mesafeli satış sözleşmesidir. Ücretsiz paket ve 14 günlük deneme bu
+          sözleşmenin konusu değildir. Paketlerden önce kaydolan işletmelerin 1 yıl boyunca aldığı Temel ve Profesyonel web
+          sitesi paketlerine de bu sözleşme uygulanır.</p>
 
         <h2>1. Taraflar</h2>
         <p><strong>Hizmet sağlayıcı:</strong> aşağıda bilgileri yazılı {F(o.CompanyName, "unvan")}.<br>
@@ -228,23 +237,24 @@ public static class LegalPages
 
         <h2>2. Konu ve hizmetin nitelikleri</h2>
         <ul>
-          <li><strong>Temel paket:</strong> işletmenin sektörüne uygun hazır web sitesi, size verilen alt alan adında;
-            hizmetler, fiyatlar, ekip ve çalışma saatleri panelden kendiliğinden gelir; sayfada online randevu;
-            barındırma ve https sertifikası dahildir.</li>
-          <li><strong>Profesyonel paket:</strong> Temel paketteki her şey ve işletmenin kendi alan adıyla yayın
-            (alan adının kaydı ve ücreti alıcıya aittir).</li>
-          <li>Güncel aylık fiyatlar tanıtım sayfasında Türk lirası olarak yazar; vergiler dahil olup olmadığı faturada
-            ayrıca gösterilir.</li>
+          <li><strong>Pro paket:</strong> randevu sisteminin personel, oda, saha ve randevu sayısı sınırı olmadan kullanımı;
+            e-posta ile hatırlatma, alıcının kendi Netgsm hesabıyla SMS gönderimi, raporlar ve seans paketleri.</li>
+          <li><strong>Pro + Site paketi:</strong> Pro paketteki her şey ve işletmenin sektörüne uygun hazır web sitesi, size
+            verilen alt alan adında ya da işletmenin kendi alan adında; hizmetler, fiyatlar, ekip ve çalışma saatleri
+            panelden kendiliğinden gelir; sayfada online randevu; barındırma ve https sertifikası dahildir.</li>
+          <li>Alan adının kaydı ve ücreti ile SMS ücretleri alıcıya aittir.</li>
+          <li>Güncel aylık fiyatlar tanıtım sayfasında Türk lirası olarak ve KDV hariç yazar; KDV ve ödenecek toplam tutar
+            ödeme bilgileriyle birlikte iletilir ve faturada gösterilir.</li>
         </ul>
 
         <h2>3. Ödeme ve ifa</h2>
         <ul>
           <li>Paket kayıt sırasında ya da panelden talep edilir; talep sonrası size ödeme bilgileri iletilir. Ödeme
             online alınmaz.</li>
-          <li>Ödeme alındıktan sonra paket açılır ve siteniz yayına girer; ödenen dönem panelde "Web sitem" bölümünde
-            görünür.</li>
+          <li>Ödeme alındıktan sonra paket açılır (Pro + Site'ta siteniz yayına girer); ödenen dönem panelde "Paket"
+            sayfasında görünür.</li>
           <li>Sözleşme, ödenen dönem boyunca geçerlidir ve yeni ödemeyle aynı koşullarla uzar. Ödeme yapılmazsa dönem
-            sonunda site kapatılabilir; randevu sistemi ücretsiz olarak çalışmaya devam eder.</li>
+            sonunda hesap Ücretsiz pakete alınabilir ve site kapatılabilir; kayıtlar silinmez.</li>
         </ul>
 
         <h2>4. Cayma hakkı</h2>
@@ -252,8 +262,8 @@ public static class LegalPages
           göstermeden cayma hakkına sahiptir. Cayma bildirimi {F(o.Email, "e-posta")} adresine yazılı olarak
           yapılabilir; ödenen tutar bildirimden itibaren 14 gün içinde aynı yöntemle iade edilir.</p>
         <p>Mesafeli Sözleşmeler Yönetmeliği m. 15/1-(ğ) uyarınca, cayma süresi dolmadan tüketicinin onayıyla ifasına
-          başlanan hizmetlerde cayma hakkı kullanılamaz. Sitenizin yayına alınmasını cayma süresi içinde istemeniz,
-          bu onay anlamına gelir; site yayına alınmadan önce bu konuda ayrıca bilgilendirilirsiniz.</p>
+          başlanan hizmetlerde cayma hakkı kullanılamaz. Paketin açılmasını cayma süresi içinde istemeniz,
+          bu onay anlamına gelir; paket açılmadan önce bu konuda ayrıca bilgilendirilirsiniz.</p>
         <p>Alıcının tacir olarak (ticari ya da mesleki amaçla) işlem yaptığı hâllerde tüketici mevzuatındaki cayma
           hakkı uygulanmaz; sona erme için kullanım koşullarının 8. maddesi geçerlidir.</p>
 

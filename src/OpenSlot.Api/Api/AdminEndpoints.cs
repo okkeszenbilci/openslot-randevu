@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using OpenSlot.Api.Auth;
 using OpenSlot.Api.Data;
 using OpenSlot.Api.Domain;
+using OpenSlot.Api.Plans;
 using OpenSlot.Api.Signup;
 using OpenSlot.Api.Sites;
 
@@ -66,8 +67,8 @@ public static class AdminEndpoints
                 // Site paketi ödemesi: süresi geçmiş ya da 7 gün içinde bitecek açık siteler.
                 sitePayments = new
                 {
-                    overdue = await db.Tenants.CountAsync(t => t.SitePlan != SitePlan.None && t.SitePaidUntil != null && t.SitePaidUntil < today),
-                    expiring = await db.Tenants.CountAsync(t => t.SitePlan != SitePlan.None && t.SitePaidUntil >= today
+                    overdue = await db.Tenants.CountAsync(t => (t.SitePlan != SitePlan.None || t.Plan == TenantPlan.Pro) && t.SitePaidUntil != null && t.SitePaidUntil < today),
+                    expiring = await db.Tenants.CountAsync(t => (t.SitePlan != SitePlan.None || t.Plan == TenantPlan.Pro) && t.SitePaidUntil >= today
                         && t.SitePaidUntil <= today.AddDays(SitePaymentEndpoints.SoonDays))
                 },
                 // Yasal metinlerdeki satıcı bilgilerinden eksik olanlar (satıştan önce doldurulmalı).
@@ -85,8 +86,12 @@ public static class AdminEndpoints
             var d30 = now.Date.AddDays(-29);
             var tenants = await db.Tenants.AsNoTracking().OrderBy(t => t.Name)
                 .Select(t => new { t.Id, t.Name, t.Slug, t.Theme, t.PrimaryColor, t.CreatedAt, t.SuspendedAt, t.SuspensionReason,
-                    t.SitePlan, t.RequestedSitePlan, t.SitePlanRequestedAt, t.SitePaidUntil }).ToListAsync();
+                    t.SitePlan, t.RequestedSitePlan, t.SitePlanRequestedAt, t.SitePaidUntil, t.Plan, t.PlanUntil }).ToListAsync();
             var today = SitePaymentEndpoints.Today(clock);
+            // Ücretsiz paketin aylık randevu sayısını aşanlar listede işaretlenir (Türkiye saatine göre bu ay).
+            var monthStart = PlanRules.MonthStartUtc(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(Tenant.DefaultTimeZone));
+            var monthCounts = await db.Bookings.AsNoTracking().Where(b => b.CreatedAt >= monthStart && b.Status != BookingStatus.Cancelled)
+                .GroupBy(b => b.TenantId).Select(x => new { x.Key, Count = x.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count);
             var users = await db.Users.AsNoTracking().Where(u => u.TenantId != null).GroupBy(u => u.TenantId!.Value)
                 .Select(x => new { TenantId = x.Key, Count = x.Count(), LastLogin = x.Max(u => u.LastLoginAt) }).ToDictionaryAsync(x => x.TenantId);
             var owners = await db.Users.AsNoTracking().Where(u => u.TenantId != null && u.Role == UserRole.Owner)
@@ -113,10 +118,15 @@ public static class AdminEndpoints
                 {
                     t.Id, t.Name, t.Slug, t.Theme, t.PrimaryColor, t.CreatedAt, t.SuspendedAt, t.SuspensionReason,
                     sitePlan = SiteEndpoints.PlanName(t.SitePlan),
-                    siteRequest = t.RequestedSitePlan is { } r ? SiteEndpoints.PlanName(r) : null,
+                    plan = PlanRules.Name(t.Plan),
+                    isPro = PlanRules.IsPro(t.Plan, t.PlanUntil, today),
+                    planUntil = t.PlanUntil,
+                    bookingsThisMonth = monthCounts.GetValueOrDefault(t.Id),
+                    overFreeLimit = !PlanRules.IsPro(t.Plan, t.PlanUntil, today) && monthCounts.GetValueOrDefault(t.Id) > PlanRules.FreeMonthlyBookings,
+                    siteRequest = t.RequestedSitePlan is { } r ? SitePlanRequests.Name(r) : null,
                     siteRequestedAt = t.SitePlanRequestedAt,
                     sitePaidUntil = t.SitePaidUntil,
-                    sitePayment = SitePaymentEndpoints.Status(t.SitePlan, t.SitePaidUntil, today),
+                    sitePayment = SitePaymentEndpoints.Status(t.Plan, t.SitePlan, t.SitePaidUntil, today),
                     owner = o is null ? null : new { o.Name, o.Email, o.Phone },
                     userCount = u?.Count ?? 0,
                     lastLoginAt = u?.LastLogin,
@@ -143,6 +153,8 @@ public static class AdminEndpoints
             {
                 t.Id, t.Name, t.Slug, t.Theme, t.PrimaryColor, t.TimeZone, t.Currency, t.ContactPhone, t.ContactEmail, t.Address,
                 t.CreatedAt, t.SuspendedAt, t.SuspensionReason, t.NotificationsEnabled, t.DataRetentionMonths, t.TermsVersion, t.TermsAcceptedAt,
+                plan = PlanRules.Name(t.Plan), planUntil = t.PlanUntil, sitePlan = SiteEndpoints.PlanName(t.SitePlan),
+                isPro = PlanRules.IsPro(t.Plan, t.PlanUntil, SitePaymentEndpoints.Today(clock)),
                 requestedDomain = t.RequestedDomain is null ? null : DomainNames.Display(t.RequestedDomain),
                 requestedDomainStatus = t.RequestedDomainStatus is { } ds ? DomainRegistry.Name(ds) : null,
                 stats = new
@@ -247,7 +259,7 @@ public static class AdminEndpoints
             return Results.Ok(rows.Select(r => new
             {
                 r.Id, r.BusinessName, r.Slug, r.Template, r.OwnerName, r.Email, r.CreatedAt, r.ExpiresAt,
-                sitePlan = r.RequestedSitePlan is { } p ? SiteEndpoints.PlanName(p) : null,
+                sitePlan = r.RequestedSitePlan is { } p ? SitePlanRequests.Name(p) : null,
                 phone = r.OwnerPhone,
                 domain = r.RequestedDomain is null ? null : DomainNames.Display(r.RequestedDomain),
                 domainStatus = r.RequestedDomainStatus is { } ds ? DomainRegistry.Name(ds) : null
