@@ -84,7 +84,16 @@ function settingsNav(items, selected, onSelect) {
   // Yatay şeritte sağda görünmeyen bölüm varsa kenar solar; sona kaydırılınca solma kalkar.
   const edge = () => list.classList.toggle('can-scroll', list.scrollWidth - list.clientWidth - list.scrollLeft > 4);
   list.addEventListener('scroll', edge, { passive: true });
-  new ResizeObserver(edge).observe(list);
+  // Seçili bölüm şeridin sonundaysa sayfa açılınca (ve genişlik değişince) görünür yere kaydırılır.
+  const reveal = () => {
+    const tab = buttons.find(b => b.getAttribute('aria-selected') === 'true');
+    if (tab && list.scrollWidth > list.clientWidth) {
+      const a = tab.getBoundingClientRect(), l = list.getBoundingClientRect();
+      list.scrollLeft += a.left + a.width / 2 - (l.left + l.width / 2);
+    }
+    edge();
+  };
+  new ResizeObserver(reveal).observe(list);
   list.addEventListener('keydown', e => {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
     if (!step) return;

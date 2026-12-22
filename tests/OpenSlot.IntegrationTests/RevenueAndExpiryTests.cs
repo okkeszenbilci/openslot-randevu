@@ -153,4 +153,43 @@ public class RevenueAndExpiryTests(ApiFixture fx)
         // "Bugün" ekranında yalnızca ileri tarihli talep onay bekler.
         Assert.Equal(1, (await t.GetAsync(t.Owner, "/today")).GetProperty("counts").GetProperty("pendingApproval").GetInt32());
     }
+
+    [Fact]
+    public async Task Bugun_ekrani_onceki_gunlerin_isaretlenmemis_randevularini_da_hatirlatir()
+    {
+        var t = await fx.CreateTenantAsync("berber", "hatirlat");
+        var service = await t.ServiceIdAsync("Saç kesimi");
+        var day = ApiFixture.Next(DayOfWeek.Saturday);
+        var ids = new List<int>();
+        for (var i = 0; i < 13; i++)
+        {
+            var start = (await t.SlotsAsync(service, day)).First();
+            var res = await t.Owner.PostAsJsonAsync(t.Path("/bookings"),
+                new { serviceId = service, start, customerName = "Geçmiş Müşteri", customerPhone = $"0555 820 00 {i:00}" });
+            Assert.True(res.StatusCode == HttpStatusCode.Created, await res.Content.ReadAsStringAsync());
+            ids.Add((await Body(res)).GetProperty("id").GetInt32());
+            // Gün dolmasın: her randevu hemen kendi geçmiş gününe taşınır (ilk 11'i 1–11 gün önce).
+            var daysAgo = i switch { 11 => 45, 12 => -3, _ => i + 1 };
+            await MoveAsync(ids[i], DateOnly.FromDateTime(IstanbulNow).AddDays(-daysAgo).ToDateTime(new TimeOnly(10, 0)));
+        }
+
+        async Task<(int Count, List<int> Ids)> Awaiting()
+        {
+            var today = await t.GetAsync(t.Owner, "/today");
+            Assert.Equal(0, today.GetProperty("counts").GetProperty("total").GetInt32()); // bugünün sayısına karışmaz
+            return (today.GetProperty("counts").GetProperty("awaitingStatus").GetInt32(),
+                today.GetProperty("awaitingStatus").EnumerateArray().Select(b => b.GetProperty("id").GetInt32()).ToList());
+        }
+
+        // 45 gün önceki ve ileri tarihli olan girmez; en yeniler önce, en çok 10 tanesi listelenir.
+        var (count, list) = await Awaiting();
+        Assert.Equal(11, count);
+        Assert.Equal(ids.Take(10), list);
+
+        // İşaretlenen listeden çıkar, sıradaki eski randevu yerine gelir.
+        Assert.Equal(HttpStatusCode.NoContent, (await t.Owner.PatchAsJsonAsync(t.Path($"/bookings/{ids[0]}/status"), new { status = "Completed" })).StatusCode);
+        (count, list) = await Awaiting();
+        Assert.Equal(10, count);
+        Assert.Equal(ids.Skip(1).Take(10), list);
+    }
 }

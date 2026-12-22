@@ -61,6 +61,17 @@ public static class ReportEndpoints
                     b.Service!.Name, b.Resources.Select(r => r.Resource!.Name).ToList()))
                 .ToListAsync();
 
+            // Saati geçmiş ama "Tamamlandı / Gelmedi" işaretlenmemiş: personele hatırlatma. Önceki günler de girer
+            // (işaretlenmeyen randevu ertesi gün unutulmasın); en yeniler önce, son AwaitingDays gün.
+            var awaitingFrom = dayStart.AddDays(-AwaitingDays);
+            var awaitingQuery = db.Bookings.AsNoTracking()
+                .Where(b => b.TenantId == tid && b.Status == BookingStatus.Confirmed && b.Start >= awaitingFrom && b.End <= now);
+            var awaitingCount = await awaitingQuery.CountAsync();
+            var awaiting = await awaitingQuery.OrderByDescending(b => b.Start).ThenByDescending(b => b.Id).Take(10)
+                .Select(b => new TodayBooking(b.Id, b.Code, b.Start, b.End, b.Status.ToString(), b.CustomerName, b.CustomerPhone,
+                    b.Service!.Name, b.Resources.Select(r => r.Resource!.Name).ToList()))
+                .ToListAsync();
+
             bool Is(TodayBooking b, BookingStatus st) => b.Status == st.ToString();
             var active = todays.Where(b => !Is(b, BookingStatus.Cancelled)).ToList();
             return Results.Ok(new
@@ -72,8 +83,7 @@ public static class ReportEndpoints
                     Total = active.Count,
                     Upcoming = active.Count(b => Is(b, BookingStatus.Confirmed) && b.Start >= now),
                     InProgress = active.Count(b => Is(b, BookingStatus.Confirmed) && b.Start < now && b.End > now),
-                    // Saati geçmiş ama "Tamamlandı / Gelmedi" işaretlenmemiş: personele hatırlatma.
-                    AwaitingStatus = active.Count(b => Is(b, BookingStatus.Confirmed) && b.End <= now),
+                    AwaitingStatus = awaitingCount,
                     Completed = active.Count(b => Is(b, BookingStatus.Completed)),
                     NoShow = active.Count(b => Is(b, BookingStatus.NoShow)),
                     Cancelled = todays.Count(b => Is(b, BookingStatus.Cancelled)),
@@ -82,7 +92,8 @@ public static class ReportEndpoints
                 PendingApproval = pending,
                 Occupancy = types,
                 InProgress = active.Where(b => Is(b, BookingStatus.Confirmed) && b.Start < now && b.End > now),
-                AwaitingStatus = active.Where(b => Is(b, BookingStatus.Confirmed) && b.End <= now),
+                AwaitingStatus = awaiting,
+                AwaitingFrom = DateOnly.FromDateTime(awaitingFrom),
                 Next = next,
                 Cancellations = todays.Where(b => Is(b, BookingStatus.Cancelled))
             });
@@ -309,6 +320,9 @@ public static class ReportEndpoints
         return new StatusCounts(0, "Toplam", total, confirmed, completed, noShow, cancelled,
             ReportCalculator.CancelRate(cancelled, total), ReportCalculator.NoShowRate(completed, noShow));
     }
+
+    /// <summary>"Bugün" ekranı, durumu işaretlenmemiş randevuları bu kadar gün geriye dönük hatırlatır.</summary>
+    private const int AwaitingDays = 30;
 
     private record TodayBooking(int Id, string Code, DateTime Start, DateTime End, string Status, string CustomerName,
         string CustomerPhone, string ServiceName, List<string> Resources);

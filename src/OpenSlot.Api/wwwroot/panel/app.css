@@ -2633,3 +2633,4 @@ tr.is-warning td { background: #fff7e0; }
   .cal-grid { grid-template-columns: 48px repeat(var(--cols), minmax(140px, 1fr)); }
 }
 @media (max-width: 640px) { .cal-head .ava { display: none; } .legend { font-size: .76rem; gap: .3rem .8rem; padding: .45rem .7rem; } }
+.today-more { margin: .7rem 0 0; font-size: .86rem; }

@@ -92,9 +92,13 @@ export async function renderToday(main, ctx) {
     const awaiting = d.awaitingStatus.length
       ? h('section', { class: 'today-panel today-await' },
           h('div', { class: 'today-panel-head' }, h('span', { class: 'today-panel-ic', 'aria-hidden': 'true' }, icon('hourglass')),
-            h('div', {}, h('h2', {}, `${d.awaitingStatus.length} randevunun saati geçti`),
+            h('div', {}, h('h2', {}, `${c.awaitingStatus} randevunun saati geçti`),
               h('p', { class: 'muted' }, 'Müşteri geldiyse "Geldi", gelmediyse "Gelmedi" olarak işaretleyin; raporlar buna göre hesaplanır.'))),
-          bookingList(d.awaitingStatus, d.date, { compact: true, quick: true }))
+          bookingList(d.awaitingStatus, d.date, { compact: true, quick: true }),
+          c.awaitingStatus > d.awaitingStatus.length
+            ? h('p', { class: 'today-more' }, h('span', { class: 'muted' }, `En yeni ${d.awaitingStatus.length} randevu gösteriliyor. `),
+                h('a', { href: `#/rezervasyonlar?status=Confirmed&from=${d.awaitingFrom}` }, 'Tümünü listede gör →'))
+            : null)
       : null;
 
     // HİZ-07: karar bekleyen talepler en üstte.

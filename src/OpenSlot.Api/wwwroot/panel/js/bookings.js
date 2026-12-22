@@ -19,6 +19,11 @@ export async function renderBookings(main, ctx) {
     Object.assign(filters, { from: today(), to: addDays(today(), 90), serviceId: '', resourceId: '', status: 'Pending', q: '' });
     history.replaceState(null, '', '#/rezervasyonlar');
   }
+  // Durumu işaretlenmemiş geçmiş randevular: #/rezervasyonlar?status=Confirmed&from=2026-11-22 (bugüne kadar).
+  if (params.get('status') === 'Confirmed' && /^\d{4}-\d{2}-\d{2}$/.test(params.get('from') ?? '')) {
+    Object.assign(filters, { from: params.get('from'), to: today(), serviceId: '', resourceId: '', status: 'Confirmed', q: '' });
+    history.replaceState(null, '', '#/rezervasyonlar');
+  }
   if (!filters.from) Object.assign(filters, { from: today(), to: addDays(today(), 6) });
   const from = h('input', { type: 'date', value: filters.from, required: true });
   const to = h('input', { type: 'date', value: filters.to, required: true });

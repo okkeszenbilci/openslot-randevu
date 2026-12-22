@@ -166,5 +166,12 @@ test.describe('panel', () => {
     await expect(page.locator('.user-card').first()).toBeVisible();
     await page.getByRole('tab', { name: 'Kullanıcılar' }).press('ArrowDown');
     await expect(page.getByRole('tab', { name: 'Entegrasyon' })).toHaveAttribute('aria-selected', 'true');
+    // Sondaki bölüm seçiliyken sayfaya yeniden girilince şerit o bölüme kaymış olur.
+    await page.getByRole('tab', { name: 'Hesabım' }).click();
+    await page.evaluate(() => { location.hash = '#/hizmetler'; });
+    await expect(page.locator('main h1')).toHaveText('Hizmetler');
+    await page.evaluate(() => { location.hash = '#/ayarlar'; });
+    await expect(page.getByRole('tab', { name: 'Hesabım' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Hesabım' })).toBeInViewport({ ratio: 0.95 });
   });
 });
