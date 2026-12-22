@@ -27,7 +27,8 @@ const BIZ = { name: 'Işıltı Kuaför', slug: 'isilti-kuafor', owner: 'Elif Kay
 // ------------------------------------------------------------------ Sayfa üstü katman (imleç, halka, altyazı)
 const OVERLAY = () => {
   const css = `
-  #vt-root { position: fixed; inset: 0; pointer-events: none; z-index: 2147483647; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .notify-banner { display: none !important; }
+  #vt-root { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; pointer-events: none; z-index: 2147483647; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   #vt-cursor { position: fixed; left: 640px; top: 360px; width: 26px; height: 26px; transition: left .75s cubic-bezier(.4,.1,.2,1), top .75s cubic-bezier(.4,.1,.2,1); filter: drop-shadow(0 3px 6px rgba(0,0,0,.35)); }
   #vt-ring { position: fixed; border: 3px solid #a855f7; border-radius: 12px; opacity: 0; transition: opacity .25s, left .3s, top .3s, width .3s, height .3s; box-shadow: 0 0 0 6px rgba(168,85,247,.22), 0 0 30px rgba(168,85,247,.45); }
   #vt-ring.on { opacity: 1; animation: vt-pulse 1.3s ease-in-out infinite; }
@@ -55,13 +56,23 @@ const OVERLAY = () => {
   #vt-card .chips span { padding: 7px 14px; border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); font-size: 15px; font-weight: 650; }`;
   const logo = '<svg width="40" height="40" viewBox="0 0 64 64"><rect x="16" y="18" width="32" height="30" rx="5" fill="none" stroke="#fff" stroke-width="4"/><rect x="16" y="18" width="32" height="9" rx="4" fill="#fff"/><path d="M24 13v8M40 13v8" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>';
   const cursorSvg = '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M4 2.5l15.5 9.2-6.6 1.5-3.4 6.3z" fill="#fff" stroke="#120d24" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  // Panelin pencereleri (<dialog>) sayfanın en üst katmanındadır; altyazı ve imleç arkada kalmasın diye katman da oraya
+  // (popover) konur, yeni pencere açılınca yeniden öne alınır.
+  let above = null;
+  function raise(r) {
+    const top = [...document.querySelectorAll('dialog[open]')].at(-1) ?? null;
+    if (r.matches(':popover-open')) { if (top === above || !top) { above = top; return; } r.hidePopover(); }
+    above = top;
+    r.showPopover();
+  }
   function root() {
     let r = document.getElementById('vt-root');
-    if (r) return r;
+    if (r) { raise(r); return r; }
     const st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).append(st);
-    r = document.createElement('div'); r.id = 'vt-root';
+    r = document.createElement('div'); r.id = 'vt-root'; r.popover = 'manual';
     r.innerHTML = `<div id="vt-card"></div><div id="vt-ring"></div><div id="vt-cap"><div class="k"></div><div class="t"></div><div class="d"></div></div><div id="vt-cursor">${cursorSvg}</div>`;
     document.documentElement.append(r);
+    raise(r);
     const last = sessionStorage.getItem('vt-cursor');
     if (last) { const [x, y] = JSON.parse(last); const c = r.querySelector('#vt-cursor'); c.style.transition = 'none'; c.style.left = x + 'px'; c.style.top = y + 'px'; }
     return r;
@@ -81,12 +92,16 @@ const OVERLAY = () => {
       el.querySelector('.chips').append(...(chips || []).map(s => { const x = document.createElement('span'); x.textContent = s; return x; }));
       el.classList.add('on'); },
   };
+  new MutationObserver(() => { const r = document.getElementById('vt-root'); if (r) raise(r); }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
   if (document.readyState !== 'loading') root(); else document.addEventListener('DOMContentLoaded', root);
 };
 
 // ------------------------------------------------------------------ Yardımcılar
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-let page, t0;
+// VIDEO_DENEME=1: senaryoyu hızlıca baştan sona dener; video ve kapak dosyalarına dokunmaz. VIDEO_KARE=klasör verilirse
+// her altyazının ekran görüntüsü oraya yazılır (uzun kayıttan önce gözle kontrol için).
+const DENEME = process.env.VIDEO_DENEME === '1';
+const sleep = ms => new Promise(r => setTimeout(r, DENEME ? Math.min(ms, 350) : ms));
+let page, t0, shot = 0;
 const chapters = [];
 let chapterNo = 0, chapterTitle = '';
 
@@ -104,6 +119,7 @@ async function say(title, text = '', min = 2600) {
   await vt('capTop', lastBox && lastBox.y + lastBox.height > H - 200);
   await vt('caption', `${chapterNo} · ${chapterTitle}`, title, text);
   await sleep(Math.max(min, (title.length + text.length) * 58));
+  if (DENEME && process.env.VIDEO_KARE) await page.screenshot({ path: path.join(process.env.VIDEO_KARE, `${String(++shot).padStart(2, '0')}.jpg`), type: 'jpeg', quality: 70, scale: 'css' });
 }
 async function hide() { await vt('caption', '', ''); await sleep(300); }
 async function box(loc) {
@@ -150,7 +166,7 @@ async function api(method, url, token, body) {
 function nextOpenDay() {
   const d = new Date();
   d.setDate(d.getDate() + 2);
-  while (d.getDay() === 1) d.setDate(d.getDate() + 1); // berber şablonu: pazartesi kapalı
+  while (d.getDay() === 0) d.setDate(d.getDate() + 1); // kadın kuaförü şablonu: pazar kapalı
   return d;
 }
 
@@ -245,7 +261,20 @@ async function startCapture(context, pg, dir) {
         '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '31', '-tune-content', 'screen', '-deadline', 'good', '-cpu-used', '3',
         '-row-mt', '1', '-g', String(FPS * 8), '-pix_fmt', 'yuv420p', '-an', dst], { stdio: ['pipe', 'inherit', 'inherit'] });
       const done = new Promise((res, rej) => proc.on('close', c => c === 0 ? res() : rej(new Error('ffmpeg çıkış kodu ' + c))));
-      const first = frames[0].t, last = stoppedAt || frames.at(-1).t;
+      // Bilgisayar uykuya geçer ya da takılırsa görüntü dakikalarca donar: en uzun altyazıdan uzun duraklamalar kısaltılır.
+      const first = frames[0].t, MAX_STILL = 13_000;
+      const cuts = [];
+      let removed = 0, prevRaw = first;
+      const squeeze = raw => {
+        const over = raw - prevRaw - MAX_STILL;
+        if (over > 0) { removed += over; cuts.push({ from: prevRaw + MAX_STILL, over }); }
+        prevRaw = raw;
+        return raw - removed;
+      };
+      for (const f of frames) f.t = squeeze(f.t);
+      const last = squeeze(stoppedAt || prevRaw);
+      const cutBefore = raw => cuts.reduce((sum, c) => sum + Math.min(c.over, Math.max(0, raw - c.from)), 0);
+      if (removed) console.log(`Donan ${(removed / 1000).toFixed(0)} sn çıkarıldı.`);
       let k = 0;
       for (let n = 0; first + (n * 1000) / FPS <= last; n++) {
         const t = first + (n * 1000) / FPS;
@@ -255,7 +284,7 @@ async function startCapture(context, pg, dir) {
       proc.stdin.end();
       await done;
       // Bölüm zamanları ilk kareye göre: kayıt kartın ekrana gelmesiyle başladı.
-      for (const c of chapters) c.t = Math.max(0, c.t - (first - t0) / 1000);
+      for (const c of chapters) c.t = Math.max(0, c.t - (first - t0) / 1000 - cutBefore(t0 + c.t * 1000) / 1000);
     },
   };
 }
@@ -298,6 +327,9 @@ async function deleteTenant(adminToken, slug) {
     viewport: { width: W, height: H }, deviceScaleFactor: SCALE, locale: 'tr-TR', timezoneId: 'Europe/Istanbul', bypassCSP: true,
   });
   await context.addInitScript(OVERLAY);
+  // Randevu doğrulama penceresi örnek işletmenin eski randevularını sorup ekranı kapatmasın.
+  await context.route('**/panel/js/attendance.js', r => r.fulfill({ contentType: 'text/javascript',
+    body: 'export const startAttendance = () => {}, stopAttendance = () => {}, checkAttendance = () => {};' }));
   page = await context.newPage();
   const capture = await startCapture(context, page, rawDir);
   const site = await customerSite(BIZ.slug);
@@ -324,10 +356,12 @@ async function deleteTenant(adminToken, slug) {
     await point(page.locator('#su-slug'), { wait: 1600 });
     await click(page.getByRole('button', { name: 'Devam' }), { after: 900 });
     await say('2. adım: Sektörünüzü seçin', 'Seçtiğiniz sektörün kaynakları, hizmetleri ve çalışma saatleri hazır gelir. Soldaki önizleme panelinizin tasarımını gösterir.');
-    await click(page.locator('label.sector-tile').filter({ hasText: 'Berber' }), { after: 1300 });
+    await click(page.locator('label.sector-tile').filter({ hasText: 'Kadın kuaförü' }), { after: 1300 });
     await point(page.locator('.sector-detail'), { wait: 2600 });
     await click(page.getByRole('button', { name: 'Devam' }), { after: 900 });
-    await say('3. adım: Yönetici hesabınızı oluşturun', 'Adınızı, e-postanızı ve bir şifre girin. Şifre en az 8 karakter olmalı; harf ve rakam içermeli.');
+    await say('3. adım: Paketinizi seçin', 'Randevu sistemi ücretsizdir. Web siteniz yoksa Temel ya da Profesyonel paketle hazır site isteyebilirsiniz; biz Ücretsiz ile devam ediyoruz.');
+    await click(page.getByRole('button', { name: 'Devam' }), { after: 900 });
+    await say('4. adım: Yönetici hesabınızı oluşturun', 'Adınızı, e-postanızı ve bir şifre girin. Şifre en az 8 karakter olmalı; harf ve rakam içermeli.');
     await type(page.getByLabel('Ad soyad'), BIZ.owner);
     await type(page.locator('#su-phone'), '0555 123 45 67', { delay: 40 });
     await type(page.getByLabel('E-posta', { exact: true }), BIZ.email, { delay: 40 });
@@ -383,18 +417,18 @@ async function deleteTenant(adminToken, slug) {
     await say('"Bugün" ekranı: günün özeti', 'Bugünkü rezervasyonlar, doluluk, gelmeyen ve iptal sayıları ile sıradaki randevular burada. Henüz randevu yok.');
 
     // ---- 4. Kaynaklar
-    await chapter('Kaynaklar', 'Usta, oda ya da saha; çalışma saatleri');
+    await chapter('Kaynaklar', 'Çalışan, oda ya da saha; çalışma saatleri');
     await nav('Kaynaklar');
-    await say('Kaynaklar: randevuya atanan her şey', 'Usta, doktor, oda, saha ya da ekipman. Berber şablonu üç usta ile geldi. Ekibe yeni bir usta ekleyelim.');
+    await say('Kaynaklar: randevuya atanan her şey', 'Kuaför, doktor, oda, saha ya da ekipman. Kadın kuaförü şablonu üç kuaförle geldi. Ekibe yeni birini ekleyelim.');
     await click(page.getByRole('button', { name: '+ Yeni kaynak' }), { after: 900 });
     const rmodal = page.getByRole('dialog');
-    await type(rmodal.getByLabel('Ad', { exact: true }), 'Elif Usta');
-    await say('Kapasite ve tampon süre', 'Kapasite aynı anda kaç kişiye hizmet verildiği (usta 1, yoga salonu 20). Tampon, her randevudan sonra bırakılan boşluktur.');
+    await type(rmodal.getByLabel('Ad', { exact: true }), 'Elif Kaya');
+    await say('Kapasite ve tampon süre', 'Kapasite aynı anda kaç kişiye hizmet verildiği (kuaför 1, yoga salonu 20). Tampon, her randevudan sonra bırakılan boşluktur.');
     await type(rmodal.getByLabel('Tampon (dk)'), '10');
     await point(rmodal.locator('fieldset.group').first(), { wait: 600 });
     await say('Haftalık çalışma saatleri', 'Her gün için ayrı saat aralıkları girilebilir; öğle arası için "+ Aralık" ile ikinci aralık eklenir.');
     await click(rmodal.getByRole('button', { name: 'Kaydet' }), { after: 1400 });
-    await say('Yeni usta listede', 'Kapalı dönemler sekmesinden izin ve tatilleri, Özel günler sekmesinden bayram gibi farklı saatleri girebilirsiniz.');
+    await say('Yeni kuaför listede', 'Kapalı dönemler sekmesinden izin ve tatilleri, Özel günler sekmesinden bayram gibi farklı saatleri girebilirsiniz.');
     await point(page.getByRole('tab', { name: 'Kapalı dönemler' }).or(page.getByRole('button', { name: 'Kapalı dönemler' })).first(), { wait: 1600 });
     await vt('ring', null);
 
@@ -408,26 +442,27 @@ async function deleteTenant(adminToken, slug) {
     await type(smodal.getByLabel('Süre (dk)'), '20');
     await type(smodal.getByLabel(/^Fiyat/), '250');
     await point(smodal.locator('fieldset.group').first(), { wait: 600 });
-    await say('Kaynak gereksinimi', 'Bu hizmet 1 usta ister. Poliklinikte "1 doktor + 1 oda" gibi birden fazla kaynak da istenebilir.');
+    await say('Kaynak gereksinimi', 'Bu hizmet 1 kuaför ister. Poliklinikte "1 doktor + 1 oda" gibi birden fazla kaynak da istenebilir.');
     await say('Rezervasyon kuralları', 'En az ne kadar önceden randevu alınacağı, en fazla kaç gün ileriye alınabileceği ve iptal süresi de bu formda.');
     await click(smodal.getByRole('button', { name: 'Kaydet' }), { after: 1400 });
 
     // ---- 6. Ayarlar ve widget
     await chapter('Ayarlar ve widget', 'İşletme bilgileri ve tek satırlık kod');
     await nav('Ayarlar');
-    await say('İşletme bilgileri', 'Telefon ve adres, müşterinin gördüğü rezervasyon kartında görünür. Ana renk widget\'ın rengidir; sağda canlı önizleme var.');
+    await say('İşletme bilgileri', 'Telefon ve adres, müşterinin gördüğü rezervasyon kartında görünür. Ana renk, rezervasyon formunuzun rengidir.');
     await type(page.getByLabel('Telefon').first(), '0216 555 12 34');
     await type(page.getByLabel('Adres').first(), 'Moda Cad. No: 12, Kadıköy / İstanbul', { delay: 35 });
     await click(page.getByRole('button', { name: 'Kaydet' }).first(), { after: 1200 });
     await click(page.getByRole('tab', { name: 'Tasarım ve widget' }).or(page.getByRole('button', { name: 'Tasarım ve widget' })).first(), { after: 1300 });
-    await say('Tasarım ve widget', 'Widget\'ın tasarımını ve dilini (Türkçe / English) seçin. Altta, sitenize ekleyeceğiniz tek satırlık kod hazır.');
-    const code = page.locator('main pre, main code, main textarea').filter({ hasText: 'openslot.js' }).first();
-    if (await code.count()) await point(code, { wait: 1500 });
-    await say('Kodu kopyalayıp sitenize yapıştırın', 'Kendi web siteniz, Instagram bağlantı sayfanız ya da Google profiliniz olabilir. Kodlama bilgisi gerekmez.');
+    await say('Tasarım ve widget', 'Formun tasarımını seçin; sağdaki önizleme hemen değişir. Aşağıda dil seçimi ve sitenize ekleyeceğiniz kod var.');
+    const code = page.locator('main textarea.code-box').first();
+    await hide();
+    await point(code, { wait: 1500 });
+    await say('Kodu kopyalayıp sitenize yapıştırın', 'Sitenizi yapan kişiye de gönderebilirsiniz. Web siteniz yoksa "Web sitem" bölümünden hazır site isteyebilirsiniz.');
     await vt('ring', null);
 
     // ---- 7. Müşteri randevu alır
-    await chapter('Müşteri randevu alır', 'Sitenizdeki widget\'tan dört adımda');
+    await chapter('Müşteri randevu alır', 'Sitenizdeki widget\'tan birkaç adımda');
     const panelUrl = page.url();
     await hide();
     lastBox = null;
@@ -435,10 +470,10 @@ async function deleteTenant(adminToken, slug) {
     const widget = page.locator('openslot-booking');
     await widget.getByRole('heading', { name: 'Hizmet seçin' }).waitFor();
     await sleep(600);
-    await say('Müşteri sizin sitenizde', 'Widget, kodu eklediğiniz sayfada görünür. Müşteri dört adımda randevu alır; uygulama indirmesi ya da üye olması gerekmez.');
+    await say('Müşteri sizin sitenizde', 'Widget, kodu eklediğiniz sayfada görünür. Müşteri birkaç adımda randevu alır; uygulama indirmesi ya da üye olması gerekmez.');
     await click(widget.getByRole('button', { name: /Çocuk saç kesimi/ }), { after: 900 });
-    await say('Usta seçimi', 'Müşteri ustasını seçebilir ya da "Fark etmez" diyerek ilk uygun ustaya bırakabilir.');
-    await click(widget.getByRole('button', { name: /^Elif Usta/ }), { after: 1000 });
+    await say('Kuaför seçimi', 'Müşteri kuaförünü seçebilir ya da "Fark etmez" diyerek ilk uygun kişiye bırakabilir.');
+    await click(widget.getByRole('button', { name: /^Elif Kaya/ }), { after: 1000 });
     await say('Tarih ve saat', 'Yalnızca gerçekten boş günler ve saatler gösterilir. Çalışma saatleri, tampon süre ve diğer randevular hesaba katılır.');
     const target = nextOpenDay();
     const dayBtn = widget.locator('button.day:not([disabled]):not(.full)').filter({ hasText: new RegExp(`^\\s*${target.getDate()}\\s*$`) }).first();
@@ -464,7 +499,7 @@ async function deleteTenant(adminToken, slug) {
     await hide();
     lastBox = null;
     await page.goto(panelUrl.replace(/#.*$/, '#/rezervasyonlar'));
-    await page.locator('main tbody tr').first().waitFor();
+    await page.getByRole('button', { name: /Zeynep Arslan rezervasyonunu aç/ }).first().waitFor();
     await sleep(700);
     await say('Randevu panelinize düştü', 'Rezervasyonlar ekranında tüm randevular tarih, hizmet, kaynak ve duruma göre süzülebilir. Müşteri e-posta bırakırsa onay e-postası da alır.');
     await click(page.getByRole('button', { name: /Zeynep Arslan rezervasyonunu aç/ }), { after: 1200 });
@@ -482,9 +517,9 @@ async function deleteTenant(adminToken, slug) {
     await sleep(500);
     fs.mkdirSync(OUT_DIR, { recursive: true });
     await page.evaluate(() => { document.getElementById('vt-root').style.visibility = 'hidden'; });
-    await page.screenshot({ path: path.join(OUT_DIR, 'kullanim-poster.jpg'), type: 'jpeg', quality: 85 });
+    await page.screenshot({ path: path.join(DENEME ? __dirname : OUT_DIR, DENEME ? 'deneme-kapak.jpg' : 'kullanim-poster.jpg'), type: 'jpeg', quality: 85 });
     await page.evaluate(() => { document.getElementById('vt-root').style.visibility = ''; });
-    await say('Takvim görünümü', 'Her usta bir sütun. Boş bir alana tıklayarak telefonla gelen randevuları da buradan ekleyebilirsiniz.');
+    await say('Takvim görünümü', 'Her kuaför bir sütun. Boş bir alana tıklayarak telefonla gelen randevuları da buradan ekleyebilirsiniz.');
     await nav('Müşteriler');
     await say('Müşteri kartları kendiliğinden oluşur', 'Her müşterinin geçmiş randevuları, notları ve gelmeme sayısı burada. İsterseniz müşteriyi engelleyebilirsiniz.');
 
@@ -492,6 +527,9 @@ async function deleteTenant(adminToken, slug) {
     await chapter('Raporlar', 'Doluluk, iptal, gelmeme ve ciro');
     const owner = await api('POST', '/api/auth/login', null, { email: `sahip@${SAMPLE_TENANT}.test`, password: SAMPLE_PASSWORD });
     if (owner.status !== 200) throw new Error('Örnek işletme sahibi girişi başarısız: ' + owner.status);
+    // Telefonu olmayan hesaba panel girişte telefon sorar; pencere raporların önünü kapatmasın.
+    const phone = await api('PUT', '/api/auth/me/phone', owner.json.token, { phone: '0555 000 00 00' });
+    if (phone.status >= 300) throw new Error('Örnek işletme sahibinin telefonu kaydedilemedi: ' + phone.status);
     await page.evaluate(([token, t]) => sessionStorage.setItem('openslot.session', JSON.stringify({ token, tenant: t })),
       [owner.json.token, { id: sample.id, name: sample.name, slug: sample.slug }]);
     await hide();
@@ -509,8 +547,10 @@ async function deleteTenant(adminToken, slug) {
 
     // ---- Kapanış
     await vt('card', 'Hepsi bu kadar.', 'Kayıt, kurulum ve ilk online randevu birkaç dakikada tamam. Takıldığınız yerde paneldeki tur her zaman yanınızda.',
-      ['Ücretsiz', 'Kredi kartı gerekmez', '17 sektör şablonu', 'KVKK uyumlu']);
+      ['Ücretsiz', 'Kredi kartı gerekmez', '20 sektör şablonu', 'KVKK uyumlu']);
     await sleep(5000);
+    if (await page.locator('dialog[open]').count()) throw new Error('Kapanışta açık pencere kaldı.');
+    if (DENEME && process.env.VIDEO_KARE) await page.screenshot({ path: path.join(process.env.VIDEO_KARE, '99.jpg'), type: 'jpeg', quality: 70, scale: 'css' });
     await capture.stop();
     ok = true;
   } catch (ex) {
@@ -522,7 +562,8 @@ async function deleteTenant(adminToken, slug) {
     site.close();
     const removed = await deleteTenant(adminToken, BIZ.slug);
     console.log(removed ? `"${BIZ.name}" işletmesi silindi.` : `"${BIZ.name}" işletmesi bulunamadı (silinecek bir şey yok).`);
-    if (ok) {
+    if (ok && DENEME) console.log('Deneme tamam: senaryo baştan sona çalıştı.');
+    if (ok && !DENEME) {
       fs.mkdirSync(OUT_DIR, { recursive: true });
       await capture.encode(path.join(OUT_DIR, 'kullanim.webm'));
       fs.writeFileSync(path.join(__dirname, 'kullanim-bolumler.json'), JSON.stringify(chapters.map(c => ({ t: Math.round(c.t * 10) / 10, title: c.title, desc: c.desc })), null, 2) + '\n');
