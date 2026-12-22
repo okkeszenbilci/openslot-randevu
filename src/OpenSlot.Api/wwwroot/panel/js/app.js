@@ -14,6 +14,7 @@ import { setTimeZone } from './time.js';
 import { renderSupport, refreshSupportBadge } from './support.js';
 import { icon, SECTOR_LABELS } from './icons.js';
 import { setupInstallButton } from './install.js';
+import { startAttendance, stopAttendance } from './attendance.js';
 import { startEventPolling, stopEventPolling, notifyBanner, removePushSubscription } from './desktop-notify.js';
 
 const root = document.getElementById('app');
@@ -778,6 +779,8 @@ async function enterTenant() {
   maybeStartTour(ctx);
   // Masaüstü bildirimleri (işletme sahibi ve personel; platform yöneticisinde başlamaz).
   startEventPolling(ctx, { onEvents: refreshDailyView });
+  // Saati yaklaşan ve saati gelen randevuları doğrulama penceresi (tur ya da başka pencere açıksa bekler).
+  startAttendance(ctx, { onChanged: refreshDailyView });
 }
 
 /**
@@ -835,6 +838,7 @@ function refreshDailyView() {
 
 function logout() {
   stopEventPolling();
+  stopAttendance({ forget: true });
   removePushSubscription().catch(() => {}); // bu bilgisayara artık bildirim gitmesin (oturum bilgisi çağrı anında alınır)
   document.body.classList.remove('nav-open');
   setSession(null);

@@ -28,6 +28,9 @@ services:
       Demo__UserPassword: "${DEMO_USER_PASSWORD:-Demo2026pass}"
       # Yük testi aynı IP'den çok sayıda rezervasyon isteği gönderir; demo için sınır yüksek tutulur.
       RateLimit__PublicWritePerMinute: "1000"
+      # Arayüz testleri tek IP'den, bir dakika içinde çok sayıda giriş ve müsaitlik isteği yapar.
+      RateLimit__LoginPerMinute: "100"
+      RateLimit__PublicReadPerMinute: "1000"
       # BİL-03: e-posta Mailpit'e (sahte SMTP sunucusu, http://localhost:8025), SMS ise loga (sahte sağlayıcı) gider.
       Notifications__Email__Host: mailpit
       Notifications__Email__Port: "1025"

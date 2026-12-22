@@ -190,6 +190,10 @@ saf HTML/CSS/JS modülleri):
   tamamlanan / gelmeyen / iptal sayıları, sıradaki 5 randevu, şu an devam edenler ve bugünün iptalleri. Saati geçip
   "Tamamlandı / Gelmedi" işaretlenmemiş rezervasyonlar ayrıca uyarı olarak listelenir. Satıra tıklamak rezervasyon
   detayını açar; ekran 60 sn'de bir yenilenir.
+- **Randevu doğrulama penceresi:** girişte ve panel açıkken (hangi sayfada olursa olsun) kendiliğinden çıkar. Başlamasına
+  10 dk kalan onaylı randevuyu sorar ("Bekleniyor / İptal et"), saati geleni sonuçlandırır ("Geldi / Gelmedi / İptal et").
+  "Sonra sor" denirse bugünün randevusu 15 dk sonra, önceki günlerinki sonraki girişte yeniden sorulur. Yazı yazarken,
+  tur ya da başka pencere açıkken araya girmez; platform yöneticisine çıkmaz (`panel/js/attendance.js`).
 - **Takvim:** gün görünümünde her kaynak bir sütun, hafta görünümünde seçilen kaynağın 7 günü. Çalışma
   saati dışı ve kapalı dönemler taralı gösterilir, şu anki saat çizgisi vardır, ekran 60 sn'de bir yenilenir.
   Boş bir hücreye tıklamak o saat ve kaynakla yeni rezervasyon penceresini açar.
