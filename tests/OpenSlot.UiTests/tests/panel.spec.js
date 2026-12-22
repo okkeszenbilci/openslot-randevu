@@ -84,7 +84,7 @@ test.describe('panel', () => {
     await expect(modal).toBeHidden();
     await expect(page.locator('.toast').filter({ hasText: 'oluşturuldu' })).toBeVisible();
 
-    const rows = page.locator('main tbody tr');
+    const rows = page.locator('main .agenda-item');
     await expect(rows.filter({ hasText: 'Panel Müşterisi' })).toHaveCount(1);
     const search = page.getByPlaceholder('Ad veya telefon');
     const filter = async q => {

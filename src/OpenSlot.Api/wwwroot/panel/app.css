@@ -2484,3 +2484,152 @@ tr.is-warning td { background: #fff7e0; }
 .cc-panel > .package-section, .cc-panel > .note-form { margin: 0; }
 .cc-panel > .note-form .field { margin: 0; }
 .cc-col > .block-details { margin: 0; padding: .85rem 1.1rem; border: 1px dashed color-mix(in srgb, var(--danger) 35%, var(--border)); border-radius: var(--radius-lg); background: var(--surface); }
+
+/* Bugün: yatay, derli toplu özet kutuları */
+.today-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.today-stats .stat { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: .8rem; align-items: center; padding: .85rem 1rem; }
+.today-stats .stat::after { display: none; }
+.today-stats .stat .stat-icon { position: static; grid-row: 1 / span 3; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--primary-soft); color: var(--primary); }
+.today-stats .stat > span:not(.stat-icon) { order: 0; grid-column: 2; }
+.today-stats .stat strong { grid-column: 2; grid-row: 2; font-size: 1.45rem; }
+.today-stats .stat small { grid-column: 2; }
+.today-stats .stat-ok .stat-icon { background: var(--st-completed-bg); color: var(--success); }
+.today-stats .stat-warn .stat-icon { background: var(--st-noshow-bg); color: var(--st-noshow-fg); }
+.today-stats .stat-info .stat-icon { background: var(--primary); color: var(--on-primary); }
+
+/* Bugün: saati geçen randevular paneli */
+.today-panel { margin: 0 0 1.25rem; padding: 1rem 1.1rem; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.today-panel-head { display: flex; gap: .8rem; align-items: flex-start; margin-bottom: .85rem; }
+.today-panel-head h2 { margin: 0; font-size: 1.02rem; }
+.today-panel-head h2::before { display: none; }
+.today-panel-head p { margin: .15rem 0 0; font-size: .84rem; }
+.today-panel-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; flex: 0 0 auto; background: var(--st-pending-bg); color: var(--st-pending-fg); }
+.today-await { border-color: var(--st-pending-bd); background: linear-gradient(180deg, color-mix(in srgb, var(--st-pending-bg) 60%, var(--surface)), var(--surface) 70%); }
+.today-list li.has-quick { display: flex; align-items: center; gap: .5rem; }
+.today-list li.has-quick .today-item { flex: 1; min-width: 0; }
+.today-quick { display: flex; gap: .35rem; flex: 0 0 auto; }
+.today-quick .btn { gap: .3rem; }
+.today-soon { display: inline-block; margin-left: .45rem; padding: .05rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 700; vertical-align: middle;
+  background: var(--primary); color: var(--on-primary); }
+.today-list li.is-next .today-item { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); background: color-mix(in srgb, var(--primary) 5%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--primary); }
+@media (max-width: 640px) {
+  .today-list li.has-quick { flex-wrap: wrap; }
+  .today-quick { width: 100%; } .today-quick .btn { flex: 1; justify-content: center; }
+  .today-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .today-stats .stat { grid-template-columns: 1fr; }
+  .today-stats .stat .stat-icon { display: none; }
+  .today-stats .stat strong, .today-stats .stat > span:not(.stat-icon), .today-stats .stat small { grid-column: 1; grid-row: auto; }
+  .today-stats .stat > span:not(.stat-icon) { order: -1; }
+}
+
+/* Rezervasyonlar: günlere göre ajanda */
+.agenda-wrap[aria-busy="true"] { opacity: .6; transition: opacity .2s; }
+.agenda { display: grid; gap: 1rem; }
+.agenda-day { border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); overflow: hidden; }
+.agenda-day.is-today { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); }
+.agenda-head { display: flex; align-items: center; gap: .8rem; padding: .75rem 1rem; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+.agenda-day.is-today .agenda-head { background: color-mix(in srgb, var(--primary) 7%, var(--surface)); }
+.agenda-head h2 { margin: 0; font-size: 1rem; }
+.agenda-head h2::before { display: none; }
+.agenda-head .muted { font-size: .8rem; }
+.agenda-list { list-style: none; margin: 0; padding: 0; }
+.agenda-item { position: relative; display: grid; grid-template-columns: 4.2rem minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding: .75rem 1rem .75rem 1.15rem; }
+.agenda-item + .agenda-item { border-top: 1px solid var(--border); }
+.agenda-item::before { content: ""; position: absolute; left: 0; top: .6rem; bottom: .6rem; width: 3px; border-radius: 0 3px 3px 0; background: var(--st-confirmed-bd); }
+.agenda-item.st-pending-row::before { background: var(--st-pending-bd); }
+.agenda-item.st-completed-row::before { background: var(--st-completed-bd); }
+.agenda-item.st-noshow-row::before { background: var(--st-noshow-bd); }
+.agenda-item.st-cancelled-row::before { background: var(--st-cancelled-bd); }
+.agenda-item:hover { background: color-mix(in srgb, var(--primary) 3%, var(--surface)); }
+.agenda-item.is-cancelled { opacity: .62; }
+.agenda-item.is-cancelled .agenda-service { text-decoration: line-through; }
+.agenda-time { display: flex; flex-direction: column; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.agenda-time strong { font-size: 1.05rem; color: var(--primary-dark); }
+.agenda-time small { font-size: .76rem; color: var(--muted); }
+.agenda-main { display: grid; gap: .3rem; min-width: 0; }
+.agenda-service { font-size: .95rem; }
+.agenda-res { display: flex; gap: .3rem; flex-wrap: wrap; }
+.agenda-cust { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.agenda-cust > div { display: grid; min-width: 0; }
+.agenda-cust strong { font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agenda-cust a { font-size: .8rem; text-decoration: none; font-variant-numeric: tabular-nums; }
+.agenda-cust a:hover { color: var(--primary); text-decoration: underline; }
+.agenda-end { display: flex; align-items: center; gap: .5rem; }
+@media (max-width: 860px) {
+  .agenda-item { grid-template-columns: 3.6rem minmax(0, 1fr) auto; gap: .5rem .75rem; }
+  .agenda-cust { grid-column: 2; grid-row: 2; }
+  .agenda-end { grid-column: 3; grid-row: 1 / span 2; flex-direction: column; align-items: flex-end; }
+}
+@media (min-width: 721px) { .btn.filter-toggle { display: none; } }
+
+/* Müşteriler: arama çubuğu ve geçmiş çubuğu */
+.cust-bar { display: flex; align-items: center; gap: .6rem 1rem; flex-wrap: wrap; margin: 0 0 .75rem; padding: .55rem .6rem; border-radius: var(--radius-lg);
+  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-xs); }
+.cust-search { flex: 1 1 280px; display: flex; align-items: center; gap: .5rem; padding: 0 .75rem; border-radius: var(--radius); background: var(--surface-2); color: var(--muted); }
+.cust-search input { border: 0; background: transparent; box-shadow: none; padding: .6rem 0; flex: 1; min-width: 0; }
+.cust-search input:focus { outline: none; }
+.cust-search:focus-within { box-shadow: 0 0 0 2px var(--primary); }
+.cust-sort { display: flex; align-items: center; gap: .45rem; font-size: .85rem; }
+.cust-sort select { width: auto; padding: .5rem .6rem; }
+.cust-toggle { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .75rem; border-radius: 999px; border: 1px solid var(--border); font-size: .85rem; font-weight: 600; cursor: pointer; }
+.cust-toggle:has(input:checked) { border-color: var(--danger); color: var(--danger); background: color-mix(in srgb, var(--danger) 7%, var(--surface)); }
+.cust-meta { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; margin: 0 0 .75rem; font-size: .82rem; }
+.cust-count { font-size: .95rem; }
+.cust-next { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .5rem; border-radius: 999px; background: var(--primary-soft); color: var(--primary-dark); font-size: .82rem; font-weight: 600; }
+.hb { display: grid; gap: .3rem; min-width: 150px; }
+.hb-top { display: flex; align-items: baseline; gap: .1rem; font-size: .82rem; flex-wrap: wrap; }
+.hb-noshow { margin-left: .45rem; padding: 0 .4rem; border-radius: 999px; font-size: .72rem; font-weight: 700; background: var(--surface-2); color: var(--muted); }
+.hb-noshow.is-frequent { background: var(--st-noshow-bg); color: var(--st-noshow-fg); }
+.hb-bar { display: flex; height: 6px; border-radius: 999px; overflow: hidden; background: var(--surface-2); max-width: 180px; }
+.hb-seg { display: block; flex: 0 0 calc(var(--w) * 100%); }
+.hb-seg.is-done { background: var(--success); }
+.hb-seg.is-open { background: var(--st-confirmed-bd); }
+.hb-seg.is-noshow { background: var(--st-noshow-bd); }
+.hb-seg.is-cancel { background: var(--st-cancelled-bd); }
+@media (max-width: 640px) { .cust-sort, .cust-toggle { flex: 1; } .cust-sort select { flex: 1; } }
+.cust-bar label { margin: 0; }
+.cust-toggle { white-space: nowrap; line-height: 1.2; }
+.cust-toggle input { margin: 0; min-height: 0; height: 16px; width: 16px; }
+.hb-top { gap: .25rem; }
+/* Dar ekranda müşteri tablosu kart dizisine döner (yatay kaydırma yerine). */
+@media (max-width: 640px) {
+  .table-wrap:has(> .cust-table) { overflow: visible; background: transparent; border: 0; box-shadow: none; }
+  .cust-table, .cust-table tbody { display: block; }
+  .cust-table thead { display: none; }
+  .cust-table tbody { display: grid; gap: .6rem; }
+  .cust-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .55rem .75rem; padding: .85rem .9rem; border-radius: var(--radius-lg);
+    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-xs); }
+  .cust-table td { display: block; padding: 0; border: 0; }
+  .cust-table td:nth-child(1) { grid-column: 1; }
+  .cust-table td:nth-child(6) { grid-column: 2; grid-row: 1; align-self: start; }
+  .cust-table td:nth-child(2) { grid-column: 1 / -1; font-size: .85rem; color: var(--text-2); }
+  .cust-table td:nth-child(3) { grid-column: 1 / -1; }
+  .cust-table td:nth-child(4)::before { content: "Son ziyaret: "; color: var(--muted); }
+  .cust-table td:nth-child(4), .cust-table td:nth-child(5) { font-size: .82rem; }
+  .cust-table td:nth-child(5) { grid-column: 2; grid-row: 4; justify-self: end; }
+  .hb-bar { max-width: none; }
+}
+
+/* Takvim: araç çubuğu, sütun başlıkları */
+.cal-bar { display: flex; align-items: center; justify-content: space-between; gap: .6rem 1rem; flex-wrap: wrap; margin: 0 0 .75rem; padding: .55rem .6rem;
+  border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-xs); }
+.cal-bar-nav { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.cal-bar-nav input[type="date"], .cal-bar-nav select { width: auto; padding: .45rem .6rem; }
+.cal-toggle { display: inline-flex; align-items: center; gap: .45rem; margin: 0; padding: .4rem .75rem; border-radius: 999px; border: 1px solid var(--border);
+  font-size: .85rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.cal-toggle input { margin: 0; min-height: 0; width: 16px; height: 16px; }
+.cal-toggle:has(input:checked) { border-color: var(--primary); color: var(--primary-dark); background: var(--primary-soft); }
+.cal-grid { grid-template-columns: 56px repeat(var(--cols), minmax(170px, 1fr)); }
+.cal-head-text { flex: 1; }
+.cal-head-text strong { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; font-size: .9rem; }
+.cal-head-text small { font-size: .74rem; }
+.cal-count { flex: 0 0 auto; min-width: 1.6rem; padding: .1rem .4rem; border-radius: 999px; text-align: center; font-size: .74rem; font-weight: 700;
+  background: var(--primary); color: var(--on-primary); font-variant-numeric: tabular-nums; }
+.cal-count.is-empty { background: var(--surface-2); color: var(--muted); }
+@media (max-width: 640px) {
+  .cal-bar { padding: .5rem; } .cal-bar-nav { width: 100%; } .cal-bar-nav input[type="date"] { flex: 1; }
+  .cal-grid { grid-template-columns: 48px repeat(var(--cols), minmax(140px, 1fr)); }
+}
+@media (max-width: 640px) { .cal-head .ava { display: none; } .legend { font-size: .76rem; gap: .3rem .8rem; padding: .45rem .7rem; } }

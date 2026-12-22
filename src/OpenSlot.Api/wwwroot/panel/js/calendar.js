@@ -42,17 +42,18 @@ export async function renderCalendar(main, ctx) {
   main.append(
     h('div', { class: 'page-head' },
       title,
-      h('div', { class: 'toolbar' },
+      h('button', { type: 'button', class: 'btn btn-primary', onClick: () =>
+        openCreateBooking(ctx, { date: state.date }, load) }, '+ Yeni rezervasyon')),
+    h('div', { class: 'cal-bar' },
+      h('div', { class: 'cal-bar-nav' },
         h('div', { class: 'btn-group' },
           h('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': 'Önceki', onClick: () => go(addDays(state.date, -step())) }, '‹'),
           h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => go(today()) }, 'Bugün'),
           h('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': 'Sonraki', onClick: () => go(addDays(state.date, step())) }, '›')),
         dateJump,
         h('div', { class: 'segmented', role: 'group', 'aria-label': 'Görünüm' }, modeDay, modeWeek),
-        resSel,
-        h('label', { class: 'check', for: 'cal-cancelled' }, showCancelled, 'İptalleri göster'),
-        h('button', { type: 'button', class: 'btn btn-primary', onClick: () =>
-          openCreateBooking(ctx, { date: state.date }, load) }, '+ Yeni rezervasyon'))),
+        resSel),
+      h('label', { class: 'cal-toggle', for: 'cal-cancelled' }, showCancelled, 'İptalleri göster')),
     legend(),
     body);
 
@@ -138,10 +139,15 @@ function draw(body, ctx, columns, bookings, timeOffs, reload) {
 
   // Başlık satırı
   grid.append(h('div', { class: 'cal-corner' }));
-  for (const c of columns)
-    grid.append(h('div', { class: `cal-head${c.date === today() && state.mode === 'week' ? ' is-today' : ''}` },
+  for (const c of columns) {
+    // Sütundaki (iptal edilmemiş) randevu sayısı başlıkta küçük rozet olarak görünür.
+    const n = bookings.filter(b => b.status !== 'Cancelled' && b.start.slice(0, 10) === c.date
+      && b.resources.some(x => x.resourceId === c.resource.id)).length;
+    grid.append(h('div', { class: `cal-head${c.date === today() && state.mode === 'week' ? ' is-today' : ''}`, title: `${c.label}${c.sub ? ` · ${c.sub}` : ''}` },
       state.mode === 'day' ? avatar(c.label) : null,
-      h('span', { class: 'cal-head-text' }, h('strong', {}, c.label), c.sub ? h('small', {}, c.sub) : null)));
+      h('span', { class: 'cal-head-text' }, h('strong', {}, c.label), c.sub ? h('small', {}, c.sub) : null),
+      h('span', { class: `cal-count${n ? '' : ' is-empty'}`, 'aria-label': `${n} randevu` }, String(n))));
+  }
 
   // Saat etiketleri
   const gutter = h('div', { class: 'cal-gutter', 'aria-hidden': 'true' });

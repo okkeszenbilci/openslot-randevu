@@ -34,7 +34,7 @@ export async function renderBookings(main, ctx) {
   const q = h('input', { type: 'search', placeholder: 'Ad veya telefon', value: filters.q, maxlength: 100 });
 
   const summary = h('div', { class: 'summary-bar', 'aria-live': 'polite' });
-  const tableBox = h('div', { class: 'table-wrap', 'aria-busy': 'true' });
+  const tableBox = h('div', { class: 'agenda-wrap', 'aria-busy': 'true' });
 
   const form = h('form', { class: 'filters', onSubmit: e => {
     e.preventDefault();
@@ -47,7 +47,7 @@ export async function renderBookings(main, ctx) {
       h('button', { class: 'btn btn-primary', type: 'submit' }, 'Filtrele'),
       h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => {
         Object.assign(filters, { from: today(), to: addDays(today(), 6), serviceId: '', resourceId: '', status: '', q: '' });
-        main.replaceChildren();
+        replace(main);
         renderBookings(main, ctx);
       } }, 'Temizle')));
 
@@ -82,10 +82,10 @@ export async function renderBookings(main, ctx) {
       const { data, headers } = await api(tenantPath(`/bookings${qs({ ...filters, limit: LIMIT })}`), { raw: true });
       const truncated = headers.get('X-Truncated') === 'true';
       replace(summary, data.length ? summaryBar(data, truncated) : null);
-      tableBox.replaceChildren(data.length ? table(data) : h('p', { class: 'empty' }, 'Bu filtrelere uyan rezervasyon yok.'));
+      replace(tableBox, data.length ? table(data) : h('p', { class: 'empty' }, 'Bu filtrelere uyan rezervasyon yok.'));
     } catch (ex) {
       summary.textContent = '';
-      tableBox.replaceChildren(h('p', { class: 'form-error', role: 'alert' }, ex.message));
+      replace(tableBox, h('p', { class: 'form-error', role: 'alert' }, ex.message));
     } finally {
       tableBox.setAttribute('aria-busy', 'false');
     }
@@ -106,23 +106,38 @@ export async function renderBookings(main, ctx) {
     ];
   }
 
+  // Günlere göre gruplanmış ajanda: gün başlığı (rezervasyon sayısıyla) ve altında saat sırasıyla kartlar.
   function table(rows) {
-    return h('table', { class: 'table' },
-      h('thead', {}, h('tr', {}, ['Tarih', 'Saat', 'Hizmet', 'Kaynaklar', 'Müşteri', 'Telefon', 'Durum', ''].map(t => h('th', { scope: 'col' }, t)))),
-      h('tbody', {}, rows.map(b => {
-        const s = parseLocal(b.start), e = parseLocal(b.end);
-        const open = () => openBookingDetail(b, load, ctx);
-        return h('tr', { class: b.status === 'Cancelled' ? 'is-cancelled' : '' },
-          h('td', {}, dateBadge(s.date)),
-          h('td', { class: 'nowrap' }, h('span', { class: 'time-pill' }, `${fmtTime(s.min)}–${fmtTime(e.min)}`)),
-          h('td', {}, h('strong', { class: 'cell-strong' }, b.serviceName)),
-          h('td', {}, b.resources.map(r => h('span', { class: 'tag' }, r.resourceName))),
-          h('td', {}, h('span', { class: 'person' }, avatar(b.customerName), h('span', {}, b.customerName))),
-          h('td', { class: 'nowrap' }, b.customerPhone),
-          h('td', {}, statusChip(b.status)),
-          h('td', {}, h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: open,
-            'aria-label': `${b.customerName} rezervasyonunu aç` }, 'Aç')));
-      })));
+    const days = new Map();
+    for (const b of rows) {
+      const d = b.start.slice(0, 10);
+      if (!days.has(d)) days.set(d, []);
+      days.get(d).push(b);
+    }
+    const t = today();
+    return h('div', { class: 'agenda' }, [...days].map(([date, list]) => {
+      const active = list.filter(b => b.status !== 'Cancelled').length;
+      const rel = date === t ? 'Bugün' : date === addDays(t, 1) ? 'Yarın' : date === addDays(t, -1) ? 'Dün' : null;
+      return h('section', { class: `agenda-day${date === t ? ' is-today' : ''}`, 'aria-label': fmtDate(date) },
+        h('header', { class: 'agenda-head' }, dateBadge(date),
+          h('div', {}, h('h2', {}, rel ? `${rel} · ${fmtDate(date, { year: false })}` : fmtDate(date, { year: false })),
+            h('span', { class: 'muted' }, `${active} rezervasyon${list.length > active ? ` · ${list.length - active} iptal` : ''}`))),
+        h('ul', { class: 'agenda-list' }, list.map(b => {
+          const s = parseLocal(b.start), e = parseLocal(b.end);
+          const open = () => openBookingDetail(b, load, ctx);
+          return h('li', { class: `agenda-item ${STATUS[b.status]?.cls ?? ''}-row${b.status === 'Cancelled' ? ' is-cancelled' : ''}` },
+            h('div', { class: 'agenda-time' }, h('strong', {}, fmtTime(s.min)), h('small', {}, fmtTime(e.min))),
+            h('div', { class: 'agenda-main' },
+              h('strong', { class: 'agenda-service' }, b.serviceName),
+              h('div', { class: 'agenda-res' }, b.resources.map(r => h('span', { class: 'tag' }, r.resourceName)))),
+            h('div', { class: 'agenda-cust' }, avatar(b.customerName),
+              h('div', {}, h('strong', {}, b.customerName),
+                h('a', { class: 'muted', href: `tel:${(b.customerPhone ?? '').replace(/[^\d+]/g, '')}` }, b.customerPhone))),
+            h('div', { class: 'agenda-end' }, statusChip(b.status),
+              h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: open,
+                'aria-label': `${b.customerName} rezervasyonunu aç` }, 'Aç')));
+        })));
+    }));
   }
 
   await load();

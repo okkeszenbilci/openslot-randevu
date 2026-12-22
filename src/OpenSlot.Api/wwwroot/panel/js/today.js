@@ -30,6 +30,16 @@ export const TAGLINES = {
 
 const greeting = hour => hour < 6 ? 'İyi geceler' : hour < 12 ? 'Günaydın' : hour < 18 ? 'İyi günler' : 'İyi akşamlar';
 
+/** "2025-01-01T10:00" ile başlangıç arasındaki süre: "25 dk sonra", "1 sa 10 dk sonra", "yarın". */
+function untilText(now, start) {
+  const a = parseLocal(now), b = parseLocal(start);
+  if (a.date !== b.date) return null;
+  const diff = b.min - a.min;
+  if (diff <= 0) return 'şimdi';
+  const hh = Math.floor(diff / 60), mm = diff % 60;
+  return `${hh ? `${hh} sa ` : ''}${mm ? `${mm} dk ` : ''}sonra`;
+}
+
 const fmtPct = v => v == null ? '—' : `%${Math.round(v * 100)}`;
 
 export async function renderToday(main, ctx) {
@@ -69,7 +79,7 @@ export async function renderToday(main, ctx) {
       ico ? h('span', { class: 'stat-icon', 'aria-hidden': 'true' }, icon(ico)) : null,
       h('strong', {}, value), h('span', {}, label), sub ? h('small', {}, sub) : null);
 
-    const stats = h('div', { class: 'stats' },
+    const stats = h('div', { class: 'stats today-stats' },
       tile('Rezervasyon', String(c.total),
         c.total ? `${c.upcoming} sırada · ${c.inProgress} devam ediyor` : 'Bugün rezervasyon yok', 'stat-info', 'calendar'),
       d.occupancy.map(o => tile(`${o.name} doluluğu`, fmtPct(o.rate),
@@ -80,9 +90,11 @@ export async function renderToday(main, ctx) {
       tile('İptal', String(c.cancelled), null, '', 'ban'));
 
     const awaiting = d.awaitingStatus.length
-      ? h('section', { class: 'callout' },
-          h('strong', {}, `${d.awaitingStatus.length} rezervasyonun saati geçti; durumunu işaretleyin (Tamamlandı / Gelmedi).`),
-          bookingList(d.awaitingStatus, d.date, { compact: true }))
+      ? h('section', { class: 'today-panel today-await' },
+          h('div', { class: 'today-panel-head' }, h('span', { class: 'today-panel-ic', 'aria-hidden': 'true' }, icon('hourglass')),
+            h('div', {}, h('h2', {}, `${d.awaitingStatus.length} randevunun saati geçti`),
+              h('p', { class: 'muted' }, 'Müşteri geldiyse "Geldi", gelmediyse "Gelmedi" olarak işaretleyin; raporlar buna göre hesaplanır.'))),
+          bookingList(d.awaitingStatus, d.date, { compact: true, quick: true }))
       : null;
 
     // HİZ-07: karar bekleyen talepler en üstte.
@@ -101,7 +113,7 @@ export async function renderToday(main, ctx) {
       h('div', { class: 'today-grid' },
         h('section', { class: 'card' },
           h('h2', {}, 'Sıradaki randevular'),
-          d.next.length ? bookingList(d.next, d.date) : h('p', { class: 'empty' }, 'Yaklaşan onaylı rezervasyon yok.')),
+          d.next.length ? bookingList(d.next, d.date, { now: d.now }) : h('p', { class: 'empty' }, 'Yaklaşan onaylı rezervasyon yok.')),
         h('div', { class: 'today-side' },
           d.inProgress.length ? h('section', { class: 'card' }, h('h2', {}, 'Şu an devam eden'), bookingList(d.inProgress, d.date, { compact: true })) : null,
           h('section', { class: 'card' },
@@ -111,22 +123,40 @@ export async function renderToday(main, ctx) {
     ];
   }
 
-  function bookingList(items, dayStr, { compact = false } = {}) {
-    return h('ul', { class: `today-list${compact ? ' compact' : ''}` }, items.map(b => {
+  function bookingList(items, dayStr, { compact = false, quick = false, now = null } = {}) {
+    return h('ul', { class: `today-list${compact ? ' compact' : ''}` }, items.map((b, i) => {
       const s = parseLocal(b.start), e = parseLocal(b.end);
       const otherDay = s.date !== dayStr;
-      const li = h('li', {},
-        h('button', { class: 'today-item', type: 'button', title: 'Rezervasyon detayı', onClick: () => openDetail(b) },
+      const soon = now && i === 0 ? untilText(now, b.start) : null;
+      const li = h('li', { class: quick ? 'has-quick' : (soon ? 'is-next' : '') },
+        h('button', { class: 'today-item', type: 'button', title: 'Rezervasyon detayı', 'aria-label': `${b.customerName}, ${fmtTime(s.min)}: rezervasyon detayı`, onClick: () => openDetail(b) },
           h('span', { class: 'today-time' },
             h('strong', {}, fmtTime(s.min)), h('small', {}, fmtTime(e.min)),
             otherDay ? h('small', { class: 'today-day' }, fmtDate(s.date, { year: false })) : null),
           compact ? null : avatar(b.customerName),
           h('span', { class: 'today-main' },
-            h('strong', {}, b.customerName),
+            h('strong', {}, b.customerName, soon ? h('span', { class: 'today-soon' }, soon) : null),
             h('span', { class: 'muted' }, [b.serviceName, ...b.resources].join(' · '))),
-          b.status !== 'Confirmed' ? statusChip(b.status) : null));
+          b.status !== 'Confirmed' ? statusChip(b.status) : null),
+        quick ? h('div', { class: 'today-quick' },
+          quickButton(b, 'Completed', 'Geldi', 'check'),
+          quickButton(b, 'NoShow', 'Gelmedi', 'userx')) : null);
       return li;
     }));
+  }
+
+  // Saati geçen randevu tek tıkla işaretlenir (ayrıntı penceresindeki düğmelerle aynı istek).
+  function quickButton(b, status, label, ic) {
+    const btn = h('button', { class: `btn btn-sm ${status === 'Completed' ? 'btn-success' : 'btn-warning'}`, type: 'button',
+      'aria-label': `${b.customerName}: ${label}`, onClick: async () => {
+        btn.disabled = true;
+        try {
+          await api(tenantPath(`/bookings/${b.id}/status`), { method: 'PATCH', body: { status } });
+          toast(`${b.customerName}: ${label} olarak işaretlendi.`, 'success');
+          load();
+        } catch (ex) { btn.disabled = false; toast(ex.message, 'error'); }
+      } }, icon(ic, 'icon icon-sm'), label);
+    return btn;
   }
 
   // Ayrıntı penceresi listedeki tam kaydı ister: o günün listesinden alınır.

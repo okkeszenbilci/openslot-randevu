@@ -21,15 +21,19 @@ export async function renderCustomers(main, ctx) {
   sort.value = view.sort;
   const blockedOnly = h('input', { type: 'checkbox', checked: view.blocked });
   blockedOnly.addEventListener('change', () => { view.blocked = blockedOnly.checked; view.page = 1; load(); });
-  const count = h('span', { class: 'muted', 'aria-live': 'polite' });
+  const count = h('strong', { class: 'cust-count', 'aria-live': 'polite' });
   const tableBox = h('div', { class: 'table-wrap' });
   const pager = h('div', { class: 'pager' });
 
   main.append(
-    h('div', { class: 'page-head' }, h('h1', {}, 'Müşteriler'), h('div', { class: 'toolbar' }, search, sort,
-      h('label', { class: 'check' }, blockedOnly, 'Yalnızca engelliler'))),
-    h('p', { class: 'hint' }, 'Rezervasyonlar telefon numarasıyla (biçimden bağımsız) aynı müşteri kartında toplanır.'),
-    count, tableBox, pager);
+    h('div', { class: 'page-head' }, h('h1', {}, 'Müşteriler')),
+    h('div', { class: 'cust-bar' },
+      h('label', { class: 'cust-search' }, icon('search', 'icon icon-sm'), search),
+      h('label', { class: 'cust-sort' }, h('span', { class: 'muted' }, 'Sırala'), sort),
+      h('label', { class: 'cust-toggle' }, blockedOnly, h('span', {}, 'Yalnızca engelliler'))),
+    h('div', { class: 'cust-meta' }, count,
+      h('span', { class: 'muted' }, 'Rezervasyonlar telefon numarasıyla (biçimden bağımsız) aynı müşteri kartında toplanır.')),
+    tableBox, pager);
 
   let timer;
   search.addEventListener('input', () => {
@@ -45,7 +49,7 @@ export async function renderCustomers(main, ctx) {
     try {
       const res = await api(tenantPath(`/customers${qs({ q: view.q || null, sort: view.sort, page: view.page, pageSize: PAGE_SIZE, blocked: view.blocked || null })}`));
       if (mine !== req) return;
-      count.textContent = res.total ? `${res.total} müşteri` : '';
+      count.textContent = res.total ? `${res.total.toLocaleString('tr-TR')} müşteri` : '';
       replace(tableBox, res.items.length ? table(res.items) : h('p', { class: 'empty' }, view.q ? 'Aramayla eşleşen müşteri yok.' : 'Henüz müşteri yok.'));
       const pages = Math.max(1, Math.ceil(res.total / PAGE_SIZE));
       replace(pager, pages > 1 ? [
@@ -61,8 +65,8 @@ export async function renderCustomers(main, ctx) {
   }
 
   function table(items) {
-    return h('table', { class: 'table' },
-      h('thead', {}, h('tr', {}, ['Müşteri', 'Telefon', 'Rezervasyon', 'Geldi', 'Gelmedi', 'İptal', 'Son ziyaret', 'Sıradaki', '']
+    return h('table', { class: 'table cust-table' },
+      h('thead', {}, h('tr', {}, ['Müşteri', 'Telefon', 'Geçmiş', 'Son ziyaret', 'Sıradaki', '']
         .map(t => h('th', { scope: 'col' }, t)))),
       h('tbody', {}, items.map(c => h('tr', { class: c.anonymized ? 'is-inactive' : '' },
         // İsim de kartı açar (Kart düğmesiyle aynı); klavyeyle de kullanılabilsin diye düğme.
@@ -73,18 +77,25 @@ export async function renderCustomers(main, ctx) {
             title: 'Geçerli seans paketlerinde kalan hak' }, `Paket: ${c.packageLeft} seans`) : null,
           c.email ? h('span', { class: 'sub' }, c.email) : null))),
         h('td', { class: 'nowrap' }, c.phone || '—'),
-        h('td', {}, String(c.total)),
-        h('td', {}, String(c.completed)),
-        h('td', {}, c.noShow ? h('span', { class: `chip ${isFrequentNoShow(c) ? 'st-noshow' : 'chip-inactive'}`,
-          title: isFrequentNoShow(c) ? 'Sık gelmeyen müşteri' : null }, String(c.noShow)) : '0'),
-        h('td', {}, String(c.cancelled)),
-        h('td', { class: 'nowrap' }, c.lastVisit ? fmtDate(parseLocal(c.lastVisit).date, { weekday: false }) : '—'),
-        h('td', { class: 'nowrap' }, c.nextBooking ? fmtDateTime(c.nextBooking) : '—'),
+        h('td', {}, historyBar(c)),
+        h('td', { class: 'nowrap' }, c.lastVisit ? fmtDate(parseLocal(c.lastVisit).date, { weekday: false }) : h('span', { class: 'muted' }, '—')),
+        h('td', { class: 'nowrap' }, c.nextBooking ? h('span', { class: 'cust-next' }, icon('calendar', 'icon icon-xs'), fmtDateTime(c.nextBooking)) : h('span', { class: 'muted' }, '—')),
         h('td', {}, h('div', { class: 'row-actions' }, h('button', { class: 'btn btn-ghost btn-sm', type: 'button',
           'aria-label': `${c.name} kartını aç`, onClick: () => openCustomerCard(ctx, c.id, load) }, 'Kart')))))));
   }
 
   await load();
+}
+
+/** Geldi / gelmedi / iptal / bekleyen oranlarını gösteren ince çubuk ve sayılar. */
+function historyBar(c) {
+  const other = Math.max(0, c.total - c.completed - c.noShow - c.cancelled);
+  const seg = (n, cls) => n ? css(h('span', { class: `hb-seg ${cls}` }), { '--w': String(n / Math.max(1, c.total)) }) : null;
+  const label = `${c.total} rezervasyon: ${c.completed} geldi, ${c.noShow} gelmedi, ${c.cancelled} iptal`;
+  return h('div', { class: 'hb', title: label, 'aria-label': label, role: 'img' },
+    h('div', { class: 'hb-top' }, h('strong', {}, String(c.total)), h('span', { class: 'muted' }, ' rezervasyon'),
+      c.noShow ? h('span', { class: `hb-noshow${isFrequentNoShow(c) ? ' is-frequent' : ''}` }, `${c.noShow} gelmedi`) : null),
+    h('div', { class: 'hb-bar' }, seg(c.completed, 'is-done'), seg(other, 'is-open'), seg(c.noShow, 'is-noshow'), seg(c.cancelled, 'is-cancel')));
 }
 
 /** Müşteri kartı penceresi. Takvimdeki rezervasyon detayından da açılır. */
