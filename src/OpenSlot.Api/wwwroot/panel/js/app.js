@@ -108,7 +108,7 @@ function authPage(card, aside = null) {
         h('ul', { class: 'login-points' },
           ['Sitenize tek satırla eklenen rezervasyon widget\'ı', 'Kaynak, hizmet ve çalışma saati yönetimi',
             'Hatırlatma, rapor ve KVKK araçları'].map(t => h('li', {}, icon('check'), t)))),
-      h('p', { class: 'login-foot' }, '17 sektöre özel tasarım · berberden halı sahaya')),
+      h('p', { class: 'login-foot' }, '20 sektöre özel tasarım · berberden halı sahaya')),
     h('div', { class: 'login-main' }, card));
 }
 

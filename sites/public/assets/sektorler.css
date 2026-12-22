@@ -17,6 +17,26 @@
 .d-berber .btn { text-transform: uppercase; letter-spacing: .12em; font-size: .82rem; }
 .d-berber .menu-name { font-style: italic; }
 
+/* ——— Kadın kuaförü: fildişi, bakır, yumuşak serif ——— */
+.d-kuafor { --bg: #fbf6f1; --bg-alt: #f4e9df; --ink: #33201a; --muted: #765d52; --line: #e8d8cb; --surface: #fffcf9;
+  --head: "Fraunces", Georgia, serif; --head-weight: 400; --head-track: -.03em; --body: "Manrope", system-ui, sans-serif;
+  --radius: 16px; --radius-lg: 28px; --radius-btn: 999px; --book-bg: #33201a; }
+/* Açık renkli salon ve masa fotoğraflarında beyaz yazı okunur kalsın. */
+.d-kuafor .stage-bg { filter: brightness(.62); }
+.d-musavir .stage-bg { filter: brightness(.75); }
+.d-kuafor .menu-name { font-size: 1.3rem; }
+.d-kuafor .about-media img { border-radius: 28px 160px 28px 28px; }
+
+/* ——— Hukuk bürosu: lacivert, kâğıt beyazı, klasik serif; ölçülü ——— */
+.d-hukuk { --bg: #fbfaf7; --bg-alt: #f1efe8; --ink: #152033; --muted: #576172; --line: #dedbd0; --surface: #ffffff;
+  --head: "Lora", Georgia, serif; --head-weight: 500; --head-track: -.02em; --body: "Inter", system-ui, sans-serif;
+  --radius: 3px; --radius-lg: 4px; --radius-btn: 3px; --book-bg: #111c2e; --eyebrow-track: .22em; }
+
+/* ——— Mali müşavirlik: defter yeşili, düzenli grotesk ——— */
+.d-musavir { --bg: #ffffff; --bg-alt: #f1f6f3; --ink: #10241c; --muted: #54685f; --line: #d9e5df;
+  --head: "Plus Jakarta Sans", system-ui, sans-serif; --head-weight: 650; --head-track: -.03em; --body: "Inter", system-ui, sans-serif;
+  --radius: 8px; --radius-lg: 14px; --radius-btn: 8px; --book-bg: #0f2a20; }
+
 /* ——— Dövme: siyah, sert grotesk, kırmızı vurgu ——— */
 .d-dovme { --bg: #0b0b0b; --bg-alt: #141414; --ink: #f2f2f2; --muted: #9c9c9c; --line: #262626;
   --head: "Bricolage Grotesque", system-ui, sans-serif; --head-weight: 800; --head-case: uppercase; --head-track: -.035em;

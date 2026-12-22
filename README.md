@@ -115,7 +115,7 @@ docker compose up --build
 - Yönetim paneli: http://localhost:5080/panel/ (aşağıdaki demo hesaplarıyla giriş yapın)
 - Swagger arayüzü: http://localhost:5080/swagger
 - Widget'ın gömülü olduğu örnek işletme sitesi: http://localhost:8081 (`samples/ornek-site`)
-- 17 sektörün tasarımlarını yan yana gösteren vitrin: http://localhost:8081/temalar.html
+- 20 sektörün tasarımlarını yan yana gösteren vitrin: http://localhost:8081/temalar.html
 - Demo e-posta kutusu (Mailpit): http://localhost:8025 — onay, iptal ve hatırlatma e-postaları buraya düşer
 
 ### İşletmenin kendi kendine kaydı
@@ -296,7 +296,8 @@ Hizmetler → Takvimden rezervasyon.** Hiçbiri kod veya SQL gerektirmez.
 |---|---|---|
 | 🏥 Klinik / poliklinik | 2 doktor (hafta içi, öğle arası), 2 muayene odası (10 dk temizlik) | Muayene, Kontrol (doktor + oda) |
 | ⚽ Halı saha | 2 saha (her gün 10–23), krampon stoğu (kapasite 20) | Maç 60 / 90 dk, Maç + 10 çift krampon |
-| 💈 Berber / kuaför | 3 usta (Salı–Pazar, 5 dk hazırlık) | Saç kesimi, Sakal tıraşı, Saç + sakal |
+| 💈 Berber / erkek kuaförü | 3 usta (Salı–Pazar, 5 dk hazırlık) | Saç kesimi, Sakal tıraşı, Saç + sakal |
+| 💇‍♀️ Kadın kuaförü | 3 kuaför (Pazartesi–Cumartesi, 10 dk hazırlık) | Kesim ve fön, Fön, Dip boya, Ombre / röfle, Saç bakımı, Gelin saçı |
 | 💪 Spor salonu / stüdyo | Grup stüdyosu (15 kişi), 2 eğitmen | Grup dersi, Kişisel antrenman |
 | 🦷 Diş kliniği | 2 diş hekimi, 2 ünit (15 dk sterilizasyon), Cumartesi yarım gün | Muayene, Diş taşı temizliği, Dolgu, Kanal tedavisi (hekim + ünit) |
 | 🐾 Veteriner kliniği | 2 veteriner hekim, pet kuaför masası | Muayene, Aşı, Kontrol, Pet kuaför |
@@ -310,6 +311,8 @@ Hizmetler → Takvimden rezervasyon.** Hiçbiri kod veya SQL gerektirmez.
 | 📷 Fotoğraf stüdyosu | 2 stüdyo, 2 fotoğrafçı | Vesikalık, Portre, Ürün çekimi, Fotoğrafçısız stüdyo kiralama |
 | 🚗 Oto servis / yıkama | 2 yıkama hattı, 2 usta, 2 lift | Yıkama, Detaylı temizlik, Periyodik bakım ve Lastik (usta + lift) |
 | 📚 Eğitim / özel ders | 2 öğretmen, etüt dersliği (8 öğrenci) | Birebir, Online, Grup etüdü |
+| ⚖️ Avukat / hukuk bürosu | 2 avukat, görüşme odası; en az 1 gün önceden, fiyatsız | Ön görüşme, Hukuki danışma, Dosya görüşmesi (avukat + oda), Online (yalnız avukat) |
+| 🧾 Mali müşavir / muhasebe | 2 mali müşavir, görüşme odası; fiyatsız | Tanışma, Şirket kuruluşu, Vergi ve beyanname (müşavir + oda), Online (yalnız müşavir) |
 | 🏢 Ortak çalışma / toplantı odası | 2 toplantı odası, ortak alan (20 masa) | Toplantı odası 1 saat / yarım gün, Günlük masa |
 
 Şablonlar `Templates/SectorTemplates.cs` içinde veri olarak tanımlıdır; yeni sektör, listeye bir kayıt eklenerek
@@ -612,6 +615,8 @@ Tasarım işletmenin sektörüne (panelde "Tasarım ve widget") göre seçilir; 
 | Tasarım | Sektörler |
 |---|---|
 | Berber (koyu, klasik) | berber, dövme |
+| Kuaför (sıcak, bakır) | kadın kuaförü |
+| Büro (ölçülü, sade) | hukuk bürosu, mali müşavirlik |
 | Sağlık (açık, sakin) | klinik, diş, diyetisyen, fizyoterapi, psikolog, veteriner |
 | Güzellik (zarif, serif) | güzellik, spa ve masaj |
 | Spor (koyu, kalın) | spor salonu, halı saha, tenis ve padel |
@@ -619,10 +624,10 @@ Tasarım işletmenin sektörüne (panelde "Tasarım ve widget") göre seçilir; 
 
 Her sektörün kendi slogan önerisi, ekip başlığı ("Doktorlarımız", "Sahalarımız") ve schema.org türü vardır
 (`sites/src/Sectors.php`). Saha, kort, stüdyo ve oda gibi kaynaklar kişi yerine mekân kartı olarak gösterilir. Sağlık
-mesleklerinde (veteriner hariç) müşteri puanı sitede gösterilmez. Açık ana renklerde düğme yazısı otomatik olarak
+mesleklerinde (veteriner hariç), hukuk bürosunda ve mali müşavirlikte müşteri puanı sitede gösterilmez. Açık ana renklerde düğme yazısı otomatik olarak
 koyulaşır.
 
-**Tasarımlar ve canlı önizleme:** 17 sektörün her birinin kendi tasarımı vardır (renk paleti, yazı tipi eşleşmesi,
+**Tasarımlar ve canlı önizleme:** 20 sektörün her birinin kendi tasarımı vardır (renk paleti, yazı tipi eşleşmesi,
 açılış düzeni, hizmet listesi biçimi; `sites/src/Sectors.php`, `sites/public/assets/sektorler.css`). İşletmenin ana rengi
 vurgu olarak kullanılır; galeriye fotoğraf yüklenmemişse sektörün hazır fotoğrafları görünür (`sites/public/assets/stok`,
 Pexels Lisansı, kaynaklar `KAYNAK.txt`). Yazı tipleri sunucudan gelir (`sites/public/assets/fonts`, SIL OFL); ziyaretçiden
@@ -871,7 +876,7 @@ Platform yöneticisi tüm işletmelerde işletme sahibi yetkisine sahiptir.
 | GET | `/api/signup/slug?value=` | 🌐 Kısa ad uygun mu |
 | POST | `/api/signup` | 🌐 Kayıt isteği: `{ businessName, slug, template?, ownerName, email, password, acceptTerms }` → 202, doğrulama e-postası. 409 `slug_taken`, 429 `too_soon`, 503 `signup_disabled` |
 | POST | `/api/signup/verify` | 🌐 `{ "token": "..." }` → 201, işletme + işletme sahibi oluşur. 400 `invalid_token` (geçersiz, kullanılmış ya da süresi dolmuş) |
-| GET/POST | `/api/tenants` | 🛡 İşletmeleri listele (askı durumu dahil) / ekle. POST'ta isteğe bağlı `template`: `klinik`, `halisaha`, `berber`, `spor-salonu`, `dis`, `veteriner`, `danisman`, `diyetisyen`, `fizyoterapi`, `guzellik`, `spa`, `kort`, `dovme`, `foto`, `oto`, `egitim`, `ofis` |
+| GET/POST | `/api/tenants` | 🛡 İşletmeleri listele (askı durumu dahil) / ekle. POST'ta isteğe bağlı `template`: `klinik`, `halisaha`, `berber`, `spor-salonu`, `dis`, `veteriner`, `danisman`, `diyetisyen`, `fizyoterapi`, `guzellik`, `spa`, `kort`, `dovme`, `foto`, `oto`, `egitim`, `ofis`, `kuafor`, `hukuk`, `musavir` |
 | DELETE | `/api/tenants/{id}?confirm={slug}` | 🛡 İşletmeyi tüm verisiyle kalıcı olarak sil. Önce askıya alınmış olmalı; `confirm` kısa adla aynı olmalı |
 | GET | `/api/tenants/templates` | 🛡 Sektör şablonları ve ne oluşturacakları |
 | GET/PUT | `/api/t/{slug}/settings` | 👤 GET, 🔑 PUT — İşletme ayarları: ad, saat dilimi (IANA), para birimi, ana renk, logo (https adresi ya da yüklenmiş görselin `/api/images/{id}` yolu), iletişim, `notificationsEnabled`, `reminderHours` (0–168), `maxBookingsPerPhonePerDay` (0–50, 0 = sınırsız), `dataRetentionMonths` (0 veya 6–120), `theme` (widget tasarımı; gönderilmezse korunur) |
@@ -1038,7 +1043,7 @@ POST /api/t/sehir-poliklinigi/bookings
 
 - [x] Çok kiracılı (multi-tenant) veri modeli
 - [x] İşletmenin kendi kendine kaydı (e-posta doğrulamalı, sektör şablonuyla)
-- [x] 17 sektör şablonu ve her sektöre özel widget tasarımı
+- [x] 20 sektör şablonu ve her sektöre özel widget tasarımı
 - [x] Yönetim paneli işletmenin sektör tasarımını giyer
 - [x] Kaynak, kapasite, tampon süre, haftalık çalışma saatleri
 - [x] Çoklu kaynak gereksinimi (doktor + oda, saha + ekipman)

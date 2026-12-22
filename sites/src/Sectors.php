@@ -26,6 +26,9 @@ final class Sectors
         'berber' => ['dark' => true, 'label' => 'Erkek kuaförü', 'hero' => 'stage', 'services' => 'menu', 'schema' => 'HairSalon',
             'team' => 'Ustalarımız', 'nav' => 'Ustalar', 'gallery' => 'Dükkândan', 'services_title' => 'Fiyat listesi',
             'tagline' => 'Usta işi kesim, sıcak havlu ve sohbet. Sıra beklemeden randevunuzu alın.'],
+        'kuafor' => ['label' => 'Kadın kuaförü', 'hero' => 'stage', 'services' => 'menu', 'schema' => 'HairSalon',
+            'team' => 'Kuaförlerimiz', 'nav' => 'Kuaförler', 'gallery' => 'Salonumuzdan', 'services_title' => 'Saç menüsü',
+            'tagline' => 'Kesim, renk ve bakım randevunuzu online alın; koltuğunuz size ayrılsın.'],
         'dovme' => ['dark' => true, 'label' => 'Dövme ve piercing', 'hero' => 'stage', 'services' => 'rows', 'schema' => 'TattooParlor',
             'team' => 'Sanatçılar', 'nav' => 'Sanatçılar', 'gallery' => 'Çalışmalar',
             'tagline' => 'Ön görüşme ve seans randevunuzu online alın; fikrinizi birlikte çizelim.'],
@@ -48,6 +51,14 @@ final class Sectors
         'veteriner' => ['person_path' => 'hekim', 'label' => 'Veteriner kliniği', 'hero' => 'stage', 'services' => 'cards', 'schema' => 'VeterinaryCare',
             'team' => 'Veteriner hekimlerimiz', 'nav' => 'Hekimler', 'gallery' => 'Kliniğimiz', 'services_title' => 'Muayene ve bakım',
             'tagline' => 'Dostunuzun muayene, aşı ve bakım randevusunu online alın.'],
+
+        // Avukatlık ve mali müşavirlikte tanıtım meslek kurallarıyla sınırlıdır: puan gösterilmez, metinler vaat ve övgü içermez.
+        'hukuk' => ['person_path' => 'avukat', 'label' => 'Hukuk bürosu', 'hero' => 'stage', 'services' => 'rows', 'schema' => 'LegalService', 'rating' => false,
+            'team' => 'Avukatlar', 'nav' => 'Avukatlar', 'gallery' => 'Büromuz', 'services_title' => 'Görüşmeler',
+            'tagline' => 'Görüşme randevunuzu online planlayın; uygun gün ve saati seçin.'],
+        'musavir' => ['label' => 'Mali müşavirlik', 'hero' => 'stage', 'services' => 'cards', 'schema' => 'AccountingService', 'rating' => false,
+            'team' => 'Mali müşavirler', 'nav' => 'Ekibimiz', 'gallery' => 'Ofisimiz', 'services_title' => 'Görüşmeler',
+            'tagline' => 'Görüşme randevunuzu online planlayın; ofiste ya da görüntülü.'],
 
         'guzellik' => ['label' => 'Güzellik merkezi', 'hero' => 'stage', 'services' => 'menu', 'schema' => 'BeautySalon',
             'team' => 'Uzmanlarımız', 'nav' => 'Uzmanlar', 'gallery' => 'Salonumuzdan', 'services_title' => 'Bakım menüsü',
@@ -87,6 +98,8 @@ final class Sectors
         'fizyoterapi' => ['Egzersiz rehberi', 'Bu yazı genel bilgilendirme amaçlıdır; size uygun tedavi ve egzersiz için fizyoterapistinize danışın.'],
         'danisman' => ['Rehber', 'Bu yazı genel bilgilendirme amaçlıdır; kişisel destek için bir uzmana danışın.'],
         'veteriner' => ['Bakım rehberi', 'Bu yazı genel bilgilendirme amaçlıdır; dostunuzun tanı ve tedavisi için veteriner hekiminize danışın.'],
+        'hukuk' => ['Bilgi notları', 'Bu yazı genel bilgilendirme amaçlıdır, hukuki görüş yerine geçmez; somut durumunuz için bir avukata danışın.'],
+        'musavir' => ['Bilgi notları', 'Bu yazı genel bilgilendirme amaçlıdır; mevzuat değişebilir, işletmenize özel durum için mali müşavirinize danışın.'],
     ];
 
     private const GENERAL = [

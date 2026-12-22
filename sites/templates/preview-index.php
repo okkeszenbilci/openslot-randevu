@@ -13,10 +13,10 @@ $home = View::publicUrl('/');
 $signup = View::publicUrl('/panel/#/kayit');
 // Vitrin filtresi için sektör grupları (yalnızca sunum; bir sektör burada yoksa "Tümü" altında yine görünür).
 $groups = [
-    'saglik' => ['Sağlık ve danışmanlık', ['klinik', 'dis', 'diyetisyen', 'fizyoterapi', 'danisman', 'veteriner']],
-    'bakim' => ['Güzellik ve bakım', ['berber', 'guzellik', 'spa', 'dovme']],
+    'saglik' => ['Sağlık', ['klinik', 'dis', 'diyetisyen', 'fizyoterapi', 'danisman', 'veteriner']],
+    'bakim' => ['Güzellik ve bakım', ['berber', 'kuafor', 'guzellik', 'spa', 'dovme']],
     'spor' => ['Spor ve kiralama', ['spor', 'halisaha', 'kort']],
-    'hizmet' => ['Eğitim, stüdyo ve hizmet', ['egitim', 'foto', 'ofis', 'oto']],
+    'hizmet' => ['Danışmanlık, eğitim ve hizmet', ['hukuk', 'musavir', 'egitim', 'foto', 'ofis', 'oto']],
 ];
 $groupOf = [];
 foreach ($groups as $g => [, $keys]) {

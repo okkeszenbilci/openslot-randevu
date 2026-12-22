@@ -944,7 +944,7 @@ tr.is-warning td { background: #fff7e0; }
 
 /* Koyu yan menü: metin tonları beyazın saydamlıklarıyla, her temanın kendi zemin rengi üstünde. */
 :is([data-theme="berber"], [data-theme="spa"], [data-theme="spor"], [data-theme="halisaha"], [data-theme="kort"],
-  [data-theme="dovme"], [data-theme="foto"], [data-theme="oto"], [data-theme="egitim"]) {
+  [data-theme="dovme"], [data-theme="foto"], [data-theme="oto"], [data-theme="egitim"], [data-theme="hukuk"]) {
   --side-fg: rgb(255 255 255 / 76%);
   --side-strong: #fff;
   --side-muted: rgb(255 255 255 / 56%);
@@ -957,7 +957,7 @@ tr.is-warning td { background: #fff7e0; }
   --avatar-fg: #fff;
 }
 :is([data-theme="berber"], [data-theme="spa"], [data-theme="spor"], [data-theme="halisaha"], [data-theme="kort"],
-  [data-theme="dovme"], [data-theme="foto"], [data-theme="oto"], [data-theme="egitim"]) .brand-mark {
+  [data-theme="dovme"], [data-theme="foto"], [data-theme="oto"], [data-theme="egitim"], [data-theme="hukuk"]) .brand-mark {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%);
 }
 
@@ -1172,6 +1172,40 @@ tr.is-warning td { background: #fff7e0; }
   --emblem-radius: 12px; --emblem-bg: linear-gradient(140deg, #38bdf8, #0369a1);
 }
 
+/* ---- Kadın kuaförü: fildişi ve bakır; sıcak, yumuşak */
+[data-theme="kuafor"] {
+  --head-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --head-weight: 600; --head-spacing: -.005em;
+  --bg: #faf5f0; --surface: #fffdfb; --surface-2: #fbf6f1; --text: #35201a; --text-2: #4d3027; --muted: #7b5c50;
+  --border: #eee0d5; --border-strong: #dcc5b6;
+  --primary: #9a4a34; --primary-dark: #7a3828; --primary-soft: #f9ebe4; --accent: #8a5a2b;
+  --radius: 12px; --radius-lg: 18px; --radius-sm: 9px; --pill: 999px;
+  --side-bg: #f8eee6; --side-fg: #4d3027; --side-strong: #2c1812; --side-muted: #7f5f52; --side-border: #ecdccf;
+  --side-hover: #f2e3d7; --side-card: #fffaf6; --side-active-bg: #fffaf6; --side-active-fg: #7a3828;
+  --emblem-radius: 50%; --emblem-bg: linear-gradient(140deg, #c06f52, #9a4a34);
+}
+
+/* ---- Hukuk bürosu: lacivert menü, pirinç vurgu, serif; ölçülü */
+[data-theme="hukuk"] {
+  --head-font: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; --head-weight: 600; --head-spacing: -.005em;
+  --bg: #f4f4f1; --surface: #fefefc; --surface-2: #f7f7f3; --text: #172233; --text-2: #2b394d; --muted: #596475;
+  --border: #e2e1da; --border-strong: #c9c8be;
+  --primary: #1e3a5f; --primary-dark: #152b48; --primary-soft: #e8edf4; --accent: #80612c;
+  --radius: 5px; --radius-lg: 7px; --radius-sm: 4px; --pill: 4px;
+  --side-bg: #152338; --side-active-bar: #c2a064;
+  --emblem-bg: #c2a064; --emblem-fg: #152338; --emblem-radius: 5px;
+}
+
+/* ---- Mali müşavirlik: defter yeşili, beyaz menü, düzenli */
+[data-theme="musavir"] {
+  --head-weight: 650; --head-spacing: -.02em;
+  --bg: #f3f7f5; --surface-2: #f6faf8; --text: #12271f; --text-2: #284238; --muted: #52685f;
+  --border: #dfe9e4; --border-strong: #c2d4cc;
+  --primary: #1f6650; --primary-dark: #174d3c; --primary-soft: #e4f1ec; --accent: #7a6420;
+  --radius: 7px; --radius-lg: 10px; --radius-sm: 6px; --pill: 6px;
+  --side-bg: #f9fcfa; --side-border: #dfe9e4; --side-hover: #ecf4f0; --side-card: #fff; --side-muted: #587066;
+  --emblem-bg: linear-gradient(140deg, #2f8a6d, #1f6650); --emblem-radius: 8px;
+}
+
 /* ==================================================================== Sektör imzaları: karşılama alanı ve küçük ayrıntılar */
 [data-theme="diyetisyen"] {
   --hero-bg: radial-gradient(420px 220px at 88% 10%, rgb(250 204 21 / 35%), transparent 70%), linear-gradient(135deg, #3f6212, #65a30d);
@@ -1227,6 +1261,30 @@ tr.is-warning td { background: #fff7e0; }
 [data-theme="berber"] .card h2, [data-theme="berber"] .stat > span { text-transform: uppercase; letter-spacing: .08em; }
 [data-theme="berber"] .card h2 { font-size: .9rem; }
 [data-theme="berber"] .card { box-shadow: 0 0 0 4px var(--surface), 0 0 0 5px var(--border); }
+
+[data-theme="kuafor"] {
+  --hero-bg: linear-gradient(125deg, #7a3828, #9a4a34 55%, #a95f3f);
+  --motif: repeating-radial-gradient(ellipse 70% 150% at 100% 0%, transparent 0 14px, rgb(255 255 255 / 13%) 14px 15.5px);
+  --hero-btn-fg: #7a3828;
+}
+[data-theme="kuafor"] .hero h1 { font-size: 2.3rem; }
+[data-theme="kuafor"] .hero { border-radius: 22px; }
+
+[data-theme="hukuk"] {
+  --hero-bg: linear-gradient(135deg, #152338, #1e3a5f);
+  --hero-btn-bg: #c2a064; --hero-btn-fg: #152338;
+  --motif: repeating-linear-gradient(90deg, transparent 0 27px, rgb(194 160 100 / 16%) 27px 28px);
+}
+[data-theme="hukuk"] .hero { border-bottom: 3px solid #c2a064; }
+[data-theme="hukuk"] .hero h1 { font-size: 2.2rem; }
+[data-theme="hukuk"] .hero-emblem { color: #c2a064; opacity: .2; }
+
+[data-theme="musavir"] {
+  --hero-bg: linear-gradient(135deg, #174d3c, #1f6650);
+  --motif: repeating-linear-gradient(180deg, transparent 0 21px, rgb(255 255 255 / 11%) 21px 22px);
+  --hero-btn-fg: #174d3c;
+}
+[data-theme="musavir"] .stat strong { font-variant-numeric: tabular-nums; }
 
 [data-theme="guzellik"] {
   --hero-bg: linear-gradient(120deg, #fdf1f5, #f8e1ea 55%, #f5e8d6);

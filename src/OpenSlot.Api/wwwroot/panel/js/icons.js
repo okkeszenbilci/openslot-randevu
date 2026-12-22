@@ -75,7 +75,10 @@ const ICONS = {
   foto: [p('M4 7.5h3l1.8-2.5h6.4L17 7.5h3a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1Z'), c(12, 13.3, 3.6)],
   oto: [p('M14.7 6.3a4 4 0 0 0-5.4 5.1L3.6 17.1a1.8 1.8 0 0 0 2.5 2.6l5.8-5.8a4 4 0 0 0 5.1-5.4l-2.6 2.6-2.3-.5-.5-2.3Z')],
   egitim: [p('M2 9l10-5 10 5-10 5Z'), p('M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5'), p('M22 9v5')],
-  ofis: [['rect', { x: 4, y: 3, width: 11, height: 18, rx: 1 }], p('M15 9h4.5a.5.5 0 0 1 .5.5V21h-5'), p('M7.5 7h1M11 7h1M7.5 11h1M11 11h1M7.5 15h1M11 15h1'), p('M8.5 21v-3h2.5v3')]
+  ofis: [['rect', { x: 4, y: 3, width: 11, height: 18, rx: 1 }], p('M15 9h4.5a.5.5 0 0 1 .5.5V21h-5'), p('M7.5 7h1M11 7h1M7.5 11h1M11 11h1M7.5 15h1M11 15h1'), p('M8.5 21v-3h2.5v3')],
+  kuafor: [p('M4.5 5.5h15a1.5 1.5 0 0 1 1.5 1.5v2.5H3V7a1.5 1.5 0 0 1 1.5-1.5Z'), p('M4.5 9.5v7M7.5 9.5v7M10.5 9.5v7M13.5 9.5v7M16.5 9.5v7M19.5 9.5v7')],
+  hukuk: [p('M12 3.5v16.5M8 20h8M5 6.5h14'), p('M5.5 6.5 3 13a2.6 2.6 0 0 0 5 0Z'), p('M18.5 6.5 16 13a2.6 2.6 0 0 0 5 0Z')],
+  musavir: [p('M6 3.5h12a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1Z'), p('M8 7h8v3H8Z'), p('M8.5 13.5h.01M12 13.5h.01M15.5 13.5h.01M8.5 17h.01M12 17h.01M15.5 17h.01')]
 };
 
 /** icon('calendar') → <svg class="icon">; bilinmeyen ad boş bir ikon verir. */
@@ -98,5 +101,5 @@ export const SECTOR_LABELS = {
   modern: 'Genel', klinik: 'Klinik', dis: 'Diş kliniği', veteriner: 'Veteriner kliniği', danisman: 'Danışmanlık', diyetisyen: 'Diyetisyen', fizyoterapi: 'Fizyoterapi',
   berber: 'Berber', guzellik: 'Güzellik merkezi', spa: 'Spa ve masaj', spor: 'Spor salonu', halisaha: 'Halı saha',
   kort: 'Tenis ve padel', dovme: 'Dövme stüdyosu', foto: 'Fotoğraf stüdyosu', oto: 'Oto servis', egitim: 'Eğitim',
-  ofis: 'Ofis ve toplantı'
+  ofis: 'Ofis ve toplantı', kuafor: 'Kadın kuaförü', hukuk: 'Hukuk bürosu', musavir: 'Mali müşavirlik'
 };

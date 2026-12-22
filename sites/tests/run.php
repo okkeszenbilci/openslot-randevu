@@ -193,6 +193,13 @@ check($today['day'] === 1 && $today['open'] === '09:00', 'bugün, işletmenin sa
 preg_match('{--brand-glow: (#[0-9a-f]{6})}', (string) View::brandStyle('#1F2937'), $gm);
 check(View::contrast(array_map('hexdec', str_split(substr($gm[1] ?? '#000000', 1), 2)), [17, 17, 17]) >= 4.5, 'koyu renkten türetilen vurgu koyu zeminde okunur');
 check(!Sectors::for('klinik')['rating'] && !Sectors::for('dis')['rating'] && Sectors::for('berber')['rating'], 'sağlık sektörlerinde puan gösterilmez');
+check(!Sectors::for('hukuk')['rating'] && !Sectors::for('musavir')['rating'], 'avukat ve mali müşavirde puan gösterilmez');
+foreach (['hukuk', 'musavir'] as $sk) {
+    check(array_filter(array_column(Samples::profile($sk)['services'], 'price')) === [], "örnekte fiyat yok: {$sk}");
+}
+check(View::serviceIcon('Taşınmaz hukuku', 'hukuk') === 'hukuk' && View::serviceIcon('Karma aşı', 'veteriner') === 'veteriner', 'hizmet simgesi sözcük başından eşleşir');
+check(Sectors::for('hukuk')['person_path'] === 'avukat', 'avukat sayfaları /avukat/ adresinde');
+check(Sectors::for('berber')['label'] !== Sectors::for('kuafor')['label'], 'kadın kuaförünün kendi etiketi var');
 check(Sectors::for('halisaha')['places'] && !Sectors::for('spor')['places'], 'saha ve kort mekân olarak gösterilir');
 check(View::initials('Dr. Ayşe Yılmaz') === 'AY' && View::initials('Dt. Hekim 1') === 'H1' && View::initials('Dr.') === 'D', 'unvan baş harfe katılmaz');
 $lime = View::brandStyle('#84CC16');

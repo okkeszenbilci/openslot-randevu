@@ -26,6 +26,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
 // ── Sektörler: hizmet adları (svc) ve müşteriler (who). Takvim yerleşimi hepsinde aynıdır.
 const SECTORS = [
   { theme: 'berber', label: 'Berber', color: '#b45309', name: 'Usta Berber', svc: ['Saç kesimi', 'Sakal tıraşı', 'Saç + sakal', 'Çocuk tıraşı', 'Cilt bakımı'] },
+  { theme: 'kuafor', label: 'Kadın kuaförü', color: '#9a4a34', name: 'Bukle Kuaför', svc: ['Kesim ve fön', 'Dip boya', 'Ombre / röfle', 'Fön', 'Gelin saçı'] },
   { theme: 'klinik', label: 'Klinik', color: '#0f766e', name: 'Şehir Polikliniği', svc: ['Dahiliye', 'Kontrol', 'Kardiyoloji', 'Göz muayenesi', 'Tahlil'] },
   { theme: 'dis', label: 'Diş kliniği', color: '#0369a1', name: 'Dentiva Diş Kliniği', svc: ['Diş taşı temizliği', 'Dolgu', 'Kanal tedavisi', 'Muayene', 'Beyazlatma'] },
   { theme: 'halisaha', label: 'Halı saha', color: '#15803d', name: 'Yıldız Halı Saha', svc: ['Saha 1 · 60 dk', 'Saha 2 · 60 dk', 'Saha 1 · 90 dk', 'Turnuva', 'Okul maçı'] },
@@ -41,6 +42,8 @@ const SECTORS = [
   { theme: 'foto', label: 'Fotoğraf', color: '#7c3aed', name: 'Kare Fotoğraf Stüdyosu', svc: ['Vesikalık', 'Ürün çekimi', 'Aile çekimi', 'Portre', 'Mezuniyet'] },
   { theme: 'oto', label: 'Oto servis', color: '#c2410c', name: 'Hızlı Oto Servis', svc: ['Periyodik bakım', 'İç-dış yıkama', 'Lastik değişimi', 'Fren kontrolü', 'Ekspertiz'] },
   { theme: 'egitim', label: 'Eğitim', color: '#1d4ed8', name: 'Bilgi Etüt Merkezi', svc: ['Matematik', 'İngilizce', 'Fizik', 'Piyano dersi', 'Deneme sınavı'] },
+  { theme: 'hukuk', label: 'Avukat', color: '#1e3a5f', name: 'Meridyen Hukuk Bürosu', svc: ['Ön görüşme', 'Hukuki danışma', 'Dosya görüşmesi', 'Online görüşme', 'Belge teslimi'] },
+  { theme: 'musavir', label: 'Mali müşavir', color: '#1f6650', name: 'Denk Mali Müşavirlik', svc: ['Tanışma görüşmesi', 'Şirket kuruluşu', 'Vergi görüşmesi', 'Online görüşme', 'Belge teslimi'] },
   { theme: 'ofis', label: 'Toplantı odası', color: '#334155', name: 'Merkez Ortak Ofis', svc: ['Toplantı odası A', 'Sabit masa', 'Etkinlik salonu', 'Toplantı odası B', 'Podcast odası'] }
 ];
 const WHO = ['Emre T.', 'Selin B.', 'Can Y.', 'Zeynep A.', 'Murat Ö.', 'Elif S.', 'Burak K.', 'Deniz A.', 'Hakan D.', 'İrem S.', 'Okan Ç.', 'Ece D.', 'Kerem İ.', 'Nil A.'];

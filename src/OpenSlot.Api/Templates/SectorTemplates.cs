@@ -108,7 +108,7 @@ public static class SectorTemplates
                     CancelNoticeMinutes: 360)
             ], Theme: "halisaha"),
 
-        new("berber", "Berber / kuaför", "💈",
+        new("berber", "Berber / erkek kuaförü", "💈",
             "Müşteri ustasını seçebilir. Salı–Pazar 10:00–20:00, Pazartesi kapalı; işlemler arasında 5 dk hazırlık.",
             "#9F1239", 2, true,
             ["Usta"],
@@ -123,6 +123,26 @@ public static class SectorTemplates
                 new("Sakal tıraşı", 15, 15, 200m, null, [("Usta", 1)], MaxAdvanceDays: 21, CancelNoticeMinutes: 60),
                 new("Saç + sakal", 45, 15, 550m, null, [("Usta", 1)], MaxAdvanceDays: 21, CancelNoticeMinutes: 60)
             ], Theme: "berber"),
+
+        new("kuafor", "Kadın kuaförü", "💇‍♀️",
+            "Müşteri kuaförünü seçebilir. Kesim ve fönden boya, ombre ve gelin saçına kadar süreler hazır; Pazartesi–Cumartesi 09:00–19:00.",
+            "#9A4A34", 24, true,
+            ["Kuaför"],
+            [
+                new("Kuaför 1", "Kuaför", Hours(MondayToSaturday, (9, 0, 19, 0)), BufferMinutes: 10),
+                new("Kuaför 2", "Kuaför", Hours(MondayToSaturday, (9, 0, 19, 0)), BufferMinutes: 10, Description: "Renklendirme"),
+                new("Kuaför 3", "Kuaför", Hours(MondayToSaturday, (11, 0, 19, 0)), BufferMinutes: 10, Description: "Topuz ve gelin saçı")
+            ],
+            [
+                new("Kesim ve fön", 60, 30, 900m, "Yıkama dahil", [("Kuaför", 1)], MaxAdvanceDays: 30, CancelNoticeMinutes: 180),
+                new("Fön", 30, 15, 400m, "Yıkama dahil", [("Kuaför", 1)], MaxAdvanceDays: 30, CancelNoticeMinutes: 60),
+                new("Dip boya", 90, 30, 1800m, "Fön dahil", [("Kuaför", 1)], MaxAdvanceDays: 30, CancelNoticeMinutes: 360),
+                new("Ombre / röfle", 180, 30, 4500m, "Saç uzunluğuna göre değişebilir", [("Kuaför", 1)], MinNoticeMinutes: 1440,
+                    MaxAdvanceDays: 45, CancelNoticeMinutes: 1440),
+                new("Saç bakımı", 45, 15, 1200m, "Saç tipine göre bakım ve fön", [("Kuaför", 1)], MaxAdvanceDays: 30, CancelNoticeMinutes: 180),
+                new("Gelin saçı", 120, 30, 5000m, "Prova ayrıca planlanır", [("Kuaför", 1)], MinNoticeMinutes: 2880, MaxAdvanceDays: 180,
+                    CancelNoticeMinutes: 2880)
+            ], Theme: "kuafor"),
 
         new("spor-salonu", "Spor salonu / stüdyo", "💪",
             "Grup dersi kapasiteli salonda (her üye 1 yer), kişisel antrenman eğitmenle birebir.",
@@ -196,6 +216,48 @@ public static class SectorTemplates
                 new("Online görüşme", 50, 60, 1800m, "Görüntülü, bağlantı e-postayla gelir", [("Danışman", 1)],
                     MinNoticeMinutes: 1440, MaxAdvanceDays: 30, CancelNoticeMinutes: 1440)
             ], Theme: "danisman"),
+
+        // Avukat ve mali müşavirlerde fiyat bilerek boş: ücretin tanıtımda duyurulması meslek kurallarıyla sınırlıdır.
+        new("hukuk", "Avukat / hukuk bürosu", "⚖️",
+            "Yüz yüze görüşme avukat + görüşme odası, online görüşme yalnızca avukatla. Hafta içi; en az 1 gün önceden, fiyat gösterilmez.",
+            "#1E3A5F", 24, true,
+            ["Avukat", "Görüşme Odası"],
+            [
+                new("Av. Avukat 1", "Avukat", Hours(Weekdays, (10, 0, 12, 30), (13, 30, 18, 0)), BufferMinutes: 10),
+                new("Av. Avukat 2", "Avukat", Hours(Weekdays, (13, 30, 18, 0)), BufferMinutes: 10, Description: "Öğleden sonra"),
+                new("Görüşme odası", "Görüşme Odası", Hours(Weekdays, (9, 0, 18, 30)))
+            ],
+            [
+                new("Ön görüşme", 30, 30, null, "Konunun dinlenmesi ve izlenecek yol", [("Avukat", 1), ("Görüşme Odası", 1)],
+                    MinNoticeMinutes: 1440, MaxAdvanceDays: 30, CancelNoticeMinutes: 1440),
+                new("Hukuki danışma", 60, 30, null, "Yüz yüze; ilgili belgelerle birlikte", [("Avukat", 1), ("Görüşme Odası", 1)],
+                    MinNoticeMinutes: 1440, MaxAdvanceDays: 30, CancelNoticeMinutes: 1440),
+                new("Dosya görüşmesi", 30, 30, null, "Devam eden dosyası olan müvekkiller için", [("Avukat", 1), ("Görüşme Odası", 1)],
+                    MinNoticeMinutes: 1440, MaxAdvanceDays: 30, CancelNoticeMinutes: 1440),
+                new("Online görüşme", 45, 15, null, "Görüntülü, bağlantı e-postayla gelir", [("Avukat", 1)],
+                    MinNoticeMinutes: 1440, MaxAdvanceDays: 30, CancelNoticeMinutes: 1440)
+            ], Theme: "hukuk"),
+
+        new("musavir", "Mali müşavir / muhasebe", "🧾",
+            "Yüz yüze görüşme müşavir + görüşme odası, online görüşme yalnızca müşavirle. Hafta içi 09:00–18:00, fiyat gösterilmez.",
+            "#1F6650", 24, true,
+            ["Mali Müşavir", "Görüşme Odası"],
+            [
+                new("Mali Müşavir 1", "Mali Müşavir", Hours(Weekdays, (9, 0, 12, 0), (13, 0, 18, 0)), BufferMinutes: 5),
+                new("Mali Müşavir 2", "Mali Müşavir", Hours(Weekdays, (9, 0, 12, 0), (13, 0, 18, 0)), BufferMinutes: 5,
+                    Description: "Şirket kuruluşu"),
+                new("Görüşme odası", "Görüşme Odası", Hours(Weekdays, (9, 0, 18, 0)))
+            ],
+            [
+                new("Tanışma görüşmesi", 30, 30, null, "İşletmenizin ihtiyaçları ve çalışma şekli", [("Mali Müşavir", 1), ("Görüşme Odası", 1)],
+                    MinNoticeMinutes: 180, MaxAdvanceDays: 30, CancelNoticeMinutes: 360),
+                new("Şirket kuruluşu görüşmesi", 60, 30, null, "Şirket türü, belgeler ve süreç", [("Mali Müşavir", 1), ("Görüşme Odası", 1)],
+                    MinNoticeMinutes: 180, MaxAdvanceDays: 30, CancelNoticeMinutes: 720),
+                new("Vergi ve beyanname görüşmesi", 45, 15, null, null, [("Mali Müşavir", 1), ("Görüşme Odası", 1)],
+                    MinNoticeMinutes: 180, MaxAdvanceDays: 30, CancelNoticeMinutes: 360),
+                new("Online görüşme", 30, 30, null, "Görüntülü, bağlantı e-postayla gelir", [("Mali Müşavir", 1)],
+                    MinNoticeMinutes: 60, MaxAdvanceDays: 30, CancelNoticeMinutes: 360)
+            ], Theme: "musavir"),
 
         new("diyetisyen", "Diyetisyen / beslenme", "🥗",
             "İlk görüşmede vücut analizi ve beslenme planı, sonra kısa kontroller; online görüşme yalnızca diyetisyenle. Cumartesi yarım gün.",

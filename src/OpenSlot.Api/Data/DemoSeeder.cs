@@ -31,7 +31,10 @@ public static class DemoSeeder
         ("foto", "Kare Fotoğraf Stüdyosu", "kare-foto"),
         ("oto", "Hızlı Oto Servis", "hizli-oto"),
         ("egitim", "Bilgi Etüt Merkezi", "bilgi-etut"),
-        ("ofis", "Merkez Ortak Ofis", "merkez-ofis")
+        ("ofis", "Merkez Ortak Ofis", "merkez-ofis"),
+        ("kuafor", "Bukle Kuaför", "bukle-kuafor"),
+        ("hukuk", "Meridyen Hukuk Bürosu", "meridyen-hukuk"),
+        ("musavir", "Denk Mali Müşavirlik", "denk-musavirlik")
     ];
 
     private const int PastDays = 56;

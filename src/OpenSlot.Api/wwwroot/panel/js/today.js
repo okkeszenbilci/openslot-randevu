@@ -25,7 +25,10 @@ export const TAGLINES = {
   foto: 'Bugünün çekimleri.',
   oto: 'Bugün servise girecek araçlar.',
   egitim: 'Bugünün dersleri ve etütleri.',
-  ofis: 'Bugünün toplantıları ve oda doluluğu.'
+  ofis: 'Bugünün toplantıları ve oda doluluğu.',
+  kuafor: 'Bugünün kesim, renk ve bakım randevuları.',
+  hukuk: 'Bugünün görüşmeleri ve müvekkil randevuları.',
+  musavir: 'Bugünün görüşmeleri; belgeler ve beyannameler.'
 };
 
 const greeting = hour => hour < 6 ? 'İyi geceler' : hour < 12 ? 'Günaydın' : hour < 18 ? 'İyi günler' : 'İyi akşamlar';

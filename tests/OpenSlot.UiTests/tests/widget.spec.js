@@ -128,6 +128,33 @@ test('işletmenin seçtiği sektör tasarımı uygulanır', async ({ page, reque
   expect(look).toEqual({ theme: 'berber', lang: 'tr', transform: 'uppercase' });
 });
 
+test('fare saatin üzerindeyken yazı hiçbir tasarımda kaybolmaz', async ({ page, request, baseURL }) => {
+  test.skip(!!test.info().project.use.isMobile, 'Dokunmatikte üzerine gelme yok');
+  const t = await createTenant(request);
+  const widget = await openHostPage(page, baseURL, t.slug);
+  await widget.getByRole('button', { name: /Saç kesimi/ }).click();
+  await widget.getByRole('button', { name: /Fark etmez/ }).click();
+  await widget.locator('.day:not([disabled]):not(.full)').nth(1).click();
+  await widget.locator('.group .slot').first().hover();
+  const themes = await (await request.get('/api/widget-themes')).json();
+  expect(themes.length).toBeGreaterThan(20);
+  const weak = await widget.evaluate(async (el, keys) => {
+    const box = el.shadowRoot.querySelector('.box'), slot = el.shadowRoot.querySelector('.group .slot');
+    const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    const own = [...box.classList].find(c => /^t-/.test(c)), out = [];
+    slot.style.transition = 'none';
+    for (const k of keys) {
+      box.classList.replace([...box.classList].find(c => /^t-/.test(c)), `t-${k}`);
+      const s = getComputedStyle(slot), a = lum(s.color), b = lum(s.backgroundColor);
+      const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+      if (!slot.matches(':hover') || ratio < 3) out.push(`${k} ${ratio.toFixed(2)}`);
+    }
+    box.classList.replace([...box.classList].find(c => /^t-/.test(c)), own);
+    return out;
+  }, themes.map(x => x.key));
+  expect(weak).toEqual([]);
+});
+
 test('İngilizce widget', async ({ page, request, baseURL }) => {
   const t = await createTenant(request);
   const widget = await openHostPage(page, baseURL, t.slug, { lang: 'en' });

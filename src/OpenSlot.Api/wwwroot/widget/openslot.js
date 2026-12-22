@@ -302,7 +302,7 @@ button:disabled { cursor: not-allowed; }
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: .45rem; }
 .slot { min-height: 46px; border-radius: var(--os-r-slot); border: 1.5px solid var(--os-line); background: var(--os-surface); font-weight: 800; color: var(--os-text);
   font-variant-numeric: tabular-nums; }
-.group .slot:hover { background: var(--os-primary); color: var(--os-on-primary); border-color: transparent; transform: translateY(-1px); }
+.box .group .slot:hover { background: var(--os-primary); color: var(--os-on-primary); border-color: transparent; transform: translateY(-1px); }
 .summary { background: linear-gradient(135deg, var(--os-tint), var(--os-surface)); border: 1px solid var(--os-line); border-radius: var(--os-r-card); padding: .8rem .95rem;
   margin-bottom: 1rem; display: grid; grid-template-columns: auto 1fr; gap: .25rem .85rem; font-size: .9rem; }
 .summary dt { color: var(--os-muted); font-weight: 600; }
@@ -341,7 +341,7 @@ textarea { min-height: 64px; resize: vertical; }
   letter-spacing: .02em; background: rgb(255 255 255 / 18%); border: 1px solid rgb(255 255 255 / 32%);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 25%), 0 6px 14px -6px rgb(0 0 0 / 35%); }
 .t-berber .mono, .t-danisman .mono, .t-dis .mono, .t-dovme .mono, .t-foto .mono, .t-guzellik .mono, .t-halisaha .mono,
-.t-klinik .mono, .t-kort .mono, .t-ofis .mono, .t-oto .mono, .t-spa .mono { display: none; }
+.t-hukuk .mono, .t-klinik .mono, .t-kort .mono, .t-ofis .mono, .t-oto .mono, .t-spa .mono { display: none; }
 .head-text { display: grid; min-width: 0; gap: .05rem; justify-items: inherit; }
 .biz { line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .head-sub { font-size: .74rem; font-weight: 600; opacity: .82; letter-spacing: .02em; }
@@ -523,6 +523,57 @@ input[type=text]:hover, input[type=tel]:hover, input[type=email]:hover, textarea
 .t-fizyoterapi .card:hover, .t-fizyoterapi .card[aria-pressed="true"] { border-left-color: var(--os-primary); }
 .t-fizyoterapi .group h3::before { content: "🏃"; }
 .t-fizyoterapi .group .slot { background: #fff; border: 1px solid var(--os-border); }
+
+/* ---- Kadın kuaförü: sıcak fildişi, bakır, saç teli gibi akan çizgiler */
+.box.t-kuafor { --os-head-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --os-head-weight: 500;
+  --os-surface: #fdf9f5; --os-surface-2: #f8ede4; --os-text: #35201a; --os-text-2: #4d3027; --os-muted: #7b5c50; --os-faint: #cfb5a6;
+  --os-border: #eddccf; --os-input-border: #d9bfae; --os-r-box: 22px; --os-r-card: 16px; --os-r-btn: 999px; --os-r-slot: 999px;
+  --os-r-day: 12px; --os-r-input: 12px; --os-primary-2: var(--os-primary); --os-shadow: 0 18px 40px rgb(122 58 40 / 15%); }
+.t-kuafor .head { background: repeating-radial-gradient(ellipse 60% 140% at 100% 0%, transparent 0 9px, rgb(255 255 255 / 11%) 9px 10.5px), var(--os-primary); }
+.t-kuafor .head::after { display: none; }
+.t-kuafor .biz { font-size: 1.3rem; }
+.t-kuafor .card { border: 1px solid var(--os-border); background: #fff; }
+.t-kuafor .card::before { display: none; }
+.t-kuafor .card:hover, .t-kuafor .card[aria-pressed="true"] { border-color: var(--os-primary); background: var(--os-surface-2); }
+.t-kuafor .btn-primary { background: var(--os-primary); }
+.t-kuafor .group h3::before { content: "✂"; color: var(--os-primary); }
+.t-kuafor .group .slot { background: #fff; border: 1px solid var(--os-border); }
+.t-kuafor .day { background: #fff; border-width: 1px; }
+
+/* ---- Avukat: lacivert, pirinç çizgi, serif; ölçülü ve sade */
+.box.t-hukuk { --os-head-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --os-head-weight: 600;
+  --os-surface: #fcfbf8; --os-surface-2: #f3f1ea; --os-text: #172233; --os-text-2: #2b394d; --os-muted: #596475; --os-faint: #b6bbc4;
+  --os-border: #e2dfd6; --os-input-border: #c9c6bb; --os-r-box: 6px; --os-r-card: 4px; --os-r-btn: 4px; --os-r-slot: 3px; --os-r-day: 3px;
+  --os-r-input: 4px; --os-primary-2: var(--os-primary); --os-shadow: 0 14px 34px rgb(23 34 51 / 13%); }
+.t-hukuk .head { background: var(--os-primary); border-bottom: 3px solid #a98549; padding: 1.35rem 1.4rem; }
+.t-hukuk .head::after { display: none; }
+.t-hukuk .biz { font-size: 1.3rem; }
+.t-hukuk .card { border: 1px solid var(--os-border); background: #fff; }
+.t-hukuk .card::before { display: none; }
+.t-hukuk .card:hover, .t-hukuk .card[aria-pressed="true"] { border-color: var(--os-primary); transform: none; box-shadow: inset 3px 0 0 #a98549; }
+.t-hukuk .card strong { font-family: var(--os-head-font); font-size: 1.08rem; font-weight: 600; }
+.t-hukuk .btn { font-weight: 700; }
+.t-hukuk .btn-primary { background: var(--os-primary); box-shadow: none; }
+.t-hukuk .group h3 { font-family: var(--os-head-font); font-weight: 600; }
+.t-hukuk .group h3::before { content: none; }
+.t-hukuk .group .slot { background: #fff; border: 1px solid var(--os-border); font-weight: 600; }
+.t-hukuk .day { background: #fff; border-width: 1px; font-weight: 600; }
+.t-hukuk .code { background: var(--os-surface-2); color: var(--os-text); border: 1px solid #a98549; box-shadow: none; }
+
+/* ---- Mali müşavir: koyu yeşil, defter satırları, düzenli kartlar */
+.box.t-musavir { --os-surface: #fafcfb; --os-surface-2: #edf4f1; --os-text: #12271f; --os-text-2: #284238; --os-muted: #52685f; --os-faint: #abc0b7;
+  --os-border: #d9e6e0; --os-input-border: #bcd1c8; --os-r-box: 12px; --os-r-card: 8px; --os-r-btn: 8px; --os-r-slot: 6px; --os-r-day: 6px;
+  --os-r-input: 7px; --os-primary-2: var(--os-primary); --os-shadow: 0 16px 36px rgb(18 60 45 / 13%); }
+.t-musavir .head { background: repeating-linear-gradient(180deg, transparent 0 13px, rgb(255 255 255 / 9%) 13px 14px), var(--os-primary); }
+.t-musavir .head::after { display: none; }
+.t-musavir .card { border: 1px solid var(--os-border); background: #fff; }
+.t-musavir .card::before { display: none; }
+.t-musavir .card:hover, .t-musavir .card[aria-pressed="true"] { border-color: var(--os-primary); background: var(--os-surface-2); }
+.t-musavir .btn-primary { background: var(--os-primary); }
+.t-musavir .group h3 { border-bottom: 1px solid var(--os-border); padding-bottom: .3rem; }
+.t-musavir .group h3::before { content: none; }
+.t-musavir .group .slot { background: #fff; border: 1px solid var(--os-border); }
+.t-musavir .day { background: #fff; border-width: 1px; }
 
 /* ---- Danışmanlık: sakin kum, serif, gölgesiz, ince çizgiler, bol boşluk */
 .box.t-danisman { --os-head-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --os-head-weight: 400;
@@ -926,7 +977,7 @@ input[type=text]:hover, input[type=tel]:hover, input[type=email]:hover, textarea
     danisman: { surface: '#fbfaf7' }, diyetisyen: { surface: '#fbfdf6' }, fizyoterapi: { surface: '#f5fafd' }, berber: { surface: '#f7f1e6' }, guzellik: { surface: '#fffafb' }, spa: { surface: '#f6f3ec' },
     spor: { surface: '#0b0b0f', dark: true }, halisaha: { surface: '#f7faf5' }, kort: { surface: '#ffffff' },
     dovme: { surface: '#121010', dark: true }, foto: { surface: '#f4f4f5' }, oto: { surface: '#f3f4f6' }, egitim: { surface: '#fffef8' },
-    ofis: { surface: '#ffffff' }
+    ofis: { surface: '#ffffff' }, kuafor: { surface: '#fdf9f5' }, hukuk: { surface: '#fcfbf8' }, musavir: { surface: '#fafcfb' }
   };
 
   let sharedSheet = null;

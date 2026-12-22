@@ -201,7 +201,8 @@ final class View
             'users' => ['aile', 'çift', 'grup', 'çocuk'],
         ] as $icon => $words) {
             foreach ($words as $w) {
-                if (str_contains($n, $w)) {
+                // Yalnızca sözcük başında: "taşınmaz" içindeki "aşı" veteriner simgesi getirmesin.
+                if (preg_match('/(?<!\pL)' . preg_quote($w, '/') . '/u', $n)) {
                     return $icon;
                 }
             }
