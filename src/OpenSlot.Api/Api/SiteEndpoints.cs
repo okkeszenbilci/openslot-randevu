@@ -219,6 +219,7 @@ public static class SiteEndpoints
             if (changed && wanted is { } plan)
             {
                 var me = await db.Users.AsNoTracking().Where(u => u.Id == http.UserId()).Select(u => new { u.Name, u.Email, u.Phone }).FirstAsync(ct);
+                await http.RequestServices.GetRequiredService<OpenSlot.Api.Telegram.TelegramAlerts>().PlanRequestAsync(t.Id, t.Name, SitePlanRequests.Label(plan));
                 await SitePlanRequests.NotifyAsync(http.RequestServices, t, me.Name, me.Email, me.Phone, plan, atSignup: false, ct);
             }
             return Results.Ok(new { requested = wanted is { } r ? SitePlanRequests.Name(r) : null, requestedAt = t.SitePlanRequestedAt });

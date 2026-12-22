@@ -1867,6 +1867,78 @@ namespace OpenSlot.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("OpenSlot.Api.Telegram.TelegramMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("NextAttemptAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NextAttemptAt");
+
+                    b.ToTable("TelegramMessages", (string)null);
+                });
+
+            modelBuilder.Entity("OpenSlot.Api.Telegram.TelegramSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("BotName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long?>("ChatId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ChatName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("LastSentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("OnPlanRequest")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("OnSignup")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("OnSupport")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ProtectedToken")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TelegramSettings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TelegramSettings_Single", "[Id] = 1");
+                        });
+                });
+
             modelBuilder.Entity("OpenSlot.Api.Domain.ApiKey", b =>
                 {
                     b.HasOne("OpenSlot.Api.Domain.Tenant", null)

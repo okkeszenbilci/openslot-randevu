@@ -6,6 +6,7 @@ import { h, css, replace, toast, busy, openModal, field, errorBox, confirmButton
 import { icon, SECTOR_LABELS } from './icons.js';
 import { fmtUtc } from './time.js';
 import { openTemplateEditor } from './template-editor.js';
+import { renderTelegram } from './admin-telegram.js';
 import { dnsHelp, openAddDomain } from './domains-ui.js';
 import { statusChip as supportChip, thread as supportThread, sendOnCtrlEnter, attachPicker } from './support.js';
 
@@ -16,6 +17,7 @@ const ROUTES = [
   ['kayitlar', 'Kayıt istekleri', 'inbox', renderSignups],
   ['destek', 'Destek talepleri', 'support', renderSupportAdmin],
   ['epostalar', 'E-postalar', 'mail', renderEmails],
+  ['bildirimler', 'Bildirimler', 'send', renderAlerts],
   ['yasal', 'Yasal bilgiler', 'list', renderLegal],
   ['denetim', 'Denetim kaydı', 'shield', renderAudit]
 ];
@@ -831,6 +833,13 @@ function approveSignup(r, templateName, reload) {
 // ------------------------------------------------------------------ Yasal bilgiler
 
 /** Yasal metinlerin sonundaki "Hizmet sağlayıcı" bölümü: OpenSlot'u işleten şirketin bilgileri. */
+/** Yöneticinin Telegram bildirimleri. */
+async function renderAlerts() {
+  const body = h('div');
+  await renderTelegram(body);
+  replace(main, pageHead('Bildirimler', 'Yeni üyelik, destek talebi ve paket isteği olunca Telegram\'ınıza mesaj gelir.'), body);
+}
+
 async function renderLegal() {
   const info = await api('/api/admin/legal');
   const err = errorBox();

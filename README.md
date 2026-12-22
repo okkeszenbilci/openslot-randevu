@@ -671,6 +671,13 @@ Yönetici ödemeyi alıp paketi açınca talep kapanır.
 kendiliğinden kapanmaz: genel bakışta gecikenlerin ve bu hafta bitenlerin sayısı, İşletmeler listesinde "Ödeme" süzgeci
 ve her satırda durum görünür. İşletme sahibi ödenen dönemin bitişini "Paket" sayfasında görür.
 
+**Telegram bildirimleri:** Konsoldaki **Bildirimler** sayfasından bağlanır (`.env` gerekmez): @BotFather'dan alınan bot anahtarı
+yapıştırılır, bota "merhaba" yazılır, sohbet (kişi ya da grup) seçilir, deneme mesajı gönderilir. Yeni üyelik (kayıt tamamlanınca),
+destek talebi / müşterinin yeni mesajı ve kayıtlı işletmenin paket isteği ayrı ayrı açılıp kapatılır. Mesajda işletme adı, sektör,
+paket, destek başlığı ve konsol bağlantısı bulunur; kişi adı, telefon ve destek mesajının içeriği gönderilmez. Anahtar veritabanında
+şifreli durur. Mesajlar kuyruktan gider (`Telegram/`): başarısız olan 1 dk, 5 dk, 30 dk ve 2 saat sonra yeniden denenir, son hata
+sayfada görünür; Telegram'a ulaşılamaması kayıt ya da destek işlemini etkilemez.
+
 **Yasal metinler:** `/yasal/kullanim-kosullari`, `/yasal/gizlilik`, `/yasal/mesafeli-satis` sunucuda çizilir; hizmet
 sağlayıcı bilgileri platform konsolundaki **Yasal bilgiler** sayfasından girilir ve veritabanında saklanır (boşken konsolda uyarı çıkar). Kayıtta kullanım koşulları ve
 gizlilik politikası onaylanır; onaylanan sürüm işletmeyle saklanır (`Tenant.TermsVersion`). Metinler taslaktır, yayından

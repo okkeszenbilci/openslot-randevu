@@ -261,6 +261,8 @@ public static class SignupEndpoints
         else Audit.Signup(db, http, owner);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+        await http.RequestServices.GetRequiredService<OpenSlot.Api.Telegram.TelegramAlerts>().SignupAsync(tenant.Id, tenant.Name,
+            SectorTemplates.Find(req.Template)?.Name, tenant.RequestedSitePlan is { } p ? SitePlanRequests.Label(p) : null);
         if (tenant.RequestedSitePlan is { } wanted)
             await SitePlanRequests.NotifyAsync(http.RequestServices, tenant, owner.Name, owner.Email, owner.Phone, wanted, atSignup: true, http.RequestAborted);
         return new(tenant, owner);

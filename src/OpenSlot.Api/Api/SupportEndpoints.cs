@@ -284,10 +284,12 @@ public static class SupportEndpoints
     private static string? PublicBase(IServiceProvider services) =>
         services.GetRequiredService<IOptions<SignupOptions>>().Value.PublicBaseUrl?.TrimEnd('/');
 
-    /// <summary>Yeni talep ya da işletmenin yeni mesajı → destek adresi. Adres yoksa ya da gönderilemezse sessizce geçilir.</summary>
+    /// <summary>Yeni talep ya da işletmenin yeni mesajı → Telegram (bağlıysa) ve destek adresi. Adres yoksa ya da gönderilemezse sessizce geçilir.</summary>
     private static async Task NotifyPlatformAsync(IServiceProvider services, OpenSlotDbContext db, SupportTicket ticket, SupportMessage message,
         bool isNew, CancellationToken ct)
     {
+        var tenantName = await db.Tenants.AsNoTracking().Where(t => t.Id == ticket.TenantId).Select(t => t.Name).FirstAsync(ct);
+        await services.GetRequiredService<OpenSlot.Api.Telegram.TelegramAlerts>().SupportAsync(ticket.Id, tenantName, ticket.Subject, isNew);
         var s = services.GetRequiredService<IOptionsMonitor<SupportOptions>>().CurrentValue;
         var p = services.GetRequiredService<IOptionsMonitor<PricingOptions>>().CurrentValue;
         var to = (string.IsNullOrWhiteSpace(s.Email) ? p.ContactEmail : s.Email)?.Trim();

@@ -2740,3 +2740,12 @@ tr.is-warning td { background: #fff7e0; }
 @media (max-width: 860px) { .plan-cards { grid-template-columns: 1fr; } }
 .admin-table .plan-cell { white-space: normal; min-width: 8.2rem; justify-items: start; align-items: flex-start; }
 .res-foot .res-keep { flex: 1 1 100%; justify-content: center; }
+
+/* Platform konsolu → Bildirimler (Telegram) */
+.tg-stack { display: grid; gap: 1.1rem; }
+.tg-stack .card { margin: 0; }
+.tg-steps { margin: 0 0 1rem; padding-left: 1.2rem; display: grid; gap: .35rem; }
+.tg-chats { list-style: none; margin: .8rem 0; padding: 0; display: grid; gap: .5rem; }
+.tg-chats li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .6rem .8rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.tg-chats li > span { min-width: 0; overflow-wrap: anywhere; }
+.tg-chats small, .tg-event-text { display: block; font-weight: 400; color: var(--muted); }

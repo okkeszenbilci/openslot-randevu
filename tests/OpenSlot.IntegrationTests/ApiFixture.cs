@@ -34,6 +34,9 @@ public sealed class ApiFixture : IAsyncLifetime
     /// <summary>Sahte Netgsm: işletmelerin kendi hesabıyla giden SMS'ler buraya gelir (gerçek Netgsm'e çıkılmaz).</summary>
     public FakeNetgsm Netgsm { get; } = new();
 
+    /// <summary>Sahte Telegram Bot API (gerçek Telegram'a çıkılmaz).</summary>
+    public FakeTelegram Telegram { get; } = new();
+
     /// <summary>Testin API'nin yapamadığı bir durumu (ör. 14 ay önceki rezervasyon) kurması için doğrudan SQL.</summary>
     public string ConnectionString { get; private set; } = "";
 
@@ -102,6 +105,8 @@ public sealed class ApiFixture : IAsyncLifetime
         env["Signup__PublicBaseUrl"] = _baseUri.ToString();
         env["Signup__LogLinks"] = "true";
         // Site paketi fiyatı ve satış e-postası: paket talepleri bu adrese bildirilir (SMTP yok, loga yazılır).
+        env["Telegram__BaseUrl"] = Telegram.BaseUrl;
+        env["Telegram__WorkerIntervalSeconds"] = "1";
         env["Plans__WorkerIntervalSeconds"] = "2"; // paket bilgi e-postaları testte saniyeler içinde
         env["Pricing__SiteBasicMonthly"] = "149";
         env["Pricing__SiteProfessionalMonthly"] = "499";
@@ -163,6 +168,7 @@ public sealed class ApiFixture : IAsyncLifetime
     public async Task DisposeAsync()
     {
         Netgsm.Dispose();
+        Telegram.Dispose();
         if (_api is { HasExited: false })
         {
             _api.Kill(entireProcessTree: true);
@@ -317,5 +323,56 @@ public sealed class FakeNetgsm : IDisposable
         lock (_requests) return _requests.Where(r => r.GetValueOrDefault("usercode") == userCode).ToList();
     }
 
+    public void Dispose() { try { _listener.Stop(); _listener.Close(); } catch { } }
+}
+
+/// <summary>Yerel sahte Telegram: getMe, getUpdates ve sendMessage. "403" bitişli sohbet, botu engellemiş kişi gibi davranır.</summary>
+public sealed class FakeTelegram : IDisposable
+{
+    public const string Token = "123456789:AAFakeTokenForIntegrationTests_0123456789";
+    private readonly System.Net.HttpListener _listener = new();
+    private readonly List<(long Chat, string Text)> _sent = [];
+    public string BaseUrl { get; }
+    /// <summary>getUpdates sonucu (JSON dizisi).</summary>
+    public string Updates { get; set; } = "[]";
+
+    public FakeTelegram()
+    {
+        BaseUrl = $"http://127.0.0.1:{ApiFixture.FreePort()}";
+        _listener.Prefixes.Add(BaseUrl + "/");
+        _listener.Start();
+        _ = Task.Run(async () =>
+        {
+            while (_listener.IsListening)
+            {
+                System.Net.HttpListenerContext ctx;
+                try { ctx = await _listener.GetContextAsync(); } catch { return; }
+                using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+                var (status, body) = Answer(ctx.Request.Url!.AbsolutePath, await reader.ReadToEndAsync());
+                ctx.Response.StatusCode = status;
+                ctx.Response.ContentType = "application/json";
+                await ctx.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(body));
+                ctx.Response.Close();
+            }
+        });
+    }
+
+    private (int, string) Answer(string path, string body)
+    {
+        if (!path.StartsWith($"/bot{Token}/")) return (401, """{"ok":false,"error_code":401,"description":"Unauthorized"}""");
+        switch (path[(path.LastIndexOf('/') + 1)..])
+        {
+            case "getMe": return (200, """{"ok":true,"result":{"id":123456789,"is_bot":true,"username":"openslot_test_bot"}}""");
+            case "getUpdates": return (200, $$"""{"ok":true,"result":{{Updates}}}""");
+            default:
+                var json = JsonDocument.Parse(body).RootElement;
+                var chat = json.GetProperty("chat_id").GetInt64();
+                if (chat == 403) return (403, """{"ok":false,"error_code":403,"description":"Forbidden: bot was blocked by the user"}""");
+                lock (_sent) _sent.Add((chat, json.GetProperty("text").GetString()!));
+                return (200, """{"ok":true,"result":{"message_id":1}}""");
+        }
+    }
+
+    public List<string> SentTo(long chat) { lock (_sent) return _sent.Where(x => x.Chat == chat).Select(x => x.Text).ToList(); }
     public void Dispose() { try { _listener.Stop(); _listener.Close(); } catch { } }
 }

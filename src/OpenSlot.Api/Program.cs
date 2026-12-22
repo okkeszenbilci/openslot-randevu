@@ -73,6 +73,8 @@ builder.Services.AddHttpClient(OpenSlot.Api.Push.PushSender.ClientName, c => c.T
 builder.Services.AddHostedService<OpenSlot.Api.Push.PushWorker>();
 // Paketler: deneme bitiyor / bitti, eski koşullar bitiyor, aylık randevu sayısı aşıldı e-postaları.
 builder.Services.AddHostedService<OpenSlot.Api.Plans.PlanWorker>();
+// Platform yöneticisine Telegram bildirimi (yeni üyelik, destek talebi, paket isteği); bot konsoldan bağlanır.
+OpenSlot.Api.Telegram.TelegramServices.AddTelegram(builder.Services);
 
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -311,6 +313,7 @@ app.MapWaitlistHolds();
 app.MapAdmin();
 app.MapPlatformEmails();
 app.MapLegalAdmin();
+OpenSlot.Api.Telegram.TelegramAdminEndpoints.MapTelegramAdmin(app);
 app.MapSites();
 app.MapSitePayments();
 OpenSlot.Api.Plans.PlanEndpoints.MapPlans(app);

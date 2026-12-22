@@ -24,6 +24,8 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
     public DbSet<NotificationTemplateOverride> NotificationTemplates => Set<NotificationTemplateOverride>();
     public DbSet<PlatformEmailTemplate> PlatformEmailTemplates => Set<PlatformEmailTemplate>();
+    public DbSet<OpenSlot.Api.Telegram.TelegramSettings> TelegramSettings => Set<OpenSlot.Api.Telegram.TelegramSettings>();
+    public DbSet<OpenSlot.Api.Telegram.TelegramMessage> TelegramMessages => Set<OpenSlot.Api.Telegram.TelegramMessage>();
     public DbSet<OpenSlot.Api.Legal.LegalInfo> LegalInfo => Set<OpenSlot.Api.Legal.LegalInfo>();
     public DbSet<SpecialHour> SpecialHours => Set<SpecialHour>();
     public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
@@ -411,6 +413,21 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.Phone).HasMaxLength(30);
             e.Property(x => x.Kep).HasMaxLength(200);
             e.Property(x => x.Court).HasMaxLength(100);
+        });
+        b.Entity<OpenSlot.Api.Telegram.TelegramSettings>(e =>
+        {
+            e.ToTable("TelegramSettings", t => t.HasCheckConstraint("CK_TelegramSettings_Single", "[Id] = 1"));
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.ProtectedToken).HasMaxLength(2000).IsRequired();
+            e.Property(x => x.BotName).HasMaxLength(100).IsRequired();
+            e.Property(x => x.ChatName).HasMaxLength(200);
+            e.Property(x => x.LastError).HasMaxLength(300);
+        });
+        b.Entity<OpenSlot.Api.Telegram.TelegramMessage>(e =>
+        {
+            e.ToTable("TelegramMessages");
+            e.Property(x => x.Text).HasMaxLength(1000).IsRequired();
+            e.HasIndex(x => x.NextAttemptAt);
         });
         b.Entity<PlatformEmailTemplate>(e =>
         {
