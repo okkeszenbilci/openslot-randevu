@@ -21,6 +21,9 @@ final class Media
     public const MAX_EDGE = 2000;
     /** Küçük kopya (<ad>-k.webp): galeri kareleri, fotoğraf bandı, kartlar; ekranda küçük gösterilen yerler. */
     public const THUMB_EDGE = 1200;
+    /** Paylaşım kopyası (<ad>-p.jpg): WhatsApp gibi uygulamaların bağlantı önizlemesi için küçük JPEG. */
+    public const SHARE_EDGE = 1200;
+    private const SHARE_QUALITY = 78;
     /** Bundan büyük görsel belleğe açılmaz (yaklaşık 50 MP; açmak için ~250 MB gerekir), özgün dosya saklanır. */
     private const MAX_DECODE_PIXELS = 50_000_000;
     private const WEBP_QUALITY = 82;
@@ -112,6 +115,61 @@ final class Media
         return $out !== null && file_put_contents($target, $out, LOCK_EX) !== false;
     }
 
+    /** Paylaşım kopyasının dosya adı: abc….webp → abc…-p.jpg */
+    public static function shareName(string $file): string
+    {
+        return substr($file, 0, 24) . '-p.jpg';
+    }
+
+    /**
+     * Görselin paylaşım önizlemesi için küçük JPEG kopyası; ilk istendiğinde üretilir, sonra diskten okunur.
+     * Dosya adını döndürür; üretilemezse (gd yok, görsel çözülemedi) özgün dosyanın adını.
+     */
+    public function share(string $slug, string $file): string
+    {
+        $src = $this->path($slug, $file);
+        if ($src === null || !preg_match('{^[0-9a-f]{24}\.(jpg|png|webp)$}', $file)) {
+            return $file;
+        }
+        $target = $this->dir($slug) . '/' . self::shareName($file);
+        if (is_file($target)) {
+            return self::shareName($file);
+        }
+        $info = @getimagesize($src);
+        if ($info === false || !function_exists('imagejpeg') || $info[0] * $info[1] > self::MAX_DECODE_PIXELS) {
+            return $file;
+        }
+        $limit = ini_get('memory_limit');
+        ini_set('memory_limit', '384M');
+        try {
+            $im = @imagecreatefromstring((string) file_get_contents($src));
+            if ($im === false) {
+                return $file;
+            }
+            [$sw, $sh] = [imagesx($im), imagesy($im)];
+            $k = min(1, self::SHARE_EDGE / max($sw, $sh));
+            [$dw, $dh] = [max(1, (int) round($sw * $k)), max(1, (int) round($sh * $k))];
+            // JPEG'de saydamlık yoktur: saydam yerler siyah değil beyaz çıksın.
+            $dst = imagecreatetruecolor($dw, $dh);
+            imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
+            imagecopyresampled($dst, $im, 0, 0, 0, 0, $dw, $dh, $sw, $sh);
+            imagedestroy($im);
+            ob_start();
+            $ok = imagejpeg($dst, null, self::SHARE_QUALITY);
+            $out = (string) ob_get_clean();
+            imagedestroy($dst);
+            // Önce geçici ada yazılır: aynı anda gelen istek yarım dosya görmez.
+            $tmp = $target . '.' . bin2hex(random_bytes(4));
+            if (!$ok || $out === '' || @file_put_contents($tmp, $out) === false || !@rename($tmp, $target)) {
+                @unlink($tmp);
+                return $file;
+            }
+            return self::shareName($file);
+        } finally {
+            ini_set('memory_limit', (string) $limit);
+        }
+    }
+
     /**
      * Galeri kayıtlarına görselin piksel boyutunu ekler (w, h). Okunamayan dosyada boyut eklenmez.
      *
@@ -140,7 +198,7 @@ final class Media
     public function path(string $slug, string $file): ?string
     {
         // Dosya adı yalnızca bizim ürettiğimiz biçimde olabilir: dizin dışına çıkılamaz.
-        if (!preg_match('{^[0-9a-f]{24}(\.(jpg|png|webp)|-k\.webp)$}', $file)) {
+        if (!preg_match('{^[0-9a-f]{24}(\.(jpg|png|webp)|-k\.webp|-p\.jpg)$}', $file)) {
             return null;
         }
         $path = $this->dir($slug) . '/' . $file;
@@ -149,7 +207,7 @@ final class Media
 
     public function delete(string $slug, string $file): void
     {
-        foreach ([$file, self::thumbName($file)] as $f) {
+        foreach ([$file, self::thumbName($file), self::shareName($file)] as $f) {
             $path = $this->path($slug, $f);
             if ($path !== null) {
                 @unlink($path);

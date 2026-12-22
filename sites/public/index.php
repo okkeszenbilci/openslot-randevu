@@ -144,10 +144,10 @@ if ($path === '/robots.txt') {
 }
 
 // Galeri görseli: yalnızca bu işletmeye ait dosya sunulur.
-// Küçük kopya (<ad>-k.webp): asıl görsel bu işletmenin galerisindeyse sunulur.
-if (preg_match('{^/medya/(([0-9a-f]{24})(?:\.(?:jpg|png|webp)|-k\.webp))$}', $path, $m)) {
-    $thumb = str_ends_with($m[1], '-k.webp');
-    $type = $thumb ? (ContentStore::fromEnvironment()->findImageByStem($slug, $m[2]) !== null ? 'image/webp' : null)
+// Küçük kopya (<ad>-k.webp) ve paylaşım kopyası (<ad>-p.jpg): asıl görsel bu işletmenin galerisindeyse sunulur.
+if (preg_match('{^/medya/(([0-9a-f]{24})(?:\.(?:jpg|png|webp)|-k\.webp|-p\.jpg))$}', $path, $m)) {
+    $copy = str_ends_with($m[1], '-k.webp') ? 'image/webp' : (str_ends_with($m[1], '-p.jpg') ? 'image/jpeg' : null);
+    $type = $copy !== null ? (ContentStore::fromEnvironment()->findImageByStem($slug, $m[2]) !== null ? $copy : null)
         : ContentStore::fromEnvironment()->findImage($slug, $m[1]);
     $file = $type === null ? null : Media::fromEnvironment()->path($slug, $m[1]);
     if ($file === null) {
@@ -235,7 +235,8 @@ if ($route !== null && $articles !== []) {
     View::send(200, 'layout', $common + [
         'title' => $r['title'], 'description' => $r['description'],
         'canonical' => $canonical . ($article !== null ? $links['article'][$article['id']] : $links['blog']),
-        'image' => $r['image'] !== null ? $canonical . $r['image'] : View::imageUrl($b['logoUrl'] ?? null),
+        'image' => ($article['image'] ?? null) !== null ? $canonical . '/medya/' . Media::fromEnvironment()->share($slug, $article['image'])
+            : ($r['image'] !== null ? $canonical . Sectors::shareImage($r['image']) : View::imageUrl($b['logoUrl'] ?? null)),
         'head' => $r['head'] . Pages::script(), 'body' => $r['body'],
     ]);
     return;
@@ -284,7 +285,7 @@ if ($slotService !== null) {
     }
 }
 $photos = Sectors::photos($sector['key'], '');
-$image = View::imageUrl($b['logoUrl'] ?? null) ?? ($gallery !== [] ? $canonical . '/medya/' . $gallery[0]['file'] : null)
+$image = View::imageUrl($b['logoUrl'] ?? null) ?? ($gallery !== [] ? $canonical . '/medya/' . Media::fromEnvironment()->share($slug, $gallery[0]['file']) : null)
     ?? ($photos['cover'] !== null ? $canonical . Sectors::shareImage($photos['cover']) : null);
 $description = $content['seo_description'] !== '' ? $content['seo_description']
     : ($content['tagline'] !== '' ? $content['tagline'] : $b['name'] . ' · ' . $sector['tagline']);

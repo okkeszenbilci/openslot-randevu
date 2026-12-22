@@ -724,7 +724,16 @@ crontab örneği betiğin başındadır (`kurulum.sh` bunu kendisi ekler).
 #### Yedekleri sunucu dışına kopyalama
 
 Sunucu kaybolursa yedekler de kaybolmasın diye `yedekle.sh` her yedeği [rclone](https://rclone.org) ile bir depolama
-hizmetine (Backblaze B2, Cloudflare R2, S3, Google Drive, başka bir sunucuya SFTP, …) de kopyalayabilir. Bir kez:
+hizmetine (Backblaze B2, Cloudflare R2, S3, Google Drive, başka bir sunucuya SFTP, …) de kopyalayabilir.
+
+**Cloudflare R2:** herkese kapalı bir bucket ve yalnızca ona yetkili "Object Read & Write" API anahtarı oluşturup sunucuda
+şunu çalıştırın. Betik bilgileri sorar, bağlantıyı dener, `.env`'i ayarlar ve ilk yedeği gönderir:
+
+```bash
+./deploy/yedek-uzak-kur.sh
+```
+
+**Başka bir hizmet:** bir kez elle tanımlanır:
 
 ```bash
 docker run --rm -it -v /root/.config/rclone:/config/rclone rclone/rclone config   # ör. "b2" adlı bir hedef tanımlayın

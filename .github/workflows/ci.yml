@@ -111,9 +111,9 @@ jobs:
             caddy:2.8-alpine caddy validate --config /etc/caddy/Caddyfile
       - name: Betikler
         run: |
-          bash -n deploy/yedekle.sh && bash -n deploy/geri-yukle.sh && bash -n deploy/kurulum.sh
+          bash -n deploy/yedekle.sh && bash -n deploy/geri-yukle.sh && bash -n deploy/kurulum.sh && bash -n deploy/yedek-uzak-kur.sh
           docker run --rm -v "$PWD:/mnt:ro" koalaman/shellcheck:stable -S warning \
-            /mnt/deploy/kurulum.sh /mnt/deploy/yedekle.sh /mnt/deploy/geri-yukle.sh
+            /mnt/deploy/kurulum.sh /mnt/deploy/yedekle.sh /mnt/deploy/geri-yukle.sh /mnt/deploy/yedek-uzak-kur.sh
       - name: İşletme siteleri (PHP sözdizimi, testler ve imaj)
         run: |
           docker run --rm -v "$PWD/sites:/app:ro" -w /app php:8.3-cli-alpine \

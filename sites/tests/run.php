@@ -426,7 +426,16 @@ if (function_exists('imagewebp')) {
     $ws = $media->withSizes('deneme', [['file' => $r['file']], ['file' => $rw['file']]]);
     check($ti !== false && max($ti[0], $ti[1]) === Media::THUMB_EDGE && ($ws[0]['thumb'] ?? '') === Media::thumbName($r['file']) && !isset($ws[1]['thumb'])
         && $media->path('deneme', Media::thumbName($r['file'])) !== null, 'büyük görselin 1200 piksellik küçük kopyası üretilir (küçük görselde yok)');
+    // Paylaşım kopyası: WhatsApp için küçük JPEG; saydam yer beyaz olur.
+    $sn = $media->share('deneme', $r['file']);
+    $si = getimagesize((string) $media->path('deneme', $sn));
+    check($sn === Media::shareName($r['file']) && $si[2] === IMAGETYPE_JPEG && max($si[0], $si[1]) === Media::SHARE_EDGE, 'paylaşım kopyası 1200 piksellik JPEG');
+    $sp = imagecreatefromjpeg((string) $media->path('deneme', $media->share('deneme', $rp['file'])));
+    check((imagecolorat($sp, 3, 3) & 0xFF) > 245, 'paylaşım kopyasında saydam yer beyaz');
+    check($media->share('deneme', '../../x.webp') === '../../x.webp' && $media->share('deneme', str_repeat('f', 24) . '.webp') === str_repeat('f', 24) . '.webp', 'olmayan görselde paylaşım kopyası üretilmez');
+    $shareFile = $up . '/deneme/' . $sn;
     $media->delete('deneme', $r['file']);
+    check(!is_file($shareFile), 'görsel silinince paylaşım kopyası da silinir');
     check(!is_file($tn) && $media->path('deneme', $r['file']) === null, 'görsel silinince küçük kopyası da silinir');
     $r = ['file' => str_repeat('0', 24) . '.webp'];
     // Dönüştürme komutu: eski biçim JPEG → WebP + küçük kopya; galeri ve yazı kaydı güncellenir.
