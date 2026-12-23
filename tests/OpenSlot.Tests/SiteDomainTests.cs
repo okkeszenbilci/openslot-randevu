@@ -155,8 +155,7 @@ public class PricingOptionsTests
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Pricing:SiteBasicMonthly"] = "",
-                ["Pricing:SiteProfessionalMonthly"] = "499.90",
-                ["Pricing:ContactEmail"] = ""
+                ["Pricing:SiteProfessionalMonthly"] = "499.90"
             }).Build();
         var o = new OpenSlot.Api.Sites.PricingOptions();
         ConfigurationBinder.Bind(config.GetSection("Pricing"), o);

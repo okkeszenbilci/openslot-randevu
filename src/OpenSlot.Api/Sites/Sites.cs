@@ -68,8 +68,6 @@ public sealed class PricingOptions
     public decimal? ProSite => ProSiteMonthly is > 0 ? ProSiteMonthly : null;
     public decimal? SiteBasicMonthly { get; set; }
     public decimal? SiteProfessionalMonthly { get; set; }
-    /// <summary>Satış e-postası: paket talepleri buraya bildirilir; panelde "Soru sorun" bağlantısı.</summary>
-    public string? ContactEmail { get; set; }
 }
 
 /// <summary>Alan adı biçimi: küçük harfe çevirme, IDN (ör. "çiçek.com") → punycode, doğrulama.</summary>

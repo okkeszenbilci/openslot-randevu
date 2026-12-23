@@ -6,6 +6,7 @@ import { h, css, replace, toast, busy, openModal, field, errorBox, confirmButton
 import { icon, SECTOR_LABELS } from './icons.js';
 import { fmtUtc } from './time.js';
 import { openTemplateEditor } from './template-editor.js';
+import { salesCard } from './admin-sales.js';
 import { renderTelegram } from './admin-telegram.js';
 import { renderWhatsApp } from './admin-whatsapp.js';
 import { dnsHelp, openAddDomain } from './domains-ui.js';
@@ -835,11 +836,12 @@ function approveSignup(r, templateName, reload) {
 // ------------------------------------------------------------------ Yasal bilgiler
 
 /** Yasal metinlerin sonundaki "Hizmet sağlayıcı" bölümü: OpenSlot'u işleten şirketin bilgileri. */
-/** Yöneticinin Telegram bildirimleri. */
+/** Yöneticinin Telegram bildirimleri ve satış e-postası. */
 async function renderAlerts() {
   const body = h('div');
-  await renderTelegram(body);
-  replace(main, pageHead('Bildirimler', 'Yeni üyelik, destek talebi ve paket isteği olunca Telegram\'ınıza mesaj gelir.'), body);
+  const [sales] = await Promise.all([salesCard(), renderTelegram(body)]);
+  replace(main, pageHead('Bildirimler', 'Yeni üyelik, destek talebi ve paket isteği olunca Telegram\'ınıza mesaj gelir; paket istekleri satış e-postanıza da düşer.'),
+    h('div', { class: 'tg-stack' }, body, sales));
 }
 
 /** Bütün işletmelerin ortak WhatsApp numarası. */

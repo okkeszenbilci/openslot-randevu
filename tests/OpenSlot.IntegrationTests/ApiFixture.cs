@@ -106,14 +106,12 @@ public sealed class ApiFixture : IAsyncLifetime
         // Kendi kendine kayıt: SMTP olmadığı için doğrulama bağlantısı loga yazılır, test oradan okur.
         env["Signup__PublicBaseUrl"] = _baseUri.ToString();
         env["Signup__LogLinks"] = "true";
-        // Site paketi fiyatı ve satış e-postası: paket talepleri bu adrese bildirilir (SMTP yok, loga yazılır).
         env["Telegram__BaseUrl"] = Telegram.BaseUrl;
         env["Telegram__WorkerIntervalSeconds"] = "1";
         env["WhatsApp__BaseUrl"] = Meta.BaseUrl;
         env["Plans__WorkerIntervalSeconds"] = "2"; // paket bilgi e-postaları testte saniyeler içinde
         env["Pricing__SiteBasicMonthly"] = "149";
         env["Pricing__SiteProfessionalMonthly"] = "499";
-        env["Pricing__ContactEmail"] = "satis@openslot.test";
         // Destek talepleri bu adrese bildirilir (SMTP yok, loga yazılır); panelde iletişim kutusunda görünür.
         env["Support__Email"] = "destek@openslot.test";
         env["Support__WhatsApp"] = "905551112233";
@@ -160,7 +158,13 @@ public sealed class ApiFixture : IAsyncLifetime
             try
             {
                 var res = await probe.GetAsync("/api/t/hazir-mi/widget");
-                if (res.StatusCode == HttpStatusCode.NotFound) return;
+                if (res.StatusCode == HttpStatusCode.NotFound)
+                {
+                    // Satış e-postası konsoldan girilir: paket talepleri bu adrese bildirilir (SMTP yok, loga yazılır).
+                    using var admin = await AdminAsync();
+                    (await admin.PutAsJsonAsync("/api/admin/sales-contact", new { email = "satis@openslot.test" })).EnsureSuccessStatusCode();
+                    return;
+                }
             }
             catch (HttpRequestException) { /* henüz dinlemiyor */ }
             await Task.Delay(500);

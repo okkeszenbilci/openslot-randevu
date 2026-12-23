@@ -69,13 +69,13 @@ public static class SitePlanRequests
     public static async Task NotifyAsync(IServiceProvider services, Tenant tenant, string ownerName, string ownerEmail, string? ownerPhone,
         PlanRequest plan, bool atSignup, CancellationToken ct)
     {
-        var to = services.GetRequiredService<IOptionsMonitor<PricingOptions>>().CurrentValue.ContactEmail?.Trim();
+        var db = services.GetRequiredService<OpenSlot.Api.Data.OpenSlotDbContext>();
+        var to = await SalesContact.EmailAsync(db, ct);
         if (string.IsNullOrEmpty(to)) return;
         var publicBase = services.GetRequiredService<IOptions<SignupOptions>>().Value.PublicBaseUrl?.TrimEnd('/');
         var mailer = services.GetRequiredService<SignupMailer>();
         try
         {
-            var db = services.GetRequiredService<OpenSlot.Api.Data.OpenSlotDbContext>();
             var message = await PlatformEmails.RenderAsync(db, PlatformEmailKind.SitePlanRequest, to, new Dictionary<string, string>
             {
                 ["{durum}"] = atSignup ? "Yeni kayıt olan" : "Kayıtlı", ["{isletme}"] = tenant.Name, ["{kisa_ad}"] = tenant.Slug,

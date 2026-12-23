@@ -129,7 +129,7 @@ public static class SiteEndpoints
         // İşletme sitesinin içeriği tek seferde: işletme bilgileri, hizmetler ve fiyatlar, ekip, çalışma saatleri, puan.
         // Hepsi zaten widget'ta ya da işletmenin kendi yayınladığı bilgiler; müşteri verisi (ad, yorum metni) içermez.
         // Tanıtım sayfası: paketlerin fiyatı (ayardan; boşsa null), sınırlar ve canlı önizlemenin adresi.
-        app.MapGet("/api/pricing", (IOptionsMonitor<PricingOptions> pricing, IOptionsMonitor<SiteOptions> sites) =>
+        app.MapGet("/api/pricing", async (IOptionsMonitor<PricingOptions> pricing, IOptionsMonitor<SiteOptions> sites, OpenSlotDbContext db, CancellationToken ct) =>
         {
             var p = pricing.CurrentValue;
             return Results.Ok(new
@@ -139,7 +139,7 @@ public static class SiteEndpoints
                 proSiteMonthly = p.ProSite,
                 trialDays = OpenSlot.Api.Plans.PlanRules.TrialDays,
                 freeBookings = OpenSlot.Api.Plans.PlanRules.FreeMonthlyBookings,
-                contactEmail = string.IsNullOrWhiteSpace(p.ContactEmail) ? null : p.ContactEmail.Trim(),
+                contactEmail = await SalesContact.EmailAsync(db, ct),
                 maxDomains = sites.CurrentValue.MaxDomainsPerTenant,
                 previewUrl = sites.CurrentValue.PreviewOrigin
             });
@@ -185,7 +185,7 @@ public static class SiteEndpoints
                     basic = pricing.SiteBasicMonthly is > 0 ? pricing.SiteBasicMonthly : null,
                     professional = pricing.SiteProfessionalMonthly is > 0 ? pricing.SiteProfessionalMonthly : null,
                     proSite = pricing.ProSite,
-                    contactEmail = string.IsNullOrWhiteSpace(pricing.ContactEmail) ? null : pricing.ContactEmail.Trim()
+                    contactEmail = await SalesContact.EmailAsync(db, ct)
                 },
                 domains = domains.Select(d => new
                 {

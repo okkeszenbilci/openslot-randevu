@@ -8,7 +8,7 @@ using OpenSlot.Api.Sites;
 
 namespace OpenSlot.Api.Api;
 
-/// <summary>Destek iletişim bilgileri (panelde görünür). Email boşsa Pricing:ContactEmail kullanılır.</summary>
+/// <summary>Destek iletişim bilgileri (panelde görünür). Email boşsa konsoldaki satış e-postası kullanılır.</summary>
 public sealed class SupportOptions
 {
     public string? Email { get; set; }
@@ -73,8 +73,7 @@ public static class SupportEndpoints
         var tenant = app.MapGroup("/api/t/{slug}/support").AddEndpointFilter<TenantFilter>().WithTags("Destek");
         UserRole[] all = [UserRole.Owner, UserRole.Staff];
 
-        tenant.MapGet("", async (HttpContext http, OpenSlotDbContext db, IOptionsMonitor<SupportOptions> support,
-            IOptionsMonitor<PricingOptions> pricing, CancellationToken ct) =>
+        tenant.MapGet("", async (HttpContext http, OpenSlotDbContext db, IOptionsMonitor<SupportOptions> support, CancellationToken ct) =>
         {
             var tid = http.TenantId();
             var tickets = await db.SupportTickets.AsNoTracking().Where(x => x.TenantId == tid).OrderByDescending(x => x.LastMessageAt)
@@ -85,7 +84,7 @@ public static class SupportEndpoints
                 }).ToListAsync(ct);
             return Results.Ok(new
             {
-                contact = Contact(support.CurrentValue, pricing.CurrentValue),
+                contact = Contact(support.CurrentValue, await SalesContact.EmailAsync(db, ct)),
                 categories = SupportRules.Categories.Select(c => new { key = c.Key, label = c.Value.Label }),
                 tickets = tickets.Select(x => new
                 {
@@ -259,10 +258,10 @@ public static class SupportEndpoints
         return (id, name);
     }
 
-    private static object? Contact(SupportOptions s, PricingOptions p)
+    private static object? Contact(SupportOptions s, string? salesEmail)
     {
         string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
-        var email = Clean(s.Email) ?? Clean(p.ContactEmail);
+        var email = Clean(s.Email) ?? salesEmail;
         var phone = Clean(s.Phone);
         var whatsapp = Clean(s.WhatsApp) is { } w ? new string(w.Where(char.IsAsciiDigit).ToArray()) : null;
         if (string.IsNullOrEmpty(whatsapp)) whatsapp = null;
@@ -291,8 +290,7 @@ public static class SupportEndpoints
         var tenantName = await db.Tenants.AsNoTracking().Where(t => t.Id == ticket.TenantId).Select(t => t.Name).FirstAsync(ct);
         await services.GetRequiredService<OpenSlot.Api.Telegram.TelegramAlerts>().SupportAsync(ticket.Id, tenantName, ticket.Subject, isNew);
         var s = services.GetRequiredService<IOptionsMonitor<SupportOptions>>().CurrentValue;
-        var p = services.GetRequiredService<IOptionsMonitor<PricingOptions>>().CurrentValue;
-        var to = (string.IsNullOrWhiteSpace(s.Email) ? p.ContactEmail : s.Email)?.Trim();
+        var to = string.IsNullOrWhiteSpace(s.Email) ? await SalesContact.EmailAsync(db, ct) : s.Email.Trim();
         if (string.IsNullOrEmpty(to)) return;
         try
         {

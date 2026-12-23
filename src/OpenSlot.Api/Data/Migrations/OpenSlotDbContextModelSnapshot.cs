@@ -1885,6 +1885,26 @@ namespace OpenSlot.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("OpenSlot.Api.Sites.SalesContact", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SalesContact", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SalesContact_Single", "[Id] = 1");
+                        });
+                });
+
             modelBuilder.Entity("OpenSlot.Api.Telegram.TelegramMessage", b =>
                 {
                     b.Property<int>("Id")

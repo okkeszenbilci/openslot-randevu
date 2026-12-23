@@ -29,6 +29,7 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<OpenSlot.Api.WhatsApp.WhatsAppSettings> WhatsAppSettings => Set<OpenSlot.Api.WhatsApp.WhatsAppSettings>();
     public DbSet<OpenSlot.Api.WhatsApp.WhatsAppTemplate> WhatsAppTemplates => Set<OpenSlot.Api.WhatsApp.WhatsAppTemplate>();
     public DbSet<OpenSlot.Api.WhatsApp.WhatsAppContact> WhatsAppContacts => Set<OpenSlot.Api.WhatsApp.WhatsAppContact>();
+    public DbSet<OpenSlot.Api.Sites.SalesContact> SalesContact => Set<OpenSlot.Api.Sites.SalesContact>();
     public DbSet<OpenSlot.Api.Legal.LegalInfo> LegalInfo => Set<OpenSlot.Api.Legal.LegalInfo>();
     public DbSet<SpecialHour> SpecialHours => Set<SpecialHour>();
     public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
@@ -401,6 +402,13 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.HasOne(x => x.Resource).WithMany().HasForeignKey(x => x.ResourceId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.NoAction);
             e.ToTable(t => t.HasCheckConstraint("CK_SpecialHour_Range", "[EndTime] > [StartTime]"));
+        });
+
+        b.Entity<OpenSlot.Api.Sites.SalesContact>(e =>
+        {
+            e.ToTable("SalesContact", t => t.HasCheckConstraint("CK_SalesContact_Single", "[Id] = 1"));
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Email).HasMaxLength(OpenSlot.Api.Sites.SalesContactEndpoints.MaxEmail);
         });
 
         b.Entity<OpenSlot.Api.Legal.LegalInfo>(e =>

@@ -32,7 +32,7 @@ test('bot bağlanır, sohbet seçilir, deneme gönderilir', async ({ page }) => 
   await page.getByRole('button', { name: 'Deneme mesajı gönder' }).click();
   await expect(page.getByText('Deneme mesajı gönderildi.', { exact: false })).toBeVisible();
   await page.getByLabel(/Destek talebi/).uncheck();
-  await page.getByRole('button', { name: 'Kaydet' }).click();
+  await page.getByRole('button', { name: 'Kaydet', exact: true }).click();
   await expect.poll(() => s.support).toBe(false);
   expect(sent).toEqual(['PUT /token', 'PUT /chat', 'POST /test', 'PUT /events']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

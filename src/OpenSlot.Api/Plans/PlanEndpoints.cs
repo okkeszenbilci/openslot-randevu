@@ -38,7 +38,7 @@ public static class PlanEndpoints
                 bookingsThisMonth = await PlanAccess.BookingsThisMonthAsync(db, clock, tid, t.TimeZone, ct),
                 monthlyLimit = PlanRules.FreeMonthlyBookings,
                 lockedResources = locked.Count,
-                prices = new { pro = p.Pro, proSite = p.ProSite, contactEmail = string.IsNullOrWhiteSpace(p.ContactEmail) ? null : p.ContactEmail.Trim() }
+                prices = new { pro = p.Pro, proSite = p.ProSite, contactEmail = await SalesContact.EmailAsync(db, ct) }
             });
         }).WithTags("Paket").RequireTenantRole(UserRole.Owner, UserRole.Staff);
 

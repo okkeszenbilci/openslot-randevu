@@ -211,6 +211,7 @@ public static partial class Audit
         ["POST /api/admin/whatsapp/test"] = "WhatsApp deneme mesajı gönderildi",
         ["DELETE /api/admin/whatsapp"] = "WhatsApp bağlantısı kaldırıldı",
         ["PUT /whatsapp"] = "WhatsApp bildirimi açıldı ya da kapatıldı",
+        ["PUT /api/admin/sales-contact"] = "Satış e-postası değiştirildi",
         ["PUT /api/admin/legal"] = "Yasal metinlerdeki satıcı bilgileri düzenlendi",
         ["DELETE /api/admin/email-templates/{key}"] = "Platform e-postası varsayılana döndü",
         ["POST /api/admin/email-templates/test"] = "Platform e-postası denemesi gönderildi",

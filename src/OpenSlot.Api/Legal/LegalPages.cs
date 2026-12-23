@@ -15,7 +15,7 @@ namespace OpenSlot.Api.Legal;
 public static class LegalPages
 {
     public const string Version = "2026-12-23";
-    private const string Updated = "15 Aralık 2026";
+    private const string Updated = "23 Aralık 2026";
 
     private static readonly (string Slug, string Title)[] Docs =
     [

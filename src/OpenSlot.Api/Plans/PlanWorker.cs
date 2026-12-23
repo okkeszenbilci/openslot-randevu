@@ -45,7 +45,7 @@ public class PlanWorker(IServiceScopeFactory scopes, IConfiguration config, Time
         if (exclusive is null) return;
 
         var baseUrl = scope.ServiceProvider.GetRequiredService<IOptions<SignupOptions>>().Value.PublicBaseUrl!.TrimEnd('/');
-        var sales = scope.ServiceProvider.GetRequiredService<IOptionsMonitor<PricingOptions>>().CurrentValue.ContactEmail?.Trim();
+        var sales = await SalesContact.EmailAsync(db, ct);
         var today = SitePaymentEndpoints.Today(clock);
         var month = new DateOnly(today.Year, today.Month, 1);
         var tenants = await db.Tenants.AsNoTracking().Where(t => t.Plan != TenantPlan.Pro && t.SuspendedAt == null)

@@ -61,7 +61,6 @@ services:
       Pricing__ProSiteMonthly: "${PRICE_PRO_SITE:-649}"
       Pricing__SiteBasicMonthly: "${PRICE_SITE_BASIC:-}"
       Pricing__SiteProfessionalMonthly: "${PRICE_SITE_PROFESSIONAL:-}"
-      Pricing__ContactEmail: "${SALES_EMAIL:-}"
       Webhooks__AllowHttp: "false"
       Webhooks__AllowPrivateNetworks: "false"
       # Caddy bu ağdan bağlanır; X-Forwarded-For yalnızca buradan kabul edilir (hız sınırı gerçek IP'yi görür).

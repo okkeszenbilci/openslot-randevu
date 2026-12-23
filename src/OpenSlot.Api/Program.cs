@@ -312,6 +312,7 @@ app.MapWaitlistHolds();
 app.MapAdmin();
 app.MapPlatformEmails();
 app.MapLegalAdmin();
+OpenSlot.Api.Sites.SalesContactEndpoints.MapSalesContact(app);
 OpenSlot.Api.Telegram.TelegramAdminEndpoints.MapTelegramAdmin(app);
 OpenSlot.Api.WhatsApp.WhatsAppEndpoints.MapWhatsApp(app);
 app.MapSites();

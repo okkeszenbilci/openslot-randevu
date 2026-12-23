@@ -653,7 +653,7 @@ sayfasında çerçeveye alınabilir. Wildcard DNS kaydı bu adresi de kapsar; ek
 - Ayda 30 randevu aşılınca **hiçbir şey durmaz**; sahibe panelde ve bir kez e-postayla haber verilir, konsolda işaretlenir.
 - Bu paketlerden önce kayıtlı işletmeler geçişte **1 yıl "eski koşullar"** alır: sınırsız kullanım ve eski fiyatlı site paketleri
   (Temel, Profesyonel; `PRICE_SITE_BASIC`, `PRICE_SITE_PROFESSIONAL`). Bu süre ve ücretli Pro kendiliğinden kapanmaz.
-- Bilgi e-postaları: deneme bitmeden 3 gün önce ve bitince; eski koşullar bitmeden 30 gün önce (`SALES_EMAIL`'e de).
+- Bilgi e-postaları: deneme bitmeden 3 gün önce ve bitince; eski koşullar bitmeden 30 gün önce (satış e-postasına da).
 - Paketi platform yöneticisi işletme sayfasındaki **Paket** kartından değiştirir; ödeme sistemde alınmaz. Siteyi kapatan bir
   pakete geçmeden önce kendi alan adları silinmelidir. Site kapalıyken hiçbir adreste açılmaz, sertifika alınmaz.
 
@@ -663,7 +663,8 @@ Kurallar `src/OpenSlot.Api/Plans/` altında. Pro'ya özgü uçlar Ücretsiz pake
 kayıt formunu o paket seçili açar). Ödeme kayıtta alınmaz: seçim talep olarak saklanır, hesap denemeyle başlar. Sahip sonradan
 da paneldeki **Paket** sayfasından talep gönderebilir ya da geri alabilir. Talepler konsolda görünür: genel bakışta sayısı,
 İşletmeler listesinde "Paket talebi" süzgeci ve "Paket" sütunu, işletme sayfasında sahibin iletişim bilgisiyle birlikte;
-Kayıt istekleri listesinde de seçilen paket yazar. `SALES_EMAIL` verilmişse her talep oraya e-postayla da bildirilir.
+Kayıt istekleri listesinde de seçilen paket yazar. Konsol → **Bildirimler** sayfasında satış
+e-postası girilmişse her talep oraya da bildirilir (`.env` gerekmez; eski `SALES_EMAIL` satırı artık okunmaz).
 Yönetici ödemeyi alıp paketi açınca talep kapanır.
 
 **Ödeme takibi:** Online ödeme yoktur. Yönetici aldığı ödemeyi işletme sayfasındaki **Ödemeler** kartından kaydeder
