@@ -13,7 +13,7 @@ namespace OpenSlot.Api.Api;
 /// istemcinin bildirdiği türe güvenilmez. SVG, HTML, Office belgeleri ve çalıştırılabilir dosyalar kabul edilmez.</item>
 /// <item>Dosya başına 5 MB, mesaj başına 3 dosya, işletme başına günde 50 yükleme.</item>
 /// <item>İndirme yalnızca oturumla: işletme yalnızca kendi taleplerindeki dosyaları, platform yöneticisi hepsini indirir.
-/// Yanıt her zaman indirme olarak verilir (Content-Disposition: attachment), tarayıcı türü tahmin etmez (nosniff) ve
+/// Panel dosyayı oturumla çekip kendi penceresinde önizler (blob, yalnızca bu türler). Yanıt her zaman indirme olarak verilir (Content-Disposition: attachment), tarayıcı türü tahmin etmez (nosniff) ve
 /// içerik açılsa bile betik çalıştıramaz (CSP sandbox).</item>
 /// <item>Dosya adı temizlenir; uzantısı tespit edilen türe göre yeniden yazılır.</item>
 /// <item>Yüklenip 24 saat içinde mesaja bağlanmayan dosyalar silinir.</item>

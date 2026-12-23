@@ -2749,3 +2749,15 @@ tr.is-warning td { background: #fff7e0; }
 .tg-chats li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .6rem .8rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .tg-chats li > span { min-width: 0; overflow-wrap: anywhere; }
 .tg-chats small, .tg-event-text { display: block; font-weight: 400; color: var(--muted); }
+
+/* Destek eki önizlemesi */
+.modal-file { width: min(1100px, calc(100vw - 1.5rem)); }
+.modal-file .modal-head h2 { min-width: 0; overflow-wrap: anywhere; }
+.modal-file .modal-body { padding: 0; }
+.modal-file .modal-foot { align-items: center; }
+.file-stage { display: grid; place-items: center; min-height: min(320px, 50vh); max-height: calc(100vh - 12rem); overflow: auto; background: var(--surface-2); }
+.file-img { display: block; max-width: 100%; max-height: calc(100vh - 13rem); object-fit: contain; cursor: zoom-in; }
+.file-stage.is-full { place-items: start; }
+.file-stage.is-full .file-img { max-width: none; max-height: none; cursor: zoom-out; }
+.file-pdf { display: block; width: 100%; height: calc(100vh - 13rem); border: 0; background: #fff; }
+.file-note { margin: 0; padding: 1rem 1.4rem; text-align: center; color: var(--text-2); }

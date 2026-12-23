@@ -51,9 +51,24 @@ test('destek talebi açılır, yazışma görünür ve yanıtlanır', async ({ p
   await expect(main.locator('.msg-file-thumb img')).toHaveCount(1); // görselin küçük resmi oturumla çekilir
   const pdf = main.locator('.msg-file', { hasText: 'fatura.pdf' });
   await expect(pdf).toContainText('PDF');
+  // Tıklayınca inmez, sayfa içinde açılır; indirme pencerenin içindedir.
+  let downloads = 0;
+  page.on('download', () => downloads++);
+  await main.locator('.msg-file', { hasText: 'ekran.png' }).click();
+  const dlg = page.locator('dialog.modal-file');
+  await expect(dlg.locator('img.file-img')).toBeVisible();
+  await expect.poll(() => dlg.locator('img.file-img').evaluate(i => i.naturalWidth)).toBe(1);
+  await expect(dlg).toContainText(/[12] \/ 2/); // sıra yüklemenin bitişine bağlı
+  expect(downloads).toBe(0);
+  await dlg.getByRole('button', { name: 'Sonraki ek' }).click();
+  await expect(dlg.getByRole('heading')).toHaveText('fatura.pdf');
+  // Test tarayıcısında PDF görüntüleyici olmayabilir: ya çerçeve ya da açıklama görünür.
+  await expect(dlg.locator('iframe.file-pdf').or(dlg.getByText('PDF\'yi sayfa içinde gösteremiyor'))).toBeVisible();
   const dl = page.waitForEvent('download');
-  await pdf.click();
+  await dlg.getByRole('button', { name: 'İndir' }).click();
   expect((await dl).suggestedFilename()).toBe('fatura.pdf');
+  await dlg.getByRole('button', { name: 'Kapat' }).click();
+  await expect(dlg).toHaveCount(0);
 
   // Ctrl+Enter ile yanıt gönderilir.
   const reply = main.getByLabel('Yanıtınız');

@@ -1,6 +1,6 @@
 // Destek: işletme panelden talep açar, OpenSlot ekibiyle yazışır. #/destek (liste + yeni talep), #/destek/{id} (yazışma).
 import { api, tenantPath, uploadFile, fetchBlob, download } from './api.js';
-import { h, field, errorBox, busy, toast } from './dom.js';
+import { h, replace, field, errorBox, busy, toast, openModal } from './dom.js';
 import { icon } from './icons.js';
 import { fmtUtc } from './time.js';
 
@@ -193,7 +193,7 @@ export function thread(messages, platformView, fileBase) {
       h('div', { class: 'msg-bubble' },
         h('div', { class: 'msg-meta' }, h('strong', {}, m.author), h('span', { title: fmtUtc(m.createdAt) }, ago(m.createdAt))),
         h('div', { class: 'msg-body' }, m.body),
-        m.attachments?.length ? h('ul', { class: 'msg-files', 'aria-label': 'Ekler' }, m.attachments.map(f => fileTile(f, fileBase))) : null));
+        m.attachments?.length ? h('ul', { class: 'msg-files', 'aria-label': 'Ekler' }, m.attachments.map(f => fileTile(f, fileBase, m.attachments))) : null));
   }));
 }
 
@@ -252,10 +252,9 @@ export function attachPicker(uploadPath, err) {
   };
 }
 
-/** Mesajdaki ek: görselde küçük resim (oturumla çekilir), PDF'te belge kartı; tıklayınca indirilir. */
-function fileTile(f, base) {
+/** Mesajdaki ek: görselde küçük resim (oturumla çekilir), PDF'te belge kartı; tıklayınca sayfadan çıkmadan önizleme açılır. */
+function fileTile(f, base, all) {
   const isImage = f.type.startsWith('image/');
-  const open = () => download(`${base}${f.id}`).catch(ex => toast(ex.message, 'error'));
   const thumb = h('span', { class: 'msg-file-thumb', 'aria-hidden': 'true' }, icon(isImage ? 'image' : 'file'));
   if (isImage) {
     fetchBlob(`${base}${f.id}`).then(blob => {
@@ -266,9 +265,65 @@ function fileTile(f, base) {
       thumb.classList.add('has-img');
     }).catch(() => {});
   }
-  return h('li', {}, h('button', { class: 'msg-file', type: 'button', title: `${f.name} dosyasını indir`, onClick: open },
+  return h('li', {}, h('button', { class: 'msg-file', type: 'button', title: `${f.name} dosyasını önizle`, onClick: () => openPreview(all, all.indexOf(f), base) },
     thumb, h('span', { class: 'msg-file-text' }, h('strong', {}, f.name), h('small', {}, `${isImage ? 'Görsel' : 'PDF'} · ${fmtSize(f.size)}`)),
-    icon('download', 'icon icon-sm')));
+    icon('eye', 'icon icon-sm')));
+}
+
+const isIos = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/**
+ * Ek önizleme penceresi: görsel ekrana sığar (tıklayınca gerçek boyut), PDF tarayıcının kendi görüntüleyicisinde açılır.
+ * Dosya oturumla çekilir; blob türü yalnızca sunucunun izin verdiği görsel / PDF türlerinden biri olur, başka içerik
+ * çerçeveye verilmez. Mesajda birden çok ek varsa oklarla gezilir.
+ */
+function openPreview(files, index, base) {
+  let url = null, turn = 0;
+  const stage = h('div', { class: 'file-stage', 'aria-live': 'polite' });
+  const counter = h('span', { class: 'muted spacer' });
+  const newTab = h('a', { class: 'btn btn-ghost', target: '_blank', rel: 'noopener', hidden: true }, 'Yeni sekmede aç');
+  const save = h('button', { class: 'btn btn-primary', type: 'button', onClick: e => busy(e.currentTarget, () =>
+    download(`${base}${files[index].id}`).catch(ex => toast(ex.message, 'error'))) }, icon('download', 'icon icon-sm'), 'İndir');
+  const step = (d, label, text) => h('button', { class: 'btn btn-ghost', type: 'button', 'aria-label': label, onClick: () => go(d) }, text);
+  const release = () => { if (url) URL.revokeObjectURL(url); url = null; };
+  const modal = openModal({
+    title: files[index].name, cls: 'modal-file', body: stage, onClose: () => { turn++; release(); },
+    footer: [counter, files.length > 1 ? [step(-1, 'Önceki ek', '‹'), step(1, 'Sonraki ek', '›')] : null, newTab, save]
+  });
+  const go = d => { index = (index + d + files.length) % files.length; show(); };
+  if (files.length > 1) modal.dialog.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1);
+  });
+  const message = text => h('p', { class: 'file-note' }, text);
+
+  async function show() {
+    const f = files[index], mine = ++turn;
+    const isPdf = f.type === 'application/pdf';
+    release();
+    newTab.hidden = true;
+    modal.dialog.querySelector('.modal-head h2').textContent = f.name;
+    counter.textContent = `${isPdf ? 'PDF' : 'Görsel'} · ${fmtSize(f.size)}${files.length > 1 ? ` · ${index + 1} / ${files.length}` : ''}`;
+    replace(stage, message('Yükleniyor…'));
+    let blob;
+    try { blob = await fetchBlob(`${base}${f.id}`); }
+    catch { if (mine === turn) replace(stage, message('Dosya açılamadı. Bağlantınızı kontrol edip yeniden deneyin.')); return; }
+    if (mine !== turn) return;
+    url = URL.createObjectURL(blob.slice(0, blob.size, f.type));
+    if (!isPdf) {
+      const img = h('img', { class: 'file-img', src: url, alt: f.name, title: 'Gerçek boyut için tıklayın', onClick: () => stage.classList.toggle('is-full') });
+      img.addEventListener('error', () => { if (mine === turn) replace(stage, message('Bu görsel açılamadı. İndirip deneyebilirsiniz.')); });
+      stage.classList.remove('is-full');
+      return replace(stage, img);
+    }
+    // Bazı telefon tarayıcılarında (ör. Android Chrome) sayfa içi PDF görüntüleyici yoktur; çerçeve orada boş kalırdı.
+    if (navigator.pdfViewerEnabled === false)
+      return replace(stage, message('Bu tarayıcı PDF\'yi sayfa içinde gösteremiyor. "İndir" ile açabilirsiniz.'));
+    newTab.href = url;
+    newTab.hidden = false;
+    replace(stage, isIos() ? message('Burada yalnızca ilk sayfa görünebilir; tamamı için "Yeni sekmede aç"a dokunun.') : null,
+      h('iframe', { class: 'file-pdf', src: url, title: f.name }));
+  }
+  show();
 }
 
 const CATEGORY_ICON = { general: 'help', booking: 'calendar', website: 'layers', domain: 'globe', billing: 'wallet', bug: 'shield' };
