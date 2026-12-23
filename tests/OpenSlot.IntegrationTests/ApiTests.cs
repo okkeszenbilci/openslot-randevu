@@ -412,7 +412,7 @@ public class ApiTests(ApiFixture fx)
         var slots = await t.SlotsAsync(service, ApiFixture.Next(DayOfWeek.Saturday));
 
         var list = await t.GetAsync(t.Owner, "/notification-templates");
-        Assert.Equal(16, list.GetProperty("items").GetArrayLength()); // 8 tür × 2 kanal: WhatsApp kapalıyken metni listelenmez
+        Assert.Equal(16, list.GetProperty("items").GetArrayLength()); // 8 tür × 2 kanal: WhatsApp metinleri sabittir, listelenmez
         Assert.DoesNotContain(list.GetProperty("items").EnumerateArray(), i => i.GetProperty("channel").GetString() == "WhatsApp");
         Assert.Contains(list.GetProperty("placeholders").EnumerateArray(), p => p.GetProperty("key").GetString() == "{kod}");
 

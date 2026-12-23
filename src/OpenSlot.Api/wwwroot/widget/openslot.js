@@ -61,6 +61,9 @@
       emailSent: email => `Onay e-postası ${email} adresine gönderilecek.`,
       note: 'Not (isteğe bağlı)',
       privacyTitle: 'Kişisel verilerin işlenmesi hakkında aydınlatma metni',
+      whatsApp: 'Randevu bilgilerim OpenSlot numarasından WhatsApp ile gönderilsin.',
+      whatsAppHint: 'İsteğe bağlı. İşaretlerseniz adınız, telefon numaranız, işletmenin adı ve randevu zamanınız mesajı iletmek için WhatsApp\'ın sahibi Meta\'ya (yurt dışına) aktarılır. Mesaja DUR yazarak vazgeçebilirsiniz.',
+      whatsAppNotice: 'WhatsApp izni verirseniz bunun için yapılan aktarım, izin kutusunun altında açıklanmıştır.',
       consent: 'Aydınlatma metnini okudum; kişisel verilerimin rezervasyon amacıyla işlenmesine açık rıza veriyorum.',
       defaultNotice: biz => `${biz} olarak, rezervasyonunuzu oluşturmak, yönetmek ve randevunuzla ilgili sizinle iletişim kurmak amacıyla adınızı, telefon numaranızı, isteğe bağlı e-posta adresinizi ve notunuzu işliyoruz. Bu bilgiler yalnızca bu amaçla kullanılır ve üçüncü kişilerle paylaşılmaz. Kişisel verilerinizin silinmesini veya düzeltilmesini işletmeden talep edebilirsiniz.`,
       confirm: 'Rezervasyonu onayla',
@@ -149,6 +152,9 @@
       emailSent: email => `A confirmation email will be sent to ${email}.`,
       note: 'Note (optional)',
       privacyTitle: 'Privacy notice',
+      whatsApp: 'Send my appointment details by WhatsApp from the OpenSlot number.',
+      whatsAppHint: 'Optional. If you tick this, your name, phone number, the business name and your appointment time are transferred to Meta, the owner of WhatsApp (outside Türkiye), to deliver the message. Reply DUR to stop. Messages are in Turkish.',
+      whatsAppNotice: 'If you allow WhatsApp messages, the transfer this requires is explained below that box.',
       consent: 'I have read the privacy notice and consent to the processing of my personal data for this booking.',
       defaultNotice: biz => `${biz} processes your name, phone number, optional email address and note to create and manage your booking and to contact you about your appointment. This information is used only for this purpose and is not shared with third parties. You can ask the business to correct or delete your personal data.`,
       confirm: 'Confirm booking',
@@ -1505,10 +1511,14 @@ input[type=text]:hover, input[type=tel]:hover, input[type=email]:hover, textarea
         'aria-describedby': 'os-email-hint' });
       const note = h('textarea', { id: 'os-note', maxlength: 1000, rows: 2 }, form.note);
       const consent = h('input', { type: 'checkbox', id: 'os-consent', required: true });
+      // Ayrı ve isteğe bağlı WhatsApp izni: boş gelir, işaretlenmezse randevu yine alınır.
+      const withWhatsApp = this.cfg.whatsAppNotifications === true;
+      const whatsApp = h('input', { type: 'checkbox', id: 'os-whatsapp', checked: form.whatsApp === true, 'aria-describedby': 'os-whatsapp-hint' });
+      whatsApp.addEventListener('change', () => { form.whatsApp = whatsApp.checked; });
       const err = h('div', { class: 'alert alert-error', role: 'alert', hidden: true });
       const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, t.confirm);
       const withEmail = this.cfg.emailNotifications === true;
-      const noticeText = this.cfg.privacyNotice || t.defaultNotice(this.cfg.name);
+      const noticeText = (this.cfg.privacyNotice || t.defaultNotice(this.cfg.name)) + (withWhatsApp ? `\n\n${t.whatsAppNotice}` : '');
       for (const [el, key] of [[name, 'name'], [phone, 'phone'], [email, 'email'], [note, 'note']]) el.addEventListener('input', () => { form[key] = el.value; });
 
       const formEl = h('form', { novalidate: true, onSubmit: async e => {
@@ -1530,7 +1540,8 @@ input[type=text]:hover, input[type=tel]:hover, input[type=email]:hover, textarea
             customerEmail: withEmail ? email.value.trim() || null : null,
             note: note.value.trim() || null,
             preferredResourceIds: s.resourceId != null ? [s.resourceId] : null,
-            consentVersion: this.cfg.privacyNoticeVersion
+            consentVersion: this.cfg.privacyNoticeVersion,
+            whatsAppConsent: withWhatsApp && whatsApp.checked
           } });
           s.booking = { ...booking, phone: phone.value.trim(), name: name.value.trim(), email: withEmail ? email.value.trim() || null : null };
           s.form = null;
@@ -1562,6 +1573,8 @@ input[type=text]:hover, input[type=tel]:hover, input[type=email]:hover, textarea
         h('div', { class: 'f', id: 'os-notice-title' }, t.privacyTitle),
         h('div', { class: 'notice', tabindex: '0', role: 'region', 'aria-labelledby': 'os-notice-title' }, noticeText),
         h('label', { class: 'check' }, consent, h('span', {}, t.consent)),
+        withWhatsApp ? h('div', { class: 'field' }, h('label', { class: 'check' }, whatsApp, h('span', {}, t.whatsApp)),
+          h('span', { class: 'hint', id: 'os-whatsapp-hint' }, t.whatsAppHint)) : null,
         err, submit);
       add(body, this.backBar(), this.title(t.yourInfo), formEl);
     }

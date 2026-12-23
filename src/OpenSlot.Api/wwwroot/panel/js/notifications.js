@@ -6,6 +6,7 @@ import { fmtUtc } from './time.js';
 import { openTemplateEditor } from './template-editor.js';
 import { notifySettingsCard } from './desktop-notify.js';
 import { smsCard } from './sms-settings.js';
+import { whatsAppCard } from './whatsapp-settings.js';
 
 const KIND = { BookingCreated: 'Onay', BookingCancelled: 'İptal', Reminder: 'Hatırlatma', BookingRescheduled: 'Saat değişikliği', BookingPending: 'Onay bekliyor', WaitlistSlotOpened: 'Bekleme listesi', WaitlistHoldOffered: 'Bekleme listesi · saat ayrıldı', ReviewRequest: 'Değerlendirme isteği' };
 /** Şablon bölümleri: müşterinin mesajı aldığı sıra ve ne zaman gittiği. */
@@ -84,6 +85,7 @@ export async function renderNotifications(body, ctx) {
     // Masaüstü bildirimi bu bilgisayarın ayarıdır (işletme ayarı değil); platform yöneticisi almaz.
     ctx.session.user.role === 'PlatformAdmin' ? null : notifySettingsCard(),
     form,
+    ctx.canEdit ? whatsAppCard(ctx, { onChange: () => load() }) : null,
     ctx.canEdit ? smsCard({ onChange: () => load() }) : null,
     templatesSection,
     h('section', { class: 'card' }, h('h2', {}, 'Kanallar'), channelsBox,

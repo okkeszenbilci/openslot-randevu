@@ -41,6 +41,11 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
   const phone = h('input', { type: 'tel', required: true, maxlength: 30, autocomplete: 'off', inputmode: 'tel' });
   const email = h('input', { type: 'email', maxlength: 256, autocomplete: 'off', placeholder: 'İsteğe bağlı' });
   const note = h('textarea', { rows: 2, maxlength: 1000 });
+  // Yalnızca işletmede WhatsApp bildirimi açıksa görünür; izin müşteriden sözlü alınır.
+  const whatsApp = h('input', { type: 'checkbox' });
+  const whatsAppBox = h('div', { class: 'field', hidden: true }, h('label', { class: 'check' }, whatsApp, 'Müşteri WhatsApp mesajına izin verdi'),
+    h('p', { class: 'hint' }, 'Müşteriye sorun: "Randevu bilgileriniz OpenSlot numarasından WhatsApp ile gelsin mi?" İzin vermediyse işaretlemeyin.'));
+  api(tenantPath('/widget')).then(c => { whatsAppBox.hidden = !c.whatsAppNotifications; }).catch(() => { /* kutu gizli kalır */ });
   const slotsBox = h('div', { class: 'slot-chips', 'aria-live': 'polite' });
   const slotNote = h('p', { class: 'hint', hidden: true, 'aria-live': 'polite' });
   // Takvimden tıklanan saat yalnızca bir öneridir: dolu çıkarsa ilk yüklemede en yakın boş saate kaydırılır.
@@ -139,7 +144,8 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
           customerPhone: phone.value.trim(),
           customerEmail: email.value.trim() || null,
           note: note.value.trim() || null,
-          preferredResourceIds: resourceSel.value ? [Number(resourceSel.value)] : null
+          preferredResourceIds: resourceSel.value ? [Number(resourceSel.value)] : null,
+          whatsAppConsent: !whatsAppBox.hidden && whatsApp.checked
         };
         if (repeat.value) {
           const series = await api(tenantPath('/bookings/series'), { method: 'POST',
@@ -168,6 +174,7 @@ export function openCreateBooking(ctx, { date = today(), min = null, resourceId 
     h('div', { class: 'field-row' }, field('Tekrar', repeat), countField),
     field('Müşteri adı', name),
     h('div', { class: 'field-row' }, field('Telefon', phone), field('E-posta', email, 'Verilirse onay ve hatırlatma e-postası gider.')),
+    whatsAppBox,
     field('Not', note),
     err.el);
 

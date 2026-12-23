@@ -5,6 +5,7 @@ using OpenSlot.Api.Domain;
 using OpenSlot.Api.Engine;
 using OpenSlot.Api.Signup;
 using OpenSlot.Api.Api;
+using OpenSlot.Api.WhatsApp;
 
 namespace OpenSlot.Api.Notifications;
 
@@ -60,7 +61,8 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
     /// </summary>
     public async Task SendDueAsync(IServiceProvider services, CancellationToken ct, int? tenantId = null) =>
         await SendDueAsync(services.GetRequiredService<OpenSlotDbContext>(), services.GetServices<INotificationChannel>().ToList(),
-            services.GetRequiredService<SmsAccounts>(), services.GetRequiredService<NetgsmClient>(), ct, tenantId);
+            services.GetRequiredService<SmsAccounts>(), services.GetRequiredService<NetgsmClient>(),
+            services.GetRequiredService<WhatsAppService>(), services.GetRequiredService<NotificationOutbox>(), ct, tenantId);
 
     /// <summary>REZ-11: bekleyen kaydı olan işletmelerde yer açıldı mı? (İptal anındaki kontrolün yedeği.)</summary>
     private static async Task CheckWaitlistsAsync(OpenSlotDbContext db, WaitlistNotifier notifier, CancellationToken ct)
@@ -157,8 +159,15 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
         db.ChangeTracker.Clear();
     }
 
+    private async Task<bool> StartedAsync(OpenSlotDbContext db, NotificationLog log, CancellationToken ct)
+    {
+        var b = await db.Bookings.AsNoTracking().Where(x => x.Id == log.BookingId)
+            .Select(x => new { x.Start, Zone = db.Tenants.Where(t => t.Id == x.TenantId).Select(t => t.TimeZone).First() }).FirstOrDefaultAsync(ct);
+        return b is not null && b.Start <= TenantTime.LocalNow(clock.GetUtcNow(), b.Zone);
+    }
+
     private async Task SendDueAsync(OpenSlotDbContext db, List<INotificationChannel> channels, SmsAccounts sms, NetgsmClient netgsm,
-        CancellationToken ct, int? tenantId)
+        WhatsAppService whatsApp, NotificationOutbox outbox, CancellationToken ct, int? tenantId)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var due = await db.NotificationLogs.AsNoTracking()
@@ -182,11 +191,17 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
             if (leased != 1) continue;
 
             // SMS işletmenin kendi Netgsm hesabıyla gider (geliştirmede hesap yoksa sahte SMS); diğer kanallar sunucu ayarıyla.
+            // WhatsApp platformun numarasından; kurallar ve hata ayrımı WhatsAppService'te.
             Func<Task>? send = null;
-            string? error = null;
+            string? error = null, externalId = null;
+            bool permanent = false, obsolete = false;
             try
             {
-                if (log.Channel == NotificationChannelKind.Sms && await sms.ForTenantAsync(log.TenantId, ct) is { } account)
+                if (log.Kind == NotificationKind.Reminder && await StartedAsync(db, log, ct))
+                    (error, permanent, obsolete) = ("Randevu saati geçtiği için gönderilmedi.", true, true);
+                else if (log.Channel == NotificationChannelKind.WhatsApp)
+                    send = async () => externalId = await whatsApp.SendAsync(log, ct);
+                else if (log.Channel == NotificationChannelKind.Sms && await sms.ForTenantAsync(log.TenantId, ct) is { } account)
                     send = () => netgsm.SendAsync(account, log.Recipient, log.Body, ct);
                 else if (channels.FirstOrDefault(c => c.Kind == log.Channel && c.IsConfigured) is { } channel)
                     send = () => channel.SendAsync(new OutgoingMessage(log.Recipient, log.Subject, log.Body, brands.GetValueOrDefault(log.TenantId)), ct);
@@ -197,6 +212,7 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 error = ex.GetBaseException().Message;
+                if (ex is WhatsAppException w) (permanent, obsolete) = (w.Permanent, w.Obsolete);
             }
 
             var attempts = log.Attempts + 1;
@@ -207,11 +223,12 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
                     .SetProperty(l => l.Status, NotificationStatus.Sent)
                     .SetProperty(l => l.Attempts, attempts)
                     .SetProperty(l => l.SentAt, sentAt)
+                    .SetProperty(l => l.ExternalId, string.IsNullOrEmpty(externalId) ? null : externalId)
                     .SetProperty(l => l.LastError, (string?)null), ct);
             }
             else
             {
-                var failed = send is null || attempts >= NotificationRules.MaxAttempts;
+                var failed = permanent || send is null || attempts >= NotificationRules.MaxAttempts;
                 var next = sentAt + NotificationRules.RetryDelay(attempts);
                 var message = error.Length > 1000 ? error[..1000] : error;
                 await db.NotificationLogs.Where(l => l.Id == log.Id).ExecuteUpdateAsync(s => s
@@ -220,6 +237,11 @@ public class NotificationWorker(IServiceScopeFactory scopes, IOptions<Notificati
                     .SetProperty(l => l.NextAttemptAt, next)
                     .SetProperty(l => l.LastError, message), ct);
                 logger.LogWarning("Bildirim #{Id} gönderilemedi (deneme {Attempt}): {Error}", log.Id, attempts, message);
+                if (failed && !obsolete && log.Channel == NotificationChannelKind.WhatsApp)
+                {
+                    await outbox.FallBackToSmsAsync(log.Id, ct);
+                    db.ChangeTracker.Clear();
+                }
             }
         }
     }

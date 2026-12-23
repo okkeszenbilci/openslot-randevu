@@ -166,6 +166,7 @@ public static class Endpoints
         OpenSlot.Api.Push.PushEndpoints.MapPush(t);
         t.MapReports();
         t.MapCare();
+        WhatsApp.WhatsAppEndpoints.MapWhatsAppTenant(t);
         t.MapIntegrations();
         t.MapImageUploads();
 
@@ -214,7 +215,7 @@ public static class Endpoints
 
         // WİD-01..04: widget'ın açılışta aldığı herkese açık yapılandırma. Yalnızca müşteriye gösterilecek
         // bilgiler döner (kapasite, tampon, kullanıcılar gibi iç ayrıntılar yok).
-        t.MapGet("/widget", async (HttpContext http, OpenSlotDbContext db, IEnumerable<INotificationChannel> channels, SmsAccounts sms, TimeProvider clock) =>
+        t.MapGet("/widget", async (HttpContext http, OpenSlotDbContext db, IEnumerable<INotificationChannel> channels, SmsAccounts sms, WhatsApp.WhatsAppService whatsApp, TimeProvider clock) =>
         {
             var tenantId = http.TenantId();
             var tenant = await db.Tenants.AsNoTracking().FirstAsync(x => x.Id == tenantId);
@@ -247,6 +248,8 @@ public static class Endpoints
                 // Onay e-postası gerçekten gidebiliyorsa widget isteğe bağlı e-posta alanını gösterir.
                 EmailNotifications = tenant.NotificationsEnabled
                     && channels.Any(c => c.Kind == NotificationChannelKind.Email && c.IsConfigured),
+                // İşletme WhatsApp bildirimini açtıysa formda isteğe bağlı izin kutusu görünür.
+                WhatsAppNotifications = await whatsApp.ActiveForAsync(tenantId),
                 Services = services.Select(x =>
                 {
                     // Müşterinin seçebileceği kaynaklar: hizmetin gerektirdiği türlerden birden çok kaynağı olan

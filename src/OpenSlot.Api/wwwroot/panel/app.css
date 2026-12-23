@@ -2761,3 +2761,14 @@ tr.is-warning td { background: #fff7e0; }
 .file-stage.is-full .file-img { max-width: none; max-height: none; cursor: zoom-out; }
 .file-pdf { display: block; width: 100%; height: calc(100vh - 13rem); border: 0; background: #fff; }
 .file-note { margin: 0; padding: 1rem 1.4rem; text-align: center; color: var(--text-2); }
+
+/* WhatsApp: konsol sayfası ve işletme kartı */
+.wa-copy { display: flex; align-items: flex-end; gap: .6rem; }
+.wa-copy > .field { flex: 1; min-width: 0; }
+.wa-copy > .btn { flex: none; margin-bottom: 1rem; }
+.wa-templates { list-style: none; margin: .8rem 0; padding: 0; display: grid; gap: .8rem; }
+.wa-templates li { padding: .8rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.wa-templates .tpl-body, .wa-examples .tpl-body { margin: .4rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wa-examples { margin: .8rem 0; }
+.wa-examples summary { cursor: pointer; font-weight: 600; }
+.wa-examples > div { margin-top: .8rem; }

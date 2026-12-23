@@ -188,7 +188,7 @@ Sürüm 1.0'a son eklenen "Gelecek" maddeleri:
 | MÜŞ-03/04 | Müşteri kartına not yazılır; engellenen müşterinin telefonuyla widget'tan rezervasyon reddedilir, personel ekleyebilir. | ✅ Birim/Ent testleri (not, engelleme) |
 | KAY-05 | Kaynağa fotoğraf adresi verilir; widget'ta kaynak seçiminde görünür. | ✅ Ent `ImageUploadTests` + tarayıcı: fotoğraf yükleme formu |
 | BİL-04 | Bildirimler → Mesaj şablonları: metin değiştirilir, önizlenir, "Varsayılana dön" çalışır. | ✅ Birim `NotificationTests` (şablon, önizleme, varsayılana dönüş) |
-| BİL-03 | Docker loglarında `WhatsApp (log)` satırları görünür; Netgsm/WhatsApp Cloud yalnızca ayarla açılır. | ✅ Birim `ChannelTests` (sahte HTTP); gerçek hesapla denenmedi |
+| BİL-03 | Netgsm işletmenin panelinden, WhatsApp platform konsolundan bağlanınca açılır. | ✅ Birim `ChannelTests`, `WhatsAppTests`; entegrasyon `WhatsAppNotificationTests` (sahte sunucular); gerçek hesapla denenmedi |
 | ENT-03 | Webhook gönderiminde `X-OpenSlot-Signature` başlığı var; alıcı 500 dönünce gönderim "yeniden denenecek" olur. | ✅ Birim `WebhookSignatureTests`, Ent `IntegrationApiTests` |
 | ÇAL-05 | Kaynaklar → Özel günler: 31 Aralık 09:00–13:00 eklenir; widget'ta o gün yalnızca öğleden önce saat çıkar. | ✅ Birim `SpecialHoursTests` |
 | HİZ-07 | Hizmette "Onay gerektirir" açılır; widget'tan gelen talep "Onay bekliyor" olur, Bugün ekranında görünür, onaylanır/reddedilir. | ✅ Ent testleri (onay / ret) |

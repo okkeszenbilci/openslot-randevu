@@ -161,7 +161,8 @@ public static class CustomerEndpoints
     {
         ch = default;
         return Enum.TryParse(kind, ignoreCase: true, out k) && Enum.IsDefined(k)
-               && Enum.TryParse(channel, ignoreCase: true, out ch) && Enum.IsDefined(ch);
+               // WhatsApp metinleri Meta onaylı sabit şablonlardır, işletme düzenleyemez.
+               && Enum.TryParse(channel, ignoreCase: true, out ch) && Enum.IsDefined(ch) && ch != NotificationChannelKind.WhatsApp;
     }
 
     /// <summary>Kart özeti: sayılar rezervasyonlardan hesaplanır (MÜŞ-02).</summary>
@@ -189,7 +190,7 @@ public static class CustomerEndpoints
     {
         // Kanal durumu ve son bildirimler (giden kutusu / log). İçerik kişisel veri taşıdığı için yalnızca işletme sahibi.
         t.MapGet("/notifications", async (NotificationStatus? status, int? limit, HttpContext http, OpenSlotDbContext db,
-            IEnumerable<INotificationChannel> channels, SmsAccounts sms) =>
+            IEnumerable<INotificationChannel> channels, SmsAccounts sms, WhatsApp.WhatsAppService whatsApp) =>
         {
             var query = db.NotificationLogs.AsNoTracking().Where(l => l.TenantId == http.TenantId());
             if (status is { } st) query = query.Where(l => l.Status == st);
@@ -202,8 +203,10 @@ public static class CustomerEndpoints
             // SMS satırı işletmeye özeldir: kendi Netgsm hesabı (açık/kapalı) ya da geliştirmede sahte SMS.
             var channelViews = channels.Where(c => c.Kind != NotificationChannelKind.Sms).GroupBy(c => c.Kind).OrderBy(g => g.Key)
                 .Select(g => g.FirstOrDefault(c => c.IsConfigured) ?? g.First())
-                .Select(c => new NotificationChannelView(c.Kind.ToString(),
-                    !c.IsConfigured && c.Kind == NotificationChannelKind.WhatsApp ? "Şu an kullanılmıyor" : c.DisplayName, c.IsConfigured)).ToList();
+                .Select(c => new NotificationChannelView(c.Kind.ToString(), c.DisplayName, c.IsConfigured)).ToList();
+            // WhatsApp satırı yalnızca platformda açıksa görünür (kullanılamayan kanal gösterilmez).
+            if (await whatsApp.PlatformEnabledAsync())
+                channelViews.Add(new NotificationChannelView("WhatsApp", "OpenSlot numarası", await whatsApp.ActiveForAsync(http.TenantId())));
             var account = await db.TenantSmsAccounts.AsNoTracking().Where(a => a.TenantId == http.TenantId())
                 .Select(a => new { a.Header, a.Enabled }).FirstOrDefaultAsync();
             channelViews.Add(account is not null
@@ -215,14 +218,13 @@ public static class CustomerEndpoints
         }).WithTags("Bildirimler").RequireTenantRole(UserRole.Owner);
 
         // BİL-04: bildirim şablonları. Her tür × kanal için işletmenin metni (yoksa varsayılan).
-        t.MapGet("/notification-templates", async (HttpContext http, OpenSlotDbContext db, IEnumerable<INotificationChannel> channels) =>
+        t.MapGet("/notification-templates", async (HttpContext http, OpenSlotDbContext db) =>
         {
             var custom = await db.NotificationTemplates.AsNoTracking().Where(x => x.TenantId == http.TenantId())
                 .ToDictionaryAsync(x => (x.Kind, x.Channel));
-            // WhatsApp sunucu genelinde kapalıysa metinleri de gösterilmez (kullanılmayan kanalın metni düzenletilmez).
+            // WhatsApp metinleri sabittir; Ayarlar'daki WhatsApp kartında gösterilir.
             // SMS her zaman listelenir: işletme Netgsm hesabını sonradan bağlayabilir.
-            var whatsApp = channels.Any(c => c.Kind == NotificationChannelKind.WhatsApp && c.IsConfigured);
-            var kinds = Enum.GetValues<NotificationChannelKind>().Where(c => c != NotificationChannelKind.WhatsApp || whatsApp).ToList();
+            var kinds = Enum.GetValues<NotificationChannelKind>().Where(c => c != NotificationChannelKind.WhatsApp).ToList();
             var items = Enum.GetValues<NotificationKind>().SelectMany(kind => kinds.Select(channel =>
             {
                 var def = NotificationTemplates.Default(kind, channel);
@@ -296,6 +298,9 @@ public static class CustomerEndpoints
             var now = clock.GetUtcNow().UtcDateTime;
             var affected = await db.NotificationLogs
                 .Where(l => l.TenantId == http.TenantId() && l.Id == id && l.Status == NotificationStatus.Failed && l.Recipient != "(silindi)")
+                // Yerine SMS gönderilmiş WhatsApp mesajı yeniden denenmez (müşteri aynı mesajı iki kez almasın).
+                .Where(l => l.Channel != NotificationChannelKind.WhatsApp || !db.NotificationLogs.Any(x => x.BookingId == l.BookingId
+                    && x.Kind == l.Kind && x.Channel == NotificationChannelKind.Sms && x.CreatedAt >= l.CreatedAt))
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(l => l.Status, NotificationStatus.Pending)
                     .SetProperty(l => l.Attempts, 0)

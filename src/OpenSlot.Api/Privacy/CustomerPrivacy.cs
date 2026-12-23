@@ -41,6 +41,7 @@ public static class CustomerPrivacy
         await db.NotificationLogs.Where(l => l.BookingId != null && bookingIds.Contains(l.BookingId.Value)).ExecuteUpdateAsync(s => s
             .SetProperty(l => l.Recipient, "(silindi)")
             .SetProperty(l => l.Subject, (string?)null)
+            .SetProperty(l => l.TemplateValues, (string?)null)
             .SetProperty(l => l.Body, "(KVKK talebiyle anonimleştirildi)")
             .SetProperty(l => l.Status, l => l.Status == NotificationStatus.Pending ? NotificationStatus.Failed : l.Status)
             .SetProperty(l => l.LastError, l => l.Status == NotificationStatus.Pending ? "Müşteri verisi anonimleştirildi." : l.LastError), ct);

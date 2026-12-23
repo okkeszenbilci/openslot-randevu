@@ -34,10 +34,9 @@ builder.Services.AddHostedService<OpenSlot.Api.Privacy.RetentionWorker>();
 builder.Services.Configure<OpenSlot.Api.Notifications.NotificationOptions>(builder.Configuration.GetSection("Notifications"));
 builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.SmtpEmailChannel>();
 builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.LogSmsChannel>();
-// BİL-03: gerçek SMS işletmenin panelden bağladığı kendi Netgsm hesabıyla gider (SmsAccounts + NetgsmClient); WhatsApp (Notifications__WhatsApp__Provider=cloud | log).
-builder.Services.AddHttpClient(nameof(OpenSlot.Api.Notifications.CloudWhatsAppChannel), c => c.Timeout = TimeSpan.FromSeconds(15));
-builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.LogWhatsAppChannel>();
-builder.Services.AddSingleton<OpenSlot.Api.Notifications.INotificationChannel, OpenSlot.Api.Notifications.CloudWhatsAppChannel>();
+// BİL-03: gerçek SMS işletmenin panelden bağladığı kendi Netgsm hesabıyla gider (SmsAccounts + NetgsmClient).
+// WhatsApp platformun tek numarasından gider; konsoldaki WhatsApp sayfasından bağlanır.
+OpenSlot.Api.WhatsApp.WhatsAppServices.AddWhatsApp(builder.Services);
 builder.Services.AddScoped<OpenSlot.Api.Notifications.NotificationOutbox>();
 // İşletmenin kendi Netgsm hesabı: şifre Data Protection ile şifreli; anahtarlar veritabanında (güncellemede kaybolmaz).
 OpenSlot.Api.Notifications.SmsAccountsServiceCollection.AddSmsAccounts(builder.Services);
@@ -314,6 +313,7 @@ app.MapAdmin();
 app.MapPlatformEmails();
 app.MapLegalAdmin();
 OpenSlot.Api.Telegram.TelegramAdminEndpoints.MapTelegramAdmin(app);
+OpenSlot.Api.WhatsApp.WhatsAppEndpoints.MapWhatsApp(app);
 app.MapSites();
 app.MapSitePayments();
 OpenSlot.Api.Plans.PlanEndpoints.MapPlans(app);

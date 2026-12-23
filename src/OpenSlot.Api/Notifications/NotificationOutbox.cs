@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using OpenSlot.Api.Data;
 using OpenSlot.Api.Domain;
+using OpenSlot.Api.WhatsApp;
 
 namespace OpenSlot.Api.Notifications;
 
@@ -39,10 +40,11 @@ public static class NotificationRules
 /// değişikliğiyle aynı işlemde kaydeder. Böylece rezervasyon kaydedilip bildirimi kaybolmaz (ya da tersi).
 /// Gönderimi <see cref="NotificationWorker"/> yapar.
 /// </summary>
-public class NotificationOutbox(OpenSlotDbContext db, IEnumerable<INotificationChannel> channels, SmsAccounts sms)
+public class NotificationOutbox(OpenSlotDbContext db, IEnumerable<INotificationChannel> channels, SmsAccounts sms, WhatsAppService whatsApp,
+    TimeProvider clock)
 {
     /// <summary>
-    /// Bu işletme için açık kanallar. SMS işletmeye özeldir: kendi Netgsm hesabı açıksa (ya da geliştirmede sahte SMS)
+    /// Bu işletme için açık e-posta ve SMS kanalları (WhatsApp'ın kuralı ayrıdır: <see cref="WhatsAppService.EligibleAsync"/>). SMS işletmeye özeldir: kendi Netgsm hesabı açıksa (ya da geliştirmede sahte SMS)
     /// gider; diğer kanallar sunucu ayarıyla açılır.
     /// </summary>
     private async Task<List<NotificationChannelKind>> ActiveKindsAsync(int tenantId, CancellationToken ct)
@@ -77,7 +79,7 @@ public class NotificationOutbox(OpenSlotDbContext db, IEnumerable<INotificationC
             var recipient = channelKind switch
             {
                 NotificationChannelKind.Email => entry.CustomerEmail,
-                NotificationChannelKind.Sms or NotificationChannelKind.WhatsApp => entry.CustomerPhone,
+                NotificationChannelKind.Sms => entry.CustomerPhone,
                 _ => null
             };
             if (string.IsNullOrWhiteSpace(recipient)) continue;
@@ -93,7 +95,33 @@ public class NotificationOutbox(OpenSlotDbContext db, IEnumerable<INotificationC
         return added;
     }
 
+    /// <summary>Müşteri izin verdiyse mesaj WhatsApp'tan gider ve aynı mesaj SMS olarak gitmez; e-posta her durumda gider.</summary>
     public async Task EnqueueAsync(Booking booking, NotificationKind kind, CancellationToken ct = default, string? link = null)
+    {
+        var useWhatsApp = await whatsApp.EligibleAsync(booking, kind, ct);
+        var kinds = (await ActiveKindsAsync(booking.TenantId, ct)).Where(k => !useWhatsApp || k != NotificationChannelKind.Sms).ToList();
+        await EnqueueAsync(booking, kind, kinds, useWhatsApp, link, ct);
+    }
+
+    /// <summary>
+    /// Kesin olarak iletilemeyen WhatsApp mesajının yerine SMS (işletmenin SMS'i açıksa). Mesaj başına bir kez; SaveChanges çağırır.
+    /// </summary>
+    public async Task FallBackToSmsAsync(int logId, CancellationToken ct = default)
+    {
+        var log = await db.NotificationLogs.AsNoTracking().FirstOrDefaultAsync(l => l.Id == logId && l.Channel == NotificationChannelKind.WhatsApp, ct);
+        if (log?.BookingId is null || !await sms.SmsAvailableAsync(log.TenantId, ct)) return;
+        var booking = await db.Bookings.Include(b => b.Service).Include(b => b.Resources).ThenInclude(r => r.Resource)
+            .FirstOrDefaultAsync(b => b.Id == log.BookingId, ct);
+        var zone = await db.Tenants.Where(t => t.Id == log.TenantId).Select(t => t.TimeZone).FirstAsync(ct);
+        if (booking is null || booking.Start <= Engine.TenantTime.LocalNow(clock.GetUtcNow(), zone)) return;
+        // Saat değişikliği birden çok kez olabilir; diğer türlerde randevu başına tek SMS vardır.
+        if (await db.NotificationLogs.AnyAsync(l => l.BookingId == log.BookingId && l.Kind == log.Kind && l.Channel == NotificationChannelKind.Sms
+                && (log.Kind != NotificationKind.BookingRescheduled || l.CreatedAt >= log.CreatedAt), ct)) return;
+        await EnqueueAsync(booking, log.Kind, [NotificationChannelKind.Sms], false, null, ct);
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task EnqueueAsync(Booking booking, NotificationKind kind, List<NotificationChannelKind> kinds, bool useWhatsApp, string? link, CancellationToken ct)
     {
         var tenant = await db.Tenants.AsNoTracking()
             .Where(t => t.Id == booking.TenantId)
@@ -117,12 +145,24 @@ public class NotificationOutbox(OpenSlotDbContext db, IEnumerable<INotificationC
             .Where(x => x.TenantId == booking.TenantId && x.Kind == kind)
             .ToDictionaryAsync(x => x.Channel, x => (x.Subject, x.Body), ct);
 
-        foreach (var channelKind in await ActiveKindsAsync(booking.TenantId, ct))
+        if (useWhatsApp)
+        {
+            var template = WhatsAppTemplates.Find(kind)!;
+            var values = WhatsAppTemplates.Parameters(booking.CustomerName, tenant.Name, booking.Start, tenant.ContactPhone!);
+            db.NotificationLogs.Add(new NotificationLog
+            {
+                TenantId = booking.TenantId, Booking = booking, BookingId = booking.Id, Kind = kind,
+                Channel = NotificationChannelKind.WhatsApp, Recipient = PhoneFormat.ToInternational(booking.CustomerPhone),
+                Body = WhatsAppTemplates.Fill(template, values), TemplateValues = System.Text.Json.JsonSerializer.Serialize(values)
+            });
+        }
+
+        foreach (var channelKind in kinds)
         {
             var recipient = channelKind switch
             {
                 NotificationChannelKind.Email => booking.CustomerEmail,
-                NotificationChannelKind.Sms or NotificationChannelKind.WhatsApp => booking.CustomerPhone,
+                NotificationChannelKind.Sms => booking.CustomerPhone,
                 _ => null
             };
             if (string.IsNullOrWhiteSpace(recipient)) continue;

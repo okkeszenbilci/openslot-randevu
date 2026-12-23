@@ -117,11 +117,8 @@ public static class NotificationTemplates
     public const int MaxSmsBodyLength = 480;
 
     public static (string? Subject, string Body) Default(NotificationKind kind, NotificationChannelKind channel) =>
-        Templates[(kind, BaseChannel(channel))];
+        Templates[(kind, channel)];
 
-    /// <summary>WhatsApp'ın ayrı varsayılan metni yok: kısa SMS metni kullanılır (işletme kendi şablonunu yazabilir).</summary>
-    private static NotificationChannelKind BaseChannel(NotificationChannelKind c) =>
-        c == NotificationChannelKind.WhatsApp ? NotificationChannelKind.Sms : c;
 
     private static readonly System.Text.RegularExpressions.Regex PlaceholderPattern = new(@"\{[^{}\s]{1,30}\}");
 
@@ -146,7 +143,7 @@ public static class NotificationTemplates
     public static (string? Subject, string Body) Render(NotificationKind kind, NotificationChannelKind channel, NotificationData d,
         (string? Subject, string Body)? custom = null)
     {
-        var (subject, body) = custom ?? Templates[(kind, BaseChannel(channel))];
+        var (subject, body) = custom ?? Templates[(kind, channel)];
         if (channel != NotificationChannelKind.Email) subject = null;
         var contact = string.Join(" · ", new[] { d.ContactPhone, d.Address }.Where(x => !string.IsNullOrWhiteSpace(x)));
         var values = new Dictionary<string, string>

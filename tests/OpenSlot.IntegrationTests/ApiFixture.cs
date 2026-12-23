@@ -36,6 +36,8 @@ public sealed class ApiFixture : IAsyncLifetime
 
     /// <summary>Sahte Telegram Bot API (gerçek Telegram'a çıkılmaz).</summary>
     public FakeTelegram Telegram { get; } = new();
+    /// <summary>Sahte Meta WhatsApp Cloud API (gerçek Meta'ya çıkılmaz).</summary>
+    public FakeMeta Meta { get; } = new();
 
     /// <summary>Testin API'nin yapamadığı bir durumu (ör. 14 ay önceki rezervasyon) kurması için doğrudan SQL.</summary>
     public string ConnectionString { get; private set; } = "";
@@ -107,6 +109,7 @@ public sealed class ApiFixture : IAsyncLifetime
         // Site paketi fiyatı ve satış e-postası: paket talepleri bu adrese bildirilir (SMTP yok, loga yazılır).
         env["Telegram__BaseUrl"] = Telegram.BaseUrl;
         env["Telegram__WorkerIntervalSeconds"] = "1";
+        env["WhatsApp__BaseUrl"] = Meta.BaseUrl;
         env["Plans__WorkerIntervalSeconds"] = "2"; // paket bilgi e-postaları testte saniyeler içinde
         env["Pricing__SiteBasicMonthly"] = "149";
         env["Pricing__SiteProfessionalMonthly"] = "499";
@@ -169,6 +172,7 @@ public sealed class ApiFixture : IAsyncLifetime
     {
         Netgsm.Dispose();
         Telegram.Dispose();
+        Meta.Dispose();
         if (_api is { HasExited: false })
         {
             _api.Kill(entireProcessTree: true);
@@ -269,14 +273,14 @@ public record TestTenant(string Slug, HttpClient Owner, ApiFixture Fixture)
 
     /// <summary>Widget'tan (girişsiz) rezervasyon: güncel aydınlatma metni sürümüyle.</summary>
     public async Task<HttpResponseMessage> BookPublicAsync(int serviceId, DateTime start, string phone = "0555 111 22 33",
-        string name = "Ayşe Kaya", string? email = null, int? consentVersion = -1)
+        string name = "Ayşe Kaya", string? email = null, int? consentVersion = -1, bool whatsAppConsent = false)
     {
         var client = Fixture.Anonymous();
         if (consentVersion == -1)
             consentVersion = (await GetAsync(client, "/widget")).GetProperty("privacyNoticeVersion").GetInt32();
         return await client.PostAsJsonAsync(Path("/bookings"), new
         {
-            serviceId, start, customerName = name, customerPhone = phone, customerEmail = email, consentVersion
+            serviceId, start, customerName = name, customerPhone = phone, customerEmail = email, consentVersion, whatsAppConsent
         });
     }
 }

@@ -27,7 +27,7 @@ test('işletme şablonunda e-posta önizlemesi çerçevede görünür', async ({
   // Şablonlar türlere bölünmüş: tür seçilince o türün kanal metinleri açılır.
   await page.getByRole('tab', { name: 'İptal' }).click();
   await expect(page.locator('.tpl-detail h3')).toHaveText('İptal');
-  await expect(page.locator('.tpl-channel')).toHaveCount(3);
+  await expect(page.locator('.tpl-channel')).toHaveCount(2); // e-posta ve SMS; WhatsApp metinleri sabittir
   await page.getByRole('tab', { name: 'Onay', exact: true }).click();
   await page.getByRole('button', { name: 'Onay · E-posta şablonunu düzenle' }).click();
 

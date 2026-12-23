@@ -37,8 +37,6 @@ services:
       Notifications__Email__EnableSsl: "false"
       Notifications__Email__From: "OpenSlot <bildirim@openslot.test>"
       Notifications__Sms__Provider: log
-      # BİL-03: sahte WhatsApp (log). Gerçek için: cloud + Notifications__WhatsApp__PhoneNumberId / __AccessToken (+ __TemplateName)
-      Notifications__WhatsApp__Provider: log
       Notifications__WorkerIntervalSeconds: "15"
       # İşletmenin kendi kendine kaydı: doğrulama bağlantısı bu adresle oluşturulur (e-posta Mailpit'e gider).
       # Gerçek kurulumda dışarıdan erişilen https adresi yazılmalı; kaydı kapatmak için Signup__Enabled: "false".

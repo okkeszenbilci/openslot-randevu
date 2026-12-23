@@ -57,7 +57,7 @@ public class NotificationTests
     public void Varsayilan_sablonlar_kendi_dogrulamasindan_gecer()
     {
         foreach (var kind in Enum.GetValues<NotificationKind>())
-        foreach (var channel in Enum.GetValues<NotificationChannelKind>())
+        foreach (var channel in new[] { NotificationChannelKind.Email, NotificationChannelKind.Sms })
         {
             var (subject, body) = NotificationTemplates.Default(kind, channel);
             Assert.Null(NotificationTemplates.Validate(channel, subject, body));
@@ -228,7 +228,7 @@ public class NotificationTests
     public void Her_tur_ve_kanal_icin_varsayilan_sablon_var()
     {
         foreach (var kind in Enum.GetValues<NotificationKind>())
-        foreach (var channel in Enum.GetValues<NotificationChannelKind>())
+        foreach (var channel in new[] { NotificationChannelKind.Email, NotificationChannelKind.Sms })
             Assert.False(string.IsNullOrWhiteSpace(NotificationTemplates.Render(kind, channel, Data()).Body));
     }
 

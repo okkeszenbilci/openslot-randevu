@@ -273,7 +273,8 @@ public record CreateSeriesDto(
     int Count,
     string? Note = null,
     List<int>? PreferredResourceIds = null,
-    string? CustomerEmail = null);
+    string? CustomerEmail = null,
+    bool WhatsAppConsent = false);
 
 /// <summary>PKT-01: müşteriye seans paketi tanımlama.</summary>
 public record CreatePackageDto(string Name, int Sessions, int? ServiceId = null, DateOnly? ExpiresOn = null, string? Note = null,

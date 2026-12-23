@@ -14,7 +14,7 @@ namespace OpenSlot.Api.Legal;
 /// </summary>
 public static class LegalPages
 {
-    public const string Version = "2026-12-22";
+    public const string Version = "2026-12-23";
     private const string Updated = "15 Aralık 2026";
 
     private static readonly (string Slug, string Title)[] Docs =
@@ -204,6 +204,11 @@ public static class LegalPages
           gönderim sağlayıcılarına, muhasebe ve hukuk danışmanlarımıza ve kanunen yetkili kurumlara aktarılabilir.
           Sağlayıcılarımızın yurt dışında bulunması hâlinde aktarım, KVKK m. 9'daki şartlara uygun olarak yapılır.
           Verilerinizi satmayız.</p>
+        <p><strong>WhatsApp mesajları:</strong> Randevu aldığınız işletme WhatsApp bildirimini açtıysa ve randevu alırken ayrıca
+          izin verdiyseniz adınız, telefon numaranız, işletmenin adı ve telefonu ile randevu tarihiniz ve saatiniz, mesajı
+          iletmek için WhatsApp'ın sahibi Meta'ya (yurt dışına) aktarılır; aldığınız hizmetin adı aktarılmaz. İzin vermek
+          zorunlu değildir. Gelen mesaja DUR yazarak vazgeçebilirsiniz; numaranız yeniden mesaj gönderilmemesi için saklanır.
+          Bu numaraya yazdığınız diğer mesajların içeriği saklanmaz.</p>
 
         <h2>5. Saklama süresi</h2>
         <p>Hesap verileri, hesabınız açık kaldığı sürece ve kapandıktan sonra yasal zamanaşımı ve saklama süreleri

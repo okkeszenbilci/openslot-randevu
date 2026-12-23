@@ -17,7 +17,9 @@ public record BookingRequest(
     /// <summary>KVK-01: widget'tan gelen isteklerde müşterinin onayladığı aydınlatma metni sürümü.</summary>
     int? ConsentVersion = null,
     /// <summary>İsteğe bağlı; verilirse onay ve hatırlatma e-postası gönderilir (BİL-01/02).</summary>
-    string? CustomerEmail = null);
+    string? CustomerEmail = null,
+    /// <summary>Müşteri randevu mesajlarını WhatsApp'tan almaya izin verdi.</summary>
+    bool WhatsAppConsent = false);
 
 public enum BookingError
 {
@@ -222,6 +224,7 @@ public class BookingEngine(OpenSlotDbContext db, ILogger<BookingEngine> logger, 
             CustomerEmail = email,
             Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim(),
             Code = BookingCode.New(),
+            WhatsAppConsentAt = req.WhatsAppConsent ? clock.GetUtcNow().UtcDateTime : null,
             Customer = customer,
             Resources = assignment.Select(a => new BookingResource { ResourceId = a.ResourceId, Quantity = a.Quantity }).ToList()
         };

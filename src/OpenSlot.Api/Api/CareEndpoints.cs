@@ -48,7 +48,7 @@ public static class CareEndpoints
                 return Results.BadRequest(new { error = $"Tekrar sayısı 2–{MaxSeriesCount} olmalı." });
 
             var req = new BookingRequest(dto.ServiceId, dto.Start, dto.CustomerName, dto.CustomerPhone, dto.Note,
-                dto.PreferredResourceIds, null, dto.CustomerEmail);
+                dto.PreferredResourceIds, null, dto.CustomerEmail, dto.WhatsAppConsent);
             var r = await engine.CreateSeriesAsync(http.TenantId(), req, dto.IntervalDays, dto.Count);
             if (r.Failure is { } f)
                 return f.Error switch

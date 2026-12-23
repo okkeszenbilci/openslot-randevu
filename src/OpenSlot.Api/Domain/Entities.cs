@@ -49,6 +49,8 @@ public class Tenant
     // Metin her değiştiğinde sürüm artar; rıza kaydı hangi sürümün onaylandığını saklar (KVK-02).
     public string? PrivacyNotice { get; set; }
     public int PrivacyNoticeVersion { get; set; } = 1;
+    /// <summary>İşletme, izin veren müşterilerine OpenSlot numarasından WhatsApp bildirimi gönderiyor (Pro).</summary>
+    public bool WhatsAppEnabled { get; set; }
 
     // WİD-02: müşteri widget'ta belirli bir kaynak (doktor, eğitmen) seçebilsin mi?
     public bool AllowResourceChoice { get; set; } = true;
@@ -276,6 +278,8 @@ public class Booking
     /// <summary>İsteğe bağlı; verilirse onay, iptal ve hatırlatma e-postası gönderilir (BİL-01/02).</summary>
     public string? CustomerEmail { get; set; }
     public string? Note { get; set; }
+    /// <summary>Müşterinin WhatsApp bildirimi izni (UTC); boşsa bu randevu için WhatsApp mesajı gitmez.</summary>
+    public DateTime? WhatsAppConsentAt { get; set; }
 
     /// <summary>MÜŞ-01: telefon numarasıyla eşleştirilen müşteri kartı.</summary>
     public int? CustomerId { get; set; }
@@ -560,7 +564,7 @@ public enum NotificationChannelKind
 {
     Email = 1,
     Sms = 2,
-    /// <summary>BİL-03: WhatsApp Business (Cloud API). Varsayılan metinleri SMS ile aynıdır.</summary>
+    /// <summary>Platformun ortak WhatsApp numarası; metinler Meta onaylı sabit şablonlardır (<see cref="WhatsApp.WhatsAppTemplates"/>).</summary>
     WhatsApp = 3
 }
 
@@ -599,6 +603,10 @@ public class NotificationLog
     public string? LastError { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? SentAt { get; set; }
+    /// <summary>WhatsApp şablonunun değişkenleri (JSON dizisi).</summary>
+    public string? TemplateValues { get; set; }
+    /// <summary>Meta'nın mesaj kimliği: "iletilemedi" bildirimi bununla eşleşir.</summary>
+    public string? ExternalId { get; set; }
 
     public Booking? Booking { get; set; }
     public WaitlistEntry? WaitlistEntry { get; set; }

@@ -31,6 +31,7 @@ public class SmsAccountTests(ApiFixture fx)
         s.Configure<NotificationOptions>(o => { o.Sms.Provider = smsProvider; o.Sms.Netgsm.BaseUrl = fx.Netgsm.BaseUrl; });
         s.AddSingleton<INotificationChannel, LogSmsChannel>();
         s.AddSmsAccounts();
+        s.AddWhatsAppForTests(fx);
         s.AddSingleton<NotificationWorker>();
         return s.BuildServiceProvider();
     }

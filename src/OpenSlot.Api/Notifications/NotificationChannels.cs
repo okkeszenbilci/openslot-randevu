@@ -10,7 +10,6 @@ public class NotificationOptions
 {
     public EmailOptions Email { get; set; } = new();
     public SmsOptions Sms { get; set; } = new();
-    public WhatsAppOptions WhatsApp { get; set; } = new();
     /// <summary>Arka plan görevinin kaç saniyede bir çalışacağı (hatırlatma taraması + gönderim).</summary>
     public int WorkerIntervalSeconds { get; set; } = 30;
     public bool WorkerEnabled { get; set; } = true;
@@ -44,22 +43,6 @@ public class NetgsmOptions
 {
     /// <summary>HTTP GET gönderim adresi; testte sahte sunucuya çevrilir.</summary>
     public string BaseUrl { get; set; } = "https://api.netgsm.com.tr/sms/send/get";
-}
-
-/// <summary>
-/// BİL-03: WhatsApp Business Cloud API. Provider: "log" (sahte) veya "cloud". İşletmenin başlattığı mesaj, müşterinin
-/// son 24 saatte yazmadığı durumda yalnızca Meta'da onaylı şablonla gönderilebilir: TemplateName verilirse mesaj
-/// metni şablonun tek değişkenine ({{1}}) konur.
-/// </summary>
-public class WhatsAppOptions
-{
-    public string? Provider { get; set; }
-    public string? PhoneNumberId { get; set; }
-    public string? AccessToken { get; set; }
-    public string ApiVersion { get; set; } = "v21.0";
-    public string? TemplateName { get; set; }
-    public string TemplateLanguage { get; set; } = "tr";
-    public string BaseUrl { get; set; } = "https://graph.facebook.com";
 }
 
 /// <param name="Brand">E-postada görünen ad ve renk (yalnızca e-posta); yoksa OpenSlot.</param>
@@ -208,64 +191,5 @@ public class NetgsmClient(IHttpClientFactory http, IOptions<NotificationOptions>
             if (Error(text) is { } error) throw new InvalidOperationException(error);
         }
         logger.LogInformation("SMS (Netgsm, {Header}) → {Phone} kabul edildi", account.Header, PhoneFormat.Mask(phone));
-    }
-}
-
-/// <summary>Sahte WhatsApp sağlayıcısı (geliştirme ve test): mesajı uygulama loguna yazar.</summary>
-public class LogWhatsAppChannel(IOptions<NotificationOptions> options, ILogger<LogWhatsAppChannel> logger) : INotificationChannel
-{
-    public NotificationChannelKind Kind => NotificationChannelKind.WhatsApp;
-    public string DisplayName => "Sahte WhatsApp (uygulama logu)";
-    public bool IsConfigured => string.Equals(options.Value.WhatsApp.Provider, "log", StringComparison.OrdinalIgnoreCase);
-
-    public Task SendAsync(OutgoingMessage message, CancellationToken ct)
-    {
-        logger.LogInformation("WhatsApp (sahte) → {Phone}: {Body}", PhoneFormat.Mask(message.Recipient), message.Body);
-        return Task.CompletedTask;
-    }
-}
-
-/// <summary>BİL-03: WhatsApp Business Cloud API (POST {BaseUrl}/{sürüm}/{PhoneNumberId}/messages, Bearer token).</summary>
-public class CloudWhatsAppChannel(IOptions<NotificationOptions> options, IHttpClientFactory http, ILogger<CloudWhatsAppChannel> logger) : INotificationChannel
-{
-    private WhatsAppOptions O => options.Value.WhatsApp;
-
-    public NotificationChannelKind Kind => NotificationChannelKind.WhatsApp;
-    public string DisplayName => IsConfigured ? $"WhatsApp Cloud API{(O.TemplateName is { } t ? $" (şablon: {t})" : "")}" : "WhatsApp Cloud API";
-    public bool IsConfigured => string.Equals(O.Provider, "cloud", StringComparison.OrdinalIgnoreCase)
-                                && !string.IsNullOrWhiteSpace(O.PhoneNumberId) && !string.IsNullOrWhiteSpace(O.AccessToken);
-
-    /// <summary>İstek gövdesi (saf fonksiyon, birim testli). Şablon değişkeni satır sonu içeremez: " · " ile birleştirilir.</summary>
-    public static object Payload(WhatsAppOptions o, string to, string body) => string.IsNullOrWhiteSpace(o.TemplateName)
-        ? new { messaging_product = "whatsapp", recipient_type = "individual", to, type = "text", text = new { preview_url = false, body } }
-        : new
-        {
-            messaging_product = "whatsapp", recipient_type = "individual", to, type = "template",
-            template = new
-            {
-                name = o.TemplateName, language = new { code = o.TemplateLanguage },
-                components = new[]
-                {
-                    new { type = "body", parameters = new[] { new { type = "text", text = string.Join(" · ",
-                        body.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) } } }
-                }
-            }
-        };
-
-    public async Task SendAsync(OutgoingMessage message, CancellationToken ct)
-    {
-        using var client = http.CreateClient(nameof(CloudWhatsAppChannel));
-        using var req = new HttpRequestMessage(HttpMethod.Post, $"{O.BaseUrl.TrimEnd('/')}/{O.ApiVersion}/{O.PhoneNumberId}/messages")
-        {
-            Content = System.Net.Http.Json.JsonContent.Create(Payload(O, PhoneFormat.ToInternational(message.Recipient), message.Body))
-        };
-        req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", O.AccessToken);
-        using var res = await client.SendAsync(req, ct);
-        if (!res.IsSuccessStatusCode)
-        {
-            var detail = await res.Content.ReadAsStringAsync(ct);
-            throw new InvalidOperationException($"WhatsApp HTTP {(int)res.StatusCode}: {(detail.Length > 300 ? detail[..300] : detail)}");
-        }
-        logger.LogInformation("WhatsApp → {Phone} kabul edildi", PhoneFormat.Mask(message.Recipient));
     }
 }

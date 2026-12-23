@@ -26,6 +26,9 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
     public DbSet<PlatformEmailTemplate> PlatformEmailTemplates => Set<PlatformEmailTemplate>();
     public DbSet<OpenSlot.Api.Telegram.TelegramSettings> TelegramSettings => Set<OpenSlot.Api.Telegram.TelegramSettings>();
     public DbSet<OpenSlot.Api.Telegram.TelegramMessage> TelegramMessages => Set<OpenSlot.Api.Telegram.TelegramMessage>();
+    public DbSet<OpenSlot.Api.WhatsApp.WhatsAppSettings> WhatsAppSettings => Set<OpenSlot.Api.WhatsApp.WhatsAppSettings>();
+    public DbSet<OpenSlot.Api.WhatsApp.WhatsAppTemplate> WhatsAppTemplates => Set<OpenSlot.Api.WhatsApp.WhatsAppTemplate>();
+    public DbSet<OpenSlot.Api.WhatsApp.WhatsAppContact> WhatsAppContacts => Set<OpenSlot.Api.WhatsApp.WhatsAppContact>();
     public DbSet<OpenSlot.Api.Legal.LegalInfo> LegalInfo => Set<OpenSlot.Api.Legal.LegalInfo>();
     public DbSet<SpecialHour> SpecialHours => Set<SpecialHour>();
     public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
@@ -429,6 +432,35 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.Text).HasMaxLength(1000).IsRequired();
             e.HasIndex(x => x.NextAttemptAt);
         });
+        b.Entity<OpenSlot.Api.WhatsApp.WhatsAppSettings>(e =>
+        {
+            e.ToTable("WhatsAppSettings", t => t.HasCheckConstraint("CK_WhatsAppSettings_Single", "[Id] = 1"));
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.PhoneNumberId).HasMaxLength(40).IsUnicode(false).IsRequired();
+            e.Property(x => x.BusinessAccountId).HasMaxLength(40).IsUnicode(false).IsRequired();
+            e.Property(x => x.ProtectedToken).HasMaxLength(4000).IsUnicode(false).IsRequired();
+            e.Property(x => x.ProtectedAppSecret).HasMaxLength(2000).IsUnicode(false).IsRequired();
+            e.Property(x => x.VerifyToken).HasMaxLength(100).IsUnicode(false).IsRequired();
+            e.Property(x => x.DisplayPhone).HasMaxLength(40).IsRequired();
+            e.Property(x => x.VerifiedName).HasMaxLength(200).IsRequired();
+            e.Property(x => x.PhoneStatus).HasMaxLength(40).IsRequired();
+            e.Property(x => x.LastError).HasMaxLength(500);
+        });
+        b.Entity<OpenSlot.Api.WhatsApp.WhatsAppTemplate>(e =>
+        {
+            e.ToTable("WhatsAppTemplates");
+            e.HasKey(x => x.Kind);
+            e.Property(x => x.Kind).HasConversion<byte>().ValueGeneratedNever();
+            e.Property(x => x.Status).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Category).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Reason).HasMaxLength(300);
+        });
+        b.Entity<OpenSlot.Api.WhatsApp.WhatsAppContact>(e =>
+        {
+            e.ToTable("WhatsAppContacts");
+            e.HasKey(x => x.Phone);
+            e.Property(x => x.Phone).HasMaxLength(20).IsUnicode(false);
+        });
         b.Entity<PlatformEmailTemplate>(e =>
         {
             e.HasKey(x => x.Key);
@@ -456,6 +488,9 @@ public class OpenSlotDbContext(DbContextOptions<OpenSlotDbContext> options) : Db
             e.Property(x => x.Subject).HasMaxLength(300);
             e.Property(x => x.Body).HasMaxLength(4000).IsRequired();
             e.Property(x => x.LastError).HasMaxLength(1000);
+            e.Property(x => x.TemplateValues).HasMaxLength(1500);
+            e.Property(x => x.ExternalId).HasMaxLength(300).IsUnicode(false);
+            e.HasIndex(x => x.ExternalId).HasFilter("[ExternalId] IS NOT NULL");
             e.HasOne(x => x.Booking).WithMany()
                 .HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.WaitlistEntry).WithMany()

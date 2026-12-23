@@ -7,6 +7,7 @@ import { icon, SECTOR_LABELS } from './icons.js';
 import { fmtUtc } from './time.js';
 import { openTemplateEditor } from './template-editor.js';
 import { renderTelegram } from './admin-telegram.js';
+import { renderWhatsApp } from './admin-whatsapp.js';
 import { dnsHelp, openAddDomain } from './domains-ui.js';
 import { statusChip as supportChip, thread as supportThread, sendOnCtrlEnter, attachPicker } from './support.js';
 
@@ -18,6 +19,7 @@ const ROUTES = [
   ['destek', 'Destek talepleri', 'support', renderSupportAdmin],
   ['epostalar', 'E-postalar', 'mail', renderEmails],
   ['bildirimler', 'Bildirimler', 'send', renderAlerts],
+  ['whatsapp', 'WhatsApp', 'phone', renderWhatsAppPage],
   ['yasal', 'Yasal bilgiler', 'list', renderLegal],
   ['denetim', 'Denetim kaydı', 'shield', renderAudit]
 ];
@@ -838,6 +840,13 @@ async function renderAlerts() {
   const body = h('div');
   await renderTelegram(body);
   replace(main, pageHead('Bildirimler', 'Yeni üyelik, destek talebi ve paket isteği olunca Telegram\'ınıza mesaj gelir.'), body);
+}
+
+/** Bütün işletmelerin ortak WhatsApp numarası. */
+async function renderWhatsAppPage() {
+  const body = h('div');
+  await renderWhatsApp(body);
+  replace(main, pageHead('WhatsApp', 'Müşterilere randevu onayı, hatırlatma, saat değişikliği ve iptal mesajları tek OpenSlot numarasından gider.'), body);
 }
 
 async function renderLegal() {

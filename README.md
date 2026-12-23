@@ -211,7 +211,7 @@ saf HTML/CSS/JS modülleri):
   içerik saklanmaz); iptal edilmiş ve "serbest" işaretli etkinlikler, tüm gün etkinlikleri, saat dilimleri, tekrarlayan
   etkinlikler (günlük / haftalık / aylık / yıllık, istisna günleri, tek tekrarı değiştirilmiş seriler) desteklenir.
   Adres https olmalı (`webcal://` kendiliğinden çevrilir); yerel ağ adresleri reddedilir. "Şimdi eşitle" ile hemen okunur.
-- **Randevu sonrası değerlendirme:** randevu bittikten 30 dk sonra müşteriye (e-posta / SMS / WhatsApp) değerlendirme
+- **Randevu sonrası değerlendirme:** randevu bittikten 30 dk sonra müşteriye (e-posta / SMS) değerlendirme
   bağlantısı gider (`/degerlendir.html#anahtar`, en geç 30 gün açık). Müşteri 1–5 yıldız ve isteğe bağlı yorum bırakır;
   Raporlar sayfasında ortalama, dağılım ve son yorumlar görünür. Ayarlar → Bildirimler'den kapatılabilir; bildirim kanalı
   yoksa rezervasyon detayındaki "Değerlendirme bağlantısı" ile kopyalanıp elle gönderilir.
@@ -266,7 +266,7 @@ saf HTML/CSS/JS modülleri):
   müşterinin kaynak seçip seçemeyeceği, KVKK aydınlatma metni (değiştikçe sürümü artar) ve widget'ın canlı önizlemesi.
 - **Bildirimler:** bildirimleri açıp kapatma, hatırlatma süresi (0–168 saat önce), kanal durumu, gönderim
   kaydı (durum filtresi, mesaj içeriği) ve başarısız bildirimi elle yeniden deneme. **Mesaj şablonları** (BİL-04):
-  her tür × kanal (e-posta, SMS, WhatsApp) için işletmenin kendi metni; değişken çipleri (`{ad}`, `{tarih}`,
+  her tür × kanal (e-posta, SMS) için işletmenin kendi metni; değişken çipleri (`{ad}`, `{tarih}`,
   `{kod}`…), örnek verili önizleme, bilinmeyen değişken uyarısı ve "Varsayılana dön".
 - **KVKK ve denetim** (KVK-04/05, yalnızca işletme sahibi): kişisel veri **saklama süresi** (kapalı veya 6 ay – 10 yıl):
   son rezervasyonundan bu süre geçen müşteri günde birkaç kez otomatik anonimleştirilir; ekran kaç müşterinin
@@ -817,8 +817,8 @@ NotificationWorker (15–30 sn'de bir) ──▶ hatırlatma zamanı gelenleri k
 - **Giden kutusu (outbox):** bildirim, rezervasyon değişikliğiyle aynı işlemde yazılır. Rezervasyon kaydedilip
   bildirimi kaybolmaz; SMTP çökse bile rezervasyon alınır.
 - **Mesajlar:** onay, iptal (yalnızca ileri tarihli rezervasyonlar), hatırlatma, saat değişikliği, "talebiniz onay
-  bekliyor" (HİZ-07) ve bekleme listesine "yer açıldı" (REZ-11). E-posta yalnızca adresini bırakan müşteriye; SMS ve
-  WhatsApp her müşteriye gider. Varsayılan metinler `Notifications/NotificationTemplates.cs` içindedir; işletme
+  bekliyor" (HİZ-07) ve bekleme listesine "yer açıldı" (REZ-11). E-posta yalnızca adresini bırakan müşteriye, SMS
+  her müşteriye, WhatsApp yalnızca izin veren müşteriye gider. Varsayılan metinler `Notifications/NotificationTemplates.cs` içindedir; işletme
   panelden kendi metnini yazabilir (BİL-04).
 - **Hatırlatma:** başlangıçtan `ReminderHours` saat önce gönderilir. Bu pencere açıldıktan sonra alınan
   rezervasyona hatırlatma gitmez (müşteri az önce onay aldı). Her rezervasyona en fazla bir hatırlatma.
@@ -832,12 +832,26 @@ NotificationWorker (15–30 sn'de bir) ──▶ hatırlatma zamanı gelenleri k
   |---|---|---|
   | SMS (sahte) | `Notifications__Sms__Provider=log` | Uygulama loguna yazar (telefonun son 4 hanesi). Docker demosunda açık |
   | SMS (Netgsm) | `…__Sms__Provider=netgsm`, `…__Sms__Netgsm__UserCode`, `__Password`, `__Header` (onaylı başlık) | HTTP GET API (`__BaseUrl`, varsayılan `https://api.netgsm.com.tr/sms/send/get`). `00` yanıtı başarı; diğer kodlar Türkçe hata ile yeniden denenir |
-  | WhatsApp (sahte) | `Notifications__WhatsApp__Provider=log` | Docker demosunda açık |
-  | WhatsApp (Meta Cloud API) | `…__WhatsApp__Provider=cloud`, `__PhoneNumberId`, `__AccessToken`, isteğe bağlı `__TemplateName`, `__TemplateLanguage` (tr), `__ApiVersion` | `POST graph.facebook.com/{sürüm}/{PhoneNumberId}/messages`. Müşteri son 24 saatte yazmadıysa Meta yalnızca onaylı şablona izin verir: `TemplateName` verilirse mesaj metni şablonun tek değişkenine (`{{1}}`) tek satır olarak konur |
 
-  Gizli değerler (şifre, token) ortam değişkeniyle verilir; istek adresleri loglanmaz. Netgsm ve WhatsApp sınıfları
+  Gizli değerler (şifre, token) ortam değişkeniyle verilir; istek adresleri loglanmaz. Netgsm sınıfı
   birim testlerinde sahte HTTP ile sınanır; gerçek hesapla denenmemiştir, hesabınızın güncel belgesiyle
   karşılaştırın. Yeni bir sağlayıcı, `INotificationChannel` uygulayan bir sınıfla eklenir.
+
+### WhatsApp
+
+Müşteri izin verdiyse onay, hatırlatma, saat değişikliği ve iptal mesajı platformun **tek WhatsApp numarasından** gider
+(Meta Cloud API, `WhatsApp/`). `.env` ayarı yoktur; konsoldaki **WhatsApp** sayfasından adım adım bağlanır: kimlikler ve
+anahtarlar (şifreli saklanır, geri gösterilmez), bildirim adresi, dört sabit şablonun Meta onayı, deneme ve ana düğme.
+
+- **Koşullar:** ana düğme, işletmenin düğmesi (Ayarlar → Bildirimler, varsayılan kapalı), Pro paket, müşterinin izni,
+  onaylı şablon ve işletme başına ayda 1.000 mesaj sınırı. Biri eksikse e-posta ve varsa SMS gider.
+- **SMS ile ilişki:** WhatsApp giden mesaj SMS olarak gitmez. WhatsApp kesin başarısız olursa ve işletmenin SMS'i açıksa SMS gider.
+- **Bildirim adresi:** `POST /api/whatsapp/webhook`, `X-Hub-Signature-256` imzasıyla doğrulanır. "İletilemedi" durumu gönderim
+  kaydına yansır. "DUR" yazan numaraya bir daha WhatsApp gitmez; diğer mesajlara günde en çok bir kez "işletmeyi arayın" yanıtı
+  verilir. Gelen metin saklanmaz.
+- **Metin değiştirme:** `WhatsAppTemplates.All` içinde metinle birlikte şablon adını da (`_v1` → `_v2`) değiştirin ve konsoldan yeniden
+  onaya gönderin.
+- Canlıda açmadan önce yurt dışına (Meta) aktarım ve gizlilik metinleri bir hukukçuya onaylatılmalıdır.
 
 ### Raporlar
 
@@ -1096,7 +1110,7 @@ POST /api/t/sehir-poliklinigi/bookings
 - [x] Hizmet kuralları: minimum önceden rezervasyon, maksimum ileri tarih, müşteri iptal süresi
 - [x] E-posta ve SMS bildirimleri: onay, iptal, hatırlatma (giden kutusu + yeniden deneme; SMS sağlayıcısı sahte adaptör)
 - [x] Müşteri kartı: rezervasyon geçmişi, gelme/gelmeme sayıları, KVKK anonimleştirme
-- [x] Netgsm SMS ve WhatsApp Cloud API kanalları, işletmenin düzenleyebileceği bildirim şablonları
+- [x] Netgsm SMS, tek numaradan WhatsApp (Meta Cloud API) ve işletmenin düzenleyebileceği e-posta/SMS şablonları
 - [x] KVKK açık rıza kaydı (aydınlatma metni sürümü, zaman, IP)
 - [x] Raporlar: doluluk oranı, iptal ve gelmeme oranı, gün × saat yoğunluğu
 - [x] Hazır sektör şablonları (klinik, halı saha, berber, spor salonu)
@@ -1136,8 +1150,7 @@ POST /api/t/sehir-poliklinigi/bookings
 - Webhook gövdesi müşterinin adını ve telefonunu içerir (işletmenin kendi sistemine gider); adresi tanımlarken
   alıcının güvenilir olduğundan emin olun.
 - Hatırlatma süresi içine taşınan rezervasyonda müşteri hem "saat değişti" hem hatırlatma mesajı alabilir.
-- Netgsm ve WhatsApp adaptörleri gerçek hesapla denenmemiştir (sahte HTTP ile birim testli). WhatsApp'ta işletmenin
-  başlattığı mesaj için Meta onaylı şablon gerekir; varsayılan metinler SMS metinleriyle aynıdır.
+- Netgsm ve WhatsApp gerçek hesapla denenmemiştir (sahte sunucularla testli).
 - Bekleme listesi hizmet ve gün bazındadır (belirli kaynak / saat seçilemez); ayrılan saat o günün ilk boş saatidir.
 - Dış takvim okunur ama OpenSlot dış takvime yazmaz; OpenSlot randevuları dış takvime iCal aboneliğiyle gider
   (takvim uygulamasının yenileme sıklığına bağlıdır). Dış takvimdeki değişiklik en geç 15 dakikada yansır.
