@@ -2,7 +2,7 @@
 //
 // Çalışan bir OpenSlot'a (docker compose up -d) karşı, gerçek tarayıcıda baştan sona bir işletme kurar:
 // kayıt → e-posta doğrulama (Mailpit) → panel turu → kaynak → hizmet → ayarlar ve widget →
-// müşterinin sitesinden randevu → panelde yönetim → raporlar. Ekran 1920×1080 kareler hâlinde alınıp VP9 WebM olarak kodlanır;
+// müşterinin sitesinden randevu → panelde yönetim → paket ve destek → raporlar. Ekran 1920×1080 kareler hâlinde alınıp VP9 WebM olarak kodlanır;
 // imleç, vurgu halkası ve altyazılar sayfanın üstüne çizilir. Bitince açtığı işletmeyi siler.
 //
 // Kullanım (tests/OpenSlot.UiTests içinde):  node video/kullanim-videosu.js
@@ -339,7 +339,7 @@ async function deleteTenant(adminToken, slug) {
     // ---- 1. Giriş kartı + tanıtım sayfası
     await page.goto(BASE + '/');
     await vt('card', 'OpenSlot nasıl kullanılır?', 'Kayıttan ilk online randevuya kadar, adım adım. Bu videoda yeni bir kuaför işletmesi kuruyoruz.',
-      ['Kayıt', 'Panel turu', 'Kaynaklar', 'Hizmetler', 'Widget', 'Müşteri randevusu', 'Yönetim', 'Raporlar']);
+      ['Kayıt', 'Panel turu', 'Kaynaklar', 'Hizmetler', 'Widget', 'Müşteri randevusu', 'Yönetim', 'Paket ve destek', 'Raporlar']);
     await sleep(900);
     await capture.start();
     t0 = Date.now();
@@ -503,7 +503,7 @@ async function deleteTenant(adminToken, slug) {
     await sleep(700);
     await say('Randevu panelinize düştü', 'Rezervasyonlar ekranında tüm randevular tarih, hizmet, kaynak ve duruma göre süzülebilir. Müşteri e-posta bırakırsa onay e-postası da alır.');
     await click(page.getByRole('button', { name: /Zeynep Arslan rezervasyonunu aç/ }), { after: 1200 });
-    await say('Rezervasyon ayrıntısı', 'Buradan saati değiştirebilir ya da iptal edebilirsiniz. Randevu saati gelince "Geldi" veya "Gelmedi" olarak işaretlenir.');
+    await say('Rezervasyon ayrıntısı', 'Buradan saati değiştirebilir ya da iptal edebilirsiniz. Randevu saati gelince panel size sorar: Geldi, Gelmedi ya da İptal.');
     await page.keyboard.press('Escape');
     await sleep(700);
     await nav('Takvim');
@@ -523,7 +523,17 @@ async function deleteTenant(adminToken, slug) {
     await nav('Müşteriler');
     await say('Müşteri kartları kendiliğinden oluşur', 'Her müşterinin geçmiş randevuları, notları ve gelmeme sayısı burada. İsterseniz müşteriyi engelleyebilirsiniz.');
 
-    // ---- 9. Raporlar (örnek işletme)
+    // ---- 9. Paket ve destek
+    await chapter('Paket ve destek', 'Deneme süresi, paketler ve yardım');
+    await nav('Paket');
+    await say('Paketiniz ve deneme süreniz', 'Deneme bitince Ücretsiz pakette devam edersiniz; hiçbir kaydınız silinmez.');
+    await point(page.locator('.plan-cards'), { wait: 700 });
+    await say('Ücretsiz, Pro ve Pro + Site', 'İhtiyacınız olan paketi buradan istersiniz, sizinle iletişime geçilir. Ödeme panelden alınmaz.');
+    await vt('ring', null);
+    await nav('Destek');
+    await say('Takıldığınızda destek isteyin', 'Sorunuzu yazın, isterseniz ekran görüntüsü ya da PDF ekleyin. Yanıtı aynı sayfada görürsünüz.');
+
+    // ---- 10. Raporlar (örnek işletme)
     await chapter('Raporlar', 'Doluluk, iptal, gelmeme ve ciro');
     const owner = await api('POST', '/api/auth/login', null, { email: `sahip@${SAMPLE_TENANT}.test`, password: SAMPLE_PASSWORD });
     if (owner.status !== 200) throw new Error('Örnek işletme sahibi girişi başarısız: ' + owner.status);
@@ -539,7 +549,7 @@ async function deleteTenant(adminToken, slug) {
     await page.locator('main h1').waitFor();
     lastBox = null;
     await sleep(1500);
-    await say('Raporlar: veriler biriktikçe', 'Örnek verilerle dolu bir demo berberin son 30 günü: doluluk, iptal ve gelmeme oranı, müşteri puanı.');
+    await say('Raporlar: veriler biriktikçe', 'Örnek verilerle dolu bir demo berberin son 30 günü. Raporlar Pro pakette ve deneme süresinde açıktır.');
     await page.mouse.wheel(0, 420);
     await sleep(1200);
     await say('Ciro ve hizmet dağılımı', 'Gerçekleşen ve beklenen ciro, günlük grafik ve hizmetlere göre dağılım. Hepsi CSV olarak indirilebilir.');
@@ -547,7 +557,7 @@ async function deleteTenant(adminToken, slug) {
 
     // ---- Kapanış
     await vt('card', 'Hepsi bu kadar.', 'Kayıt, kurulum ve ilk online randevu birkaç dakikada tamam. Takıldığınız yerde paneldeki tur her zaman yanınızda.',
-      ['Ücretsiz', 'Kredi kartı gerekmez', '20 sektör şablonu', 'KVKK uyumlu']);
+      ['14 gün Pro denemesi', 'Kredi kartı gerekmez', '20 sektör şablonu', 'KVKK araçları']);
     await sleep(5000);
     if (await page.locator('dialog[open]').count()) throw new Error('Kapanışta açık pencere kaldı.');
     if (DENEME && process.env.VIDEO_KARE) await page.screenshot({ path: path.join(process.env.VIDEO_KARE, '99.jpg'), type: 'jpeg', quality: 70, scale: 'css' });

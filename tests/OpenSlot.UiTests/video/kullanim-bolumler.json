@@ -5,42 +5,47 @@
     "desc": "İşletme adı, sektör ve yönetici hesabı"
   },
   {
-    "t": 79.4,
+    "t": 79,
     "title": "E-posta doğrulama",
     "desc": "Bağlantıya tıklayın, hesabınız açılsın"
   },
   {
-    "t": 98,
+    "t": 97.6,
     "title": "Panel turu",
     "desc": "İlk girişte panelin kısa turu"
   },
   {
-    "t": 137,
+    "t": 136.6,
     "title": "Kaynaklar",
     "desc": "Çalışan, oda ya da saha; çalışma saatleri"
   },
   {
-    "t": 180.8,
+    "t": 180.4,
     "title": "Hizmetler",
     "desc": "Süre, fiyat ve gereken kaynak"
   },
   {
-    "t": 215,
+    "t": 214.6,
     "title": "Ayarlar ve widget",
     "desc": "İşletme bilgileri ve tek satırlık kod"
   },
   {
-    "t": 251.2,
+    "t": 250.9,
     "title": "Müşteri randevu alır",
     "desc": "Sitenizdeki widget'tan birkaç adımda"
   },
   {
-    "t": 306.8,
+    "t": 306.5,
     "title": "Randevuları yönetme",
     "desc": "Liste, ayrıntı, takvim ve müşteriler"
   },
   {
-    "t": 350.6,
+    "t": 350.5,
+    "title": "Paket ve destek",
+    "desc": "Deneme süresi, paketler ve yardım"
+  },
+  {
+    "t": 375.9,
     "title": "Raporlar",
     "desc": "Doluluk, iptal, gelmeme ve ciro"
   }
